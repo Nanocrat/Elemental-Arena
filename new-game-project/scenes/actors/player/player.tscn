@@ -1,0 +1,61 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/actors/character_movement.gd" id="1_movement"]
+[ext_resource type="Script" path="res://scripts/actors/player_input.gd" id="2_input"]
+[ext_resource type="Script" path="res://scripts/actors/third_person_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/combat/aim_provider.gd" id="4_aim"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_controller.gd" id="5_ability_controller"]
+[ext_resource type="Resource" path="res://resources/actors/fire_loadout.tres" id="6_fire_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/water_loadout.tres" id="7_water_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/earth_loadout.tres" id="8_earth_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/air_loadout.tres" id="9_air_loadout"]
+[ext_resource type="Script" path="res://scripts/actors/player_animation_controller.gd" id="10_animation_controller"]
+[ext_resource type="PackedScene" path="res://assets/characters/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf" id="11_character"]
+[ext_resource type="PackedScene" path="res://assets/animations/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" id="12_animation_source"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
+radius = 0.42
+height = 1.8
+
+[node name="Player" type="CharacterBody3D"]
+script = ExtResource("1_movement")
+floor_snap_length = 0.25
+floor_max_angle = 0.872665
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape_player")
+
+[node name="VisualRig" type="Node3D" parent="."]
+script = ExtResource("10_animation_controller")
+character_scene = ExtResource("11_character")
+animation_source_scene = ExtResource("12_animation_source")
+
+[node name="CameraRig" type="Node3D" parent="."]
+position = Vector3(0, 1.5, 0)
+script = ExtResource("3_camera")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+spring_length = 5.0
+margin = 0.2
+collision_mask = 1
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = true
+fov = 75.0
+
+[node name="PlayerInput" type="Node" parent="."]
+script = ExtResource("2_input")
+fire_loadout = ExtResource("6_fire_loadout")
+water_loadout = ExtResource("7_water_loadout")
+earth_loadout = ExtResource("8_earth_loadout")
+air_loadout = ExtResource("9_air_loadout")
+
+[node name="AimProvider" type="Node3D" parent="."]
+script = ExtResource("4_aim")
+camera_path = NodePath("../CameraRig/SpringArm3D/Camera3D")
+aim_collision_owner_path = NodePath("..")
+
+[node name="AbilityController" type="Node" parent="."]
+script = ExtResource("5_ability_controller")
+loadout = ExtResource("6_fire_loadout")

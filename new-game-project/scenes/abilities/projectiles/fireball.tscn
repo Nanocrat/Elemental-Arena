@@ -1,0 +1,57 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/elemental_projectile.gd" id="1_projectile"]
+
+[sub_resource type="SphereShape3D" id="Shape_fireball"]
+radius = 0.24
+
+[sub_resource type="StandardMaterial3D" id="Material_fireball"]
+albedo_color = Color(1, 0.25, 0.045, 1)
+roughness = 0.3
+emission_enabled = true
+emission = Color(1, 0.13, 0.015, 1)
+emission_energy_multiplier = 2.4
+
+[sub_resource type="SphereMesh" id="Mesh_fireball"]
+material = SubResource("Material_fireball")
+radius = 0.28
+height = 0.56
+radial_segments = 16
+rings = 8
+
+[sub_resource type="ParticleProcessMaterial" id="TrailProcess_fire"]
+direction = Vector3(0, 0, 1)
+spread = 24.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.8
+gravity = Vector3(0, 0, 0)
+scale_min = 0.25
+scale_max = 0.58
+color = Color(1, 0.24, 0.025, 0.9)
+
+[sub_resource type="SphereMesh" id="TrailMesh_fire"]
+material = SubResource("Material_fireball")
+radius = 0.12
+height = 0.24
+radial_segments = 8
+rings = 4
+
+[node name="Fireball" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 4294967295
+motion_mode = 1
+script = ExtResource("1_projectile")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_fireball")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_fireball")
+
+[node name="Trail" type="GPUParticles3D" parent="."]
+amount = 20
+lifetime = 0.3
+process_material = SubResource("TrailProcess_fire")
+draw_pass_1 = SubResource("TrailMesh_fire")
+emitting = true
+local_coords = false

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/projectile_ability_executor.tscn" id="2_executor"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/fireball.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_definition")
+ability_id = &"q"
+display_name = "Fireball"
+behavior_type = 0
+cooldown_seconds = 1.5
+executor_scene = ExtResource("2_executor")
+projectile_scene = ExtResource("3_projectile")
+projectile_damage = 25.0
+projectile_speed = 32.0
+projectile_lifetime = 4.0
+impact_color = Color(1, 0.22, 0.035, 1)

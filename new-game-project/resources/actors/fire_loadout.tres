@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="AbilityLoadout" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ability_loadout.gd" id="1_loadout"]
+[ext_resource type="Resource" path="res://resources/elements/fire.tres" id="2_element"]
+
+[resource]
+script = ExtResource("1_loadout")
+element = ExtResource("2_element")

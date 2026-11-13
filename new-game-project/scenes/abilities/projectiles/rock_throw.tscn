@@ -1,0 +1,65 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/elemental_projectile.gd" id="1_projectile"]
+
+[sub_resource type="SphereShape3D" id="Shape_rock"]
+radius = 0.34
+
+[sub_resource type="StandardMaterial3D" id="Material_rock"]
+albedo_color = Color(0.34, 0.3, 0.25, 1)
+roughness = 0.96
+
+[sub_resource type="SphereMesh" id="Mesh_rock"]
+material = SubResource("Material_rock")
+radius = 0.34
+height = 0.66
+radial_segments = 12
+rings = 6
+
+[sub_resource type="ParticleProcessMaterial" id="TrailProcess_rock"]
+direction = Vector3(0, 0, 1)
+spread = 32.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.5
+gravity = Vector3(0, -0.6, 0)
+scale_min = 0.25
+scale_max = 0.52
+color = Color(0.44, 0.37, 0.27, 0.75)
+
+[sub_resource type="SphereMesh" id="TrailMesh_rock"]
+material = SubResource("Material_rock")
+radius = 0.11
+height = 0.22
+radial_segments = 8
+rings = 4
+
+[node name="RockProjectile" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 4294967295
+motion_mode = 1
+script = ExtResource("1_projectile")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_rock")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+scale = Vector3(1.25, 0.82, 1.08)
+mesh = SubResource("Mesh_rock")
+
+[node name="RockLumpA" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.12, 0.12)
+scale = Vector3(0.5, 0.55, 0.46)
+mesh = SubResource("Mesh_rock")
+
+[node name="RockLumpB" type="MeshInstance3D" parent="."]
+position = Vector3(-0.15, -0.1, -0.12)
+scale = Vector3(0.42, 0.48, 0.55)
+mesh = SubResource("Mesh_rock")
+
+[node name="Trail" type="GPUParticles3D" parent="."]
+amount = 16
+lifetime = 0.36
+process_material = SubResource("TrailProcess_rock")
+draw_pass_1 = SubResource("TrailMesh_rock")
+emitting = true
+local_coords = false

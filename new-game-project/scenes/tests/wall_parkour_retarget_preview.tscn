@@ -1,0 +1,56 @@
+[gd_scene load_steps=5 format=3 uid="uid://bp311w26tkfn8"]
+
+[ext_resource type="Script" uid="uid://bjvbge0erc4fr" path="res://scripts/tests/wall_parkour_retarget_preview.gd" id="1_preview"]
+
+[sub_resource type="Environment" id="Environment_preview"]
+background_mode = 1
+background_color = Color(0.055, 0.075, 0.11, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.72, 0.78, 0.9, 1)
+ambient_light_energy = 0.65
+
+[sub_resource type="PlaneMesh" id="Plane_floor"]
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="Material_floor"]
+albedo_color = Color(0.16, 0.19, 0.24, 1)
+roughness = 0.9
+
+[node name="WallParkourRetargetPreview" type="Node3D"]
+script = ExtResource("1_preview")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_preview")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, 0.348885, -0.314138, 0, 0.669131, 0.743145, 0.469472, -0.656158, 0.590807, 0, 0, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 25.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
+mesh = SubResource("Plane_floor")
+surface_material_override/0 = SubResource("Material_floor")
+
+[node name="PreviewRoot" type="Node3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 2.6, 6)
+current = true
+fov = 45.0
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Status" type="Label" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -440.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = 240.0
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "Loading parkour retarget preview..."
+horizontal_alignment = 2
+autowrap_mode = 3
