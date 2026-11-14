@@ -12,6 +12,7 @@ extends Node
 @export var fire_basic_combo: BasicAttackComboDefinition
 @export var water_basic_combo: BasicAttackComboDefinition
 @export var earth_basic_combo: BasicAttackComboDefinition
+@export var air_basic_combo: BasicAttackComboDefinition
 @export var basic_attack_combo_path: NodePath = NodePath("../BasicAttackComboController")
 
 @onready var movement: CharacterMovement = get_node_or_null(movement_path) as CharacterMovement
@@ -70,6 +71,7 @@ func _select_element(index: int) -> void:
 			selected_combo = earth_basic_combo
 		3:
 			selected_loadout = air_loadout
+			selected_combo = air_basic_combo
 	if selected_loadout == null:
 		return
 	ability_controller.loadout = selected_loadout

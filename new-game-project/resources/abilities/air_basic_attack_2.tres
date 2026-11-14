@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/projectile_ability_executor.tscn" id="2_executor"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/air_bullet.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_definition")
+ability_id = &"air_basic_2"
+display_name = "Air Combo 2"
+behavior_type = 0
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_executor")
+projectile_scene = ExtResource("3_projectile")
+projectile_damage = 19.0
+projectile_speed = 45.0
+projectile_lifetime = 3.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 0.9
+impact_color = Color(0.58, 0.92, 1, 1)

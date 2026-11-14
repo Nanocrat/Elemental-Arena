@@ -1,11 +1,14 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=7 format=3 uid="uid://b81bojs5yiv00"]
 
-[ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
-[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
+[ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
 [ext_resource type="Resource" path="res://resources/abilities/air_bullet.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/air_basic_attack_1.tres" id="4_basic_1"]
+[ext_resource type="Resource" path="res://resources/abilities/air_basic_attack_2.tres" id="5_basic_2"]
+[ext_resource type="Resource" path="res://resources/abilities/air_basic_attack_3.tres" id="6_basic_3"]
 
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"air"
 display_name = "Air"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_basic_1"), ExtResource("5_basic_2"), ExtResource("6_basic_3")])
