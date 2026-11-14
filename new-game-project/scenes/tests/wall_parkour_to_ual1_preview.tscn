@@ -1,0 +1,78 @@
+[gd_scene load_steps=5 format=3 uid="uid://d77jq5qokstc"]
+
+[ext_resource type="Script" uid="uid://d22f604roj3rm" path="res://scripts/tests/wall_parkour_to_ual1_preview.gd" id="1_test"]
+
+[sub_resource type="Environment" id="Environment_first_stage"]
+background_mode = 1
+background_color = Color(0.045, 0.06, 0.09, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.78, 0.82, 0.94, 1)
+ambient_light_energy = 0.8
+
+[sub_resource type="PlaneMesh" id="Floor_mesh"]
+size = Vector2(16, 16)
+
+[sub_resource type="StandardMaterial3D" id="Floor_material"]
+albedo_color = Color(0.15, 0.18, 0.23, 1)
+roughness = 0.92
+
+[node name="WallParkourToUAL1FirstStage" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_first_stage")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, 0.348885, -0.314138, 0, 0.669131, 0.743145, 0.469472, -0.656158, 0.590807, 0, 0, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 25.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
+mesh = SubResource("Floor_mesh")
+surface_material_override/0 = SubResource("Floor_material")
+
+[node name="PreviewRoot" type="Node3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 8.6)
+current = true
+fov = 38.0
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Status" type="Label" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -670.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = 132.0
+theme_override_colors/font_color = Color(0.96, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "Loading first-stage KinemIQ to UAL1 preview..."
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="SourceLabel" type="Label" parent="UI"]
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 410.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(0.98, 0.72, 0.38, 1)
+theme_override_font_sizes/font_size = 18
+text = "LEFT: ORIGINAL KINEMIQ"
+
+[node name="TargetLabel" type="Label" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -410.0
+offset_top = 150.0
+offset_right = -24.0
+offset_bottom = 180.0
+theme_override_colors/font_color = Color(0.58, 0.83, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "RIGHT: RETARGETED UAL1"
+horizontal_alignment = 2

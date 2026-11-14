@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EarthAttackDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/earth_attack_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/earth/earth_eruption_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_definition")
+ability_id = &"earth_basic_3"
+display_name = "Ground Shatter"
+behavior_type = 4
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_executor")
+target_range = 12.0
+minimum_target_distance = 1.7
+ground_probe_height = 7.0
+ground_probe_depth = 24.0
+minimum_ground_normal_y = 0.55
+ground_collision_mask = 1
+target_collision_mask = 1
+startup_seconds = 0.72
+damage_window_seconds = 0.2
+impact_radius = 2.7
+rock_count = 5
+formation_radius = 1.45
+rise_height = 2.1
+rock_scale = 1.8
+eruption_damage = 48.0
+stone_color = Color(0.3, 0.24, 0.17, 1)
+dust_intensity = 2.0

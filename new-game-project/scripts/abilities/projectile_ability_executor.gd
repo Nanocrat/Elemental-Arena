@@ -38,6 +38,7 @@ func activate(aim: AimContext) -> bool:
 		definition.projectile_gravity,
 		definition.impact_color
 	)
+	projectile.scale = Vector3.ONE * definition.projectile_scale
 	get_tree().current_scene.add_child(projectile)
 	projectile.global_position = spawn_position
 	finish()

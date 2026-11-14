@@ -20,4 +20,5 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var projectile_spawn_height: float = 1.25
 @export var projectile_spawn_distance: float = 0.85
 @export var projectile_aim_distance: float = 150.0
+@export_range(0.1, 3.0, 0.05) var projectile_scale: float = 1.0
 @export var impact_color: Color = Color.WHITE

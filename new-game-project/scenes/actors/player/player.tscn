@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_movement.gd" id="1_movement"]
 [ext_resource type="Script" path="res://scripts/actors/player_input.gd" id="2_input"]
@@ -12,6 +12,10 @@
 [ext_resource type="Script" path="res://scripts/actors/player_animation_controller.gd" id="10_animation_controller"]
 [ext_resource type="PackedScene" path="res://assets/characters/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf" id="11_character"]
 [ext_resource type="PackedScene" path="res://assets/animations/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" id="12_animation_source"]
+[ext_resource type="Script" path="res://scripts/actors/basic_attack_combo_controller.gd" id="13_combo_controller"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_basic_combo.tres" id="14_combo_definition"]
+[ext_resource type="Resource" path="res://resources/abilities/water_basic_combo.tres" id="15_water_combo"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_basic_combo.tres" id="16_earth_combo"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.42
@@ -50,6 +54,9 @@ fire_loadout = ExtResource("6_fire_loadout")
 water_loadout = ExtResource("7_water_loadout")
 earth_loadout = ExtResource("8_earth_loadout")
 air_loadout = ExtResource("9_air_loadout")
+fire_basic_combo = ExtResource("14_combo_definition")
+water_basic_combo = ExtResource("15_water_combo")
+earth_basic_combo = ExtResource("16_earth_combo")
 
 [node name="AimProvider" type="Node3D" parent="."]
 script = ExtResource("4_aim")
@@ -59,3 +66,7 @@ aim_collision_owner_path = NodePath("..")
 [node name="AbilityController" type="Node" parent="."]
 script = ExtResource("5_ability_controller")
 loadout = ExtResource("6_fire_loadout")
+
+[node name="BasicAttackComboController" type="Node" parent="."]
+script = ExtResource("13_combo_controller")
+combo_definition = ExtResource("14_combo_definition")

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MeleeAttackDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/melee_attack_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/melee/melee_ability_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_definition")
+ability_id = &"water_basic_3"
+display_name = "Heavy Water Lash"
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_executor")
+attack_range = 4.2
+hit_radius = 0.66
+cone_half_angle_degrees = 36.0
+startup_seconds = 0.14
+active_seconds = 0.18
+strike_height = 1.0
+melee_collision_mask = 1
+melee_damage = 36.0
+water_color = Color(0.04, 0.94, 1, 0.9)
+arc_width = 0.44
+effect_intensity = 2.8

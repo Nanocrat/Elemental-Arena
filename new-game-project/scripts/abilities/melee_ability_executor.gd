@@ -1,0 +1,138 @@
+class_name MeleeAbilityExecutor
+extends AbilityExecutor
+## Time-windowed swept melee query with per-attack damage de-duplication.
+
+const WATER_VISUAL_LIFETIME: float = 0.28
+
+var _attack: MeleeAttackDefinition
+var _origin: Vector3
+var _forward: Vector3
+var _elapsed: float = 0.0
+var _hit_target_ids: Dictionary = {}
+var _exclude_rids: Array[RID] = []
+var _effect_root: Node3D
+
+func activate(aim: AimContext) -> bool:
+	if user == null or not (definition is MeleeAttackDefinition) or aim == null:
+		return false
+	_attack = definition as MeleeAttackDefinition
+	_origin = user.global_position + Vector3.UP * _attack.strike_height
+	_forward = _get_horizontal_aim_direction(aim)
+	if _forward.is_zero_approx():
+		_forward = -user.global_transform.basis.z
+		_forward.y = 0.0
+	_forward = _forward.normalized()
+	_collect_excluded_rids(user)
+	_spawn_water_arc()
+	return true
+
+func _physics_process(delta: float) -> void:
+	if _attack == null:
+		return
+	_elapsed += delta
+	var window_end := _attack.startup_seconds + _attack.active_seconds
+	if _elapsed >= _attack.startup_seconds and _elapsed <= window_end:
+		_sweep_hit_area()
+	if _elapsed > window_end:
+		finish()
+
+func _get_horizontal_aim_direction(aim: AimContext) -> Vector3:
+	var direction := aim.direction
+	if aim.has_target_position:
+		direction = aim.target_position - user.global_position
+	direction.y = 0.0
+	return direction.normalized()
+
+func _sweep_hit_area() -> void:
+	var angle_step_degrees := maxf(4.0, rad_to_deg(_attack.hit_radius / maxf(_attack.attack_range, 0.1)))
+	var ray_count := maxi(1, ceili((_attack.cone_half_angle_degrees * 2.0) / angle_step_degrees))
+	var radial_step := maxf(_attack.hit_radius * 1.5, 0.25)
+	var radial_count := maxi(1, ceili(_attack.attack_range / radial_step))
+	var space_state := user.get_world_3d().direct_space_state
+	var sphere := SphereShape3D.new()
+	sphere.radius = _attack.hit_radius
+	for ray_index in range(ray_count + 1):
+		var ratio := float(ray_index) / float(ray_count)
+		var angle := deg_to_rad(lerpf(-_attack.cone_half_angle_degrees, _attack.cone_half_angle_degrees, ratio))
+		var ray_direction := _forward.rotated(Vector3.UP, angle)
+		for radial_index in range(radial_count + 1):
+			var distance := minf(float(radial_index) * radial_step, _attack.attack_range)
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = sphere
+			query.transform = Transform3D(Basis.IDENTITY, user.global_position + Vector3.UP * _attack.strike_height + ray_direction * distance)
+			query.collision_mask = _attack.melee_collision_mask
+			query.collide_with_bodies = true
+			query.collide_with_areas = true
+			query.exclude = _exclude_rids
+			for result in space_state.intersect_shape(query, 32):
+				_damage_collider(result.get("collider") as Node)
+
+func _damage_collider(collider: Node) -> void:
+	var target := collider
+	while target != null:
+		var health := target as HealthComponent
+		if health == null:
+			health = target.get_node_or_null("HealthComponent") as HealthComponent
+		if health != null:
+			var target_id := health.get_instance_id()
+			if _hit_target_ids.has(target_id):
+				return
+			var target_body := target as Node3D
+			if target_body == null or not _target_is_in_arc(target_body):
+				return
+			if DamageService.apply_damage(target, _attack.melee_damage, user):
+				_hit_target_ids[target_id] = true
+			return
+		target = target.get_parent()
+
+func _target_is_in_arc(target: Node3D) -> bool:
+	var offset := target.global_position - user.global_position
+	offset.y = 0.0
+	var distance := offset.length()
+	if distance > _attack.attack_range or distance <= 0.001:
+		return false
+	var direction := offset / distance
+	var minimum_dot := cos(deg_to_rad(_attack.cone_half_angle_degrees))
+	return direction.dot(_forward) >= minimum_dot
+
+func _collect_excluded_rids(node: Node) -> void:
+	var collision_object := node as CollisionObject3D
+	if collision_object != null:
+		_exclude_rids.append(collision_object.get_rid())
+	for child in node.get_children():
+		_collect_excluded_rids(child)
+
+func _spawn_water_arc() -> void:
+	_effect_root = Node3D.new()
+	_effect_root.name = "WaterMeleeArc"
+	get_tree().current_scene.add_child(_effect_root)
+	_effect_root.global_position = _origin
+	_effect_root.look_at(_origin + _forward, Vector3.UP)
+	var arc_mesh := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = _attack.water_color
+	material.emission_enabled = true
+	material.emission = Color(_attack.water_color.r, _attack.water_color.g, _attack.water_color.b, 1.0)
+	material.emission_energy_multiplier = _attack.effect_intensity
+	var steps := 20
+	var spread := deg_to_rad(_attack.cone_half_angle_degrees)
+	arc_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, material)
+	for step in range(steps + 1):
+		var ratio := float(step) / float(steps)
+		var angle := lerpf(-spread, spread, ratio)
+		var curve_lift := sin(ratio * PI) * _attack.arc_width * 0.8
+		var outer_radius := _attack.attack_range
+		var inner_radius := maxf(0.0, outer_radius - _attack.arc_width)
+		arc_mesh.surface_add_vertex(Vector3(sin(angle) * outer_radius, curve_lift, -cos(angle) * outer_radius))
+		arc_mesh.surface_add_vertex(Vector3(sin(angle) * inner_radius, curve_lift + _attack.arc_width, -cos(angle) * inner_radius))
+	arc_mesh.surface_end()
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.mesh = arc_mesh
+	_effect_root.add_child(mesh_instance)
+	var tween := _effect_root.create_tween()
+	tween.tween_interval(_attack.startup_seconds + _attack.active_seconds)
+	tween.tween_property(material, "albedo_color:a", 0.0, maxf(WATER_VISUAL_LIFETIME - _attack.startup_seconds - _attack.active_seconds, 0.03))
+	tween.tween_callback(_effect_root.queue_free)

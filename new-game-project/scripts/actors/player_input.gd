@@ -4,17 +4,20 @@ extends Node
 
 @export var movement_path: NodePath = NodePath("..")
 @export var camera_path: NodePath = NodePath("../CameraRig/SpringArm3D/Camera3D")
-@export var aim_provider_path: NodePath = NodePath("../AimProvider")
 @export var ability_controller_path: NodePath = NodePath("../AbilityController")
 @export var fire_loadout: AbilityLoadout
 @export var water_loadout: AbilityLoadout
 @export var earth_loadout: AbilityLoadout
 @export var air_loadout: AbilityLoadout
+@export var fire_basic_combo: BasicAttackComboDefinition
+@export var water_basic_combo: BasicAttackComboDefinition
+@export var earth_basic_combo: BasicAttackComboDefinition
+@export var basic_attack_combo_path: NodePath = NodePath("../BasicAttackComboController")
 
 @onready var movement: CharacterMovement = get_node_or_null(movement_path) as CharacterMovement
 @onready var camera: Camera3D = get_node_or_null(camera_path) as Camera3D
-@onready var aim_provider: AimProvider = get_node_or_null(aim_provider_path) as AimProvider
 @onready var ability_controller: AbilityController = get_node_or_null(ability_controller_path) as AbilityController
+@onready var basic_attack_combo: BasicAttackComboController = get_node_or_null(basic_attack_combo_path) as BasicAttackComboController
 
 func _ready() -> void:
 	if ability_controller != null:
@@ -43,8 +46,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(2)
 	elif event.is_action_pressed("element_air"):
 		_select_element(3)
-	elif event.is_action_pressed("ability_q"):
-		_use_q_ability()
 	elif movement != null and event.is_action_pressed("jump"):
 		movement.jump()
 	elif movement != null and event.is_action_released("jump"):
@@ -56,27 +57,28 @@ func _select_element(index: int) -> void:
 	if ability_controller == null:
 		return
 	var selected_loadout: AbilityLoadout
+	var selected_combo: BasicAttackComboDefinition
 	match index:
 		0:
 			selected_loadout = fire_loadout
+			selected_combo = fire_basic_combo
 		1:
 			selected_loadout = water_loadout
+			selected_combo = water_basic_combo
 		2:
 			selected_loadout = earth_loadout
+			selected_combo = earth_basic_combo
 		3:
 			selected_loadout = air_loadout
 	if selected_loadout == null:
 		return
 	ability_controller.loadout = selected_loadout
+	if basic_attack_combo != null:
+		basic_attack_combo.set_combo_definition(selected_combo)
 	var element := selected_loadout.element
 	if element != null:
 		print("Selected element: %s" % element.display_name)
 
-func _use_q_ability() -> void:
-	if ability_controller == null or aim_provider == null:
-		return
-	ability_controller.begin_ability(&"q", aim_provider.get_aim_context())
-
 func _on_ability_rejected(ability: AbilityDefinition, reason: StringName) -> void:
-	var ability_name := ability.display_name if ability != null else "Q ability"
+	var ability_name := ability.display_name if ability != null else "Ability"
 	print("%s rejected: %s" % [ability_name, reason])
