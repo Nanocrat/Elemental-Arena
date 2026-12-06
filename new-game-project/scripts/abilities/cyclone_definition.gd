@@ -1,0 +1,16 @@
+class_name CycloneDefinition
+extends AbilityDefinition
+## Travelling whirlwind that pulls, lifts and finally flings enemies.
+
+@export_group("Cyclone")
+@export var travel_speed: float = 7.0
+@export var cyclone_duration: float = 3.0
+@export var radius: float = 3.2
+@export var pull_strength: float = 8.0
+@export var lift_speed: float = 2.5
+@export var tick_interval: float = 0.25
+@export var tick_damage: float = 3.0
+@export var final_damage: float = 14.0
+@export var final_knockback: float = 15.0
+@export var cyclone_color: Color = Color(0.85, 0.97, 1.0)
+@export var spawn_distance: float = 2.0

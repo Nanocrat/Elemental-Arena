@@ -8,7 +8,8 @@ const ELEMENT_COLORS: Dictionary = {
 	&"earth": Color(0.62, 0.48, 0.28),
 	&"air": Color(0.82, 0.95, 1.0),
 }
-const SPECIAL_ABILITY_ID: StringName = &"q"
+const ABILITY_KEYS: Array[String] = ["Q", "E", "R"]
+const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r"]
 
 @export var player_path: NodePath
 @export var opponent_path: NodePath
@@ -54,11 +55,17 @@ func _process(_delta: float) -> void:
 	_update_fighter_label(_player_label, "YOU", _player_abilities)
 	_update_fighter_label(_opponent_label, "RIVAL", _opponent_abilities)
 	if _player_abilities != null:
-		var remaining := _player_abilities.get_cooldown_remaining(SPECIAL_ABILITY_ID)
-		var special := _player_abilities.get_ability(SPECIAL_ABILITY_ID)
-		var special_name := special.display_name if special != null else "Special"
-		_special_label.text = "[Q] %s  %s" % [special_name, "READY" if remaining <= 0.0 else "%.1fs" % remaining]
-		_special_label.modulate = Color.WHITE if remaining <= 0.0 else Color(1, 1, 1, 0.5)
+		var parts: PackedStringArray = []
+		for index in range(ABILITY_IDS.size()):
+			var ability := _player_abilities.get_ability(ABILITY_IDS[index])
+			if ability == null:
+				continue
+			var remaining := _player_abilities.get_cooldown_remaining(ABILITY_IDS[index])
+			parts.append("[%s] %s %s" % [ABILITY_KEYS[index], ability.display_name, "✓" if remaining <= 0.0 else "%.1f" % remaining])
+		var movement := player as CharacterMovement
+		if movement != null and movement.can_levitate:
+			parts.append("Float %d%%" % roundi(movement.get_levitate_fraction() * 100.0))
+		_special_label.text = "   ".join(parts)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart_match"):
@@ -109,7 +116,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
-	var left := _make_fighter_panel(root, false, Color(0.25, 0.85, 0.45))
+	var left := _make_fighter_panel(root, false, Color(0.25, 0.85, 0.45), 620.0)
 	_player_label = left[0]
 	_player_bar = left[1]
 	_special_label = _make_label(16)
@@ -128,7 +135,7 @@ func _build_hud() -> void:
 	root.add_child(_message)
 
 	var help := _make_label(14)
-	help.text = "LMB combo · Q / RMB special · 1-4 element · Space jump · Shift sprint · Ctrl dodge · Enter restart"
+	help.text = "LMB combo · Q/RMB, E, R abilities · 1-4 element · Space jump (Air: double jump, hold to float) · Shift sprint · Ctrl dodge · Enter restart"
 	help.modulate = Color(1, 1, 1, 0.6)
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	help.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -146,14 +153,15 @@ func _build_hud() -> void:
 		crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(crosshair)
 
-func _make_fighter_panel(root: Control, right_side: bool, fill_color: Color) -> Array:
+func _make_fighter_panel(root: Control, right_side: bool, fill_color: Color, panel_width: float = 340.0) -> Array:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(340, 0)
+	box.add_theme_constant_override("separation", 4)
 	var anchor := 1.0 if right_side else 0.0
 	box.anchor_left = anchor
 	box.anchor_right = anchor
 	box.offset_left = -360.0 if right_side else 20.0
-	box.offset_right = -20.0 if right_side else 360.0
+	box.offset_right = -20.0 if right_side else 20.0 + panel_width
 	box.offset_top = 16.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
@@ -164,6 +172,7 @@ func _make_fighter_panel(root: Control, right_side: bool, fill_color: Color) -> 
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(340, 22)
 	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_END if right_side else Control.SIZE_SHRINK_BEGIN
 	bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN if right_side else ProgressBar.FILL_BEGIN_TO_END
 	var background := StyleBoxFlat.new()
 	background.bg_color = Color(0, 0, 0, 0.55)

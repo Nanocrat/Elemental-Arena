@@ -59,6 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(3)
 	elif event.is_action_pressed("special_ability"):
 		use_special_ability()
+	elif event.is_action_pressed("ability_e"):
+		use_ability(&"e")
+	elif event.is_action_pressed("ability_r"):
+		use_ability(&"r")
 	elif movement != null and event.is_action_pressed("jump"):
 		movement.jump()
 	elif movement != null and event.is_action_released("jump"):
@@ -67,9 +71,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		movement.dodge()
 
 func use_special_ability() -> bool:
+	return use_ability(SPECIAL_ABILITY_ID)
+
+func use_ability(ability_id: StringName) -> bool:
 	if ability_controller == null or aim_provider == null:
 		return false
-	return ability_controller.begin_ability(SPECIAL_ABILITY_ID, aim_provider.get_aim_context())
+	return ability_controller.begin_ability(ability_id, aim_provider.get_aim_context())
 
 func _select_element(index: int) -> void:
 	if ability_controller == null:
@@ -104,7 +111,7 @@ func _on_depleted() -> void:
 		movement.set_input_locked(true)
 
 func _on_ability_rejected(ability: AbilityDefinition, reason: StringName) -> void:
-	if reason == &"cooldown" or reason == &"dead":
+	if reason == &"cooldown" or reason == &"dead" or reason == &"staggered":
 		return
 	var ability_name := ability.display_name if ability != null else "Ability"
 	print("%s rejected: %s" % [ability_name, reason])

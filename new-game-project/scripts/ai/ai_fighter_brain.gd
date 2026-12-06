@@ -6,7 +6,7 @@ extends Node
 enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR }
 
 const FIGHTER_GROUP: StringName = &"fighters"
-const SPECIAL_ABILITY_ID: StringName = &"q"
+const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r"]
 const PROJECTILE_ATTACK_RANGE: float = 18.0
 
 @export var element_choice: ElementChoice = ElementChoice.RANDOM
@@ -24,8 +24,8 @@ const PROJECTILE_ATTACK_RANGE: float = 18.0
 @export_range(0.05, 1.0, 0.01) var think_interval: float = 0.15
 @export_range(0.1, 3.0, 0.05) var min_attack_delay: float = 0.7
 @export_range(0.1, 3.0, 0.05) var max_attack_delay: float = 1.4
-## Chance per think tick to fire the special when it is ready and in range.
-@export_range(0.0, 1.0, 0.01) var special_chance: float = 0.12
+## Multiplies every ability's ai_use_chance. Higher = uses Q/E/R more often.
+@export_range(0.0, 5.0, 0.05) var ability_aggression: float = 1.0
 ## Chance to dodge sideways after taking a hit.
 @export_range(0.0, 1.0, 0.01) var dodge_on_hit_chance: float = 0.3
 @export_range(0.5, 5.0, 0.1) var strafe_switch_min: float = 1.0
@@ -120,10 +120,24 @@ func _think() -> void:
 	if can_see and _attack_delay_left <= 0.0 and distance <= _next_attack_range():
 		if combo.request_attack():
 			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
-	if can_see and _attack_delay_left <= 0.0 and randf() < special_chance and distance <= PROJECTILE_ATTACK_RANGE:
-		if ability_controller.get_cooldown_remaining(SPECIAL_ABILITY_ID) <= 0.0:
-			if ability_controller.begin_ability(SPECIAL_ABILITY_ID, aim_provider.get_aim_context()):
-				_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
+	if can_see and _attack_delay_left <= 0.0:
+		_try_ability(distance)
+
+## Each ability declares the range band where the AI should use it (AbilityDefinition.ai_*).
+func _try_ability(distance: float) -> void:
+	for ability_id in ABILITY_IDS:
+		var ability := ability_controller.get_ability(ability_id)
+		if ability == null or ability.ai_max_range <= 0.0:
+			continue
+		if distance < ability.ai_min_range or distance > ability.ai_max_range:
+			continue
+		if ability_controller.get_cooldown_remaining(ability_id) > 0.0:
+			continue
+		if randf() >= ability.ai_use_chance * ability_aggression:
+			continue
+		if ability_controller.begin_ability(ability_id, aim_provider.get_aim_context()):
+			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
+			return
 
 func _find_target() -> Node3D:
 	var my_health := health
@@ -180,7 +194,7 @@ func _has_line_of_sight(other: Node3D) -> bool:
 	return collider == other or other.is_ancestor_of(collider)
 
 func _on_damaged(_amount: float, _source: Node) -> void:
-	if not active or target == null or randf() >= dodge_on_hit_chance:
+	if not active or target == null or movement.is_staggered() or randf() >= dodge_on_hit_chance:
 		return
 	var to_target := target.global_position - (movement as Node3D).global_position
 	to_target.y = 0.0

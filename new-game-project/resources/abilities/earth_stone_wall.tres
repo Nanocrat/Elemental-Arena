@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="StoneWallDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/stone_wall_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/stone_wall_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"q"
+display_name = "Stone Wall"
+behavior_type = 4
+cooldown_seconds = 6.0
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 1.2
+knockback_force = 0
+knockup_force = 0
+hitstun_seconds = 0
+hit_feel = 1.0
+ai_min_range = 6
+ai_max_range = 16
+ai_use_chance = 0.06
+hit_color = Color(0.45, 0.36, 0.26, 1)
+stone_color = Color(0.42, 0.34, 0.26, 1)

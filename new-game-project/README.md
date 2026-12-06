@@ -1,6 +1,6 @@
 # Elemental Arena
 
-Godot 4.4 third-person elemental arena fighter. The playable slice is a 1v1 duel against an AI rival in `scenes/arenas/duel_arena.tscn`. Each of the four elements (Fire, Water, Earth, Air) has a three-hit basic combo and a special ability. `scenes/arenas/test_arena.tscn` is kept as a training room with a dummy.
+Godot 4.4 third-person elemental arena fighter. The playable slice is a 1v1 duel against an AI rival in `scenes/arenas/duel_arena.tscn`. Each of the four elements (Fire, Water, Earth, Air) has a three-hit basic combo plus Q, E and R abilities. Hits carry knockback, hitstun, hitstop, camera shake and damage numbers. `scenes/arenas/test_arena.tscn` is kept as a training room with a dummy.
 
 ## Project organization
 
@@ -24,14 +24,27 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` 
 
 - **WASD:** move relative to the camera
 - **Mouse:** rotate camera
-- **Space:** jump
+- **Space:** jump. Air: press again to double jump, hold while falling to levitate
 - **Shift:** sprint
 - **Ctrl:** dodge/dash
 - **Left mouse:** basic attack combo
-- **Q / right mouse:** element special ability
+- **Q / right mouse, E, R:** element abilities (cooldowns are per slot, so swapping elements does not reset them)
 - **1-4:** switch element (Fire, Water, Earth, Air)
 - **Enter:** restart the match
 - **Escape:** release the mouse; click the game window to capture it again
+
+## Element kits
+
+| Element | Basic combo | Q | E | R |
+| --- | --- | --- | --- | --- |
+| Fire | fire bolts | Fireball | Flame Dash: dash that leaves burning ground | Inferno Nova: hop then a fire shockwave |
+| Water | water whips | Water Projectile | Tidal Surf: steerable surf that ends in a crashing wave | Geyser: delayed water column that launches the target |
+| Earth | rocks ripped from the ground, then a boulder | Stone Wall: solid, wall-runnable cover that blocks projectiles | Ground Shatter: rock eruption under the target | Seismic Slam: leap and slam into a ring of spikes |
+| Air | air blasts | Air Bullet | Gust Dash: works in the air and refunds the double jump | Cyclone: travelling whirlwind that pulls, lifts and flings |
+
+Air also gets a double jump and hold-to-levitate (`ElementDefinition.air_jumps` / `can_levitate`).
+
+New abilities are data: create a resource from one of `DashStrikeDefinition`, `AreaBurstDefinition`, `CycloneDefinition`, `StoneWallDefinition`, `RockThrowDefinition`, `MeleeAttackDefinition`, `EarthAttackDefinition` or a projectile `AbilityDefinition`, then add it to an element. Its `Hit Reaction` group sets knockback, knockup, hitstun and hit feel, and its `AI` group sets the range band where the AI will use it.
 
 ## Animations
 
@@ -42,5 +55,5 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` 
 Run any test scene headless, for example:
 
 ```
-Godot_v4.4-stable_win64_console.exe --headless --path . res://scenes/tests/duel_ai_test.tscn
+Godot_v4.4-stable_win64_console.exe --headless --path . res://scenes/tests/elemental_abilities_test.tscn
 ```

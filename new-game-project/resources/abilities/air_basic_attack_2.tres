@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3 uid="uid://pnyq8ew1yrwt"]
 
-[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/projectile_ability_executor.tscn" id="2_executor"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/air_bullet.tscn" id="3_projectile"]
 
@@ -11,14 +11,24 @@ display_name = "Air Combo 2"
 behavior_type = 0
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 2.4
+knockback_force = 2.5
+knockup_force = 0.0
+hitstun_seconds = 0.1
+hit_feel = 1.0
+hit_color = Color(0.85, 0.97, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.1
 projectile_scene = ExtResource("3_projectile")
 projectile_damage = 19.0
 projectile_speed = 45.0
 projectile_lifetime = 3.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
 projectile_spawn_height = 1.25
 projectile_spawn_distance = 0.85
 projectile_aim_distance = 150.0
 projectile_scale = 0.9
 impact_color = Color(0.58, 0.92, 1, 1)
-cast_animation = &"Punch_Cross"
-cast_animation_speed = 2.4

@@ -23,7 +23,9 @@ const UAL2_LIBRARY_NAME: StringName = &"ual2"
 const UAL2_WALL_JUMP_CLIP: StringName = &"NinjaJump_Start"
 const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 ## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
-const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback"]
+const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback"]
+const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
+const STATE_LEVITATE: StringName = &"Levitate"
 const UPPER_BODY_ROOT_BONE: StringName = &"spine_01"
 const HIT_ANIMATION: StringName = &"Hit_Chest"
 const DEATH_ANIMATION: StringName = &"Death01"
@@ -54,6 +56,14 @@ var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
 var _dead: bool = false
+var _character_meshes: Array[MeshInstance3D] = []
+var _flash_material: StandardMaterial3D
+var _levitate_particles: CPUParticles3D
+var _previous_yaw: float = 0.0
+var _squash_tween: Tween
+@export_group("Feel")
+@export_range(0.0, 0.6, 0.01) var max_lean_radians: float = 0.22
+@export_range(0.0, 0.2, 0.005) var lean_per_turn_speed: float = 0.05
 
 func _ready() -> void:
 	_movement = get_node_or_null(movement_path) as CharacterMovement
@@ -62,12 +72,22 @@ func _ready() -> void:
 		return
 	if not _movement.wall_jump_started.is_connected(_on_wall_jump_started):
 		_movement.wall_jump_started.connect(_on_wall_jump_started)
+	_movement.air_jump_started.connect(_on_air_jump_started)
+	_movement.jumped.connect(_on_jumped)
+	_movement.landed.connect(_on_landed)
 
 	# The imported Quaternius character faces +Z; the controller's forward is -Z.
 	rotation.y = deg_to_rad(visual_yaw_offset_degrees)
 	var character_root := character_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
 	add_child(character_root)
+	for node in character_root.find_children("*", "MeshInstance3D", true, false):
+		_character_meshes.append(node as MeshInstance3D)
+	_flash_material = StandardMaterial3D.new()
+	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_material.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+	_setup_levitate_particles()
 	var animation_root := animation_source_scene.instantiate() as Node3D
 	animation_root.name = "AnimationSource"
 	add_child(animation_root)
@@ -112,6 +132,9 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if _playback == null or _movement == null or _dead:
 		return
+	_update_lean(_delta)
+	if _levitate_particles != null:
+		_levitate_particles.emitting = _movement.is_levitating()
 
 	var current_state := _playback.get_current_node()
 	var grounded := _movement.is_on_floor()
@@ -119,7 +142,7 @@ func _physics_process(_delta: float) -> void:
 		if not grounded:
 			return
 		_has_grounded_once = true
-	if _movement.movement_mode == CharacterMovement.MovementMode.DASH:
+	if _movement.movement_mode == CharacterMovement.MovementMode.DASH and _movement.dash_style == &"roll":
 		_wall_jump_pending = false
 		_wall_jump_animation_active = false
 		if current_state != STATE_ROLL:
@@ -148,6 +171,11 @@ func _physics_process(_delta: float) -> void:
 				_playback.travel(STATE_JUMP)
 			# Keep ordinary Jump_Start logic from interrupting Wall_Jump or its exit.
 			return
+	if _movement.is_levitating():
+		_was_airborne = true
+		if current_state != STATE_LEVITATE:
+			_playback.travel(STATE_LEVITATE)
+		return
 	if _movement.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
 		_was_airborne = true
 		if current_state != STATE_WALL_RUN:
@@ -196,13 +224,86 @@ func _get_ground_blend_position() -> float:
 	var planar_speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 	if planar_speed <= 0.1:
 		return 0.0
-	if not _movement.is_sprint_active():
-		return 0.33
-	var speed_fraction := planar_speed / maxf(_movement.sprint_speed, 0.01)
-	return 1.0 if speed_fraction >= sprint_speed_fraction else jog_speed_fraction
+	# Blend by actual speed so dashes, surfing and knockback read correctly.
+	if planar_speed < _movement.base_speed * 0.6:
+		return 0.33 * planar_speed / maxf(_movement.base_speed * 0.6, 0.01)
+	if planar_speed < _movement.base_speed * 1.1:
+		return lerpf(0.33, jog_speed_fraction, inverse_lerp(_movement.base_speed * 0.6, _movement.base_speed * 1.1, planar_speed))
+	if not _movement.is_sprint_active() and planar_speed < _movement.sprint_speed * 0.9:
+		return jog_speed_fraction
+	return 1.0
 
 func _on_wall_jump_started() -> void:
 	_wall_jump_pending = true
+
+func _on_air_jump_started() -> void:
+	_wall_jump_pending = true
+	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
+	var feet := _movement.global_position
+	Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
+	Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
+
+func _on_jumped() -> void:
+	_squash(Vector3(0.9, 1.12, 0.9), 0.18)
+
+func _on_landed(fall_speed: float) -> void:
+	if fall_speed < 5.0 or _dead:
+		return
+	var amount := clampf((fall_speed - 5.0) / 15.0, 0.0, 1.0)
+	_squash(Vector3(1.0 + 0.14 * amount, 1.0 - 0.18 * amount, 1.0 + 0.14 * amount), 0.2)
+	if fall_speed > 10.0:
+		Vfx.burst(_movement.global_position + Vector3.UP * 0.05, Color(0.55, 0.6, 0.65), 10, 3.0, 0.08, 0.4, -4.0, Vector3.UP, 80.0, true)
+
+func _squash(target_scale: Vector3, duration: float) -> void:
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	scale = target_scale
+	_squash_tween = create_tween()
+	_squash_tween.tween_property(self, "scale", Vector3.ONE, duration).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+func _update_lean(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var yaw := _movement.rotation.y
+	var yaw_rate := angle_difference(_previous_yaw, yaw) / delta
+	_previous_yaw = yaw
+	var planar_speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
+	var speed_factor := clampf(planar_speed / maxf(_movement.sprint_speed, 0.1), 0.0, 1.2)
+	var grounded := _movement.is_on_floor()
+	var target := clampf(-yaw_rate * lean_per_turn_speed * speed_factor, -max_lean_radians, max_lean_radians) if grounded else 0.0
+	rotation.z = lerpf(rotation.z, target, 1.0 - exp(-10.0 * delta))
+
+func _flash_hit() -> void:
+	for mesh in _character_meshes:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = _flash_material
+	_flash_material.albedo_color.a = 0.75
+	var tween := create_tween()
+	tween.tween_property(_flash_material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_callback(func() -> void:
+		for mesh in _character_meshes:
+			if is_instance_valid(mesh):
+				mesh.material_overlay = null)
+
+func _setup_levitate_particles() -> void:
+	_levitate_particles = CPUParticles3D.new()
+	_levitate_particles.amount = 24
+	_levitate_particles.lifetime = 0.5
+	_levitate_particles.local_coords = false
+	_levitate_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	_levitate_particles.emission_ring_axis = Vector3.UP
+	_levitate_particles.emission_ring_radius = 0.6
+	_levitate_particles.emission_ring_inner_radius = 0.3
+	_levitate_particles.emission_ring_height = 0.05
+	_levitate_particles.direction = Vector3.DOWN
+	_levitate_particles.spread = 25.0
+	_levitate_particles.initial_velocity_min = 2.0
+	_levitate_particles.initial_velocity_max = 3.5
+	_levitate_particles.gravity = Vector3.ZERO
+	Vfx.style_glow_particles(_levitate_particles, Color(0.75, 0.92, 1.0), 0.06)
+	_levitate_particles.emitting = false
+	add_child(_levitate_particles)
+	_levitate_particles.position = Vector3(0.0, 0.05, 0.0)
 
 func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 	if source_player.has_animation(UAL2_WALL_JUMP_PATH):
@@ -278,6 +379,7 @@ func _on_ability_started(ability: AbilityDefinition) -> void:
 func _on_damaged(_amount: float, _source: Node) -> void:
 	if _animation_tree == null:
 		return
+	_flash_hit()
 	# Don't let every chip of damage cancel the fighter's own attack animation.
 	if bool(_animation_tree.get("parameters/Action/active")) and _action_clip.animation != HIT_ANIMATION:
 		return
@@ -333,8 +435,10 @@ func _setup_animation_tree() -> void:
 	roll_tree.connect_node("output", 0, "RollTimeScale")
 	state_machine.add_node(STATE_ROLL, roll_tree)
 	state_machine.add_node(STATE_DEATH, _animation_node(DEATH_ANIMATION))
+	var levitate_clip := LEVITATE_ANIMATION if _source_player.has_animation(LEVITATE_ANIMATION) else &"Jump"
+	state_machine.add_node(STATE_LEVITATE, _animation_node(levitate_clip))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:

@@ -12,6 +12,20 @@ var _gravity: Vector3 = Vector3.ZERO
 var _impact_color: Color = Color.WHITE
 var _age: float = 0.0
 var _spent: bool = false
+var _definition: AbilityDefinition
+var _launched: bool = true
+
+## Hit reaction data (knockback, stun, hit feel) comes from the ability definition.
+func configure_reaction(definition: AbilityDefinition) -> void:
+	_definition = definition
+
+## Holds the projectile in place (e.g. while a rock rises out of the ground) until launch().
+func hold() -> void:
+	_launched = false
+
+func launch(initial_velocity: Vector3) -> void:
+	velocity = initial_velocity
+	_launched = true
 
 func configure(
 	projectile_owner: Node3D,
@@ -33,7 +47,7 @@ func _ready() -> void:
 		_add_owner_collision_exceptions(_owner_node)
 
 func _physics_process(delta: float) -> void:
-	if _spent:
+	if _spent or not _launched:
 		return
 	_age += delta
 	if _age >= _lifetime:
@@ -70,8 +84,9 @@ func _add_owner_collision_exceptions(node: Node) -> void:
 
 func _apply_damage_to_target(collider: Node) -> void:
 	var target := collider
+	var push := velocity
 	while target != null:
-		if DamageService.apply_damage(target, _damage, _owner_node):
+		if DamageService.apply_ability_hit(target, _damage, _owner_node, push, _definition, _impact_color):
 			return
 		target = target.get_parent()
 
@@ -89,6 +104,14 @@ func _spawn_impact(impact_position: Vector3) -> void:
 	effect.material_override = material
 	get_tree().current_scene.add_child(effect)
 	effect.global_position = impact_position
+	var size := scale.x
+	Vfx.burst(impact_position, _impact_color, int(14 * size), 6.0 * size, 0.08 * size, 0.4, -9.0, Vector3.UP, 75.0)
+	Vfx.flash_light(impact_position, _impact_color, 3.0 * size, 5.0 * size, 0.18)
+	if size >= 1.3:
+		Vfx.ring(impact_position, 2.2 * size, _impact_color, 0.3)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.25 * size, impact_position)
 	var tween := effect.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(effect, "scale", Vector3.ONE * impact_scale, impact_duration)

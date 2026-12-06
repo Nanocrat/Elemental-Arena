@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
 		health_bar.look_at(camera.global_position, Vector3.UP, true)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:
 		reset_dummy()
 
 func reset_dummy() -> void:
@@ -74,7 +74,7 @@ func _on_depleted() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	input_ray_pickable = false
-	print("Training dummy defeated. Press R to reset it.")
+	print("Training dummy defeated. Press T to reset it.")
 
 func _flash_on_damage() -> void:
 	_flash_generation += 1

@@ -1,14 +1,18 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=7 format=3 uid="uid://darddg11mo5jx"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=9 format=3 uid="uid://darddg11mo5jx"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" path="res://resources/abilities/fireball.tres" id="3_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_basic_attack_1.tres" id="4_basic_1"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_basic_attack_2.tres" id="5_basic_2"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_basic_3"]
+[ext_resource type="Resource" uid="uid://bext30iay46ek" path="res://resources/abilities/fireball.tres" id="3_ability"]
+[ext_resource type="Resource" uid="uid://da0lrkryi3kv2" path="res://resources/abilities/fire_basic_attack_1.tres" id="4_ability"]
+[ext_resource type="Resource" uid="uid://viq4abxqwlyf" path="res://resources/abilities/fire_basic_attack_2.tres" id="5_ability"]
+[ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
 
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"fire"
 display_name = "Fire"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_basic_1"), ExtResource("5_basic_2"), ExtResource("6_basic_3")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability")])
+air_jumps = 0
+can_levitate = false

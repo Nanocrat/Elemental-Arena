@@ -3,6 +3,10 @@ extends CharacterBody3D
 ## Physics and movement modes for a controllable third-person character.
 
 signal wall_jump_started
+signal jumped
+signal air_jump_started
+signal landed(fall_speed: float)
+signal knocked_back(impulse: Vector3)
 
 enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 
@@ -35,7 +39,29 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 @export_range(1.0, 20.0, 0.1) var wall_jump_outward_force: float = 7.0
 @export_range(0.0, 1.0, 0.01) var wall_reattachment_delay: float = 0.3
 
+@export_group("Air Traits")
+@export_range(1.0, 20.0, 0.1) var air_jump_velocity: float = 9.0
+@export_range(0.1, 10.0, 0.1) var levitate_max_seconds: float = 2.5
+@export_range(0.0, 5.0, 0.05) var levitate_fall_speed: float = 0.5
+@export_range(0.1, 5.0, 0.05) var levitate_regen_per_second: float = 1.25
+@export_range(1.0, 4.0, 0.05) var levitate_air_control: float = 2.2
+@export_group("Hit Reaction")
+@export_range(0.0, 40.0, 0.5) var stagger_ground_friction: float = 9.0
+
+## Set from the active element (ElementDefinition.air_jumps / can_levitate).
+var max_air_jumps: int = 0
+var can_levitate: bool = false
+## How DASH mode should look: &"roll" plays the roll animation, &"run" keeps locomotion.
+var dash_style: StringName = &"roll"
+
 var movement_mode: MovementMode = MovementMode.NORMAL
+var _air_jumps_left: int = 0
+var _jump_fresh: bool = false
+var _levitating: bool = false
+var _levitate_energy: float = 2.5
+var _stagger_left: float = 0.0
+var _was_grounded: bool = true
+var _last_vertical_speed: float = 0.0
 var _requested_direction: Vector3 = Vector3.ZERO
 var _sprint_active: bool = false
 var _jump_held: bool = false
@@ -51,6 +77,45 @@ var _wall_reattach_left: float = 0.0
 var _input_locked: bool = false
 var _facing_direction: Vector3 = Vector3.ZERO
 var _facing_time_left: float = 0.0
+
+func apply_element_traits(element: ElementDefinition) -> void:
+	max_air_jumps = element.air_jumps if element != null else 0
+	can_levitate = element.can_levitate if element != null else false
+	_air_jumps_left = mini(_air_jumps_left, max_air_jumps) if not is_on_floor() else max_air_jumps
+	if not can_levitate:
+		_levitating = false
+
+## Knockback/launch from a hit. Cancels dashes and levitation and briefly removes control.
+func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
+	end_movement_ability()
+	_levitating = false
+	velocity.x = impulse.x
+	velocity.z = impulse.z
+	if impulse.y > 0.0:
+		velocity.y = impulse.y
+	_stagger_left = maxf(_stagger_left, stun)
+	knocked_back.emit(impulse)
+
+## Directly sets velocity for self-propelled moves (leaps, slams).
+func launch(new_velocity: Vector3) -> void:
+	end_movement_ability()
+	_levitating = false
+	velocity = new_velocity
+
+func refund_air_jump() -> void:
+	_air_jumps_left = max_air_jumps
+
+func is_staggered() -> bool:
+	return _stagger_left > 0.0
+
+func is_levitating() -> bool:
+	return _levitating
+
+func get_levitate_fraction() -> float:
+	return clampf(_levitate_energy / maxf(levitate_max_seconds, 0.01), 0.0, 1.0)
+
+func get_move_direction() -> Vector3:
+	return _requested_direction
 
 ## Temporarily turns the character toward a direction (e.g. while attacking) regardless of movement.
 func face_direction(direction: Vector3, duration: float) -> void:
@@ -92,10 +157,12 @@ func jump() -> void:
 	if _input_locked:
 		return
 	_jump_held = true
+	_jump_fresh = true
 	_jump_buffer_left = jump_buffer_time
 
 func release_jump() -> void:
 	_jump_held = false
+	_levitating = false
 	if velocity.y > 0.0:
 		velocity.y *= jump_release_multiplier
 
@@ -144,15 +211,22 @@ func end_movement_ability() -> void:
 func _physics_process(delta: float) -> void:
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
+	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	var grounded := is_on_floor()
 	if grounded:
 		_coyote_time_left = coyote_time
+		_air_jumps_left = max_air_jumps
+		_levitating = false
+		_levitate_energy = minf(_levitate_energy + levitate_regen_per_second * delta, levitate_max_seconds)
+		if not _was_grounded:
+			landed.emit(maxf(-_last_vertical_speed, 0.0))
 	else:
 		_coyote_time_left = maxf(_coyote_time_left - delta, 0.0)
+	_was_grounded = grounded
 
 	_facing_time_left = maxf(_facing_time_left - delta, 0.0)
 	var facing_target := _facing_direction if _facing_time_left > 0.0 else _requested_direction
-	if facing_target.length_squared() > 0.001:
+	if facing_target.length_squared() > 0.001 and _stagger_left <= 0.0:
 		var facing_angle := atan2(-facing_target.x, -facing_target.z)
 		var turn_rate := turn_speed * 2.0 if _facing_time_left > 0.0 else turn_speed
 		rotation.y = lerp_angle(rotation.y, facing_angle, minf(turn_rate * delta, 1.0))
@@ -176,11 +250,24 @@ func _physics_process(delta: float) -> void:
 			velocity.y *= jump_release_multiplier
 		_coyote_time_left = 0.0
 		_jump_buffer_left = 0.0
+		jumped.emit()
+	elif _jump_fresh and _air_jumps_left > 0 and _stagger_left <= 0.0 \
+			and (movement_mode == MovementMode.NORMAL or movement_mode == MovementMode.DASH):
+		_perform_air_jump()
 	elif _jump_buffer_left > 0.0:
 		_jump_buffer_left = maxf(_jump_buffer_left - delta, 0.0)
+	_jump_fresh = false
+
+	# Hold jump while falling to levitate (element trait).
+	_levitating = can_levitate and _jump_held and not grounded and not _input_locked \
+		and movement_mode == MovementMode.NORMAL and _stagger_left <= 0.0 \
+		and velocity.y <= 0.5 and _levitate_energy > 0.0
 
 	if movement_mode == MovementMode.WALL_RUN:
 		velocity.y = maxf(velocity.y - gravity_strength * wall_run_gravity_multiplier * delta, -2.0)
+	elif _levitating:
+		velocity.y = move_toward(velocity.y, -levitate_fall_speed, 45.0 * delta)
+		_levitate_energy = maxf(_levitate_energy - delta, 0.0)
 	elif not grounded:
 		var gravity_multiplier := falling_gravity_multiplier if velocity.y < 0.0 else 1.0
 		velocity.y -= gravity_strength * gravity_multiplier * delta
@@ -188,7 +275,13 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 
 	var acceleration := ground_acceleration if grounded else air_acceleration
-	if movement_mode == MovementMode.DASH and _dash_time_left > 0.0:
+	if _levitating:
+		acceleration *= levitate_air_control
+	if _stagger_left > 0.0 and movement_mode == MovementMode.NORMAL:
+		var friction := stagger_ground_friction if grounded else 1.0
+		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+		velocity.z = move_toward(velocity.z, 0.0, friction * delta)
+	elif movement_mode == MovementMode.DASH and _dash_time_left > 0.0:
 		velocity.x = _dash_velocity.x
 		velocity.z = _dash_velocity.z
 		_dash_time_left -= delta
@@ -211,7 +304,21 @@ func _physics_process(delta: float) -> void:
 		var rate := acceleration if has_move_input else deceleration
 		velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
 		velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+	_last_vertical_speed = velocity.y
 	move_and_slide()
+
+func _perform_air_jump() -> void:
+	_air_jumps_left -= 1
+	if movement_mode == MovementMode.DASH:
+		end_movement_ability()
+	velocity.y = air_jump_velocity
+	# Redirect momentum toward the stick so the double jump can change course.
+	if _requested_direction.length_squared() > 0.001:
+		var planar_speed := maxf(Vector2(velocity.x, velocity.z).length(), base_speed)
+		velocity.x = _requested_direction.x * planar_speed
+		velocity.z = _requested_direction.z * planar_speed
+	_jump_buffer_left = 0.0
+	air_jump_started.emit()
 
 func _try_start_wall_run() -> void:
 	if _requested_direction.length_squared() < 0.001:
@@ -228,6 +335,7 @@ func _try_start_wall_run() -> void:
 		return
 	_wall_normal = normal
 	_wall_run_time_left = wall_run_max_duration
+	_air_jumps_left = max_air_jumps
 	movement_mode = MovementMode.WALL_RUN
 
 func _find_side_wall() -> Dictionary:

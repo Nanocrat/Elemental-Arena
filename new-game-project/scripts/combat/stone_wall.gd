@@ -1,0 +1,111 @@
+class_name StoneWall
+extends AnimatableBody3D
+## Solid stone wall that bursts out of the ground, launches anyone standing on its footprint, then crumbles.
+
+var _source: Node3D
+var _definition: StoneWallDefinition
+var _ground_position: Vector3
+var _facing: Vector3
+var _age: float = 0.0
+var _crumbling: bool = false
+
+func configure(source: Node3D, wall_definition: StoneWallDefinition, ground_position: Vector3, facing: Vector3) -> void:
+	_source = source
+	_definition = wall_definition
+	_ground_position = ground_position
+	_facing = facing
+
+func is_crumbling() -> bool:
+	return _crumbling
+
+func _ready() -> void:
+	sync_to_physics = false
+	collision_layer = 1
+	collision_mask = 0
+	var width := _definition.wall_width
+	var height := _definition.wall_height
+	var thickness := _definition.wall_thickness
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(width, height, thickness)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = Vector3(0.0, height * 0.5, 0.0)
+	add_child(collision)
+	_build_visual(width, height, thickness)
+	# Face the caster: local -Z points along the aim, so the wall spans local X.
+	global_transform = Transform3D(Basis.looking_at(_facing, Vector3.UP), _ground_position - Vector3.UP * (height + 0.2))
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", _ground_position, _definition.rise_seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_on_rise()
+
+func _physics_process(delta: float) -> void:
+	_age += delta
+	if not _crumbling and _age >= _definition.wall_lifetime:
+		crumble()
+
+func crumble() -> void:
+	if _crumbling:
+		return
+	_crumbling = true
+	Vfx.burst(global_position + Vector3.UP * 0.4, _definition.stone_color, 24, 5.0, 0.18, 0.8, -12.0, Vector3.UP, 70.0, true)
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", _ground_position - Vector3.UP * (_definition.wall_height + 0.3), 0.6).set_ease(Tween.EASE_IN)
+	tween.tween_callback(queue_free)
+
+func _on_rise() -> void:
+	var color := _definition.stone_color
+	var right := Basis.looking_at(_facing, Vector3.UP).x
+	for i in range(-2, 3):
+		var point := _ground_position + right * (_definition.wall_width * 0.22 * i)
+		Vfx.burst(point + Vector3.UP * 0.2, color, 8, 6.0, 0.16, 0.7, -14.0, Vector3.UP, 50.0, true)
+	Vfx.ring(_ground_position, _definition.wall_width * 0.6, color.lightened(0.35), 0.35)
+	var feel := get_tree().root.get_node_or_null(^"GameFeel")
+	if feel != null:
+		feel.call("shake", 0.35, _ground_position)
+	# Anyone caught on the footprint gets launched up and shoved aside.
+	var source := _source if is_instance_valid(_source) else null
+	var already: Dictionary = {}
+	for i in range(-1, 2):
+		var center := _ground_position + right * (_definition.wall_width * 0.33 * i) + Vector3.UP
+		for target in CombatQuery.targets_in_sphere(self, center, maxf(_definition.wall_thickness, 1.1), source):
+			if already.has(target.get_instance_id()):
+				continue
+			already[target.get_instance_id()] = true
+			var away := target.global_position - _ground_position
+			var push := _facing * signf(away.dot(_facing) + 0.001)
+			DamageService.apply_hit(target, _definition.rise_damage, source, push, 7.0, 11.0, 0.5, color.lightened(0.3), 1.0)
+
+func _build_visual(width: float, height: float, thickness: float) -> void:
+	var material := Vfx.rock_material(_definition.stone_color)
+	var dark := Vfx.rock_material(_definition.stone_color.darkened(0.2))
+	var main := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(width, height, thickness)
+	box.material = material
+	main.mesh = box
+	main.position = Vector3(0.0, height * 0.5, 0.0)
+	add_child(main)
+	# Jagged slabs so it reads as torn-up rock rather than a box.
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var slab_count := int(width / 0.9)
+	for index in range(slab_count):
+		var slab := MeshInstance3D.new()
+		var slab_mesh := BoxMesh.new()
+		var slab_height := rng.randf_range(0.5, 1.3)
+		slab_mesh.size = Vector3(rng.randf_range(0.7, 1.2), slab_height, thickness * rng.randf_range(1.05, 1.3))
+		slab_mesh.material = dark if index % 2 == 0 else material
+		slab.mesh = slab_mesh
+		var x := lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, float(index) / maxf(float(slab_count - 1), 1.0))
+		slab.position = Vector3(x, height - 0.1 + slab_height * 0.3 * rng.randf(), 0.0)
+		slab.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.2, 0.2), rng.randf_range(-0.25, 0.25))
+		add_child(slab)
+	for side in [-1.0, 1.0]:
+		var chunk := MeshInstance3D.new()
+		var chunk_mesh := BoxMesh.new()
+		chunk_mesh.size = Vector3(1.0, height * 0.6, thickness * 1.4)
+		chunk_mesh.material = dark
+		chunk.mesh = chunk_mesh
+		chunk.position = Vector3(side * width * 0.5, height * 0.3, 0.0)
+		chunk.rotation.z = side * -0.2
+		add_child(chunk)

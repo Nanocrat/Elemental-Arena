@@ -80,7 +80,7 @@ func _damage_collider(collider: Node) -> void:
 			var target_body := target as Node3D
 			if target_body == null or not _target_is_in_arc(target_body):
 				return
-			if DamageService.apply_damage(target, _attack.melee_damage, user):
+			if DamageService.apply_ability_hit(target, _attack.melee_damage, user, _forward, _attack, _attack.effect_color):
 				_hit_target_ids[target_id] = true
 			return
 		target = target.get_parent()

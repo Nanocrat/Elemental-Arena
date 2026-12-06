@@ -16,6 +16,24 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## Playback speed; 0 uses the animation controller's default.
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
 
+@export_group("Hit Reaction")
+## Horizontal shove applied to fighters that are hit.
+@export var knockback_force: float = 0.0
+## Upward launch applied to fighters that are hit.
+@export var knockup_force: float = 0.0
+## Seconds the target loses control after being hit.
+@export_range(0.0, 2.0, 0.01) var hitstun_seconds: float = 0.0
+## Scales hitstop and camera shake for this ability's hits (0 = none).
+@export_range(0.0, 3.0, 0.05) var hit_feel: float = 1.0
+@export var hit_color: Color = Color.WHITE
+
+@export_group("AI")
+## The AI only uses this ability when its target is inside [ai_min_range, ai_max_range]. 0 max = never.
+@export var ai_min_range: float = 0.0
+@export var ai_max_range: float = 0.0
+## Chance per AI decision tick to use it when ready and in range.
+@export_range(0.0, 1.0, 0.01) var ai_use_chance: float = 0.1
+
 @export_group("Projectile")
 @export var projectile_scene: PackedScene
 @export var projectile_damage: float = 25.0

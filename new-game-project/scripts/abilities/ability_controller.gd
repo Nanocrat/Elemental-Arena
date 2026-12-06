@@ -6,7 +6,10 @@ signal ability_started(ability: AbilityDefinition)
 signal ability_finished(ability: AbilityDefinition)
 signal ability_rejected(ability: AbilityDefinition, reason: StringName)
 
-@export var loadout: AbilityLoadout
+@export var loadout: AbilityLoadout:
+	set(value):
+		loadout = value
+		_apply_element_traits()
 @export var user_path: NodePath = NodePath("..")
 
 const ATTACK_FACING_SECONDS: float = 0.4
@@ -19,6 +22,14 @@ var _finished_during_activation: Dictionary = {}
 
 func _ready() -> void:
 	_user = get_node_or_null(user_path) as Node3D
+	_apply_element_traits()
+
+func _apply_element_traits() -> void:
+	if not is_inside_tree():
+		return
+	var movement := get_node_or_null(user_path) as CharacterMovement
+	if movement != null:
+		movement.apply_element_traits(get_element())
 
 func get_element() -> ElementDefinition:
 	return loadout.element if loadout != null else null
@@ -34,6 +45,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	var user_health := HealthComponent.find_on(_user)
 	if user_health != null and not user_health.is_alive():
 		ability_rejected.emit(definition, &"dead")
+		return false
+	var user_movement := _user as CharacterMovement
+	if user_movement != null and user_movement.is_staggered():
+		ability_rejected.emit(definition, &"staggered")
 		return false
 	if _active_executors.has(ability_id):
 		ability_rejected.emit(definition, &"already_active")

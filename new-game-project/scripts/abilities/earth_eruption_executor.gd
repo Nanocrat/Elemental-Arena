@@ -51,6 +51,10 @@ func _physics_process(delta: float) -> void:
 		if not _dust_spawned:
 			_dust_spawned = true
 			_spawn_dust()
+			Vfx.ring(_impact_position, _attack.impact_radius * 1.3, _attack.stone_color.lightened(0.35), 0.35)
+			var feel := get_tree().root.get_node_or_null(^"GameFeel")
+			if feel != null:
+				feel.call("shake", 0.15 + 0.08 * _attack.rock_scale, _impact_position)
 	if _elapsed > damage_window_end:
 		_finish_visual_lifetime()
 		finish()
@@ -209,7 +213,8 @@ func _apply_impact_damage() -> void:
 		var target := _find_health_owner(collider)
 		if target == null or not _target_is_in_impact_area(target) or not _has_clear_path(target):
 			continue
-		if DamageService.apply_damage(target, _attack.eruption_damage, user):
+		var push := target.global_position - _impact_position
+		if DamageService.apply_ability_hit(target, _attack.eruption_damage, user, push, _attack, _attack.stone_color.lightened(0.3)):
 			_hit_target_ids[health.get_instance_id()] = true
 
 func _target_is_in_impact_area(target: Node3D) -> bool:

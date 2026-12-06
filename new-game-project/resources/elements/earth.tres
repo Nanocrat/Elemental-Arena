@@ -1,14 +1,18 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=7 format=3 uid="uid://bltdr7unblrvm"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=9 format=3 uid="uid://bltdr7unblrvm"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" path="res://resources/abilities/rock_throw.tres" id="3_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_basic_attack_1.tres" id="4_basic_1"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_basic_attack_2.tres" id="5_basic_2"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_basic_attack_3.tres" id="6_basic_3"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_stone_wall.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_rock_1.tres" id="4_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_rock_2.tres" id="5_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_rock_3.tres" id="6_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_ground_shatter.tres" id="7_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_seismic_slam.tres" id="8_ability"]
 
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"earth"
 display_name = "Earth"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_basic_1"), ExtResource("5_basic_2"), ExtResource("6_basic_3")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability")])
+air_jumps = 0
+can_levitate = false

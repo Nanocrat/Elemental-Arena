@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RockThrowDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/rock_throw_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/rock_throw_executor.tscn" id="2_executor"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/rock_throw.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+projectile_scene = ExtResource("3_projectile")
+ability_id = &"earth_basic_2"
+display_name = "Stone Cross"
+behavior_type = 0
+cooldown_seconds = 0.0
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 2.0
+knockback_force = 3
+knockup_force = 0
+hitstun_seconds = 0.1
+hit_feel = 1.0
+ai_min_range = 0
+ai_max_range = 0
+ai_use_chance = 0
+hit_color = Color(0.6, 0.47, 0.32, 1)
+projectile_damage = 17.0
+projectile_speed = 34.0
+projectile_lifetime = 3.0
+projectile_gravity = Vector3(0, -6, 0)
+projectile_arc_velocity = 1.0
+projectile_scale = 0.85
+impact_color = Color(0.55, 0.42, 0.28, 1)
+rise_seconds = 0.1
+side_offset = -0.55
+forward_offset = 0.9
+hold_height = 1.35
+launch_shake = 0.0

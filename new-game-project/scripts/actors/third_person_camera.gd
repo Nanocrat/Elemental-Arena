@@ -1,25 +1,89 @@
 class_name ThirdPersonCamera
 extends Node3D
-## Mouse-look orbit rig. Attach to the player and place at head height.
+## Mouse-look orbit rig with smoothed follow, trauma-based shake and speed FOV kick.
 
 @export var spring_arm_path: NodePath = NodePath("SpringArm3D")
 @export var mouse_sensitivity: float = 0.0025
 @export_range(-89.0, 0.0, 1.0) var minimum_pitch_degrees: float = -65.0
 @export_range(0.0, 89.0, 1.0) var maximum_pitch_degrees: float = 35.0
+@export_group("Feel")
+## How quickly the rig catches up with the character (higher = tighter).
+@export_range(1.0, 60.0, 0.5) var follow_sharpness: float = 16.0
+@export_range(1.0, 60.0, 0.5) var vertical_follow_sharpness: float = 9.0
+@export_range(0.0, 1.0, 0.01) var max_shake_offset: float = 0.35
+@export_range(0.1, 10.0, 0.1) var shake_decay: float = 2.4
+@export_range(0.0, 30.0, 0.5) var speed_fov_boost: float = 9.0
 
 @onready var spring_arm: SpringArm3D = get_node_or_null(spring_arm_path) as SpringArm3D
 var _yaw: float = 0.0
+var _target: Node3D
+var _offset: Vector3
+var _camera: Camera3D
+var _base_fov: float = 75.0
+var _trauma: float = 0.0
+var _noise_time: float = 0.0
 
 func _ready() -> void:
 	_yaw = global_rotation.y
+	_target = get_parent() as Node3D
+	_offset = position
 	var character_body := get_parent() as CollisionObject3D
 	if spring_arm != null and character_body != null:
 		spring_arm.add_excluded_object(character_body.get_rid())
+	if spring_arm != null:
+		_camera = spring_arm.get_node_or_null("Camera3D") as Camera3D
+	if _camera != null:
+		_base_fov = _camera.fov
+	# Follow the character with a little lag instead of being rigidly attached.
+	top_level = true
+	if _target != null:
+		global_position = _target.global_position + _offset
+	var feel := get_tree().root.get_node_or_null(^"GameFeel")
+	if feel != null:
+		feel.connect("shake_requested", _on_shake_requested)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _process(_delta: float) -> void:
+func add_trauma(amount: float) -> void:
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+func _process(delta: float) -> void:
+	# Real-time delta so hitstop doesn't freeze camera response.
+	var real_delta := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale < 1.0 else delta
+	if _target != null and is_instance_valid(_target):
+		var goal := _target.global_position + _offset
+		var horizontal := 1.0 - exp(-follow_sharpness * delta)
+		var vertical := 1.0 - exp(-vertical_follow_sharpness * delta)
+		global_position = Vector3(
+			lerpf(global_position.x, goal.x, horizontal),
+			lerpf(global_position.y, goal.y, vertical),
+			lerpf(global_position.z, goal.z, horizontal))
 	# Keep camera yaw world-relative while the character turns toward movement.
-	global_rotation.y = _yaw
+	global_rotation = Vector3(0.0, _yaw, 0.0)
+	_update_shake(real_delta)
+	_update_fov(delta)
+
+func _update_shake(delta: float) -> void:
+	if _camera == null:
+		return
+	_trauma = maxf(_trauma - shake_decay * delta, 0.0)
+	_noise_time += delta * 60.0
+	var strength := _trauma * _trauma * max_shake_offset
+	_camera.h_offset = strength * sin(_noise_time * 1.7) * cos(_noise_time * 0.9)
+	_camera.v_offset = strength * cos(_noise_time * 1.3) * sin(_noise_time * 1.1)
+
+func _update_fov(delta: float) -> void:
+	var movement := _target as CharacterMovement
+	if _camera == null or movement == null:
+		return
+	var planar := Vector2(movement.velocity.x, movement.velocity.z).length()
+	var fraction := clampf((planar - movement.base_speed) / maxf(movement.dash_speed - movement.base_speed, 0.1), 0.0, 1.0)
+	_camera.fov = lerpf(_camera.fov, _base_fov + speed_fov_boost * fraction, 1.0 - exp(-6.0 * delta))
+
+func _on_shake_requested(strength: float, origin: Vector3) -> void:
+	var attenuation := 1.0
+	if origin != Vector3.INF and _target != null:
+		attenuation = clampf(1.0 - _target.global_position.distance_to(origin) / 30.0, 0.25, 1.0)
+	add_trauma(strength * attenuation)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:

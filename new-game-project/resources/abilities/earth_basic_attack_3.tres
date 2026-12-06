@@ -29,3 +29,6 @@ stone_color = Color(0.3, 0.24, 0.17, 1)
 dust_intensity = 2.0
 cast_animation = &"ual2/OverhandThrow"
 cast_animation_speed = 2.2
+knockback_force = 6
+knockup_force = 8
+hitstun_seconds = 0.5

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AreaBurstDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/area_burst_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/area_burst_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"r"
+display_name = "Seismic Slam"
+behavior_type = 3
+cooldown_seconds = 9.0
+cast_animation = &"ual2/OverhandThrow"
+cast_animation_speed = 1.4
+knockback_force = 12
+knockup_force = 9
+hitstun_seconds = 0.7
+hit_feel = 1.6
+ai_min_range = 2
+ai_max_range = 9
+ai_use_chance = 0.3
+hit_color = Color(0.45, 0.36, 0.26, 1)
+center_mode = 0
+burst_style = 2
+radius = 5.0
+burst_damage = 40.0
+burst_color = Color(0.45, 0.36, 0.26, 1)
+leap_forward = 7.0
+leap_up = 10.0
+slam_speed = 28.0
+windup_seconds = 0.0
