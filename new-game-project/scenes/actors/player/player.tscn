@@ -38,11 +38,11 @@ character_scene = ExtResource("11_character")
 animation_source_scene = ExtResource("12_animation_source")
 
 [node name="CameraRig" type="Node3D" parent="."]
-position = Vector3(0, 1.5, 0)
+position = Vector3(0, 1.65, 0)
 script = ExtResource("3_camera")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
-spring_length = 5.0
+spring_length = 3.6
 margin = 0.2
 collision_mask = 1
 

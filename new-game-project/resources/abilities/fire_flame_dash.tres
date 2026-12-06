@@ -1,29 +1,18 @@
-[gd_resource type="Resource" script_class="DashStrikeDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="DashStrikeDefinition" load_steps=3 format=3 uid="uid://7n17tpyh2k5k"]
 
 [ext_resource type="Script" path="res://scripts/abilities/dash_strike_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/dash_strike_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
-ability_id = &"e"
-display_name = "Flame Dash"
-behavior_type = 3
-cooldown_seconds = 5.0
-cast_animation = &"Punch_Cross"
-cast_animation_speed = 2.0
-knockback_force = 8
-knockup_force = 4
-hitstun_seconds = 0.3
-hit_feel = 1.0
-ai_min_range = 3
-ai_max_range = 12
-ai_use_chance = 0.15
-hit_color = Color(1, 0.45, 0.1, 1)
 direction_source = 1
 dash_speed = 24.0
 dash_duration = 0.32
+steerable = false
+steer_rate = 5.0
 dash_style = &"run"
+upward_boost = 0.0
+refunds_air_jump = false
 strike_radius = 1.3
 strike_damage = 14.0
 trail_style = 0
@@ -33,4 +22,33 @@ hazard_spacing = 1.3
 hazard_radius = 1.0
 hazard_duration = 2.2
 hazard_tick_interval = 0.3
+end_burst_radius = 0.0
+end_burst_damage = 0.0
+end_burst_knockback = 10.0
+end_burst_knockup = 5.0
+ability_id = &"e"
+display_name = "Flame Dash"
+behavior_type = 3
+cooldown_seconds = 5.0
+executor_scene = ExtResource("2_executor")
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 2.0
 heat_cost = 20.0
+knockback_force = 8
+knockup_force = 4
+hitstun_seconds = 0.3
+hit_feel = 1.0
+hit_color = Color(1, 0.45, 0.1, 1)
+ai_min_range = 3
+ai_max_range = 12
+ai_use_chance = 0.15
+projectile_damage = 25.0
+projectile_speed = 30.0
+projectile_lifetime = 5.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 1.0
+impact_color = Color(1, 1, 1, 1)

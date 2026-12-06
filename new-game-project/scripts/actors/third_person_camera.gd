@@ -6,6 +6,12 @@ extends Node3D
 @export var mouse_sensitivity: float = 0.0025
 @export_range(-89.0, 0.0, 1.0) var minimum_pitch_degrees: float = -65.0
 @export_range(0.0, 89.0, 1.0) var maximum_pitch_degrees: float = 35.0
+@export_group("Over The Shoulder")
+## Sideways offset of the camera from the character (positive = right shoulder).
+@export_range(-2.0, 2.0, 0.05) var shoulder_offset: float = 0.75
+## Keeps the camera this far from walls when the shoulder side is blocked.
+@export_range(0.05, 1.0, 0.05) var shoulder_wall_margin: float = 0.3
+@export_range(1.0, 40.0, 0.5) var shoulder_sharpness: float = 12.0
 @export_group("Feel")
 ## How quickly the rig catches up with the character (higher = tighter).
 @export_range(1.0, 60.0, 0.5) var follow_sharpness: float = 16.0
@@ -22,6 +28,7 @@ var _camera: Camera3D
 var _base_fov: float = 75.0
 var _trauma: float = 0.0
 var _noise_time: float = 0.0
+var _current_shoulder: float = 0.0
 
 func _ready() -> void:
 	_yaw = global_rotation.y
@@ -38,6 +45,7 @@ func _ready() -> void:
 	top_level = true
 	if _target != null:
 		global_position = _target.global_position + _offset
+	_current_shoulder = shoulder_offset
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.connect("shake_requested", _on_shake_requested)
@@ -59,8 +67,33 @@ func _process(delta: float) -> void:
 			lerpf(global_position.z, goal.z, horizontal))
 	# Keep camera yaw world-relative while the character turns toward movement.
 	global_rotation = Vector3(0.0, _yaw, 0.0)
+	_update_shoulder(delta)
 	_update_shake(real_delta)
 	_update_fov(delta)
+
+## Pushes the spring arm out to the side so the character sits left of the reticle.
+## A ray from the head toward the shoulder stops the camera sliding into walls.
+func _update_shoulder(delta: float) -> void:
+	if spring_arm == null:
+		return
+	var wanted := shoulder_offset
+	if not is_zero_approx(wanted) and is_inside_tree():
+		var side := global_transform.basis.x * signf(wanted)
+		var from := global_position
+		var to := from + side * (absf(wanted) + shoulder_wall_margin)
+		var exclusions: Array[RID] = []
+		var body := _target as CollisionObject3D
+		if body != null:
+			exclusions.append(body.get_rid())
+		var hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, to, spring_arm.collision_mask, exclusions))
+		if not hit.is_empty():
+			var room := maxf(from.distance_to(hit.position) - shoulder_wall_margin, 0.0)
+			wanted = signf(wanted) * minf(absf(wanted), room)
+	# Snap in quickly when blocked, ease back out when clear.
+	var rate := shoulder_sharpness * (3.0 if absf(wanted) < absf(_current_shoulder) else 1.0)
+	_current_shoulder = lerpf(_current_shoulder, wanted, 1.0 - exp(-rate * delta))
+	spring_arm.position = Vector3(_current_shoulder, 0.0, 0.0)
 
 func _update_shake(delta: float) -> void:
 	if _camera == null:
