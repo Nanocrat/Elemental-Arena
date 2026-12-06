@@ -21,6 +21,12 @@ func release(_aim: AimContext) -> void:
 func cancel() -> void:
 	finish()
 
+## Adds heat to the caster's AbilityController (for channelled heat costs).
+func add_heat(amount: float) -> void:
+	var controller := user.get_node_or_null("AbilityController") as AbilityController if user != null else null
+	if controller != null:
+		controller.add_heat(amount)
+
 func finish() -> void:
 	if _is_complete:
 		return

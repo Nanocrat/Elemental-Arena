@@ -27,3 +27,4 @@ radius = 5.5
 burst_damage = 36.0
 burst_color = Color(1, 0.38, 0.08, 1)
 self_hop = 5.0
+heat_cost = 30.0

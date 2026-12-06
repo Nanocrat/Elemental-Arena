@@ -40,7 +40,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
-	if not _crumbling and _age >= _definition.wall_lifetime:
+	if not _crumbling and _definition.wall_lifetime > 0.0 and _age >= _definition.wall_lifetime:
 		crumble()
 
 func crumble() -> void:

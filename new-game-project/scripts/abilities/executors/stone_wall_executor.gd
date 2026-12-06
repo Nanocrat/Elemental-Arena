@@ -30,6 +30,6 @@ func _track(wall: Node3D, max_walls: int) -> void:
 	var walls: Array = _walls_by_user.get(key, [])
 	walls = walls.filter(func(existing: Variant) -> bool: return is_instance_valid(existing) and not (existing as StoneWall).is_crumbling())
 	walls.append(wall)
-	while walls.size() > max_walls:
+	while max_walls > 0 and walls.size() > max_walls:
 		(walls.pop_front() as StoneWall).crumble()
 	_walls_by_user[key] = walls

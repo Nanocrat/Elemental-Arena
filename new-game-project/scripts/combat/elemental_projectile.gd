@@ -2,6 +2,8 @@ class_name ElementalProjectile
 extends CharacterBody3D
 ## Swept, single-hit projectile shared by every elemental shot.
 
+const GROUP: StringName = &"elemental_projectiles"
+
 @export var impact_scale: float = 2.2
 @export var impact_duration: float = 0.16
 
@@ -14,6 +16,25 @@ var _age: float = 0.0
 var _spent: bool = false
 var _definition: AbilityDefinition
 var _launched: bool = true
+var _excepted_bodies: Array[PhysicsBody3D] = []
+
+func get_owner_node() -> Node3D:
+	return _owner_node if is_instance_valid(_owner_node) else null
+
+## Reflects the projectile: it now belongs to `new_owner` and can hit its previous owner.
+func deflect(new_owner: Node3D, new_velocity: Vector3, damage_multiplier: float = 1.0) -> void:
+	for body in _excepted_bodies:
+		if is_instance_valid(body):
+			remove_collision_exception_with(body)
+	_excepted_bodies.clear()
+	_owner_node = new_owner
+	if is_instance_valid(new_owner):
+		_add_owner_collision_exceptions(new_owner)
+	velocity = new_velocity
+	_damage *= damage_multiplier
+	_age = 0.0
+	_launched = true
+	Vfx.burst(global_position, Color(0.85, 0.97, 1.0), 14, 6.0, 0.06, 0.3, 0.0, new_velocity.normalized(), 40.0)
 
 ## Hit reaction data (knockback, stun, hit feel) comes from the ability definition.
 func configure_reaction(definition: AbilityDefinition) -> void:
@@ -43,6 +64,7 @@ func configure(
 	_impact_color = projectile_impact_color
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	if is_instance_valid(_owner_node):
 		_add_owner_collision_exceptions(_owner_node)
 
@@ -79,6 +101,7 @@ func _add_owner_collision_exceptions(node: Node) -> void:
 	var owner_body := node as PhysicsBody3D
 	if owner_body != null:
 		add_collision_exception_with(owner_body)
+		_excepted_bodies.append(owner_body)
 	for child in node.get_children():
 		_add_owner_collision_exceptions(child)
 

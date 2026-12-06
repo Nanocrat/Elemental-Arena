@@ -33,3 +33,4 @@ hazard_spacing = 1.3
 hazard_radius = 1.0
 hazard_duration = 2.2
 hazard_tick_interval = 0.3
+heat_cost = 20.0

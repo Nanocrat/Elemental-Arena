@@ -19,6 +19,10 @@ func _run() -> void:
 			await _test_ability(element_index, ability_id)
 	await _test_earth_combo()
 	await _test_wall_blocks_projectiles()
+	await _test_lash_pulls_target()
+	await _test_gale_reflects_projectiles()
+	await _test_heat_gauge()
+	await _test_ice_skating()
 	if _failures == 0:
 		print("Elemental ability tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -66,7 +70,7 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 func _test_ability(element_index: int, ability_id: StringName) -> void:
-	var distances := {&"q": 8.0, &"e": 5.0, &"r": 4.0}
+	var distances := {&"q": 5.0, &"e": 5.0, &"r": 4.0}
 	var distance: float = distances[ability_id]
 	var world := _make_world()
 	var player := _spawn_player(world, element_index)
@@ -195,14 +199,109 @@ func _test_wall_blocks_projectiles() -> void:
 	await _wait(0.5)
 	var walls := get_children().filter(func(n: Node) -> bool: return n is StoneWall)
 	_check(walls.size() == 1 and walls[0] is StaticBody3D, "a solid wall exists (and is wall-runnable)")
-	# The rival fires a fireball back at the caster: the wall must absorb it.
+	_check((earth.get_node("AbilityController") as AbilityController).get_ability(&"q").wall_lifetime == 0.0, "stone walls are permanent")
+	# The rival fires a fire bolt back at the caster: the wall must absorb it.
 	var brain := target.get_node("AIFighterBrain") as AIFighterBrain
 	brain.select_element(AIFighterBrain.ElementChoice.FIRE)
 	var caster_health := earth.get_node("HealthComponent") as HealthComponent
 	var rival_abilities := target.get_node("AbilityController") as AbilityController
-	_check(rival_abilities.begin_ability(&"q", _aim_at(target, earth)), "rival fires a fireball at the wall")
+	_check(rival_abilities.begin_ability(&"fire_basic_1", _aim_at(target, earth)), "rival fires a fire bolt at the wall")
 	await _wait(1.5)
 	_check(is_equal_approx(caster_health.current_health, caster_health.maximum_health), "the wall blocks the fireball")
+	await _cleanup()
+
+func _test_lash_pulls_target() -> void:
+	var world := _make_world()
+	var player := _spawn_player(world, 1)
+	var target := _spawn_target(world, 11.0)
+	await _settle()
+	var abilities := player.get_node("AbilityController") as AbilityController
+	_check(abilities.begin_ability(&"q", _aim_at(player, target)), "Riptide Lash fires")
+	await _wait(1.6)
+	var distance := Vector2(target.global_position.x - player.global_position.x, target.global_position.z - player.global_position.z).length()
+	print("  Riptide Lash pulled the target from 11.0m to %.1fm" % distance)
+	_check(distance < 4.5, "Riptide Lash yanks the target in close")
+	await _cleanup()
+
+func _test_gale_reflects_projectiles() -> void:
+	var world := _make_world()
+	var player := _spawn_player(world, 3)
+	var rival := _spawn_target(world, 12.0)
+	await _settle()
+	(rival.get_node("AIFighterBrain") as AIFighterBrain).select_element(AIFighterBrain.ElementChoice.FIRE)
+	var rival_abilities := rival.get_node("AbilityController") as AbilityController
+	var rival_health := rival.get_node("HealthComponent") as HealthComponent
+	var player_health := player.get_node("HealthComponent") as HealthComponent
+	_check(rival_abilities.begin_ability(&"fire_basic_3", _aim_at(rival, player)), "rival throws a fire bolt")
+	# Wait for the bolt to get close, then blast it back.
+	var bolt: ElementalProjectile = null
+	for _i in range(120):
+		await get_tree().physics_frame
+		for node in get_tree().get_nodes_in_group(ElementalProjectile.GROUP):
+			bolt = node as ElementalProjectile
+		if bolt != null and bolt.global_position.distance_to(player.global_position) < 5.0:
+			break
+	var player_abilities := player.get_node("AbilityController") as AbilityController
+	_check(player_abilities.begin_ability(&"q", _aim_at(player, rival)), "Gale Burst fires")
+	_check(bolt != null and bolt.get_owner_node() == player, "Gale Burst takes ownership of the bolt")
+	await _wait(1.5)
+	_check(player_health.current_health == player_health.maximum_health, "reflected bolt does not hit the Air bender")
+	_check(rival_health.current_health < rival_health.maximum_health, "reflected bolt hits the rival who threw it")
+	await _cleanup()
+
+func _test_heat_gauge() -> void:
+	var world := _make_world()
+	var player := _spawn_player(world, 0)
+	var target := _spawn_target(world, 6.0)
+	await _settle()
+	var abilities := player.get_node("AbilityController") as AbilityController
+	var health := player.get_node("HealthComponent") as HealthComponent
+	_check(abilities.uses_heat() and abilities.heat == 0.0, "Fire starts cold and uses heat")
+	_check(abilities.begin_ability(&"r", _aim_at(player, target)), "Inferno Nova casts")
+	_check(abilities.heat > 0.0, "casting builds heat (%.0f)" % abilities.heat)
+	abilities.add_heat(40.0)
+	var rate := abilities.get_cooldown_rate()
+	print("  Heat %.0f%% -> cooldown rate x%.2f" % [abilities.get_heat_fraction() * 100.0, rate])
+	_check(rate > 1.5, "heat speeds up cooldowns")
+	abilities.add_heat(100.0)
+	_check(abilities.is_overheated(), "maxing heat overheats")
+	_check(health.current_health < health.maximum_health, "overheating scorches the bender")
+	await _wait(0.8)
+	_check(not abilities.begin_ability(&"fire_basic_1", _aim_at(player, target)), "overheated Fire cannot attack")
+	await _wait(abilities.get_element().overheat_seconds)
+	_check(not abilities.is_overheated() and abilities.heat < 1.0, "overheat ends and heat vents to zero")
+	_check(abilities.begin_ability(&"fire_basic_1", _aim_at(player, target)), "Fire can attack again after venting")
+	(player.get_node("PlayerInput") as PlayerInput)._select_element(1)
+	_check(not abilities.uses_heat() and is_equal_approx(abilities.get_cooldown_rate(), 1.0), "other elements ignore heat")
+	await _cleanup()
+
+func _test_ice_skating() -> void:
+	var world := _make_world()
+	var water := _spawn_player(world, 1)
+	await _settle()
+	_check(water.can_ice_skate, "Water can ice skate")
+	water.get_node("PlayerInput").set_process(false)
+	water.set_move_direction(Vector3.FORWARD)
+	water.set_sprint_active(true)
+	await _wait(2.0)
+	var skate_speed := Vector2(water.velocity.x, water.velocity.z).length()
+	_check(water.is_skating(), "holding sprint as Water skates")
+	water.set_sprint_active(false)
+	water.set_move_direction(Vector3.ZERO)
+	await _wait(0.4)
+	var glide_speed := Vector2(water.velocity.x, water.velocity.z).length()
+	print("  Ice skate speed %.1f m/s, still gliding at %.1f m/s 0.4s after letting go" % [skate_speed, glide_speed])
+	_check(skate_speed > water.sprint_speed + 2.0, "skating is faster than sprinting")
+	_check(glide_speed > water.base_speed, "skaters keep gliding on momentum")
+	await _cleanup()
+	var world_2 := _make_world()
+	var fire := _spawn_player(world_2, 0)
+	await _settle()
+	fire.get_node("PlayerInput").set_process(false)
+	fire.set_move_direction(Vector3.FORWARD)
+	fire.set_sprint_active(true)
+	await _wait(1.5)
+	_check(not fire.can_ice_skate and not fire.is_skating() and Vector2(fire.velocity.x, fire.velocity.z).length() <= fire.sprint_speed + 0.1, "other elements just sprint")
 	await _cleanup()
 
 ## Abilities spawn effects (walls, hazards, cyclones) at the scene root, so clear everything between cases.

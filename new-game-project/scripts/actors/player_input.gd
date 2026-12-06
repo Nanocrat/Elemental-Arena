@@ -59,6 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(3)
 	elif event.is_action_pressed("special_ability"):
 		use_special_ability()
+	elif event.is_action_released("special_ability"):
+		# Held abilities (e.g. Dragon's Breath) stop when the key is let go.
+		if ability_controller != null and aim_provider != null:
+			ability_controller.release_ability(SPECIAL_ABILITY_ID, aim_provider.get_aim_context())
 	elif event.is_action_pressed("ability_e"):
 		use_ability(&"e")
 	elif event.is_action_pressed("ability_r"):
@@ -111,7 +115,7 @@ func _on_depleted() -> void:
 		movement.set_input_locked(true)
 
 func _on_ability_rejected(ability: AbilityDefinition, reason: StringName) -> void:
-	if reason == &"cooldown" or reason == &"dead" or reason == &"staggered":
+	if reason in [&"cooldown", &"dead", &"staggered", &"overheated", &"already_active"]:
 		return
 	var ability_name := ability.display_name if ability != null else "Ability"
 	print("%s rejected: %s" % [ability_name, reason])

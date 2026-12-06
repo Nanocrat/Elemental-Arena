@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" uid="uid://fu0mm07gi312" path="res://resources/abilities/water_projectile.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/water_riptide_lash.tres" id="3_ability"]
 [ext_resource type="Resource" uid="uid://6h836740utgq" path="res://resources/abilities/water_basic_attack_1.tres" id="4_ability"]
 [ext_resource type="Resource" uid="uid://d1cxxrc5sg3ch" path="res://resources/abilities/water_basic_attack_2.tres" id="5_ability"]
 [ext_resource type="Resource" uid="uid://bgvlhas6vt2uo" path="res://resources/abilities/water_basic_attack_3.tres" id="6_ability"]
@@ -16,3 +16,4 @@ display_name = "Water"
 abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability")])
 air_jumps = 0
 can_levitate = false
+can_ice_skate = true

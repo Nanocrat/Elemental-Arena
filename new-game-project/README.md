@@ -28,7 +28,8 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` 
 - **Shift:** sprint
 - **Ctrl:** dodge/dash
 - **Left mouse:** basic attack combo
-- **Q / right mouse, E, R:** element abilities (cooldowns are per slot, so swapping elements does not reset them)
+- **Q / right mouse, E, R:** element abilities (cooldowns are per slot, so swapping elements does not reset them). Hold Q as Fire to keep breathing flame
+- **Shift as Water:** ice skate; you carve turns and keep gliding after letting go
 - **1-4:** switch element (Fire, Water, Earth, Air)
 - **Enter:** restart the match
 - **Escape:** release the mouse; click the game window to capture it again
@@ -37,12 +38,14 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` 
 
 | Element | Basic combo | Q | E | R |
 | --- | --- | --- | --- | --- |
-| Fire | fire bolts | Fireball | Flame Dash: dash that leaves burning ground | Inferno Nova: hop then a fire shockwave |
-| Water | water whips | Water Projectile | Tidal Surf: steerable surf that ends in a crashing wave | Geyser: delayed water column that launches the target |
-| Earth | rocks ripped from the ground, then a boulder | Stone Wall: solid, wall-runnable cover that blocks projectiles | Ground Shatter: rock eruption under the target | Seismic Slam: leap and slam into a ring of spikes |
-| Air | air blasts | Air Bullet | Gust Dash: works in the air and refunds the double jump | Cyclone: travelling whirlwind that pulls, lifts and flings |
+| Fire | fire bolts | Dragon's Breath: held flamethrower that follows your aim | Flame Dash: dash that leaves burning ground | Inferno Nova: hop then a fire shockwave |
+| Water | water whips | Riptide Lash: whip that hooks an enemy and reels them in | Tidal Surf: steerable surf that ends in a crashing wave | Geyser: delayed water column that launches the target |
+| Earth | rocks ripped from the ground, then a boulder | Stone Wall: permanent, wall-runnable cover that blocks projectiles | Ground Shatter: rock eruption under the target | Seismic Slam: leap and slam into a ring of spikes |
+| Air | air blasts | Gale Burst: cone blast that reflects projectiles; recoils you when airborne | Gust Dash: works in the air and refunds the double jump | Cyclone: travelling whirlwind that pulls, lifts and flings |
 
-Air also gets a double jump and hold-to-levitate (`ElementDefinition.air_jumps` / `can_levitate`).
+Air also gets a double jump and hold-to-levitate (`ElementDefinition.air_jumps` / `can_levitate`). Water can ice skate (`can_ice_skate`).
+
+**Fire heat:** every Fire move adds heat (`AbilityDefinition.heat_cost`). Hotter means faster cooldowns, up to 2.5x at full heat. Reaching 100% overheats you: a vent blast hurts you and anyone nearby, and Fire attacks lock for 3 seconds while heat drains. The `Heat` group on `ElementDefinition` holds the tuning.
 
 New abilities are data: create a resource from one of `DashStrikeDefinition`, `AreaBurstDefinition`, `CycloneDefinition`, `StoneWallDefinition`, `RockThrowDefinition`, `MeleeAttackDefinition`, `EarthAttackDefinition` or a projectile `AbilityDefinition`, then add it to an element. Its `Hit Reaction` group sets knockback, knockup, hitstun and hit feel, and its `AI` group sets the range band where the AI will use it.
 

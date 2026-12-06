@@ -45,12 +45,22 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 @export_range(0.0, 5.0, 0.05) var levitate_fall_speed: float = 0.5
 @export_range(0.1, 5.0, 0.05) var levitate_regen_per_second: float = 1.25
 @export_range(1.0, 4.0, 0.05) var levitate_air_control: float = 2.2
+@export_group("Ice Skating")
+@export_range(1.0, 30.0, 0.5) var ice_skate_speed: float = 13.5
+@export_range(1.0, 60.0, 0.5) var ice_skate_acceleration: float = 9.0
+## How fast the skate direction can carve toward the stick (radians-ish per second).
+@export_range(0.5, 20.0, 0.1) var ice_skate_turn_rate: float = 4.0
+## Momentum bleed while gliding faster than normal speed on the ground.
+@export_range(0.5, 30.0, 0.5) var ice_glide_deceleration: float = 4.0
 @export_group("Hit Reaction")
 @export_range(0.0, 40.0, 0.5) var stagger_ground_friction: float = 9.0
 
 ## Set from the active element (ElementDefinition.air_jumps / can_levitate).
 var max_air_jumps: int = 0
 var can_levitate: bool = false
+var can_ice_skate: bool = false
+## Scales normal movement speed (e.g. slowed while channelling).
+var speed_multiplier: float = 1.0
 ## How DASH mode should look: &"roll" plays the roll animation, &"run" keeps locomotion.
 var dash_style: StringName = &"roll"
 
@@ -58,6 +68,7 @@ var movement_mode: MovementMode = MovementMode.NORMAL
 var _air_jumps_left: int = 0
 var _jump_fresh: bool = false
 var _levitating: bool = false
+var _skating: bool = false
 var _levitate_energy: float = 2.5
 var _stagger_left: float = 0.0
 var _was_grounded: bool = true
@@ -81,6 +92,9 @@ var _facing_time_left: float = 0.0
 func apply_element_traits(element: ElementDefinition) -> void:
 	max_air_jumps = element.air_jumps if element != null else 0
 	can_levitate = element.can_levitate if element != null else false
+	can_ice_skate = element.can_ice_skate if element != null else false
+	if not can_ice_skate:
+		_skating = false
 	_air_jumps_left = mini(_air_jumps_left, max_air_jumps) if not is_on_floor() else max_air_jumps
 	if not can_levitate:
 		_levitating = false
@@ -107,6 +121,14 @@ func refund_air_jump() -> void:
 
 func is_staggered() -> bool:
 	return _stagger_left > 0.0
+
+func is_skating() -> bool:
+	return _skating
+
+## Sliding on ice momentum after letting go of sprint.
+func is_gliding() -> bool:
+	return can_ice_skate and not _skating and movement_mode == MovementMode.NORMAL and is_on_floor() \
+		and Vector2(velocity.x, velocity.z).length() > base_speed * 1.25
 
 func is_levitating() -> bool:
 	return _levitating
@@ -297,15 +319,53 @@ func _physics_process(delta: float) -> void:
 	elif movement_mode == MovementMode.WALL_RUN and not wall_jumped:
 		_apply_wall_run_movement(delta)
 	else:
-		var target_speed := sprint_speed if _sprint_active else base_speed
-		var target_velocity := _requested_direction * target_speed
 		var has_move_input := _requested_direction.length_squared() > 0.001
-		var deceleration := ground_deceleration if grounded else air_deceleration
-		var rate := acceleration if has_move_input else deceleration
-		velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
-		velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+		_skating = can_ice_skate and grounded and _sprint_active and has_move_input and not _input_locked
+		if _skating:
+			_apply_ice_skate(delta)
+		else:
+			var target_speed := (sprint_speed if _sprint_active else base_speed) * speed_multiplier
+			var target_velocity := _requested_direction * target_speed
+			var deceleration := ground_deceleration if grounded else air_deceleration
+			var rate := acceleration if has_move_input else deceleration
+			# Ice benders keep their momentum: bleed speed slowly instead of stopping dead.
+			var planar_speed := Vector2(velocity.x, velocity.z).length()
+			if can_ice_skate and grounded and planar_speed > target_speed + 0.5:
+				rate = ice_glide_deceleration
+				if has_move_input:
+					_carve_toward(_requested_direction, delta)
+			velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
+			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
 	_last_vertical_speed = velocity.y
 	move_and_slide()
+
+## Skating carves: the velocity turns gradually toward the stick while speed builds up.
+func _apply_ice_skate(delta: float) -> void:
+	var planar := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := planar.length()
+	if speed < 1.0:
+		planar = _requested_direction * maxf(speed, 1.0)
+		speed = planar.length()
+	_carve_toward(_requested_direction, delta)
+	planar = Vector3(velocity.x, 0.0, velocity.z)
+	var direction := planar.normalized() if planar.length() > 0.01 else _requested_direction
+	speed = move_toward(speed, ice_skate_speed * speed_multiplier, ice_skate_acceleration * delta)
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+
+func _carve_toward(wanted: Vector3, delta: float) -> void:
+	var planar := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := planar.length()
+	if speed < 0.5 or wanted.is_zero_approx():
+		velocity.x = wanted.x * maxf(speed, 1.0)
+		velocity.z = wanted.z * maxf(speed, 1.0)
+		return
+	var current := planar / speed
+	var angle := current.signed_angle_to(wanted, Vector3.UP)
+	var step := clampf(angle, -ice_skate_turn_rate * delta, ice_skate_turn_rate * delta)
+	var turned := current.rotated(Vector3.UP, step)
+	velocity.x = turned.x * speed
+	velocity.z = turned.z * speed
 
 func _perform_air_jump() -> void:
 	_air_jumps_left -= 1

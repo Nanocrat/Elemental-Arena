@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LashDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/lash_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/lash_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"q"
+display_name = "Riptide Lash"
+behavior_type = 0
+cooldown_seconds = 4.5
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 1.6
+hit_color = Color(0.2, 0.72, 1, 1)
+ai_min_range = 4.0
+ai_max_range = 13.0
+ai_use_chance = 0.3
+lash_range = 13.0
+extend_speed = 55.0
+hook_radius = 0.75
+lash_damage = 14.0
+pull_to_distance = 2.4
+pull_lift = 3.5
+pull_stun = 0.7
+lash_color = Color(0.25, 0.75, 1, 1)
+reel_speed = 24.0

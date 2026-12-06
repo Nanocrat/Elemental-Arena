@@ -21,3 +21,5 @@ ai_max_range = 16
 ai_use_chance = 0.06
 hit_color = Color(0.45, 0.36, 0.26, 1)
 stone_color = Color(0.42, 0.34, 0.26, 1)
+wall_lifetime = 0.0
+max_walls = 0

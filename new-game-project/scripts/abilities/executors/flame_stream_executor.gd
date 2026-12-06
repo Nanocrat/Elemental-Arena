@@ -1,0 +1,130 @@
+class_name FlameStreamExecutor
+extends AbilityExecutor
+## Channelled fire breath. Release the key (or hit max duration / overheat) to stop.
+
+var _stream: FlameStreamDefinition
+var _movement: CharacterMovement
+var _aim_provider: AimProvider
+var _direction: Vector3
+var _elapsed: float = 0.0
+var _tick_left: float = 0.0
+var _emitter: CPUParticles3D
+var _light: OmniLight3D
+var _released: bool = false
+
+func activate(aim: AimContext) -> bool:
+	_stream = definition as FlameStreamDefinition
+	if _stream == null or aim == null or user == null:
+		return false
+	_movement = user as CharacterMovement
+	_aim_provider = user.get_node_or_null("AimProvider") as AimProvider
+	_direction = _aim_direction(aim)
+	if _movement != null:
+		_movement.speed_multiplier = _stream.move_speed_multiplier
+	_build_effects()
+	return true
+
+func release(_aim: AimContext) -> void:
+	# Keep a minimum burst so a tap still produces a short puff of flame.
+	_released = true
+
+func _physics_process(delta: float) -> void:
+	if _stream == null:
+		return
+	_elapsed += delta
+	if _elapsed >= _stream.max_duration or (_released and _elapsed >= 0.25):
+		_stop()
+		return
+	if _aim_provider != null:
+		_direction = _direction.slerp(_aim_direction(_aim_provider.get_aim_context()), minf(delta * 14.0, 1.0)).normalized()
+	if _movement != null:
+		_movement.face_direction(Vector3(_direction.x, 0.0, _direction.z), 0.15)
+	_orient_effects()
+	add_heat(_stream.heat_per_second * delta)
+	_tick_left -= delta
+	if _tick_left > 0.0:
+		return
+	_tick_left = _stream.tick_interval
+	_burn()
+
+func _aim_direction(aim: AimContext) -> Vector3:
+	var origin := _mouth()
+	var direction := (aim.target_position - origin) if aim.has_target_position else aim.direction
+	if direction.is_zero_approx():
+		direction = -user.global_transform.basis.z
+	direction = direction.normalized()
+	# Keep the stream roughly level so it doesn't just scorch the floor.
+	direction.y = clampf(direction.y, -0.35, 0.5)
+	return direction.normalized()
+
+func _mouth() -> Vector3:
+	return user.global_position + Vector3.UP * 1.3
+
+func _burn() -> void:
+	var origin := _mouth()
+	var half_range := _stream.stream_range * 0.5
+	var minimum_dot := cos(deg_to_rad(_stream.cone_half_angle_degrees))
+	for target in CombatQuery.targets_in_sphere(user, origin + _direction * half_range, half_range + 0.8, user):
+		var to_target := target.global_position + Vector3.UP - origin
+		var distance := to_target.length()
+		if distance > _stream.stream_range + 0.5:
+			continue
+		# Generous near the mouth, tighter cone further out.
+		if distance > 1.5 and to_target.normalized().dot(_direction) < minimum_dot:
+			continue
+		DamageService.apply_hit(target, _stream.tick_damage, user, _direction, _stream.push_speed, 0.0, 0.15, _stream.flame_color, 0.0)
+
+func _build_effects() -> void:
+	_emitter = CPUParticles3D.new()
+	_emitter.amount = 140
+	_emitter.lifetime = 0.45
+	_emitter.local_coords = false
+	_emitter.direction = Vector3.FORWARD
+	_emitter.spread = _stream.cone_half_angle_degrees * 0.7
+	var speed := _stream.stream_range / _emitter.lifetime
+	_emitter.initial_velocity_min = speed * 0.8
+	_emitter.initial_velocity_max = speed * 1.05
+	_emitter.gravity = Vector3(0.0, 2.5, 0.0)
+	_emitter.damping_min = 2.0
+	_emitter.damping_max = 4.0
+	Vfx.style_glow_particles(_emitter, _stream.flame_color, 0.12)
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 0.25))
+	curve.add_point(Vector2(0.4, 1.4))
+	curve.add_point(Vector2(1.0, 2.2))
+	_emitter.scale_amount_curve = curve
+	user.add_child(_emitter)
+	_emitter.emitting = true
+	_light = OmniLight3D.new()
+	_light.light_color = _stream.flame_color
+	_light.light_energy = 3.0
+	_light.omni_range = 7.0
+	user.add_child(_light)
+	_orient_effects()
+
+func _orient_effects() -> void:
+	var origin := _mouth() + Vector3(_direction.x, 0.0, _direction.z).normalized() * 0.5
+	if is_instance_valid(_emitter):
+		var up := Vector3.UP if absf(_direction.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
+		_emitter.global_transform = Transform3D(Basis.looking_at(_direction, up), origin)
+	if is_instance_valid(_light):
+		_light.global_position = origin + _direction * 2.5
+		_light.light_energy = 2.5 + randf() * 1.5
+
+func _stop() -> void:
+	if _movement != null:
+		_movement.speed_multiplier = 1.0
+	if is_instance_valid(_emitter):
+		_emitter.emitting = false
+		_emitter.reparent(get_tree().current_scene, true)
+		get_tree().create_timer(0.6, false).timeout.connect(_emitter.queue_free)
+	if is_instance_valid(_light):
+		_light.queue_free()
+	_stream = null
+	finish()
+
+func cancel() -> void:
+	if _stream != null:
+		_stop()
+	else:
+		super.cancel()

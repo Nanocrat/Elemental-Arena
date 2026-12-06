@@ -26,6 +26,10 @@ const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback"]
 const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
 const STATE_LEVITATE: StringName = &"Levitate"
+const STATE_SKATE: StringName = &"Skate"
+const SKATE_ANIMATION: StringName = &"Crouch_Idle"
+const ICE_TRAIL_SPACING: float = 0.55
+const ICE_TRAIL_SECONDS: float = 2.5
 const UPPER_BODY_ROOT_BONE: StringName = &"spine_01"
 const HIT_ANIMATION: StringName = &"Hit_Chest"
 const DEATH_ANIMATION: StringName = &"Death01"
@@ -61,6 +65,11 @@ var _flash_material: StandardMaterial3D
 var _levitate_particles: CPUParticles3D
 var _previous_yaw: float = 0.0
 var _squash_tween: Tween
+var _ice_distance: float = 0.0
+var _last_ice_position: Vector3
+var _ice_material: StandardMaterial3D
+var _ice_mesh: CylinderMesh
+var _ice_spray: CPUParticles3D
 @export_group("Feel")
 @export_range(0.0, 0.6, 0.01) var max_lean_radians: float = 0.22
 @export_range(0.0, 0.2, 0.005) var lean_per_turn_speed: float = 0.05
@@ -216,6 +225,15 @@ func _physics_process(_delta: float) -> void:
 			_playback.travel(STATE_GROUND)
 		return
 
+	var skating := _movement.is_skating() or _movement.is_gliding()
+	if _ice_spray != null:
+		_ice_spray.emitting = skating
+	if skating:
+		if current_state != STATE_SKATE:
+			_playback.travel(STATE_SKATE)
+		_leave_ice_trail()
+		return
+	_last_ice_position = _movement.global_position
 	_animation_tree.set(LOCOMOTION_PATH + "Ground/blend_position", _get_ground_blend_position())
 	if current_state != STATE_GROUND:
 		_playback.travel(STATE_GROUND)
@@ -285,7 +303,60 @@ func _flash_hit() -> void:
 			if is_instance_valid(mesh):
 				mesh.material_overlay = null)
 
+func _leave_ice_trail() -> void:
+	var position := _movement.global_position
+	_ice_distance += position.distance_to(_last_ice_position)
+	_last_ice_position = position
+	if _ice_distance < ICE_TRAIL_SPACING:
+		return
+	_ice_distance = 0.0
+	var root := get_tree().current_scene
+	if root == null:
+		return
+	if _ice_material == null:
+		_ice_material = StandardMaterial3D.new()
+		_ice_material.albedo_color = Color(0.82, 0.95, 1.0, 0.55)
+		_ice_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ice_material.metallic = 0.3
+		_ice_material.roughness = 0.05
+		_ice_material.emission_enabled = true
+		_ice_material.emission = Color(0.5, 0.8, 1.0)
+		_ice_material.emission_energy_multiplier = 0.3
+		_ice_mesh = CylinderMesh.new()
+		_ice_mesh.top_radius = 0.55
+		_ice_mesh.bottom_radius = 0.55
+		_ice_mesh.height = 0.02
+		_ice_mesh.radial_segments = 10
+	var patch := MeshInstance3D.new()
+	var material := _ice_material.duplicate() as StandardMaterial3D
+	var mesh := _ice_mesh.duplicate() as CylinderMesh
+	mesh.material = material
+	patch.mesh = mesh
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(patch)
+	var heading := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z)
+	var yaw := atan2(heading.x, heading.z) if heading.length() > 0.1 else 0.0
+	patch.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(0.7, 1.0, 1.5)), position + Vector3.UP * 0.02)
+	var tween := patch.create_tween()
+	tween.tween_interval(ICE_TRAIL_SECONDS)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.6)
+	tween.tween_callback(patch.queue_free)
+
 func _setup_levitate_particles() -> void:
+	_ice_spray = CPUParticles3D.new()
+	_ice_spray.amount = 30
+	_ice_spray.lifetime = 0.35
+	_ice_spray.local_coords = false
+	_ice_spray.direction = Vector3.UP
+	_ice_spray.spread = 60.0
+	_ice_spray.initial_velocity_min = 1.5
+	_ice_spray.initial_velocity_max = 3.0
+	_ice_spray.gravity = Vector3(0.0, -9.0, 0.0)
+	Vfx.style_glow_particles(_ice_spray, Color(0.8, 0.95, 1.0), 0.04)
+	_ice_spray.emitting = false
+	add_child(_ice_spray)
+	_ice_spray.position = Vector3(0.0, 0.05, 0.0)
+
 	_levitate_particles = CPUParticles3D.new()
 	_levitate_particles.amount = 24
 	_levitate_particles.lifetime = 0.5
@@ -437,8 +508,9 @@ func _setup_animation_tree() -> void:
 	state_machine.add_node(STATE_DEATH, _animation_node(DEATH_ANIMATION))
 	var levitate_clip := LEVITATE_ANIMATION if _source_player.has_animation(LEVITATE_ANIMATION) else &"Jump"
 	state_machine.add_node(STATE_LEVITATE, _animation_node(levitate_clip))
+	state_machine.add_node(STATE_SKATE, _animation_node(SKATE_ANIMATION))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:

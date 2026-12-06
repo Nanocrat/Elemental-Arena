@@ -16,6 +16,9 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## Playback speed; 0 uses the animation controller's default.
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
 
+## Heat added when cast (only for elements that use heat).
+@export var heat_cost: float = 0.0
+
 @export_group("Hit Reaction")
 ## Horizontal shove applied to fighters that are hit.
 @export var knockback_force: float = 0.0

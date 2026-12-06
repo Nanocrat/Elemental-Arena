@@ -5,6 +5,8 @@ extends Node
 signal ability_started(ability: AbilityDefinition)
 signal ability_finished(ability: AbilityDefinition)
 signal ability_rejected(ability: AbilityDefinition, reason: StringName)
+signal heat_changed(heat: float, maximum: float, is_overheated: bool)
+signal overheated
 
 @export var loadout: AbilityLoadout:
 	set(value):
@@ -15,7 +17,11 @@ signal ability_rejected(ability: AbilityDefinition, reason: StringName)
 const ATTACK_FACING_SECONDS: float = 0.4
 
 var _user: Node3D
-var _cooldown_until: Dictionary = {}
+## Remaining cooldown per ability slot, in "base" seconds; heat makes it drain faster.
+var _cooldown_left: Dictionary = {}
+var heat: float = 0.0
+var _overheat_left: float = 0.0
+var _heat_idle: float = 0.0
 var _active_executors: Dictionary = {}
 var _activating_ids: Dictionary = {}
 var _finished_during_activation: Dictionary = {}
@@ -30,6 +36,89 @@ func _apply_element_traits() -> void:
 	var movement := get_node_or_null(user_path) as CharacterMovement
 	if movement != null:
 		movement.apply_element_traits(get_element())
+
+func _process(delta: float) -> void:
+	var rate := get_cooldown_rate()
+	for ability_id in _cooldown_left.keys():
+		var left: float = _cooldown_left[ability_id] - delta * rate
+		if left <= 0.0:
+			_cooldown_left.erase(ability_id)
+		else:
+			_cooldown_left[ability_id] = left
+	_update_heat(delta)
+
+# --- Heat (elements with uses_heat) -------------------------------------------------
+
+func uses_heat() -> bool:
+	var element := get_element()
+	return element != null and element.uses_heat
+
+func get_heat_fraction() -> float:
+	var element := get_element()
+	var maximum := element.heat_max if element != null else 100.0
+	return clampf(heat / maxf(maximum, 1.0), 0.0, 1.0)
+
+func is_overheated() -> bool:
+	return _overheat_left > 0.0
+
+## Cooldowns recover faster the hotter a heat element runs.
+func get_cooldown_rate() -> float:
+	if not uses_heat() or is_overheated():
+		return 1.0
+	return 1.0 + get_element().heat_cooldown_bonus * get_heat_fraction()
+
+func add_heat(amount: float) -> void:
+	if amount <= 0.0 or not uses_heat() or is_overheated():
+		return
+	var element := get_element()
+	heat = minf(heat + amount, element.heat_max)
+	_heat_idle = 0.0
+	if heat >= element.heat_max:
+		_trigger_overheat()
+	heat_changed.emit(heat, element.heat_max, is_overheated())
+
+func _update_heat(delta: float) -> void:
+	if heat <= 0.0 and _overheat_left <= 0.0:
+		return
+	var element := get_element()
+	var maximum := element.heat_max if element != null and element.uses_heat else 100.0
+	if _overheat_left > 0.0:
+		var duration := element.overheat_seconds if element != null and element.uses_heat else 1.0
+		_overheat_left = maxf(_overheat_left - delta, 0.0)
+		heat = maximum * (_overheat_left / maxf(duration, 0.01))
+	elif not uses_heat():
+		heat = maxf(heat - maximum * delta, 0.0)
+	else:
+		_heat_idle += delta
+		if _heat_idle >= element.heat_decay_delay:
+			heat = maxf(heat - element.heat_decay_per_second * delta, 0.0)
+	heat_changed.emit(heat, maximum, is_overheated())
+
+func _trigger_overheat() -> void:
+	var element := get_element()
+	_overheat_left = element.overheat_seconds
+	for ability_id in _active_executors.keys():
+		cancel_ability(ability_id)
+	overheated.emit()
+	if _user == null:
+		return
+	# Venting: scorches the bender and blasts anyone close.
+	var center := _user.global_position
+	var color := Color(1.0, 0.35, 0.05)
+	var own_health := HealthComponent.find_on(_user)
+	if own_health != null:
+		own_health.apply_damage(element.overheat_self_damage, _user)
+	var movement := _user as CharacterMovement
+	if movement != null:
+		movement.apply_knockback(Vector3.UP * 4.0, 0.6)
+	for target in CombatQuery.targets_in_sphere(_user, center + Vector3.UP, element.overheat_blast_radius, _user):
+		DamageService.apply_hit(target, element.overheat_blast_damage, _user, target.global_position - center, 12.0, 5.0, 0.4, color, 1.2)
+	Vfx.ring(center, element.overheat_blast_radius * 1.3, color, 0.4, 0.4)
+	Vfx.burst(center + Vector3.UP, color, 50, 11.0, 0.14, 0.6, 3.0, Vector3.UP, 180.0)
+	Vfx.flash_light(center + Vector3.UP, color, 8.0, 9.0, 0.4)
+	var feel := get_tree().root.get_node_or_null(^"GameFeel")
+	if feel != null:
+		feel.call("shake", 0.5, center)
 
 func get_element() -> ElementDefinition:
 	return loadout.element if loadout != null else null
@@ -53,7 +142,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	if _active_executors.has(ability_id):
 		ability_rejected.emit(definition, &"already_active")
 		return false
-	if Time.get_ticks_msec() < int(_cooldown_until.get(ability_id, 0)):
+	if _overheat_left > 0.0 and uses_heat():
+		ability_rejected.emit(definition, &"overheated")
+		return false
+	if float(_cooldown_left.get(ability_id, 0.0)) > 0.0:
 		ability_rejected.emit(definition, &"cooldown")
 		return false
 	var instance := definition.executor_scene.instantiate()
@@ -83,8 +175,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		executor.cancel()
 		ability_rejected.emit(definition, &"activation_failed")
 		return false
-	_cooldown_until[ability_id] = Time.get_ticks_msec() + int(definition.cooldown_seconds * 1000.0)
+	if definition.cooldown_seconds > 0.0:
+		_cooldown_left[ability_id] = definition.cooldown_seconds
 	_face_aim(aim)
+	add_heat(definition.heat_cost)
 	ability_started.emit(definition)
 	if _finished_during_activation.has(ability_id):
 		_finished_during_activation.erase(ability_id)
@@ -93,8 +187,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 
 ## Seconds until the ability can be used again (0 when ready or unknown).
 func get_cooldown_remaining(ability_id: StringName) -> float:
-	var until := int(_cooldown_until.get(ability_id, 0))
-	return maxf(float(until - Time.get_ticks_msec()) / 1000.0, 0.0)
+	return float(_cooldown_left.get(ability_id, 0.0)) / get_cooldown_rate()
+
+func reset_cooldowns() -> void:
+	_cooldown_left.clear()
 
 func get_ability(ability_id: StringName) -> AbilityDefinition:
 	return _find_ability(ability_id)

@@ -125,6 +125,9 @@ func _think() -> void:
 
 ## Each ability declares the range band where the AI should use it (AbilityDefinition.ai_*).
 func _try_ability(distance: float) -> void:
+	# Heat elements back off before overheating.
+	if ability_controller.uses_heat() and ability_controller.get_heat_fraction() > 0.65:
+		return
 	for ability_id in ABILITY_IDS:
 		var ability := ability_controller.get_ability(ability_id)
 		if ability == null or ability.ai_max_range <= 0.0:
