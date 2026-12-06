@@ -1,0 +1,118 @@
+extends Node3D
+## Headless checks for the round flow: countdown lock, knockout slow motion, scoring,
+## match end, pause menu, and the title screen.
+
+const DUEL_ARENA: PackedScene = preload("res://scenes/arenas/duel_arena.tscn")
+const MAIN_MENU: PackedScene = preload("res://scenes/ui/main_menu.tscn")
+
+var _failures: int = 0
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	await _test_countdown_and_knockout()
+	await _test_match_end()
+	await _test_pause()
+	await _test_main_menu()
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	if _failures == 0:
+		print("Match flow tests passed.")
+	get_tree().quit(0 if _failures == 0 else 1)
+
+func _spawn_arena() -> Node:
+	var arena := DUEL_ARENA.instantiate()
+	add_child(arena)
+	return arena
+
+func _test_countdown_and_knockout() -> void:
+	MatchSettings.rounds_to_win = 2
+	MatchSettings.rival_element = 2
+	MatchSettings.start_new_match()
+	var arena := _spawn_arena()
+	await get_tree().physics_frame
+	var match_node := arena.get_node("ArenaMatch") as ArenaMatch
+	var player := arena.get_node("Player") as CharacterMovement
+	var ai := arena.get_node("AIFighter") as CharacterMovement
+	var abilities := player.get_node("AbilityController") as AbilityController
+	_check(match_node.state == ArenaMatch.State.COUNTDOWN, "a round starts with a countdown")
+	_check(player.is_input_locked() and not abilities.begin_ability(&"q", AimContext.new()), "fighters are locked during the countdown")
+	var rival_element := (ai.get_node("AbilityController") as AbilityController).get_element()
+	_check(rival_element != null and rival_element.element_id == &"earth", "the rival uses the element picked on the title screen")
+	await get_tree().create_timer(4.3).timeout
+	_check(match_node.state == ArenaMatch.State.FIGHTING and not player.is_input_locked(), "fighters are released after FIGHT!")
+	var round_results: Array = []
+	match_node.round_ended.connect(func(won: bool) -> void: round_results.append(won))
+	DamageService.apply_damage(ai, 9999.0, player)
+	await get_tree().process_frame
+	_check(match_node.state == ArenaMatch.State.KNOCKOUT, "a knockout ends the round")
+	_check(Engine.time_scale < 0.5, "the knockout plays in slow motion (time scale %.2f)" % Engine.time_scale)
+	_check(round_results == [true] and MatchSettings.player_score == 1 and MatchSettings.round_number == 2, "the round goes to the player and the score updates")
+	_check(not MatchSettings.is_match_over(), "best of 3 continues after one round")
+	await get_tree().create_timer(2.2, true, false, true).timeout
+	_check(is_equal_approx(Engine.time_scale, 1.0), "slow motion ends")
+	_check(match_node.state == ArenaMatch.State.ROUND_OVER, "round result is shown before the next round")
+	arena.queue_free()
+	await get_tree().process_frame
+	GameFeel.reset_time()
+
+func _test_match_end() -> void:
+	MatchSettings.rounds_to_win = 1
+	MatchSettings.start_new_match()
+	var arena := _spawn_arena()
+	var match_node := arena.get_node("ArenaMatch") as ArenaMatch
+	match_node.countdown_enabled = false
+	await get_tree().physics_frame
+	var player := arena.get_node("Player") as CharacterMovement
+	DamageService.apply_damage(player, 9999.0, arena.get_node("AIFighter"))
+	await get_tree().create_timer(2.4, true, false, true).timeout
+	_check(MatchSettings.rival_score == 1 and MatchSettings.is_match_over(), "the rival wins a single-round match")
+	_check(match_node.state == ArenaMatch.State.MATCH_OVER, "the match-end screen appears")
+	_check(match_node.find_child("Rematch", true, false) != null or _has_button(match_node, "Rematch"), "the match-end screen offers a rematch")
+	arena.queue_free()
+	await get_tree().process_frame
+	GameFeel.reset_time()
+
+func _test_pause() -> void:
+	MatchSettings.start_new_match()
+	var arena := _spawn_arena()
+	var match_node := arena.get_node("ArenaMatch") as ArenaMatch
+	match_node.countdown_enabled = false
+	await get_tree().physics_frame
+	match_node.set_paused(true)
+	_check(get_tree().paused, "the pause menu pauses the game")
+	var player := arena.get_node("Player") as Node3D
+	var before := player.global_position
+	await get_tree().create_timer(0.3, true).timeout
+	_check(player.global_position.is_equal_approx(before), "fighters freeze while paused")
+	match_node.set_paused(false)
+	_check(not get_tree().paused, "resume unpauses")
+	arena.queue_free()
+	await get_tree().process_frame
+
+func _test_main_menu() -> void:
+	var menu := MAIN_MENU.instantiate() as MainMenu
+	add_child(menu)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var buttons := menu.find_children("*", "Button", true, false)
+	var names := buttons.map(func(b: Node) -> String: return (b as Button).text)
+	_check(names.has("FIGHT") and names.has("Fire") and names.has("Air"), "title screen shows element picks and FIGHT")
+	menu.call("_select_element", 3, true)
+	_check(MatchSettings.player_element == 3, "picking Air stores the choice for the match")
+	menu.queue_free()
+	await get_tree().process_frame
+
+func _has_button(root: Node, text: String) -> bool:
+	for node in root.find_children("*", "Button", true, false):
+		if (node as Button).text == text:
+			return true
+	return false
+
+func _check(condition: bool, description: String) -> void:
+	if condition:
+		print("  ok: %s" % description)
+		return
+	_failures += 1
+	push_error("Match flow check failed: %s" % description)

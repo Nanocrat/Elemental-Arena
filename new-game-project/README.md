@@ -1,6 +1,6 @@
 # Elemental Arena
 
-Godot 4.4 third-person elemental arena fighter. The playable slice is a 1v1 duel against an AI rival in `scenes/arenas/duel_arena.tscn`. Each of the four elements (Fire, Water, Earth, Air) has a three-hit basic combo plus Q, E and R abilities. Hits carry knockback, hitstun, hitstop, camera shake and damage numbers. `scenes/arenas/test_arena.tscn` is kept as a training room with a dummy.
+Godot 4.4 third-person elemental arena fighter. Press **F5** to open the title screen. Pick an element, a rival and a match length (single round, best of 3 or best of 5), then fight an AI rival in `scenes/arenas/duel_arena.tscn`. Each round opens with a countdown and ends with a slow-motion K.O.; the match ends on a Victory or Defeat screen with a Rematch button. Each of the four elements (Fire, Water, Earth, Air) has a three-hit basic combo plus Q, E and R abilities. Hits carry knockback, hitstun, hitstop, camera shake and damage numbers. `scenes/arenas/test_arena.tscn` is kept as a training room with a dummy.
 
 ## Project organization
 
@@ -9,7 +9,10 @@ Godot 4.4 third-person elemental arena fighter. The playable slice is a 1v1 duel
 - `scripts/elements`: independent element kit data.
 - `scripts/combat`: aim context, health (with `team_id`), and the shared damage entry point (blocks friendly fire and self-hits).
 - `scripts/ai`: AI fighter brain and aim provider; the AI drives the same movement/ability APIs as the player.
-- `scripts/arena`: match flow and HUD.
+- `scripts/arena`: match flow (rounds, countdown, K.O., pause) and HUD.
+- `scripts/game`: `MatchSettings` autoload (title-screen choices, score between rounds, saved settings).
+- `scripts/ui`: title screen, settings panel and shared UI styling.
+- `scenes/arenas/arena_environment.tscn`: arena geometry, lighting, sky, glow and fog, shared by the duel and the title screen.
 - `scenes/`: reusable actor, ability, arena, and UI scenes.
 - `resources/`: authored element, ability, actor, and structure resources.
 - `assets/`: imported art, animation, audio, and visual effects.
@@ -20,7 +23,7 @@ Movement abilities use `CharacterMovement` modes and requests. Terrain abilities
 
 ## Play the prototype
 
-Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` is configured as the main scene.
+Open this folder in Godot 4.4 and press **F5**. `scenes/ui/main_menu.tscn` is the main scene. Running `duel_arena.tscn` directly (F6) starts a match with the default settings.
 
 - **WASD:** move relative to the camera
 - **Mouse:** rotate camera
@@ -31,7 +34,9 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` 
 - **Q / right mouse, E, R:** element abilities (cooldowns are per slot, so swapping elements does not reset them). Hold Q as Fire to keep breathing flame
 - **Shift as Water:** ice skate; you carve turns and keep gliding after letting go
 - **1-4:** switch element (Fire, Water, Earth, Air)
-- **Enter:** restart the match
+- **Esc:** pause menu (resume, settings, restart, main menu, quit)
+
+Controller: left stick moves, right stick looks, A jumps, B dodges, X or RT attacks, LB/RB/Y are Q/E/R, LT sprints, the D-pad switches element and Start pauses. Mouse and stick sensitivity, invert Y and field of view live under Settings and are saved to `user://settings.cfg`.
 - **Escape:** release the mouse; click the game window to capture it again
 
 ## Element kits

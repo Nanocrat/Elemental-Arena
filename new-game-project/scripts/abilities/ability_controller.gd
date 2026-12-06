@@ -22,6 +22,8 @@ var _cooldown_left: Dictionary = {}
 var heat: float = 0.0
 var _overheat_left: float = 0.0
 var _heat_idle: float = 0.0
+## False during countdowns / after a knockout: every ability is rejected.
+var enabled: bool = true
 var _active_executors: Dictionary = {}
 var _activating_ids: Dictionary = {}
 var _finished_during_activation: Dictionary = {}
@@ -130,6 +132,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	var definition := _find_ability(ability_id)
 	if definition == null or definition.executor_scene == null or _user == null:
 		ability_rejected.emit(definition, &"unavailable")
+		return false
+	if not enabled:
+		ability_rejected.emit(definition, &"locked")
 		return false
 	var user_health := HealthComponent.find_on(_user)
 	if user_health != null and not user_health.is_alive():

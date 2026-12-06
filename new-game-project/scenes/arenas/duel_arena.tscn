@@ -1,163 +1,21 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/actors/player/player.tscn" id="1_player"]
-[ext_resource type="PackedScene" path="res://scenes/actors/enemies/ai_fighter.tscn" id="2_ai_fighter"]
-[ext_resource type="Script" path="res://scripts/arena/arena_match.gd" id="3_match"]
-
-[sub_resource type="Environment" id="Environment_arena"]
-background_mode = 1
-background_color = Color(0.055, 0.085, 0.12, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.67, 0.76, 0.9, 1)
-ambient_light_energy = 0.8
-tonemap_mode = 2
-
-[sub_resource type="BoxShape3D" id="Shape_floor"]
-size = Vector3(48, 1, 48)
-
-[sub_resource type="StandardMaterial3D" id="Material_floor"]
-albedo_color = Color(0.19, 0.25, 0.29, 1)
-roughness = 0.95
-
-[sub_resource type="BoxMesh" id="Mesh_floor"]
-material = SubResource("Material_floor")
-size = Vector3(48, 1, 48)
-
-[sub_resource type="BoxShape3D" id="Shape_wall_x"]
-size = Vector3(48, 6, 1)
-
-[sub_resource type="StandardMaterial3D" id="Material_wall"]
-albedo_color = Color(0.12, 0.18, 0.22, 1)
-roughness = 0.88
-
-[sub_resource type="BoxMesh" id="Mesh_wall_x"]
-material = SubResource("Material_wall")
-size = Vector3(48, 6, 1)
-
-[sub_resource type="BoxShape3D" id="Shape_wall_z"]
-size = Vector3(1, 6, 48)
-
-[sub_resource type="BoxMesh" id="Mesh_wall_z"]
-material = SubResource("Material_wall")
-size = Vector3(1, 6, 48)
-
-[sub_resource type="BoxShape3D" id="Shape_obstacle_wide"]
-size = Vector3(4, 2.5, 1.2)
-
-[sub_resource type="StandardMaterial3D" id="Material_obstacle"]
-albedo_color = Color(0.31, 0.39, 0.42, 1)
-roughness = 0.82
-
-[sub_resource type="BoxMesh" id="Mesh_obstacle_wide"]
-material = SubResource("Material_obstacle")
-size = Vector3(4, 2.5, 1.2)
-
-[sub_resource type="BoxShape3D" id="Shape_obstacle_tall"]
-size = Vector3(1.2, 3.5, 4)
-
-[sub_resource type="BoxMesh" id="Mesh_obstacle_tall"]
-material = SubResource("Material_obstacle")
-size = Vector3(1.2, 3.5, 4)
+[ext_resource type="PackedScene" path="res://scenes/arenas/arena_environment.tscn" id="1_environment"]
+[ext_resource type="PackedScene" path="res://scenes/actors/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/actors/enemies/ai_fighter.tscn" id="3_ai_fighter"]
+[ext_resource type="Script" path="res://scripts/arena/arena_match.gd" id="4_match"]
 
 [node name="DuelArena" type="Node3D"]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_arena")
+[node name="ArenaEnvironment" parent="." instance=ExtResource("1_environment")]
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.882948, 0.369949, -0.289036, 0, 0.615662, 0.788011, 0.469472, -0.695772, 0.543597, 0, 0, 0)
-light_energy = 1.35
-shadow_enabled = true
-
-[node name="Floor" type="StaticBody3D" parent="."]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-shape = SubResource("Shape_floor")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-mesh = SubResource("Mesh_floor")
-
-[node name="NorthWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -24)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="NorthWall"]
-shape = SubResource("Shape_wall_x")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="NorthWall"]
-mesh = SubResource("Mesh_wall_x")
-
-[node name="SouthWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 24)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="SouthWall"]
-shape = SubResource("Shape_wall_x")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="SouthWall"]
-mesh = SubResource("Mesh_wall_x")
-
-[node name="WestWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 3, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="WestWall"]
-shape = SubResource("Shape_wall_z")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="WestWall"]
-mesh = SubResource("Mesh_wall_z")
-
-[node name="EastWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 3, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="EastWall"]
-shape = SubResource("Shape_wall_z")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="EastWall"]
-mesh = SubResource("Mesh_wall_z")
-
-[node name="CoverWest" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.25, -4)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="CoverWest"]
-shape = SubResource("Shape_obstacle_wide")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="CoverWest"]
-mesh = SubResource("Mesh_obstacle_wide")
-
-[node name="CoverEast" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.25, 4)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="CoverEast"]
-shape = SubResource("Shape_obstacle_wide")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="CoverEast"]
-mesh = SubResource("Mesh_obstacle_wide")
-
-[node name="PillarNorthEast" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.75, -9)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PillarNorthEast"]
-shape = SubResource("Shape_obstacle_tall")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="PillarNorthEast"]
-mesh = SubResource("Mesh_obstacle_tall")
-
-[node name="PillarSouthWest" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.75, 9)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PillarSouthWest"]
-shape = SubResource("Shape_obstacle_tall")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="PillarSouthWest"]
-mesh = SubResource("Mesh_obstacle_tall")
-
-[node name="Player" parent="." instance=ExtResource("1_player")]
+[node name="Player" parent="." instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 9)
 
-[node name="AIFighter" parent="." instance=ExtResource("2_ai_fighter")]
+[node name="AIFighter" parent="." instance=ExtResource("3_ai_fighter")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.05, -9)
 
 [node name="ArenaMatch" type="Node" parent="."]
-script = ExtResource("3_match")
+script = ExtResource("4_match")
 player_path = NodePath("../Player")
 opponent_path = NodePath("../AIFighter")

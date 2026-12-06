@@ -12,6 +12,7 @@ func _run_tests() -> void:
 	_test_health_and_teams()
 
 	var arena := DUEL_ARENA.instantiate()
+	(arena.get_node("ArenaMatch") as ArenaMatch).countdown_enabled = false
 	add_child(arena)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

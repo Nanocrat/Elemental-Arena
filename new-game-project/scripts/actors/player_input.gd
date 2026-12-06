@@ -33,7 +33,8 @@ func _ready() -> void:
 		ability_controller.ability_rejected.connect(_on_ability_rejected)
 	if health != null:
 		health.depleted.connect(_on_depleted)
-	_select_element(0)
+	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
+	_select_element(int(settings.get("player_element")) if settings != null else 0)
 
 func _process(_delta: float) -> void:
 	if movement == null or camera == null:
@@ -48,7 +49,13 @@ func _process(_delta: float) -> void:
 	movement.set_move_direction(direction)
 	movement.set_sprint_active(Input.is_action_pressed("sprint"))
 
+func _switching_allowed() -> bool:
+	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
+	return settings == null or bool(settings.get("free_element_switching"))
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_element_event(event) and not _switching_allowed():
+		return
 	if event.is_action_pressed("element_fire"):
 		_select_element(0)
 	elif event.is_action_pressed("element_water"):
@@ -73,6 +80,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		movement.release_jump()
 	elif movement != null and event.is_action_pressed("dodge"):
 		movement.dodge()
+
+func _is_element_event(event: InputEvent) -> bool:
+	for action in ["element_fire", "element_water", "element_earth", "element_air"]:
+		if event.is_action_pressed(action):
+			return true
+	return false
 
 func use_special_ability() -> bool:
 	return use_ability(SPECIAL_ABILITY_ID)
@@ -115,7 +128,7 @@ func _on_depleted() -> void:
 		movement.set_input_locked(true)
 
 func _on_ability_rejected(ability: AbilityDefinition, reason: StringName) -> void:
-	if reason in [&"cooldown", &"dead", &"staggered", &"overheated", &"already_active"]:
+	if reason in [&"cooldown", &"dead", &"staggered", &"overheated", &"already_active", &"locked"]:
 		return
 	var ability_name := ability.display_name if ability != null else "Ability"
 	print("%s rejected: %s" % [ability_name, reason])

@@ -107,7 +107,9 @@ static func ring(position: Vector3, radius: float, color: Color, duration: float
 	mesh.outer_radius = 1.0
 	mesh.rings = 32
 	mesh.ring_segments = 6
-	var material := glow_material(color, 2.5)
+	var material := glow_material(Color(color, 0.8), 2.5)
+	# Additive so overlapping shockwaves glow instead of painting the screen flat.
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mesh.material = material
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
@@ -151,7 +153,9 @@ static func column(position: Vector3, radius: float, height: float, color: Color
 	mesh.bottom_radius = radius
 	mesh.height = 1.0
 	mesh.radial_segments = 16
-	var material := glow_material(color, 1.8)
+	var material := glow_material(Color(color, 0.6), 1.8)
+	# Translucent and additive so a column landing on the camera doesn't white out the view.
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mesh.material = material
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
