@@ -50,6 +50,9 @@ var _think_left: float = 0.0
 var _attack_delay_left: float = 1.5
 var _strafe_sign: float = 1.0
 var _strafe_switch_left: float = 1.5
+var _agent: NavigationAgent3D
+var _stuck_time: float = 0.0
+var _last_position: Vector3
 
 func _ready() -> void:
 	if movement == null or ability_controller == null or combo == null or aim_provider == null:
@@ -57,6 +60,11 @@ func _ready() -> void:
 		active = false
 		return
 	select_element(element_choice)
+	_agent = NavigationAgent3D.new()
+	_agent.path_desired_distance = 1.2
+	_agent.target_desired_distance = 1.5
+	_agent.avoidance_enabled = false
+	movement.add_child.call_deferred(_agent)
 	if health != null:
 		health.damaged.connect(_on_damaged)
 		health.depleted.connect(_on_depleted)
@@ -113,8 +121,18 @@ func _think() -> void:
 		move = -toward + strafe * 0.5
 	else:
 		move = strafe + toward * 0.15
+	var sprint := distance > preferred + 8.0
+	# Obstacles in the way: follow the navigation mesh instead of walking into them.
+	if _navigation_available() and not _direct_path_clear(target):
+		var next := _agent.get_next_path_position()
+		var to_next := next - me.global_position
+		to_next.y = 0.0
+		if to_next.length() > 0.2:
+			move = to_next.normalized()
+			sprint = distance > 6.0
 	movement.set_move_direction(move)
-	movement.set_sprint_active(distance > preferred + 8.0)
+	movement.set_sprint_active(sprint)
+	_check_stuck(move)
 
 	var can_see := _has_line_of_sight(target)
 	if can_see and _attack_delay_left <= 0.0 and distance <= _next_attack_range():
@@ -141,6 +159,44 @@ func _try_ability(distance: float) -> void:
 		if ability_controller.begin_ability(ability_id, aim_provider.get_aim_context()):
 			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
 			return
+
+func _navigation_available() -> bool:
+	if _agent == null or not _agent.is_inside_tree():
+		return false
+	if get_tree().get_first_node_in_group(&"navigation_ready") == null:
+		return false
+	_agent.target_position = target.global_position
+	return true
+
+## True when nothing static blocks a straight run at knee and chest height.
+func _direct_path_clear(other: Node3D) -> bool:
+	var me := movement as Node3D
+	var space := me.get_world_3d().direct_space_state
+	var exclude: Array[RID] = [(movement as CollisionObject3D).get_rid()]
+	for height in [0.5, 1.2]:
+		var query := PhysicsRayQueryParameters3D.create(me.global_position + Vector3.UP * height, other.global_position + Vector3.UP * height, 1, exclude)
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var collider := hit.get("collider") as Node
+		if collider != other and not other.is_ancestor_of(collider):
+			return false
+	return true
+
+## Hops over small obstacles if we're pushing into something and not moving.
+func _check_stuck(move: Vector3) -> void:
+	var me := movement as Node3D
+	var moved := Vector2(me.global_position.x - _last_position.x, me.global_position.z - _last_position.z).length()
+	_last_position = me.global_position
+	if move.length_squared() > 0.01 and moved < think_interval * 0.8:
+		_stuck_time += think_interval
+	else:
+		_stuck_time = 0.0
+	if _stuck_time > 0.6 and movement.is_on_floor():
+		movement.jump()
+		get_tree().create_timer(0.35, false).timeout.connect(movement.release_jump)
+		_stuck_time = 0.0
+		_strafe_sign = -_strafe_sign
 
 func _find_target() -> Node3D:
 	var my_health := health

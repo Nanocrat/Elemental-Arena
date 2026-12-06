@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen: live arena backdrop with a showcase fighter, element pick, match options.
 
 const DUEL_SCENE: String = "res://scenes/arenas/duel_arena.tscn"
-const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/arena_environment.tscn")
+const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const ELEMENT_FILES: Array[String] = ["fire", "water", "earth", "air"]
 const PASSIVES: Array[String] = [
@@ -35,11 +35,12 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_backdrop()
 	_build_ui()
+	Sound.music("menu")
 	_select_element(int(_settings.get("player_element")), false)
 
 func _process(delta: float) -> void:
 	_orbit += delta * 0.12
-	var focus := Vector3(0.0, 1.3, 0.0)
+	var focus := Vector3(0.0, 1.3, 0.0) + (Vector3(0.0, _fighter.global_position.y, 0.0) if _fighter != null else Vector3.ZERO)
 	var offset := Vector3(sin(_orbit) * 5.2, 1.0, cos(_orbit) * 5.2)
 	_camera.global_position = focus + offset
 	_camera.look_at(focus, Vector3.UP)
@@ -57,7 +58,7 @@ func _build_backdrop() -> void:
 	add_child(_camera)
 	_fighter = SHOWCASE_FIGHTER.instantiate() as CharacterMovement
 	add_child(_fighter)
-	_fighter.global_position = Vector3(0.0, 0.05, 0.0)
+	_fighter.global_position = Vector3(0.0, 3.0, 0.0)
 	var brain := _fighter.get_node("AIFighterBrain") as AIFighterBrain
 	brain.active = false
 	brain.set_physics_process(false)
@@ -113,6 +114,8 @@ func _build_ui() -> void:
 
 	column.add_child(_option_row("Rival", ["Random", "Fire", "Water", "Earth", "Air"], int(_settings.get("rival_element")) + 1,
 		func(index: int) -> void: _settings.set("rival_element", index - 1)))
+	column.add_child(_option_row("Map", MatchSettings.MAP_NAMES, int(_settings.get("map_index")),
+		func(index: int) -> void: _settings.set("map_index", index)))
 	var rounds_index := clampi(int(_settings.get("rounds_to_win")) - 1, 0, 2)
 	column.add_child(_option_row("Match", ["Single round", "Best of 3", "Best of 5"], rounds_index,
 		func(index: int) -> void: _settings.set("rounds_to_win", index + 1)))
@@ -178,6 +181,7 @@ func _select_element(index: int, celebrate: bool) -> void:
 	if celebrate:
 		var rig := _fighter.get_node("VisualRig") as PlayerAnimationController
 		rig.play_action(CAST_CLIPS[index], 1.4)
+		Sound.play([&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust"][index], _fighter.global_position + Vector3.UP, -2.0)
 		Vfx.burst(_fighter.global_position + Vector3.UP * 1.2, color, 40, 6.0, 0.08, 0.6, 1.0, Vector3.UP, 180.0)
 		Vfx.ring(_fighter.global_position, 2.4, color, 0.45)
 
@@ -186,7 +190,7 @@ func _start_match() -> void:
 	var tween := create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tween.finished
-	get_tree().change_scene_to_file(DUEL_SCENE)
+	get_tree().change_scene_to_file(String(_settings.call("get_map_scene")))
 
 func _option_row(title: String, options: Array, selected: int, on_select: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()

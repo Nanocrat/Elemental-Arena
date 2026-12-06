@@ -61,6 +61,7 @@ func on_hit(position: Vector3, amount: float, color: Color, feel: float = 1.0) -
 	Vfx.damage_number(position + Vector3.UP * 1.9, amount, color.lightened(0.35))
 	if feel <= 0.0:
 		return
+	Sound.play(&"hit_heavy" if amount * feel >= 24.0 else &"hit_light", position + Vector3.UP, clampf(-6.0 + amount * 0.2, -6.0, 3.0))
 	Vfx.burst(position + Vector3.UP * 1.0, color, 10, 5.0, 0.07, 0.3, -4.0)
 	hitstop(clampf(0.035 + amount * 0.0013, 0.035, 0.11) * feel)
 	shake(clampf(0.12 + amount * 0.006, 0.12, 0.5) * feel, position)

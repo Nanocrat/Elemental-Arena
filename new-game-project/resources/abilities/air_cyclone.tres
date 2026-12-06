@@ -1,25 +1,10 @@
-[gd_resource type="Resource" script_class="CycloneDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CycloneDefinition" load_steps=3 format=3 uid="uid://ba7msjdi7bar7"]
 
 [ext_resource type="Script" path="res://scripts/abilities/cyclone_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/cyclone_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
-ability_id = &"r"
-display_name = "Cyclone"
-behavior_type = 1
-cooldown_seconds = 10.0
-cast_animation = &"Spell_Simple_Shoot"
-cast_animation_speed = 1.0
-knockback_force = 0
-knockup_force = 0
-hitstun_seconds = 0
-hit_feel = 1.0
-ai_min_range = 3
-ai_max_range = 14
-ai_use_chance = 0.25
-hit_color = Color(0.85, 0.97, 1, 1)
 travel_speed = 7.0
 cyclone_duration = 3.0
 radius = 3.2
@@ -30,3 +15,32 @@ tick_damage = 3.0
 final_damage = 14.0
 final_knockback = 15.0
 cyclone_color = Color(0.85, 0.97, 1, 1)
+spawn_distance = 2.0
+ability_id = &"r"
+display_name = "Cyclone"
+behavior_type = 1
+cooldown_seconds = 10.0
+executor_scene = ExtResource("2_executor")
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 1.0
+cast_sound = &"wind_gust"
+cast_sound_volume_db = 0.0
+heat_cost = 0.0
+knockback_force = 0.0
+knockup_force = 0.0
+hitstun_seconds = 0.0
+hit_feel = 1.0
+hit_color = Color(0.85, 0.97, 1, 1)
+ai_min_range = 3
+ai_max_range = 14
+ai_use_chance = 0.25
+projectile_damage = 25.0
+projectile_speed = 30.0
+projectile_lifetime = 5.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 1.0
+impact_color = Color(1, 1, 1, 1)

@@ -10,6 +10,7 @@ var _tick_left: float = 0.0
 var _rings: Array[Node3D] = []
 var _spinner: Node3D
 var _stopped: bool = false
+var _loop: AudioStreamPlayer3D
 
 func configure(source: Node3D, definition: CycloneDefinition, direction: Vector3) -> void:
 	_source = source
@@ -53,6 +54,7 @@ func _ready() -> void:
 	Vfx.style_glow_particles(debris, color, 0.07)
 	_spinner.add_child(debris)
 	debris.emitting = true
+	_loop = Sound.loop(&"cyclone_loop", self, 0.0)
 	scale = Vector3(0.2, 0.2, 0.2)
 	create_tween().tween_property(self, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -104,6 +106,8 @@ func _move(delta: float) -> void:
 
 func _finish() -> void:
 	set_physics_process(false)
+	Sound.stop(_loop, 0.3)
+	Sound.play(&"wind_gust", global_position + Vector3.UP, 3.0)
 	var source := _source if is_instance_valid(_source) else null
 	for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 1.2, _definition.radius * 1.15, source):
 		var push := target.global_position - global_position

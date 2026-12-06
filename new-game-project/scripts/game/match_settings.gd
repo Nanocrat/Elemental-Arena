@@ -8,6 +8,8 @@ const SETTINGS_PATH: String = "user://settings.cfg"
 const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air"]
 const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0)]
 const RANDOM_ELEMENT: int = -1
+const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena"]
+const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res://scenes/arenas/duel_arena.tscn"]
 
 # --- Match setup (title screen) ---
 var player_element: int = 0
@@ -15,6 +17,10 @@ var player_element: int = 0
 var rival_element: int = RANDOM_ELEMENT
 var rounds_to_win: int = 2
 var free_element_switching: bool = true
+var map_index: int = 0
+
+func get_map_scene() -> String:
+	return MAP_SCENES[clampi(map_index, 0, MAP_SCENES.size() - 1)]
 
 # --- Running match state ---
 var player_score: int = 0
@@ -27,6 +33,9 @@ var mouse_sensitivity: float = 0.0025
 var controller_look_speed: float = 3.0
 var field_of_view: float = 75.0
 var invert_y: bool = false
+var master_volume: float = 0.9
+var music_volume: float = 0.6
+var sfx_volume: float = 0.85
 
 func _ready() -> void:
 	load_settings()
@@ -63,6 +72,9 @@ func load_settings() -> void:
 	controller_look_speed = float(config.get_value("controls", "controller_look_speed", controller_look_speed))
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
 	field_of_view = float(config.get_value("video", "field_of_view", field_of_view))
+	master_volume = float(config.get_value("audio", "master", master_volume))
+	music_volume = float(config.get_value("audio", "music", music_volume))
+	sfx_volume = float(config.get_value("audio", "sfx", sfx_volume))
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
@@ -70,5 +82,8 @@ func save_settings() -> void:
 	config.set_value("controls", "controller_look_speed", controller_look_speed)
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("video", "field_of_view", field_of_view)
+	config.set_value("audio", "master", master_volume)
+	config.set_value("audio", "music", music_volume)
+	config.set_value("audio", "sfx", sfx_volume)
 	config.save(SETTINGS_PATH)
 	settings_changed.emit()

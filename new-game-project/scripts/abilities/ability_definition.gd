@@ -16,6 +16,10 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## Playback speed; 0 uses the animation controller's default.
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
 
+## Sound played at the caster when the ability starts (see assets/audio/README.md).
+@export var cast_sound: StringName = &""
+@export var cast_sound_volume_db: float = 0.0
+
 ## Heat added when cast (only for elements that use heat).
 @export var heat_cost: float = 0.0
 

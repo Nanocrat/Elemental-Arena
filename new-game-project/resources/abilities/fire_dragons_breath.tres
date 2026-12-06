@@ -1,22 +1,10 @@
-[gd_resource type="Resource" script_class="FlameStreamDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="FlameStreamDefinition" load_steps=3 format=3 uid="uid://c4f5ph14oi8e3"]
 
 [ext_resource type="Script" path="res://scripts/abilities/flame_stream_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/flame_stream_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
-ability_id = &"q"
-display_name = "Dragon's Breath"
-behavior_type = 2
-cooldown_seconds = 5.0
-heat_cost = 6.0
-cast_animation = &"Spell_Simple_Shoot"
-cast_animation_speed = 0.6
-hit_color = Color(1, 0.45, 0.1, 1)
-ai_min_range = 0.0
-ai_max_range = 7.0
-ai_use_chance = 0.3
 max_duration = 1.5
 stream_range = 7.5
 cone_half_angle_degrees = 16.0
@@ -26,3 +14,31 @@ push_speed = 3.0
 heat_per_second = 30.0
 move_speed_multiplier = 0.55
 flame_color = Color(1, 0.45, 0.08, 1)
+ability_id = &"q"
+display_name = "Dragon's Breath"
+behavior_type = 2
+cooldown_seconds = 5.0
+executor_scene = ExtResource("2_executor")
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 0.6
+cast_sound = &"fire_burst"
+cast_sound_volume_db = -2.0
+heat_cost = 6.0
+knockback_force = 0.0
+knockup_force = 0.0
+hitstun_seconds = 0.0
+hit_feel = 1.0
+hit_color = Color(1, 0.45, 0.1, 1)
+ai_min_range = 0.0
+ai_max_range = 7.0
+ai_use_chance = 0.3
+projectile_damage = 25.0
+projectile_speed = 30.0
+projectile_lifetime = 5.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 1.0
+impact_color = Color(1, 1, 1, 1)

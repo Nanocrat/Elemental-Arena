@@ -99,6 +99,8 @@ func _update_heat(delta: float) -> void:
 func _trigger_overheat() -> void:
 	var element := get_element()
 	_overheat_left = element.overheat_seconds
+	if _user != null:
+		Sound.play(&"overheat", _user.global_position + Vector3.UP, 3.0)
 	for ability_id in _active_executors.keys():
 		cancel_ability(ability_id)
 	overheated.emit()
@@ -183,6 +185,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	if definition.cooldown_seconds > 0.0:
 		_cooldown_left[ability_id] = definition.cooldown_seconds
 	_face_aim(aim)
+	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
 	add_heat(definition.heat_cost)
 	ability_started.emit(definition)
 	if _finished_during_activation.has(ability_id):

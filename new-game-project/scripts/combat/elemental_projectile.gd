@@ -5,6 +5,7 @@ extends CharacterBody3D
 const GROUP: StringName = &"elemental_projectiles"
 
 @export var impact_scale: float = 2.2
+@export var impact_sound: StringName = &""
 @export var impact_duration: float = 0.16
 
 var _owner_node: Node3D
@@ -128,6 +129,9 @@ func _spawn_impact(impact_position: Vector3) -> void:
 	get_tree().current_scene.add_child(effect)
 	effect.global_position = impact_position
 	var size := scale.x
+	Sound.play(impact_sound, impact_position, -4.0 + 4.0 * size)
+	if size >= 1.3:
+		Sound.play(&"boulder_impact", impact_position, 2.0)
 	Vfx.burst(impact_position, _impact_color, int(14 * size), 6.0 * size, 0.08 * size, 0.4, -9.0, Vector3.UP, 75.0)
 	Vfx.flash_light(impact_position, _impact_color, 3.0 * size, 5.0 * size, 0.18)
 	if size >= 1.3:

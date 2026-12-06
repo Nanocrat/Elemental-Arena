@@ -27,6 +27,7 @@ func activate(aim: AimContext) -> bool:
 	_projectile.hold()
 	get_tree().current_scene.add_child(_projectile)
 	_projectile.global_position = _start
+	Sound.play(&"rock_crack", _start, -8.0 + 6.0 * definition.projectile_scale)
 	Vfx.burst(Vector3(base.x, ground_y + 0.05, base.z), _rock.dust_color, int(8 * definition.projectile_scale), 4.0, 0.1 * definition.projectile_scale, 0.5, -12.0, Vector3.UP, 45.0, true)
 	return true
 
@@ -44,6 +45,7 @@ func _physics_process(delta: float) -> void:
 	if t < 1.0:
 		return
 	_projectile.launch(launch_velocity(_hold, _aim))
+	Sound.play(&"whoosh", _hold, -4.0 + 3.0 * definition.projectile_scale)
 	if _rock.launch_shake > 0.0:
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:

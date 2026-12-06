@@ -51,6 +51,8 @@ func _physics_process(delta: float) -> void:
 		if not _dust_spawned:
 			_dust_spawned = true
 			_spawn_dust()
+			Sound.play(&"rock_crack", _impact_position + Vector3.UP * 0.5, -2.0 + 3.0 * _attack.rock_scale)
+			Sound.play(&"earth_rumble", _impact_position, -4.0)
 			Vfx.ring(_impact_position, _attack.impact_radius * 1.3, _attack.stone_color.lightened(0.35), 0.35)
 			var feel := get_tree().root.get_node_or_null(^"GameFeel")
 			if feel != null:

@@ -40,6 +40,8 @@ func activate(aim: AimContext) -> bool:
 			_movement.velocity.y = maxf(_movement.velocity.y, _burst.self_hop)
 		if _burst.windup_seconds > 0.0:
 			_telegraph = Vfx.telegraph(_center, _burst.radius, _burst.burst_color)
+			if _burst.burst_style == AreaBurstDefinition.BurstStyle.GEYSER:
+				Sound.play(&"water_splash", _center, -6.0)
 		if _burst.burst_style == AreaBurstDefinition.BurstStyle.FIRE_NOVA:
 			Vfx.burst(user.global_position + Vector3.UP, _burst.burst_color, 20, 3.0, 0.08, _burst.windup_seconds, 0.0, Vector3.UP, 180.0)
 	return true
@@ -71,17 +73,21 @@ func _detonate() -> void:
 	var color := _burst.burst_color
 	match _burst.burst_style:
 		AreaBurstDefinition.BurstStyle.FIRE_NOVA:
+			Sound.play(&"nova", _center + Vector3.UP, 3.0)
 			Vfx.ring(_center, _burst.radius * 1.25, color, 0.4, 0.4)
 			Vfx.ring(_center + Vector3.UP * 0.6, _burst.radius * 0.9, color.lightened(0.3), 0.3, 0.3)
 			Vfx.burst(_center + Vector3.UP * 0.6, color, 60, 13.0, 0.16, 0.55, 2.0, Vector3.UP, 95.0)
 			Vfx.flash_light(_center + Vector3.UP, color, 8.0, _burst.radius * 2.5, 0.35)
 			_shake(0.4)
 		AreaBurstDefinition.BurstStyle.GEYSER:
+			Sound.play(&"geyser", _center + Vector3.UP, 3.0)
 			Vfx.column(_center, _burst.radius * 0.75, 7.5, color, 0.9)
 			Vfx.burst(_center + Vector3.UP * 0.5, color, 50, 16.0, 0.13, 1.0, -20.0, Vector3.UP, 22.0)
 			Vfx.ring(_center, _burst.radius * 1.6, color.lightened(0.4), 0.35)
 			_shake(0.3)
 		AreaBurstDefinition.BurstStyle.SEISMIC_SLAM:
+			Sound.play(&"boulder_impact", _center + Vector3.UP, 4.0)
+			Sound.play(&"earth_rumble", _center, 0.0)
 			Vfx.rock_spikes(_center, _burst.radius * 0.85, 12, color, 1.6, 0.5)
 			Vfx.ring(_center, _burst.radius * 1.4, color.lightened(0.35), 0.45, 0.5)
 			Vfx.burst(_center + Vector3.UP * 0.3, color, 30, 9.0, 0.16, 0.8, -18.0, Vector3.UP, 60.0, true)

@@ -39,6 +39,9 @@ static func button(text: String, accent: Color = ACCENT, size: int = 22) -> Butt
 	result.add_theme_stylebox_override("hover", box_style(Color(0.18, 0.19, 0.26, 0.95), 6, accent, 2))
 	result.add_theme_stylebox_override("focus", box_style(Color(0.18, 0.19, 0.26, 0.0), 6, accent, 3))
 	result.add_theme_stylebox_override("pressed", box_style(Color(accent.darkened(0.55), 0.95), 6, accent, 2))
+	result.pressed.connect(func() -> void: Sound.play(&"ui_click"))
+	result.mouse_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
+	result.focus_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
 	return result
 
 static func panel(min_width: float = 0.0) -> PanelContainer:

@@ -36,6 +36,7 @@ func activate(aim: AimContext) -> bool:
 		if is_instance_valid(back_to):
 			new_direction = ((back_to as Node3D).global_position + Vector3.UP - projectile.global_position).normalized()
 		projectile.deflect(user, new_direction * projectile.velocity.length() * gale.reflect_multiplier, gale.reflect_multiplier)
+		Sound.play(&"whoosh", projectile.global_position, 2.0)
 		reflected += 1
 
 	_recoil(gale, flat)

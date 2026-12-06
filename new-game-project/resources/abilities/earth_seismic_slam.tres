@@ -1,31 +1,46 @@
-[gd_resource type="Resource" script_class="AreaBurstDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="AreaBurstDefinition" load_steps=3 format=3 uid="uid://b7wvm1mbsotkh"]
 
 [ext_resource type="Script" path="res://scripts/abilities/area_burst_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/area_burst_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
+center_mode = 0
+burst_style = 2
+max_range = 16.0
+windup_seconds = 0.0
+radius = 5.0
+burst_damage = 40.0
+burst_color = Color(0.45, 0.36, 0.26, 1)
+self_hop = 0.0
+leap_forward = 7.0
+leap_up = 10.0
+slam_speed = 28.0
 ability_id = &"r"
 display_name = "Seismic Slam"
 behavior_type = 3
 cooldown_seconds = 9.0
+executor_scene = ExtResource("2_executor")
 cast_animation = &"ual2/OverhandThrow"
 cast_animation_speed = 1.4
+cast_sound = &"whoosh"
+cast_sound_volume_db = 0.0
+heat_cost = 0.0
 knockback_force = 12
 knockup_force = 9
 hitstun_seconds = 0.7
 hit_feel = 1.6
+hit_color = Color(0.45, 0.36, 0.26, 1)
 ai_min_range = 2
 ai_max_range = 9
 ai_use_chance = 0.3
-hit_color = Color(0.45, 0.36, 0.26, 1)
-center_mode = 0
-burst_style = 2
-radius = 5.0
-burst_damage = 40.0
-burst_color = Color(0.45, 0.36, 0.26, 1)
-leap_forward = 7.0
-leap_up = 10.0
-slam_speed = 28.0
-windup_seconds = 0.0
+projectile_damage = 25.0
+projectile_speed = 30.0
+projectile_lifetime = 5.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 1.0
+impact_color = Color(1, 1, 1, 1)

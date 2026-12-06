@@ -15,6 +15,7 @@ func _run() -> void:
 	await _test_match_end()
 	await _test_pause()
 	await _test_main_menu()
+	_test_audio_library()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if _failures == 0:
@@ -103,6 +104,24 @@ func _test_main_menu() -> void:
 	_check(MatchSettings.player_element == 3, "picking Air stores the choice for the match")
 	menu.queue_free()
 	await get_tree().process_frame
+
+func _test_audio_library() -> void:
+	var names := ["hit_light", "hit_heavy", "whoosh", "fire_burst", "fire_impact", "fire_loop", "water_splash", "water_impact",
+		"whip_crack", "rock_crack", "earth_rumble", "wall_rise", "boulder_impact", "wind_gust", "cyclone_loop", "levitate_loop",
+		"ice_skate_loop", "jump", "double_jump", "land", "footstep", "overheat", "nova", "geyser", "ui_click", "ui_hover",
+		"countdown_beep", "fight_go", "ko_sting", "victory", "defeat"]
+	var missing := names.filter(func(n: String) -> bool: return not Sfx.has_sound(StringName(n)))
+	_check(missing.is_empty(), "every sound the game uses is in the audio library %s" % (str(missing) if not missing.is_empty() else ""))
+	# Every ability's cast sound must resolve too.
+	var unresolved: Array = []
+	for element in ["fire", "water", "earth", "air"]:
+		for ability in (load("res://resources/elements/%s.tres" % element) as ElementDefinition).abilities:
+			if not ability.cast_sound.is_empty() and not Sfx.has_sound(ability.cast_sound):
+				unresolved.append(ability.display_name)
+	_check(unresolved.is_empty(), "every ability cast sound resolves %s" % (str(unresolved) if not unresolved.is_empty() else ""))
+	Sfx.play(&"hit_light", Vector3.ZERO)
+	Sfx.play(&"ui_click")
+	_check(true, "playing sounds headless does not error")
 
 func _has_button(root: Node, text: String) -> bool:
 	for node in root.find_children("*", "Button", true, false):

@@ -61,6 +61,12 @@ var can_levitate: bool = false
 var can_ice_skate: bool = false
 ## Scales normal movement speed (e.g. slowed while channelling).
 var speed_multiplier: float = 1.0
+## Set every physics frame by a WaterZone the fighter is standing in (-INF when on land).
+var water_surface_y: float = -INF
+@export_group("Water")
+@export_range(0.1, 1.0, 0.05) var wading_speed_multiplier: float = 0.6
+const WATER_SURFACE_LAYER: int = 2
+var _wading: bool = false
 ## How DASH mode should look: &"roll" plays the roll animation, &"run" keeps locomotion.
 var dash_style: StringName = &"roll"
 
@@ -95,6 +101,8 @@ func apply_element_traits(element: ElementDefinition) -> void:
 	can_ice_skate = element.can_ice_skate if element != null else false
 	if not can_ice_skate:
 		_skating = false
+	# Water benders collide with lake surfaces (layer 2) and can stand/skate on them.
+	set_collision_mask_value(WATER_SURFACE_LAYER, can_ice_skate)
 	_air_jumps_left = mini(_air_jumps_left, max_air_jumps) if not is_on_floor() else max_air_jumps
 	if not can_levitate:
 		_levitating = false
@@ -121,6 +129,9 @@ func refund_air_jump() -> void:
 
 func is_staggered() -> bool:
 	return _stagger_left > 0.0
+
+func is_wading() -> bool:
+	return _wading
 
 func is_skating() -> bool:
 	return _skating
@@ -234,6 +245,8 @@ func _physics_process(delta: float) -> void:
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
+	_wading = global_position.y < water_surface_y - 0.25
+	water_surface_y = -INF
 	var grounded := is_on_floor()
 	if grounded:
 		_coyote_time_left = coyote_time
@@ -325,6 +338,8 @@ func _physics_process(delta: float) -> void:
 			_apply_ice_skate(delta)
 		else:
 			var target_speed := (sprint_speed if _sprint_active else base_speed) * speed_multiplier
+			if _wading:
+				target_speed *= wading_speed_multiplier
 			var target_velocity := _requested_direction * target_speed
 			var deceleration := ground_deceleration if grounded else air_deceleration
 			var rate := acceleration if has_move_input else deceleration

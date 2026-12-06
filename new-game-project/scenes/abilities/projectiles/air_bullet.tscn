@@ -41,6 +41,7 @@ collision_layer = 0
 collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
+impact_sound = &"wind_gust"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_air")

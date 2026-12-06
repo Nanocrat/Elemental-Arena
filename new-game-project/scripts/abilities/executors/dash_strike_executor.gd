@@ -97,6 +97,7 @@ func _end(completed_normally: bool) -> void:
 			DamageService.apply_hit(target, _dash.end_burst_damage, user, target.global_position - center,
 				_dash.end_burst_knockback, _dash.end_burst_knockup, 0.45, _dash.trail_color, 1.0)
 		Vfx.ring(center, _dash.end_burst_radius * 1.4, _dash.trail_color, 0.4)
+		Sound.play(&"water_impact" if _dash.trail_style == DashStrikeDefinition.TrailStyle.WATER else &"nova", center + Vector3.UP, 2.0)
 		Vfx.burst(center + Vector3.UP * 0.3, _dash.trail_color, 36, 9.0, 0.12, 0.6, -16.0, Vector3.UP, 55.0)
 		_shake(0.3)
 	if is_instance_valid(_trail):

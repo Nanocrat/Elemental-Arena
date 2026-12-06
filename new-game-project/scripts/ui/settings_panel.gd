@@ -29,6 +29,15 @@ func _ready() -> void:
 	var fov := UiKit.slider_row("Field of view", 60.0, 100.0, 1.0, settings.field_of_view, "%d°")
 	column.add_child(fov[0])
 	(fov[1] as HSlider).value_changed.connect(func(v: float) -> void: settings.field_of_view = v)
+	for entry in [["Master volume", "master_volume"], ["Music volume", "music_volume"], ["Effects volume", "sfx_volume"]]:
+		var row := UiKit.slider_row(entry[0], 0.0, 100.0, 1.0, float(settings.get(entry[1])) * 100.0, "%d%%")
+		column.add_child(row[0])
+		var key: String = entry[1]
+		(row[1] as HSlider).value_changed.connect(func(v: float) -> void:
+			settings.set(key, v / 100.0)
+			var sfx := get_tree().root.get_node_or_null(^"Sfx")
+			if sfx != null:
+				sfx.call("apply_volumes"))
 	var invert := CheckBox.new()
 	invert.text = "Invert look Y"
 	invert.button_pressed = settings.invert_y

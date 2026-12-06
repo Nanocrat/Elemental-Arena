@@ -35,6 +35,7 @@ func _ready() -> void:
 	Vfx.style_glow_particles(_particles, _color, 0.09)
 	add_child(_particles)
 	_particles.emitting = true
+	Sound.play(&"fire_burst", global_position, -16.0, 0.2)
 
 func _physics_process(delta: float) -> void:
 	_age += delta

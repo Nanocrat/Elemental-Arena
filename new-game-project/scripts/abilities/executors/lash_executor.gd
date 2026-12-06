@@ -71,6 +71,7 @@ func _hook(target: Node3D, _origin: Vector3) -> void:
 	if not DamageService.apply_hit(target, _lash.lash_damage, user, Vector3.ZERO, 0.0, 0.0, 0.0, _lash.lash_color, 1.2):
 		return
 	_hooked = target
+	Sound.play(&"water_impact", target.global_position + Vector3.UP, 0.0)
 	_hooked_body = DamageService.find_movement(target)
 	_pull_time = 0.0
 	_splash(target.global_position + Vector3.UP)

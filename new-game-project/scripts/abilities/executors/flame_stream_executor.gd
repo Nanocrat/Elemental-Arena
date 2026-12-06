@@ -11,6 +11,7 @@ var _tick_left: float = 0.0
 var _emitter: CPUParticles3D
 var _light: OmniLight3D
 var _released: bool = false
+var _loop: AudioStreamPlayer3D
 
 func activate(aim: AimContext) -> bool:
 	_stream = definition as FlameStreamDefinition
@@ -22,6 +23,7 @@ func activate(aim: AimContext) -> bool:
 	if _movement != null:
 		_movement.speed_multiplier = _stream.move_speed_multiplier
 	_build_effects()
+	_loop = Sound.loop(&"fire_loop", user, 0.0)
 	return true
 
 func release(_aim: AimContext) -> void:
@@ -112,6 +114,7 @@ func _orient_effects() -> void:
 		_light.light_energy = 2.5 + randf() * 1.5
 
 func _stop() -> void:
+	Sound.stop(_loop, 0.2)
 	if _movement != null:
 		_movement.speed_multiplier = 1.0
 	if is_instance_valid(_emitter):

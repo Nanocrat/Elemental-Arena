@@ -47,6 +47,7 @@ func crumble() -> void:
 	if _crumbling:
 		return
 	_crumbling = true
+	Sound.play(&"rock_crack", global_position + Vector3.UP, -2.0)
 	Vfx.burst(global_position + Vector3.UP * 0.4, _definition.stone_color, 24, 5.0, 0.18, 0.8, -12.0, Vector3.UP, 70.0, true)
 	var tween := create_tween()
 	tween.tween_property(self, "global_position", _ground_position - Vector3.UP * (_definition.wall_height + 0.3), 0.6).set_ease(Tween.EASE_IN)
@@ -59,6 +60,7 @@ func _on_rise() -> void:
 		var point := _ground_position + right * (_definition.wall_width * 0.22 * i)
 		Vfx.burst(point + Vector3.UP * 0.2, color, 8, 6.0, 0.16, 0.7, -14.0, Vector3.UP, 50.0, true)
 	Vfx.ring(_ground_position, _definition.wall_width * 0.6, color.lightened(0.35), 0.35)
+	Sound.play(&"wall_rise", _ground_position + Vector3.UP, 3.0)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.call("shake", 0.35, _ground_position)

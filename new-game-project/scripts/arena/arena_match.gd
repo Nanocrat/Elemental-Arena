@@ -82,6 +82,7 @@ func _ready() -> void:
 	_on_health_changed(_player_health.current_health, _player_health.maximum_health, _player_bar)
 	_on_health_changed(_opponent_health.current_health, _opponent_health.maximum_health, _opponent_bar)
 	_update_score_display()
+	Sound.music("battle")
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.45)
 	if countdown_enabled:
 		_run_countdown()
@@ -106,8 +107,10 @@ func _run_countdown() -> void:
 	_flash_message("FINAL ROUND" if final_round else "ROUND %d" % round_number, 1.0, Color.WHITE, 60)
 	await _wait(1.1)
 	for count in ["3", "2", "1"]:
+		Sound.play(&"countdown_beep", null, 0.0, 0.0)
 		_flash_message(count, 0.55, UiKit.ACCENT, 96)
 		await _wait(0.6)
+	Sound.play(&"fight_go", null, 0.0, 0.0)
 	_flash_message("FIGHT!", 0.7, Color(1.0, 0.85, 0.4), 96)
 	state = State.FIGHTING
 	_set_fighters_active(true)
@@ -123,6 +126,7 @@ func _on_knockout(player_won: bool) -> void:
 		feel.call("slow_motion", knockout_time_scale, knockout_real_seconds)
 		feel.call("fov_kick", -14.0, knockout_real_seconds + 0.4)
 		feel.call("shake", 0.55)
+	Sound.play(&"ko_sting", null, 2.0, 0.0)
 	_flash_message("K.O.", knockout_real_seconds, Color(1.0, 0.3, 0.2), 120)
 	var match_decided := false
 	if _settings != null:
@@ -180,6 +184,7 @@ func _rematch() -> void:
 
 func _show_match_end(player_won: bool) -> void:
 	state = State.MATCH_OVER
+	Sound.play(&"victory" if player_won else &"defeat", null, 0.0, 0.0)
 	_message.visible = false
 	_sub_message.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

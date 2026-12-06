@@ -1,0 +1,28 @@
+class_name Sound
+extends RefCounted
+## One-line access to the Sfx autoload that degrades to silence if it's missing.
+
+static func _sfx() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null(^"Sfx") if tree != null else null
+
+static func play(sound: StringName, position: Variant = null, volume_db: float = 0.0, pitch_variation: float = 0.08) -> void:
+	if sound.is_empty():
+		return
+	var sfx := _sfx()
+	if sfx != null:
+		sfx.call("play", sound, position, volume_db, pitch_variation)
+
+static func loop(sound: StringName, parent: Node3D, volume_db: float = 0.0) -> AudioStreamPlayer3D:
+	var sfx := _sfx()
+	return sfx.call("play_loop", sound, parent, volume_db) as AudioStreamPlayer3D if sfx != null else null
+
+static func stop(player: AudioStreamPlayer3D, fade: float = 0.15) -> void:
+	var sfx := _sfx()
+	if sfx != null:
+		sfx.call("stop_loop", player, fade)
+
+static func music(track: String) -> void:
+	var sfx := _sfx()
+	if sfx != null:
+		sfx.call("play_music", track)

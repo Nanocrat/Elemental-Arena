@@ -70,6 +70,11 @@ var _last_ice_position: Vector3
 var _ice_material: StandardMaterial3D
 var _ice_mesh: CylinderMesh
 var _ice_spray: CPUParticles3D
+var _step_distance: float = 0.0
+var _last_step_position: Vector3
+var _levitate_loop: AudioStreamPlayer3D
+var _skate_loop: AudioStreamPlayer3D
+var _was_rolling: bool = false
 @export_group("Feel")
 @export_range(0.0, 0.6, 0.01) var max_lean_radians: float = 0.22
 @export_range(0.0, 0.2, 0.005) var lean_per_turn_speed: float = 0.05
@@ -142,6 +147,7 @@ func _physics_process(_delta: float) -> void:
 	if _playback == null or _movement == null or _dead:
 		return
 	_update_lean(_delta)
+	_update_movement_audio()
 	if _levitate_particles != null:
 		_levitate_particles.emitting = _movement.is_levitating()
 
@@ -257,20 +263,60 @@ func _on_wall_jump_started() -> void:
 func _on_air_jump_started() -> void:
 	_wall_jump_pending = true
 	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
+	Sound.play(&"double_jump", _movement.global_position, -3.0)
 	var feet := _movement.global_position
 	Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
 	Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
 
 func _on_jumped() -> void:
 	_squash(Vector3(0.9, 1.12, 0.9), 0.18)
+	Sound.play(&"jump", _movement.global_position, -8.0)
 
 func _on_landed(fall_speed: float) -> void:
-	if fall_speed < 5.0 or _dead:
+	if _dead:
+		return
+	if fall_speed > 2.0:
+		Sound.play(&"land", _movement.global_position, clampf(-14.0 + fall_speed, -14.0, 0.0))
+	if fall_speed < 5.0:
 		return
 	var amount := clampf((fall_speed - 5.0) / 15.0, 0.0, 1.0)
 	_squash(Vector3(1.0 + 0.14 * amount, 1.0 - 0.18 * amount, 1.0 + 0.14 * amount), 0.2)
 	if fall_speed > 10.0:
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.05, Color(0.55, 0.6, 0.65), 10, 3.0, 0.08, 0.4, -4.0, Vector3.UP, 80.0, true)
+
+## Footsteps by distance travelled, roll whooshes and the float/skate loops.
+func _update_movement_audio() -> void:
+	var position := _movement.global_position
+	var grounded := _movement.is_on_floor()
+	var rolling := _movement.movement_mode == CharacterMovement.MovementMode.DASH and _movement.dash_style == &"roll"
+	if rolling and not _was_rolling:
+		Sound.play(&"whoosh", position + Vector3.UP * 0.5, -4.0)
+	_was_rolling = rolling
+	var skating := _movement.is_skating() or _movement.is_gliding()
+	if grounded and not skating and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL:
+		var planar := Vector2(_movement.velocity.x, _movement.velocity.z).length()
+		_step_distance += Vector2(position.x - _last_step_position.x, position.z - _last_step_position.z).length()
+		var stride := 1.15 if planar < _movement.base_speed * 0.7 else 1.7 if planar < _movement.sprint_speed * 0.9 else 2.2
+		if planar > 0.5 and _step_distance >= stride:
+			_step_distance = 0.0
+			if _movement.is_wading():
+				Sound.play(&"water_splash", position, -16.0, 0.2)
+				Vfx.burst(position + Vector3.UP * 0.9, Color(0.6, 0.8, 0.95), 8, 2.5, 0.05, 0.4, -9.0, Vector3.UP, 50.0)
+			else:
+				Sound.play(&"footstep", position, -12.0 + minf(planar * 0.6, 6.0), 0.15)
+	else:
+		_step_distance = 0.0
+	_last_step_position = position
+	_levitate_loop = _toggle_loop(_levitate_loop, _movement.is_levitating(), &"levitate_loop", -6.0)
+	_skate_loop = _toggle_loop(_skate_loop, skating, &"ice_skate_loop", -8.0)
+
+func _toggle_loop(player: AudioStreamPlayer3D, active: bool, sound: StringName, volume_db: float) -> AudioStreamPlayer3D:
+	if active and (player == null or not is_instance_valid(player)):
+		return Sound.loop(sound, _movement, volume_db)
+	if not active and player != null and is_instance_valid(player):
+		Sound.stop(player, 0.2)
+		return null
+	return player if active else null
 
 func _squash(target_scale: Vector3, duration: float) -> void:
 	if _squash_tween != null and _squash_tween.is_valid():
