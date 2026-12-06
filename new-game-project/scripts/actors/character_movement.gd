@@ -48,8 +48,34 @@ var _skate_time_left: float = 0.0
 var _wall_normal: Vector3 = Vector3.ZERO
 var _wall_run_time_left: float = 0.0
 var _wall_reattach_left: float = 0.0
+var _input_locked: bool = false
+var _facing_direction: Vector3 = Vector3.ZERO
+var _facing_time_left: float = 0.0
+
+## Temporarily turns the character toward a direction (e.g. while attacking) regardless of movement.
+func face_direction(direction: Vector3, duration: float) -> void:
+	direction.y = 0.0
+	if direction.is_zero_approx() or duration <= 0.0:
+		return
+	_facing_direction = direction.normalized()
+	_facing_time_left = duration
+
+## Locks all player/AI-driven movement (used for death, stuns, match end).
+func set_input_locked(locked: bool) -> void:
+	_input_locked = locked
+	if locked:
+		_requested_direction = Vector3.ZERO
+		_sprint_active = false
+		_jump_held = false
+		_jump_buffer_left = 0.0
+		end_movement_ability()
+
+func is_input_locked() -> bool:
+	return _input_locked
 
 func set_move_direction(direction: Vector3) -> void:
+	if _input_locked:
+		direction = Vector3.ZERO
 	direction.y = 0.0
 	_requested_direction = direction.normalized()
 
@@ -57,12 +83,14 @@ func set_move_input(input_vector: Vector2) -> void:
 	set_move_direction(Vector3(input_vector.x, 0.0, input_vector.y).rotated(Vector3.UP, rotation.y))
 
 func set_sprint_active(active: bool) -> void:
-	_sprint_active = active
+	_sprint_active = active and not _input_locked
 
 func is_sprint_active() -> bool:
 	return _sprint_active
 
 func jump() -> void:
+	if _input_locked:
+		return
 	_jump_held = true
 	_jump_buffer_left = jump_buffer_time
 
@@ -72,7 +100,7 @@ func release_jump() -> void:
 		velocity.y *= jump_release_multiplier
 
 func dodge() -> void:
-	if _dash_cooldown_left > 0.0:
+	if _input_locked or _dash_cooldown_left > 0.0:
 		return
 	var direction := _requested_direction
 	if direction.is_zero_approx():
@@ -122,9 +150,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		_coyote_time_left = maxf(_coyote_time_left - delta, 0.0)
 
-	if _requested_direction.length_squared() > 0.001:
-		var facing_angle := atan2(-_requested_direction.x, -_requested_direction.z)
-		rotation.y = lerp_angle(rotation.y, facing_angle, minf(turn_speed * delta, 1.0))
+	_facing_time_left = maxf(_facing_time_left - delta, 0.0)
+	var facing_target := _facing_direction if _facing_time_left > 0.0 else _requested_direction
+	if facing_target.length_squared() > 0.001:
+		var facing_angle := atan2(-facing_target.x, -facing_target.z)
+		var turn_rate := turn_speed * 2.0 if _facing_time_left > 0.0 else turn_speed
+		rotation.y = lerp_angle(rotation.y, facing_angle, minf(turn_rate * delta, 1.0))
 
 	# Dash and skating take priority. Wall runs only start in normal airborne movement.
 	if movement_mode == MovementMode.WALL_RUN:

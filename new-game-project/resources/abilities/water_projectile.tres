@@ -16,3 +16,5 @@ projectile_damage = 25.0
 projectile_speed = 26.0
 projectile_lifetime = 4.0
 impact_color = Color(0.08, 0.48, 1, 1)
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 1.3

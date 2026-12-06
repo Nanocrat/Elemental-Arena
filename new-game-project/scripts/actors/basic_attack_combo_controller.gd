@@ -8,6 +8,8 @@ signal attack_rejected(reason: StringName)
 @export var combo_definition: BasicAttackComboDefinition
 @export var ability_controller_path: NodePath = NodePath("../AbilityController")
 @export var aim_provider_path: NodePath = NodePath("../AimProvider")
+## Disable on AI fighters so the player's mouse clicks don't trigger their combos.
+@export var listen_for_player_input: bool = true
 
 var ability_controller: AbilityController
 var aim_provider: AimProvider
@@ -22,7 +24,7 @@ func _ready() -> void:
 	aim_provider = get_node_or_null(aim_provider_path) as AimProvider
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("basic_attack"):
+	if listen_for_player_input and event.is_action_pressed("basic_attack"):
 		request_attack()
 
 func _process(delta: float) -> void:

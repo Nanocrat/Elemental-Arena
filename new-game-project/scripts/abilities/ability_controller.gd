@@ -9,6 +9,8 @@ signal ability_rejected(ability: AbilityDefinition, reason: StringName)
 @export var loadout: AbilityLoadout
 @export var user_path: NodePath = NodePath("..")
 
+const ATTACK_FACING_SECONDS: float = 0.4
+
 var _user: Node3D
 var _cooldown_until: Dictionary = {}
 var _active_executors: Dictionary = {}
@@ -28,6 +30,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	var definition := _find_ability(ability_id)
 	if definition == null or definition.executor_scene == null or _user == null:
 		ability_rejected.emit(definition, &"unavailable")
+		return false
+	var user_health := HealthComponent.find_on(_user)
+	if user_health != null and not user_health.is_alive():
+		ability_rejected.emit(definition, &"dead")
 		return false
 	if _active_executors.has(ability_id):
 		ability_rejected.emit(definition, &"already_active")
@@ -63,11 +69,20 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		ability_rejected.emit(definition, &"activation_failed")
 		return false
 	_cooldown_until[ability_id] = Time.get_ticks_msec() + int(definition.cooldown_seconds * 1000.0)
+	_face_aim(aim)
 	ability_started.emit(definition)
 	if _finished_during_activation.has(ability_id):
 		_finished_during_activation.erase(ability_id)
 		ability_finished.emit(definition)
 	return true
+
+## Seconds until the ability can be used again (0 when ready or unknown).
+func get_cooldown_remaining(ability_id: StringName) -> float:
+	var until := int(_cooldown_until.get(ability_id, 0))
+	return maxf(float(until - Time.get_ticks_msec()) / 1000.0, 0.0)
+
+func get_ability(ability_id: StringName) -> AbilityDefinition:
+	return _find_ability(ability_id)
 
 func release_ability(ability_id: StringName, aim: AimContext) -> void:
 	var executor := _active_executors.get(ability_id) as AbilityExecutor
@@ -91,6 +106,13 @@ func _on_executor_completed(ability_id: StringName, executor: AbilityExecutor) -
 			_finished_during_activation[ability_id] = true
 		else:
 			ability_finished.emit(executor.definition)
+
+func _face_aim(aim: AimContext) -> void:
+	var movement := _user as CharacterMovement
+	if movement == null or aim == null:
+		return
+	var direction := aim.target_position - _user.global_position if aim.has_target_position else aim.direction
+	movement.face_direction(direction, ATTACK_FACING_SECONDS)
 
 func _stop_movement_if_needed(definition: AbilityDefinition) -> void:
 	if definition == null or definition.behavior_type != AbilityDefinition.BehaviorType.MOVEMENT or _user == null:

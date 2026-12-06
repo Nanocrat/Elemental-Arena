@@ -2,7 +2,7 @@ class_name MeleeAbilityExecutor
 extends AbilityExecutor
 ## Time-windowed swept melee query with per-attack damage de-duplication.
 
-const WATER_VISUAL_LIFETIME: float = 0.28
+const ARC_VISUAL_LIFETIME: float = 0.28
 
 var _attack: MeleeAttackDefinition
 var _origin: Vector3
@@ -23,7 +23,7 @@ func activate(aim: AimContext) -> bool:
 		_forward.y = 0.0
 	_forward = _forward.normalized()
 	_collect_excluded_rids(user)
-	_spawn_water_arc()
+	_spawn_melee_arc()
 	return true
 
 func _physics_process(delta: float) -> void:
@@ -102,9 +102,9 @@ func _collect_excluded_rids(node: Node) -> void:
 	for child in node.get_children():
 		_collect_excluded_rids(child)
 
-func _spawn_water_arc() -> void:
+func _spawn_melee_arc() -> void:
 	_effect_root = Node3D.new()
-	_effect_root.name = "WaterMeleeArc"
+	_effect_root.name = "MeleeArc"
 	get_tree().current_scene.add_child(_effect_root)
 	_effect_root.global_position = _origin
 	_effect_root.look_at(_origin + _forward, Vector3.UP)
@@ -113,9 +113,9 @@ func _spawn_water_arc() -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = _attack.water_color
+	material.albedo_color = _attack.effect_color
 	material.emission_enabled = true
-	material.emission = Color(_attack.water_color.r, _attack.water_color.g, _attack.water_color.b, 1.0)
+	material.emission = Color(_attack.effect_color.r, _attack.effect_color.g, _attack.effect_color.b, 1.0)
 	material.emission_energy_multiplier = _attack.effect_intensity
 	var steps := 20
 	var spread := deg_to_rad(_attack.cone_half_angle_degrees)
@@ -134,5 +134,5 @@ func _spawn_water_arc() -> void:
 	_effect_root.add_child(mesh_instance)
 	var tween := _effect_root.create_tween()
 	tween.tween_interval(_attack.startup_seconds + _attack.active_seconds)
-	tween.tween_property(material, "albedo_color:a", 0.0, maxf(WATER_VISUAL_LIFETIME - _attack.startup_seconds - _attack.active_seconds, 0.03))
+	tween.tween_property(material, "albedo_color:a", 0.0, maxf(ARC_VISUAL_LIFETIME - _attack.startup_seconds - _attack.active_seconds, 0.03))
 	tween.tween_callback(_effect_root.queue_free)

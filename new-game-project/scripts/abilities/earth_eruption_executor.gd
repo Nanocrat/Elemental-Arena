@@ -262,9 +262,13 @@ func _spawn_dust() -> void:
 func _finish_visual_lifetime() -> void:
 	if not is_instance_valid(_effect_root):
 		return
+	var material := _rock_material
 	var tween := _effect_root.create_tween()
 	tween.tween_interval(AFTERGLOW_SECONDS)
-	tween.tween_property(_rock_material, "albedo_color:a", 0.0, FADE_SECONDS)
+	# Rocks stay opaque while standing; alpha blending is only enabled for the fade-out.
+	tween.tween_callback(func() -> void:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS)
+	tween.tween_property(material, "albedo_color:a", 0.0, FADE_SECONDS)
 	tween.tween_callback(_effect_root.queue_free)
 
 func _find_health_component(node: Node) -> HealthComponent:

@@ -20,3 +20,5 @@ projectile_spawn_distance = 0.85
 projectile_aim_distance = 150.0
 projectile_scale = 1.2
 impact_color = Color(0.42, 0.86, 1, 1)
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 1.4

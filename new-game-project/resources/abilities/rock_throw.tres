@@ -18,3 +18,5 @@ projectile_lifetime = 4.0
 projectile_gravity = Vector3(0, -8, 0)
 projectile_arc_velocity = 3.0
 impact_color = Color(0.48, 0.36, 0.22, 1)
+cast_animation = &"ual2/OverhandThrow"
+cast_animation_speed = 1.8

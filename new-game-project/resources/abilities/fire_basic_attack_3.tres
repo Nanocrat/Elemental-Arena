@@ -20,3 +20,5 @@ projectile_spawn_distance = 0.85
 projectile_aim_distance = 150.0
 projectile_scale = 1.3
 impact_color = Color(1, 0.18, 0.025, 1)
+cast_animation = &"ual2/Melee_Hook"
+cast_animation_speed = 1.3

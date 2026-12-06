@@ -20,3 +20,5 @@ projectile_spawn_distance = 0.85
 projectile_aim_distance = 150.0
 projectile_scale = 0.9
 impact_color = Color(0.58, 0.92, 1, 1)
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 2.4

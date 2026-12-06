@@ -11,6 +11,6 @@ extends AbilityDefinition
 @export_range(0.2, 2.0, 0.05) var strike_height: float = 1.0
 @export_flags_3d_physics var melee_collision_mask: int = 0xFFFFFFFF
 @export var melee_damage: float = 20.0
-@export var water_color: Color = Color(0.12, 0.82, 1.0, 0.82)
+@export var effect_color: Color = Color(0.12, 0.82, 1.0, 0.82)
 @export_range(0.05, 0.8, 0.01) var arc_width: float = 0.22
 @export_range(0.2, 5.0, 0.1) var effect_intensity: float = 1.2

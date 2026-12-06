@@ -27,3 +27,5 @@ rock_scale = 1.55
 eruption_damage = 34.0
 stone_color = Color(0.34, 0.28, 0.2, 1)
 dust_intensity = 1.2
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 1.8

@@ -16,3 +16,5 @@ projectile_damage = 25.0
 projectile_speed = 32.0
 projectile_lifetime = 4.0
 impact_color = Color(1, 0.22, 0.035, 1)
+cast_animation = &"Punch_Cross"
+cast_animation_speed = 1.8

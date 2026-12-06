@@ -5,6 +5,10 @@ extends Node3D
 @export var character_scene: PackedScene
 @export var animation_source_scene: PackedScene
 @export var movement_path: NodePath = NodePath("..")
+@export var ability_controller_path: NodePath = NodePath("../AbilityController")
+@export var health_path: NodePath = NodePath("../HealthComponent")
+@export_range(0.5, 4.0, 0.05) var default_cast_speed: float = 1.7
+@export_range(0.5, 4.0, 0.05) var hit_reaction_speed: float = 1.4
 @export_range(-180.0, 180.0, 1.0) var visual_yaw_offset_degrees: float = 180.0
 @export_range(0.0, 1.0, 0.01) var jog_speed_fraction: float = 0.78
 @export_range(0.0, 1.0, 0.01) var sprint_speed_fraction: float = 0.82
@@ -18,6 +22,13 @@ const UAL2_ANIMATION_SOURCE: String = "res://assets/animations/Universal Animati
 const UAL2_LIBRARY_NAME: StringName = &"ual2"
 const UAL2_WALL_JUMP_CLIP: StringName = &"NinjaJump_Start"
 const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
+## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
+const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback"]
+const UPPER_BODY_ROOT_BONE: StringName = &"spine_01"
+const HIT_ANIMATION: StringName = &"Hit_Chest"
+const DEATH_ANIMATION: StringName = &"Death01"
+const STATE_DEATH: StringName = &"Death"
+const LOCOMOTION_PATH: String = "parameters/Locomotion/"
 const STATE_GROUND: StringName = &"Ground"
 const STATE_JUMP_START: StringName = &"Jump_Start"
 const STATE_JUMP: StringName = &"Jump"
@@ -39,6 +50,10 @@ var _wall_jump_pending: bool = false
 var _wall_jump_animation_active: bool = false
 var _wall_jump_elapsed: float = 0.0
 var _wall_jump_duration: float = 0.0
+var _source_player: AnimationPlayer
+var _source_skeleton: Skeleton3D
+var _action_clip: AnimationNodeAnimation
+var _dead: bool = false
 
 func _ready() -> void:
 	_movement = get_node_or_null(movement_path) as CharacterMovement
@@ -63,7 +78,9 @@ func _ready() -> void:
 	if source_skeleton == null or target_skeleton == null or source_player == null:
 		push_error("Quaternius character or UAL animation scene is missing its expected skeleton/player nodes.")
 		return
-	if _register_ual2_wall_jump(source_player):
+	_source_player = source_player
+	_source_skeleton = source_skeleton
+	if _register_ual2_clips(source_player):
 		_wall_jump_animation = UAL2_WALL_JUMP_PATH
 	else:
 		push_warning("UAL2 NinjaJump_Start could not be registered; wall jumps will use the existing Jump_Start clip.")
@@ -84,12 +101,16 @@ func _ready() -> void:
 	source_skeleton.add_child(retarget_modifier)
 	target_skeleton.reparent(retarget_modifier, true)
 
+	var death_clip := source_player.get_animation(DEATH_ANIMATION)
+	if death_clip != null:
+		death_clip.loop_mode = Animation.LOOP_NONE
 	_setup_animation_tree()
 	if _playback != null:
 		_playback.start(STATE_GROUND)
+	_connect_combat_signals()
 
 func _physics_process(_delta: float) -> void:
-	if _playback == null or _movement == null:
+	if _playback == null or _movement == null or _dead:
 		return
 
 	var current_state := _playback.get_current_node()
@@ -167,7 +188,7 @@ func _physics_process(_delta: float) -> void:
 			_playback.travel(STATE_GROUND)
 		return
 
-	_animation_tree.set("parameters/Ground/blend_position", _get_ground_blend_position())
+	_animation_tree.set(LOCOMOTION_PATH + "Ground/blend_position", _get_ground_blend_position())
 	if current_state != STATE_GROUND:
 		_playback.travel(STATE_GROUND)
 
@@ -183,7 +204,7 @@ func _get_ground_blend_position() -> float:
 func _on_wall_jump_started() -> void:
 	_wall_jump_pending = true
 
-func _register_ual2_wall_jump(source_player: AnimationPlayer) -> bool:
+func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 	if source_player.has_animation(UAL2_WALL_JUMP_PATH):
 		return true
 	if source_player.has_animation_library(UAL2_LIBRARY_NAME):
@@ -195,23 +216,87 @@ func _register_ual2_wall_jump(source_player: AnimationPlayer) -> bool:
 		return false
 	var source_instance: Node = source_scene.instantiate()
 	var ual2_player := source_instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if ual2_player == null or not ual2_player.has_animation(UAL2_WALL_JUMP_CLIP):
+	if ual2_player == null:
 		source_instance.free()
-		push_error("UAL2 source is missing its AnimationPlayer or NinjaJump_Start clip.")
+		push_error("UAL2 source is missing its AnimationPlayer.")
 		return false
 	var library := AnimationLibrary.new()
-	var clip := ual2_player.get_animation(UAL2_WALL_JUMP_CLIP)
-	var clip_error: Error = library.add_animation(UAL2_WALL_JUMP_CLIP, clip)
-	if clip_error != OK:
-		source_instance.free()
-		push_error("Could not add UAL2 NinjaJump_Start to the animation library: %s" % error_string(clip_error))
-		return false
+	for clip_name in UAL2_EXTRA_CLIPS:
+		if not ual2_player.has_animation(clip_name):
+			push_warning("UAL2 source is missing clip '%s'." % clip_name)
+			continue
+		var clip_error: Error = library.add_animation(clip_name, ual2_player.get_animation(clip_name))
+		if clip_error != OK:
+			push_warning("Could not add UAL2 clip '%s': %s" % [clip_name, error_string(clip_error)])
 	var library_error: Error = source_player.add_animation_library(UAL2_LIBRARY_NAME, library)
 	source_instance.free()
 	if library_error != OK:
 		push_error("Could not attach the UAL2 animation library to the existing UAL1 AnimationPlayer: %s" % error_string(library_error))
 		return false
 	return source_player.has_animation(UAL2_WALL_JUMP_PATH)
+
+## Plays a one-shot upper-body animation over locomotion (attacks, casts, hit reactions).
+func play_action(animation_name: StringName, speed: float = 1.0) -> bool:
+	if _animation_tree == null or _dead or _source_player == null:
+		return false
+	if not _source_player.has_animation(animation_name):
+		push_warning("Action animation '%s' not found." % animation_name)
+		return false
+	_action_clip.animation = animation_name
+	_animation_tree.set("parameters/ActionSpeed/scale", maxf(speed, 0.05))
+	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	return true
+
+func play_death() -> void:
+	if _playback == null or _dead:
+		return
+	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_dead = true
+	_playback.travel(STATE_DEATH)
+
+func is_dead() -> bool:
+	return _dead
+
+func _connect_combat_signals() -> void:
+	var ability_controller := get_node_or_null(ability_controller_path) as AbilityController
+	if ability_controller != null:
+		ability_controller.ability_started.connect(_on_ability_started)
+	var health := get_node_or_null(health_path) as HealthComponent
+	if health != null:
+		health.damaged.connect(_on_damaged)
+		health.depleted.connect(play_death)
+
+func _on_ability_started(ability: AbilityDefinition) -> void:
+	if ability == null:
+		return
+	var clip := ability.cast_animation
+	if clip.is_empty():
+		clip = &"Spell_Simple_Shoot"
+	var speed := ability.cast_animation_speed if ability.cast_animation_speed > 0.0 else default_cast_speed
+	play_action(clip, speed)
+
+func _on_damaged(_amount: float, _source: Node) -> void:
+	if _animation_tree == null:
+		return
+	# Don't let every chip of damage cancel the fighter's own attack animation.
+	if bool(_animation_tree.get("parameters/Action/active")) and _action_clip.animation != HIT_ANIMATION:
+		return
+	play_action(HIT_ANIMATION, hit_reaction_speed)
+
+func _upper_body_bone_names() -> Array[StringName]:
+	var names: Array[StringName] = []
+	if _source_skeleton == null:
+		return names
+	var root_index := _source_skeleton.find_bone(UPPER_BODY_ROOT_BONE)
+	if root_index < 0:
+		return names
+	for bone_index in range(_source_skeleton.get_bone_count()):
+		var current := bone_index
+		while current >= 0 and current != root_index:
+			current = _source_skeleton.get_bone_parent(current)
+		if current == root_index:
+			names.append(StringName(_source_skeleton.get_bone_name(bone_index)))
+	return names
 
 func _make_matching_skeleton_profile(source_skeleton: Skeleton3D) -> SkeletonProfile:
 	var profile := SkeletonProfile.new()
@@ -247,11 +332,12 @@ func _setup_animation_tree() -> void:
 	roll_tree.connect_node("RollTimeScale", 0, "RollAnimation")
 	roll_tree.connect_node("output", 0, "RollTimeScale")
 	state_machine.add_node(STATE_ROLL, roll_tree)
+	state_machine.add_node(STATE_DEATH, _animation_node(DEATH_ANIMATION))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH]
 	for from_state in states:
 		for to_state in states:
-			if from_state == to_state:
+			if from_state == to_state or from_state == STATE_DEATH:
 				continue
 			var transition := AnimationNodeStateMachineTransition.new()
 			transition.xfade_time = 0.0 if to_state == STATE_ROLL else transition_fade_seconds
@@ -266,14 +352,32 @@ func _setup_animation_tree() -> void:
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
 			state_machine.add_transition(from_state, to_state, transition)
 
+	# Root blend tree: locomotion state machine with an upper-body one-shot layered on top.
+	var root_tree := AnimationNodeBlendTree.new()
+	root_tree.add_node("Locomotion", state_machine, Vector2(-400.0, 0.0))
+	_action_clip = _animation_node(&"Punch_Jab")
+	root_tree.add_node("ActionClip", _action_clip, Vector2(-400.0, 200.0))
+	root_tree.add_node("ActionSpeed", AnimationNodeTimeScale.new(), Vector2(-200.0, 200.0))
+	var action := AnimationNodeOneShot.new()
+	action.fadein_time = 0.06
+	action.fadeout_time = 0.15
+	action.filter_enabled = true
+	for bone_name in _upper_body_bone_names():
+		action.set_filter_path(NodePath("Armature/Skeleton3D:%s" % bone_name), true)
+	root_tree.add_node("Action", action, Vector2(0.0, 0.0))
+	root_tree.connect_node("ActionSpeed", 0, "ActionClip")
+	root_tree.connect_node("Action", 0, "Locomotion")
+	root_tree.connect_node("Action", 1, "ActionSpeed")
+	root_tree.connect_node("output", 0, "Action")
+
 	_animation_tree = AnimationTree.new()
 	_animation_tree.name = "AnimationTree"
 	_animation_tree.anim_player = NodePath("../AnimationSource/AnimationPlayer")
-	_animation_tree.tree_root = state_machine
+	_animation_tree.tree_root = root_tree
 	add_child(_animation_tree)
-	_animation_tree.set("parameters/Roll/RollTimeScale/scale", roll_playback_speed)
+	_animation_tree.set(LOCOMOTION_PATH + "Roll/RollTimeScale/scale", roll_playback_speed)
 	_animation_tree.active = true
-	_playback = _animation_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	_playback = _animation_tree.get(LOCOMOTION_PATH + "playback") as AnimationNodeStateMachinePlayback
 
 func _animation_node(animation_name: StringName) -> AnimationNodeAnimation:
 	var animation_node := AnimationNodeAnimation.new()

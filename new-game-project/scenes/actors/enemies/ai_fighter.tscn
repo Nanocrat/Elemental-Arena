@@ -1,0 +1,68 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/actors/character_movement.gd" id="1_movement"]
+[ext_resource type="Script" path="res://scripts/actors/player_animation_controller.gd" id="2_animation"]
+[ext_resource type="PackedScene" path="res://assets/characters/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf" id="3_character"]
+[ext_resource type="PackedScene" path="res://assets/animations/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" id="4_animation_source"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_controller.gd" id="5_ability_controller"]
+[ext_resource type="Script" path="res://scripts/actors/basic_attack_combo_controller.gd" id="6_combo"]
+[ext_resource type="Script" path="res://scripts/ai/ai_aim_provider.gd" id="7_aim"]
+[ext_resource type="Script" path="res://scripts/combat/health_component.gd" id="8_health"]
+[ext_resource type="Script" path="res://scripts/ai/ai_fighter_brain.gd" id="9_brain"]
+[ext_resource type="Resource" path="res://resources/actors/fire_loadout.tres" id="10_fire_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/water_loadout.tres" id="11_water_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/earth_loadout.tres" id="12_earth_loadout"]
+[ext_resource type="Resource" path="res://resources/actors/air_loadout.tres" id="13_air_loadout"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_basic_combo.tres" id="14_fire_combo"]
+[ext_resource type="Resource" path="res://resources/abilities/water_basic_combo.tres" id="15_water_combo"]
+[ext_resource type="Resource" path="res://resources/abilities/earth_basic_combo.tres" id="16_earth_combo"]
+[ext_resource type="Resource" path="res://resources/abilities/air_basic_combo.tres" id="17_air_combo"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_ai"]
+radius = 0.42
+height = 1.8
+
+[node name="AIFighter" type="CharacterBody3D" groups=["fighters"]]
+script = ExtResource("1_movement")
+base_speed = 5.8
+sprint_speed = 9.0
+floor_snap_length = 0.25
+floor_max_angle = 0.872665
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape_ai")
+
+[node name="VisualRig" type="Node3D" parent="."]
+script = ExtResource("2_animation")
+character_scene = ExtResource("3_character")
+animation_source_scene = ExtResource("4_animation_source")
+
+[node name="AbilityController" type="Node" parent="."]
+script = ExtResource("5_ability_controller")
+loadout = ExtResource("10_fire_loadout")
+
+[node name="BasicAttackComboController" type="Node" parent="."]
+script = ExtResource("6_combo")
+combo_definition = ExtResource("14_fire_combo")
+listen_for_player_input = false
+
+[node name="AimProvider" type="Node3D" parent="."]
+script = ExtResource("7_aim")
+aim_collision_owner_path = NodePath("..")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("8_health")
+team_id = 2
+maximum_health = 200.0
+
+[node name="AIFighterBrain" type="Node" parent="."]
+script = ExtResource("9_brain")
+fire_loadout = ExtResource("10_fire_loadout")
+water_loadout = ExtResource("11_water_loadout")
+earth_loadout = ExtResource("12_earth_loadout")
+air_loadout = ExtResource("13_air_loadout")
+fire_basic_combo = ExtResource("14_fire_combo")
+water_basic_combo = ExtResource("15_water_combo")
+earth_basic_combo = ExtResource("16_earth_combo")
+air_basic_combo = ExtResource("17_air_combo")

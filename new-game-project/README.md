@@ -1,13 +1,15 @@
 # Elemental Arena
 
-Godot 4.4 third-person elemental combat project. The current playable slice contains a capsule character controller and a primitive test arena; elemental abilities are not implemented yet.
+Godot 4.4 third-person elemental arena fighter. The playable slice is a 1v1 duel against an AI rival in `scenes/arenas/duel_arena.tscn`. Each of the four elements (Fire, Water, Earth, Air) has a three-hit basic combo and a special ability. `scenes/arenas/test_arena.tscn` is kept as a training room with a dummy.
 
 ## Project organization
 
 - `scripts/actors`: character locomotion and actor-side capabilities.
 - `scripts/abilities`: resource definitions, loadouts, and per-activation executors.
 - `scripts/elements`: independent element kit data.
-- `scripts/combat`: aim context, health, and shared damage entry point.
+- `scripts/combat`: aim context, health (with `team_id`), and the shared damage entry point (blocks friendly fire and self-hits).
+- `scripts/ai`: AI fighter brain and aim provider; the AI drives the same movement/ability APIs as the player.
+- `scripts/arena`: match flow and HUD.
 - `scenes/`: reusable actor, ability, arena, and UI scenes.
 - `resources/`: authored element, ability, actor, and structure resources.
 - `assets/`: imported art, animation, audio, and visual effects.
@@ -18,11 +20,27 @@ Movement abilities use `CharacterMovement` modes and requests. Terrain abilities
 
 ## Play the prototype
 
-Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/test_arena.tscn` is configured as the main scene.
+Open this folder in Godot 4.4 and press **F5**. `scenes/arenas/duel_arena.tscn` is configured as the main scene.
 
 - **WASD:** move relative to the camera
 - **Mouse:** rotate camera
 - **Space:** jump
 - **Shift:** sprint
 - **Ctrl:** dodge/dash
+- **Left mouse:** basic attack combo
+- **Q / right mouse:** element special ability
+- **1-4:** switch element (Fire, Water, Earth, Air)
+- **Enter:** restart the match
 - **Escape:** release the mouse; click the game window to capture it again
+
+## Animations
+
+`PlayerAnimationController` retargets the Quaternius Universal Animation Library onto the character at runtime. It layers an upper-body one-shot on top of locomotion. Each `AbilityDefinition` names its clip with `cast_animation` (a UAL1 clip name, or `ual2/<clip>` for clips registered from UAL2) and its playback speed with `cast_animation_speed`. Hits play `Hit_Chest` and defeat plays `Death01`.
+
+## Tests
+
+Run any test scene headless, for example:
+
+```
+Godot_v4.4-stable_win64_console.exe --headless --path . res://scenes/tests/duel_ai_test.tscn
+```

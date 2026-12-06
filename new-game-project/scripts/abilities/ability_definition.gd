@@ -10,6 +10,12 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_range(0.0, 300.0, 0.1, "or_greater") var cooldown_seconds: float = 1.0
 @export var executor_scene: PackedScene
 
+@export_group("Animation")
+## Clip on the character's AnimationPlayer (UAL1 names, or "ual2/<clip>"). Empty = generic cast.
+@export var cast_animation: StringName = &""
+## Playback speed; 0 uses the animation controller's default.
+@export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
+
 @export_group("Projectile")
 @export var projectile_scene: PackedScene
 @export var projectile_damage: float = 25.0
