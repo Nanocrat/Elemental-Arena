@@ -84,9 +84,60 @@ func _run() -> void:
 	print("  After running at the rim: radius %.1fm" % radius)
 	_check(radius < valley.bowl_radius + 6.0, "the valley boundary keeps fighters in")
 
+	await _test_grass_fire(valley, player, ai)
+
 	if _failures == 0:
 		print("Valley tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: CharacterMovement) -> void:
+	var meadow := Vector3(6.0, valley.ground_height(6.0, 8.0), 8.0)
+	_check(valley.is_flammable(meadow), "the meadow is flammable grass")
+	var shore := Vector3(valley.lake_center.x, 0.0, valley.lake_center.y)
+	_check(not valley.is_flammable(shore), "the lake and its shore are not flammable")
+	var player_input := player.get_node("PlayerInput") as PlayerInput
+	player_input._select_element(0)
+	player.set_move_direction(Vector3.ZERO)
+	player.global_position = meadow + Vector3(0, 0.3, 4.0)
+	player.velocity = Vector3.ZERO
+	ai.global_position = meadow + Vector3(0, 0.3, -1.0)
+	ai.velocity = Vector3.ZERO
+	(ai.get_node("AIFighterBrain") as AIFighterBrain).active = false
+	ai.set_move_direction(Vector3.ZERO)
+	await get_tree().create_timer(0.6).timeout
+	var ai_health := ai.get_node("HealthComponent") as HealthComponent
+	ai_health.reset_to_full()
+	var abilities := player.get_node("AbilityController") as AbilityController
+	abilities.reset_cooldowns()
+	var aim := AimContext.new(player.global_position + Vector3.UP * 1.3, (meadow - player.global_position - Vector3.UP * 1.0).normalized())
+	aim.target_position = meadow
+	aim.has_target_position = true
+	_check(abilities.begin_ability(&"q", aim), "Dragon's Breath fires on the meadow")
+	await get_tree().create_timer(1.6).timeout
+	var fire := get_tree().get_first_node_in_group(&"grass_fire") as GrassFire
+	var first := fire.burning_count() if fire != null else 0
+	print("  Grass fire: %d cells burning right after the flamethrower" % first)
+	_check(first >= 2, "the flamethrower sets the grass on fire")
+	var peak := first
+	for _i in range(16):
+		await get_tree().create_timer(0.25).timeout
+		peak = maxi(peak, fire.burning_count())
+	print("  Grass fire peaked at %d burning cells" % peak)
+	_check(peak > first, "grass fire spreads to neighbouring grass")
+	_check(ai_health.current_health < ai_health.maximum_health, "standing in the grass fire hurts")
+	var waited := 0.0
+	while fire.burning_count() > 0 and waited < 30.0:
+		await get_tree().create_timer(0.5).timeout
+		waited += 0.5
+	print("  Grass fire burned out after %.1fs more, leaving %d scorched patches" % [waited, fire.burnt_count()])
+	_check(fire.burning_count() == 0 and fire.burnt_count() > first, "the fire burns itself out into scorched ground")
+	# Water puts grass fires out.
+	var spot := Vector3(-8.0, valley.ground_height(-8.0, 14.0), 14.0)
+	GrassFire.ignite_at(get_tree(), spot, player)
+	GrassFire.ignite_at(get_tree(), spot + Vector3(1.6, 0, 0), player)
+	var lit := fire.burning_count()
+	var put_out := GrassFire.extinguish_at(get_tree(), spot, 4.0)
+	_check(lit >= 1 and put_out == lit and fire.burning_count() == 0, "water extinguishes burning grass")
 
 func _check(condition: bool, description: String) -> void:
 	if condition:

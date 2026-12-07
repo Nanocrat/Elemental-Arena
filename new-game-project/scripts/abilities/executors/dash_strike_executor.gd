@@ -50,6 +50,8 @@ func _physics_process(delta: float) -> void:
 		_movement.face_direction(_direction, 0.1)
 	_strike()
 	_drop_hazards()
+	if _dash.trail_style == DashStrikeDefinition.TrailStyle.WATER:
+		GrassFire.extinguish_at(get_tree(), user.global_position, 2.2)
 
 func _pick_direction(aim: AimContext) -> Vector3:
 	var direction := Vector3.ZERO
@@ -86,6 +88,7 @@ func _drop_hazards() -> void:
 	if ground.is_empty():
 		return
 	var hazard := ElementalHazard.new()
+	hazard.ignites_grass = _dash.trail_style == DashStrikeDefinition.TrailStyle.FIRE
 	hazard.configure(user, _dash.hazard_radius, _dash.hazard_tick_damage, _dash.hazard_tick_interval, _dash.hazard_duration, _dash.trail_color)
 	get_tree().current_scene.add_child(hazard)
 	hazard.global_position = ground.position

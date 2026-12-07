@@ -11,6 +11,8 @@ var _tick_left: float = 0.0
 var _emitter: CPUParticles3D
 var _light: OmniLight3D
 var _released: bool = false
+var _scorch_points: Array[Vector3] = []
+const SCORCH_SPACING: float = 1.2
 var _loop: AudioStreamPlayer3D
 
 func activate(aim: AimContext) -> bool:
@@ -62,7 +64,40 @@ func _aim_direction(aim: AimContext) -> Vector3:
 func _mouth() -> Vector3:
 	return user.global_position + Vector3.UP * 1.3
 
+## Where the stream meets the ground (or the ground under its tip) catches fire.
+func _scorch_ground() -> void:
+	var origin := _mouth()
+	var tip := origin + _direction * _stream.stream_range
+	var hit := user.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(origin, tip, 1, CombatQuery.collect_rids(user)))
+	var point: Vector3
+	if not hit.is_empty() and (hit.normal as Vector3).y > 0.5 and HealthComponent.find_on(hit.get("collider") as Node) == null:
+		point = hit.position
+	else:
+		var reach := tip if hit.is_empty() else (hit.position as Vector3) - _direction * 0.3
+		var ground := CombatQuery.ground_below(user, reach, user, 0.5, 2.5)
+		if ground.is_empty():
+			return
+		point = ground.position
+	# Scatter across the cone so a burst lights a patch, not a single spot.
+	var side := _direction.cross(Vector3.UP).normalized()
+	point += side * randf_range(-1.2, 1.2) - Vector3(_direction.x, 0.0, _direction.z).normalized() * randf_range(0.0, 2.0)
+	var ground_again := CombatQuery.ground_below(user, point, user, 1.5, 3.0)
+	if ground_again.is_empty():
+		return
+	point = ground_again.position
+	for previous in _scorch_points:
+		if previous.distance_to(point) < SCORCH_SPACING:
+			return
+	_scorch_points.append(point)
+	var hazard := ElementalHazard.new()
+	hazard.ignites_grass = true
+	hazard.configure(user, 0.9, 3.0, 0.3, 2.0, _stream.flame_color)
+	get_tree().current_scene.add_child(hazard)
+	hazard.global_position = point
+
 func _burn() -> void:
+	_scorch_ground()
 	var origin := _mouth()
 	var half_range := _stream.stream_range * 0.5
 	var minimum_dot := cos(deg_to_rad(_stream.cone_half_angle_degrees))

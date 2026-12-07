@@ -81,6 +81,7 @@ func _detonate() -> void:
 			_shake(0.4)
 		AreaBurstDefinition.BurstStyle.GEYSER:
 			Sound.play(&"geyser", _center + Vector3.UP, 3.0)
+			GrassFire.extinguish_at(get_tree(), _center, _burst.radius * 2.0)
 			Vfx.column(_center, _burst.radius * 0.75, 7.5, color, 0.9)
 			Vfx.burst(_center + Vector3.UP * 0.5, color, 50, 16.0, 0.13, 1.0, -20.0, Vector3.UP, 22.0)
 			Vfx.ring(_center, _burst.radius * 1.6, color.lightened(0.4), 0.35)

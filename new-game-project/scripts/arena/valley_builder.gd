@@ -43,6 +43,7 @@ var _nav_region: NavigationRegion3D
 var _static_root: Node3D
 
 func _ready() -> void:
+	add_to_group(&"flammable_terrain")
 	_rng.seed = world_seed
 	_noise.seed = world_seed
 	_noise.frequency = 0.018
@@ -94,6 +95,16 @@ func height_at(x: float, z: float) -> float:
 		var shore := smoothstep(1.0, 1.35, lake)
 		h = lerpf(minf(h, bed), h, shore)
 	return h
+
+## Grass that can catch fire: inside the bowl, away from the lake shore, not rock or steep slopes.
+func is_flammable(position: Vector3) -> bool:
+	if _heights.is_empty():
+		return false
+	var x := position.x
+	var z := position.z
+	if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 3.5):
+		return false
+	return slope_at(x, z) < 0.38 and ground_height(x, z) < 4.5
 
 func is_in_lake(x: float, z: float, margin: float = 0.0) -> bool:
 	return Vector2((x - lake_center.x) / (lake_radii.x + margin), (z - lake_center.y) / (lake_radii.y + margin)).length() < 1.0

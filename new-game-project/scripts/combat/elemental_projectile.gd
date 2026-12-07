@@ -140,6 +140,7 @@ func _explode(position: Vector3, direct: Node) -> void:
 		var ground := CombatQuery.ground_below(self, position, owner_node, 1.5, 6.0)
 		if not ground.is_empty():
 			var hazard := ElementalHazard.new()
+			hazard.ignites_grass = _impact_color.r > 0.8 and _impact_color.b < 0.3  # fire-coloured hazards light grass
 			hazard.configure(owner_node, _definition.impact_hazard_radius, _definition.impact_hazard_damage, 0.3, _definition.impact_hazard_duration, _impact_color)
 			get_tree().current_scene.add_child(hazard)
 			hazard.global_position = ground.position

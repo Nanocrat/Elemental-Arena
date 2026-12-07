@@ -11,6 +11,8 @@ var _color: Color = Color.ORANGE
 var _age: float = 0.0
 var _tick_left: float = 0.0
 var _particles: CPUParticles3D
+## Fire hazards set grass alight (spreading grass fire).
+var ignites_grass: bool = false
 
 func configure(source: Node3D, radius: float, tick_damage: float, tick_interval: float, duration: float, color: Color) -> void:
 	_source = source
@@ -35,6 +37,8 @@ func _ready() -> void:
 	Vfx.style_glow_particles(_particles, _color, 0.09)
 	add_child(_particles)
 	_particles.emitting = true
+	if ignites_grass:
+		GrassFire.ignite_at(get_tree(), global_position, _source if is_instance_valid(_source) else null)
 	Sound.play(&"fire_burst", global_position, -16.0, 0.2)
 
 func _physics_process(delta: float) -> void:
