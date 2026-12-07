@@ -5,6 +5,7 @@ extends Node3D
 const DUEL_SCENE: String = "res://scenes/arenas/duel_arena.tscn"
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
+const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 const ELEMENT_FILES: Array[String] = ["fire", "water", "earth", "air"]
 const PASSIVES: Array[String] = [
 	"Heat: every move heats you up and speeds up your cooldowns. Max it out and you overheat.",
@@ -57,6 +58,11 @@ func _build_backdrop() -> void:
 	_camera.current = true
 	add_child(_camera)
 	_fighter = SHOWCASE_FIGHTER.instantiate() as CharacterMovement
+	# Show the player's own models (the showcase body is the rival scene with the player's model set).
+	var rig := _fighter.get_node("VisualRig") as PlayerAnimationController
+	var player_rig := PLAYER_SCENE.instantiate()
+	rig.element_models = (player_rig.get_node("VisualRig") as PlayerAnimationController).element_models
+	player_rig.free()
 	add_child(_fighter)
 	_fighter.global_position = Vector3(0.0, 3.0, 0.0)
 	var brain := _fighter.get_node("AIFighterBrain") as AIFighterBrain

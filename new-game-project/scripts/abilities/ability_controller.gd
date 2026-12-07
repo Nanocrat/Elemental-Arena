@@ -7,11 +7,13 @@ signal ability_finished(ability: AbilityDefinition)
 signal ability_rejected(ability: AbilityDefinition, reason: StringName)
 signal heat_changed(heat: float, maximum: float, is_overheated: bool)
 signal overheated
+signal loadout_changed(element: ElementDefinition)
 
 @export var loadout: AbilityLoadout:
 	set(value):
 		loadout = value
 		_apply_element_traits()
+		loadout_changed.emit(get_element())
 @export var user_path: NodePath = NodePath("..")
 
 const ATTACK_FACING_SECONDS: float = 0.4

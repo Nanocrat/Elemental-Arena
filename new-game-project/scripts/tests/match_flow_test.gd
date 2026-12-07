@@ -16,6 +16,7 @@ func _run() -> void:
 	await _test_pause()
 	await _test_main_menu()
 	_test_audio_library()
+	await _test_outfits()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if _failures == 0:
@@ -122,6 +123,33 @@ func _test_audio_library() -> void:
 	Sfx.play(&"hit_light", Vector3.ZERO)
 	Sfx.play(&"ui_click")
 	_check(true, "playing sounds headless does not error")
+
+func _test_outfits() -> void:
+	MatchSettings.player_element = 0
+	MatchSettings.rival_element = 3
+	MatchSettings.start_new_match()
+	var arena := _spawn_arena()
+	(arena.get_node("ArenaMatch") as ArenaMatch).countdown_enabled = false
+	await get_tree().physics_frame
+	var player := arena.get_node("Player")
+	var rig := player.get_node("VisualRig") as PlayerAnimationController
+	var rival_rig := arena.get_node("AIFighter/VisualRig") as PlayerAnimationController
+	_check(rig.get_model_element() == &"fire" and _skinned_mesh_names(rig).has("FireHero"), "the player is the Fire hero model")
+	_check(rival_rig.get_model_element() == &"air" and _skinned_mesh_names(rival_rig).has("AirRival"), "the rival uses the Air rival model")
+	(player.get_node("PlayerInput") as PlayerInput)._select_element(2)
+	await get_tree().process_frame
+	var names := _skinned_mesh_names(rig)
+	_check(rig.get_model_element() == &"earth" and names.has("EarthHero") and not names.has("FireHero"), "switching element swaps the whole model")
+	arena.queue_free()
+	await get_tree().process_frame
+
+func _skinned_mesh_names(root: Node) -> Array:
+	var names: Array = []
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.skin != null and not mesh.is_queued_for_deletion():
+			names.append(String(mesh.name))
+	return names
 
 func _has_button(root: Node, text: String) -> bool:
 	for node in root.find_children("*", "Button", true, false):

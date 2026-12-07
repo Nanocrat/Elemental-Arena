@@ -18,6 +18,11 @@
 [ext_resource type="Resource" path="res://resources/abilities/earth_basic_combo.tres" id="16_earth_combo"]
 [ext_resource type="Resource" path="res://resources/abilities/air_basic_combo.tres" id="17_air_combo"]
 
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/fire_rival.glb" id="30_fire_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/water_rival.glb" id="31_water_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/earth_rival.glb" id="32_earth_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/air_rival.glb" id="33_air_model"]
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_ai"]
 radius = 0.42
 height = 1.8
@@ -35,6 +40,12 @@ shape = SubResource("CapsuleShape_ai")
 
 [node name="VisualRig" type="Node3D" parent="."]
 script = ExtResource("2_animation")
+element_models = {
+&"fire": ExtResource("30_fire_model"),
+&"water": ExtResource("31_water_model"),
+&"earth": ExtResource("32_earth_model"),
+&"air": ExtResource("33_air_model")
+}
 character_scene = ExtResource("3_character")
 animation_source_scene = ExtResource("4_animation_source")
 

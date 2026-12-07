@@ -113,7 +113,12 @@ func _spawn_melee_arc() -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = _attack.effect_color
+	# Additive and see-through so a whip passing the camera doesn't fill the screen.
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	material.distance_fade_min_distance = 0.6
+	material.distance_fade_max_distance = 2.6
+	material.albedo_color = Color(_attack.effect_color, _attack.effect_color.a * 0.7)
 	material.emission_enabled = true
 	material.emission = Color(_attack.effect_color.r, _attack.effect_color.g, _attack.effect_color.b, 1.0)
 	material.emission_energy_multiplier = _attack.effect_intensity

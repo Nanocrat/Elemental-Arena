@@ -18,6 +18,10 @@ static func glow_material(color: Color, energy: float = 1.5, transparent: bool =
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if transparent:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		# Fade out right in front of the camera so effects sweeping past the lens don't fill the screen.
+		material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		material.distance_fade_min_distance = 0.4
+		material.distance_fade_max_distance = 1.8
 	return material
 
 ## Additive, vertex-coloured material for glowing particles (fire, water spray, wind).

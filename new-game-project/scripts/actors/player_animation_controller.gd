@@ -3,6 +3,13 @@ extends Node3D
 ## Visual-only movement animation and runtime skeleton retargeting for the player.
 
 @export var character_scene: PackedScene
+## Whole-character model per element id (e.g. &"fire" -> fire_hero.glb). Swapped when the element changes;
+## character_scene is used when the current element has no entry.
+@export var element_models: Dictionary = {}
+## Optional rigged hair (same skeleton) attached to character_scene at startup.
+@export var hair_scene: PackedScene
+## The pack's hair textures are pale; this colour multiplies them.
+@export var hair_tint: Color = Color(0.28, 0.18, 0.12)
 @export var animation_source_scene: PackedScene
 @export var movement_path: NodePath = NodePath("..")
 @export var ability_controller_path: NodePath = NodePath("../AbilityController")
@@ -60,6 +67,10 @@ var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
 var _dead: bool = false
+var _target_skeleton: Skeleton3D
+var _character_root: Node3D
+var _retarget_modifier: RetargetModifier3D
+var _model_element: StringName = &""
 var _character_meshes: Array[MeshInstance3D] = []
 var _flash_material: StandardMaterial3D
 var _levitate_particles: CPUParticles3D
@@ -92,7 +103,14 @@ func _ready() -> void:
 
 	# The imported Quaternius character faces +Z; the controller's forward is -Z.
 	rotation.y = deg_to_rad(visual_yaw_offset_degrees)
-	var character_root := character_scene.instantiate() as Node3D
+	# Start directly with the current element's model when there is one.
+	var start_scene := character_scene
+	var abilities := get_node_or_null(ability_controller_path) as AbilityController
+	var start_element: ElementDefinition = abilities.get_element() if abilities != null else null
+	if start_element != null and element_models.has(start_element.element_id):
+		start_scene = element_models[start_element.element_id]
+		_model_element = start_element.element_id
+	var character_root := start_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
 	add_child(character_root)
 	for node in character_root.find_children("*", "MeshInstance3D", true, false):
@@ -134,6 +152,14 @@ func _ready() -> void:
 	retarget_modifier.profile = _make_matching_skeleton_profile(source_skeleton)
 	source_skeleton.add_child(retarget_modifier)
 	target_skeleton.reparent(retarget_modifier, true)
+	_target_skeleton = target_skeleton
+	_character_root = character_root
+	_retarget_modifier = retarget_modifier
+	if hair_scene != null and _model_element.is_empty():
+		var hair := _attach_skinned_meshes(hair_scene)
+		for mesh in hair:
+			_tint_mesh(mesh, hair_tint)
+		_character_meshes.append_array(hair)
 
 	var death_clip := source_player.get_animation(DEATH_ANIMATION)
 	if death_clip != null:
@@ -475,10 +501,74 @@ func play_death() -> void:
 func is_dead() -> bool:
 	return _dead
 
+## Swaps the whole character model for an element (models listed in element_models).
+func apply_element_model(element_id: StringName) -> void:
+	if _retarget_modifier == null or element_id == _model_element or not element_models.has(element_id):
+		return
+	var scene := element_models[element_id] as PackedScene
+	if scene == null:
+		return
+	_model_element = element_id
+	_swap_character(scene)
+
+func _swap_character(scene: PackedScene) -> void:
+	var new_root := scene.instantiate() as Node3D
+	var new_skeleton: Skeleton3D = null
+	if new_root != null:
+		new_skeleton = new_root.get_node_or_null("Armature/Skeleton3D") as Skeleton3D
+	if new_skeleton == null:
+		push_warning("Character model %s has no Armature/Skeleton3D." % scene.resource_path)
+		if new_root != null:
+			new_root.free()
+		return
+	new_root.name = "CharacterModel"
+	add_child(new_root)
+	new_skeleton.reparent(_retarget_modifier, true)
+	if is_instance_valid(_target_skeleton):
+		_target_skeleton.queue_free()
+	if is_instance_valid(_character_root):
+		_character_root.queue_free()
+	_target_skeleton = new_skeleton
+	_character_root = new_root
+	_character_meshes.clear()
+	for node in new_skeleton.find_children("*", "MeshInstance3D", true, false):
+		_character_meshes.append(node as MeshInstance3D)
+
+func _tint_mesh(mesh: MeshInstance3D, tint: Color) -> void:
+	for surface in range(mesh.get_surface_override_material_count()):
+		var material := mesh.get_active_material(surface) as StandardMaterial3D
+		if material == null:
+			continue
+		var tinted := material.duplicate() as StandardMaterial3D
+		tinted.albedo_color = tint
+		mesh.set_surface_override_material(surface, tinted)
+
+func get_model_element() -> StringName:
+	return _model_element
+
+## Moves every skinned mesh from a rigged scene onto our animated skeleton (same bone names).
+func _attach_skinned_meshes(scene: PackedScene) -> Array[MeshInstance3D]:
+	var attached: Array[MeshInstance3D] = []
+	var instance := scene.instantiate()
+	for node in instance.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.skin == null:
+			continue
+		mesh.get_parent().remove_child(mesh)
+		mesh.owner = null
+		_target_skeleton.add_child(mesh)
+		mesh.transform = Transform3D.IDENTITY
+		mesh.skeleton = NodePath("..")
+		attached.append(mesh)
+	instance.free()
+	return attached
+
 func _connect_combat_signals() -> void:
 	var ability_controller := get_node_or_null(ability_controller_path) as AbilityController
 	if ability_controller != null:
 		ability_controller.ability_started.connect(_on_ability_started)
+		ability_controller.loadout_changed.connect(func(element: ElementDefinition) -> void:
+			apply_element_model(element.element_id if element != null else &""))
 	var health := get_node_or_null(health_path) as HealthComponent
 	if health != null:
 		health.damaged.connect(_on_damaged)
