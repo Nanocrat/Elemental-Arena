@@ -25,6 +25,7 @@ window/size/viewport_height=720
 GameFeel="*res://scripts/combat/game_feel.gd"
 MatchSettings="*res://scripts/game/match_settings.gd"
 Sfx="*res://scripts/audio/sfx.gd"
+Network="*res://scripts/net/network_manager.gd"
 
 [input]
 

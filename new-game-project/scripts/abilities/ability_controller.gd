@@ -8,6 +8,9 @@ signal ability_rejected(ability: AbilityDefinition, reason: StringName)
 signal heat_changed(heat: float, maximum: float, is_overheated: bool)
 signal overheated
 signal loadout_changed(element: ElementDefinition)
+## Emitted with the aim of every successful cast and release (online play mirrors these).
+signal ability_cast(ability_id: StringName, aim: AimContext)
+signal ability_released(ability_id: StringName, aim: AimContext)
 
 @export var loadout: AbilityLoadout:
 	set(value):
@@ -190,6 +193,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
 	add_heat(definition.heat_cost)
 	ability_started.emit(definition)
+	ability_cast.emit(ability_id, aim)
 	if _finished_during_activation.has(ability_id):
 		_finished_during_activation.erase(ability_id)
 		ability_finished.emit(definition)
@@ -210,6 +214,20 @@ func release_ability(ability_id: StringName, aim: AimContext) -> void:
 	if executor == null:
 		return
 	executor.release(aim)
+	ability_released.emit(ability_id, aim)
+
+## Online: replays a cast another peer already validated, so local cooldowns, heat and
+## round locks on this copy of their fighter can't drop it.
+func begin_remote_ability(ability_id: StringName, aim: AimContext) -> bool:
+	_cooldown_left.erase(ability_id)
+	_overheat_left = 0.0
+	if _active_executors.has(ability_id):
+		cancel_ability(ability_id)
+	var was_enabled := enabled
+	enabled = true
+	var started := begin_ability(ability_id, aim)
+	enabled = was_enabled
+	return started
 
 func cancel_ability(ability_id: StringName) -> void:
 	var executor := _active_executors.get(ability_id) as AbilityExecutor

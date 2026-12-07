@@ -1,0 +1,141 @@
+class_name NetworkFighterSync
+extends Node
+## Online glue for one fighter. Lives as "NetSync" under the fighter, whose multiplayer
+## authority is the peer that controls it.
+## - The owner streams position/facing/velocity/flags and mirrors every cast and release.
+## - Other peers run the fighter as a puppet: no physics, smoothed toward the stream, and
+##   casts replayed so every screen shows the same moves.
+## - The host resolves damage: it sends health to everyone and forwards knockback to the owner.
+
+const SEND_INTERVAL: float = 1.0 / 30.0
+## Puppets snap instead of smoothing when they fall this far behind (teleports, respawns).
+const SNAP_DISTANCE: float = 6.0
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air"]
+
+var fighter: CharacterMovement
+var abilities: AbilityController
+var health: HealthComponent
+var player_input: PlayerInput
+
+var _send_left: float = 0.0
+var _target_position: Vector3
+var _target_yaw: float = 0.0
+var _target_velocity: Vector3
+var _has_state: bool = false
+## Counts for tests and debugging.
+var states_received: int = 0
+var casts_received: int = 0
+var hits_received: int = 0
+
+func _ready() -> void:
+	fighter = get_parent() as CharacterMovement
+	abilities = fighter.get_node_or_null("AbilityController") as AbilityController
+	health = HealthComponent.find_on(fighter)
+	player_input = fighter.get_node_or_null("PlayerInput") as PlayerInput
+	_target_position = fighter.global_position
+	_target_yaw = fighter.rotation.y
+	if is_multiplayer_authority():
+		if abilities != null:
+			abilities.ability_cast.connect(_on_local_cast)
+			abilities.ability_released.connect(_on_local_release)
+		if player_input != null:
+			player_input.element_changed.connect(_on_local_element_changed)
+	else:
+		fighter.net_puppet = true
+		fighter.set_physics_process(false)
+		fighter.remote_hit.connect(_on_puppet_hit)
+	if multiplayer.is_server() and health != null:
+		health.health_changed.connect(_on_server_health_changed)
+
+func _physics_process(delta: float) -> void:
+	if is_multiplayer_authority():
+		_send_left -= delta
+		if _send_left <= 0.0:
+			_send_left = SEND_INTERVAL
+			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, fighter.get_net_flags())
+		return
+	if not _has_state:
+		return
+	# Extrapolate a little along the last velocity, then ease toward it.
+	_target_position += _target_velocity * delta
+	var gap := fighter.global_position.distance_to(_target_position)
+	if gap > SNAP_DISTANCE:
+		fighter.global_position = _target_position
+	else:
+		fighter.global_position = fighter.global_position.lerp(_target_position, minf(delta * 14.0, 1.0))
+	fighter.rotation.y = lerp_angle(fighter.rotation.y, _target_yaw, minf(delta * 16.0, 1.0))
+	fighter.velocity = _target_velocity
+
+# --- Owner -> everyone ------------------------------------------------------------------
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int) -> void:
+	_target_position = position
+	_target_yaw = yaw
+	_target_velocity = velocity
+	fighter.net_flags = flags
+	_has_state = true
+	states_received += 1
+
+func _on_local_cast(ability_id: StringName, aim: AimContext) -> void:
+	_cast.rpc(ability_id, aim.origin, aim.direction, aim.target_position, aim.has_target_position)
+
+func _on_local_release(ability_id: StringName, aim: AimContext) -> void:
+	_release.rpc(ability_id, aim.origin, aim.direction, aim.target_position, aim.has_target_position)
+
+func _on_local_element_changed(element: ElementDefinition) -> void:
+	if element != null:
+		_element.rpc(ELEMENT_IDS.find(element.element_id))
+
+@rpc("authority", "call_remote", "reliable")
+func _cast(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
+	casts_received += 1
+	if abilities != null:
+		abilities.begin_remote_ability(ability_id, _aim(origin, direction, target, has_target))
+
+@rpc("authority", "call_remote", "reliable")
+func _release(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
+	if abilities != null:
+		abilities.release_ability(ability_id, _aim(origin, direction, target, has_target))
+
+@rpc("authority", "call_remote", "reliable")
+func _element(index: int) -> void:
+	if player_input != null and index >= 0:
+		player_input.select_element(index)
+
+func _aim(origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> AimContext:
+	var aim := AimContext.new(origin, direction)
+	aim.target_position = target
+	aim.has_target_position = has_target
+	return aim
+
+# --- Host -> everyone (damage results) --------------------------------------------------
+
+func _on_server_health_changed(current: float, _maximum: float) -> void:
+	_health.rpc(current)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _health(value: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or health == null:
+		return
+	var before := health.current_health
+	health.set_networked_health(value)
+	if value < before:
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("on_hit", fighter.global_position, before - value, Color.WHITE, 0.6)
+
+## Host hit a fighter someone else controls: let its owner apply the push.
+func _on_puppet_hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> void:
+	if multiplayer.is_server():
+		_hit.rpc_id(get_multiplayer_authority(), impulse, stun, knockdown_seconds)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not is_multiplayer_authority():
+		return
+	hits_received += 1
+	if not impulse.is_zero_approx() or stun > 0.0:
+		fighter.apply_knockback(impulse, stun)
+	if knockdown_seconds > 0.0:
+		fighter.apply_knockdown(knockdown_seconds)

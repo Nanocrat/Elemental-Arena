@@ -5,11 +5,11 @@
 [ext_resource type="Resource" uid="uid://bc1reqbme0j4q" path="res://resources/abilities/earth_stone_wall.tres" id="3_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/earth_rock_1.tres" id="4_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/earth_rock_2.tres" id="5_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_rock_3.tres" id="6_ability"]
+[ext_resource type="Resource" uid="uid://chox2gouaboei" path="res://resources/abilities/earth_rock_3.tres" id="6_ability"]
 [ext_resource type="Resource" uid="uid://bv38unlc728bj" path="res://resources/abilities/earth_ground_shatter.tres" id="7_ability"]
 [ext_resource type="Resource" uid="uid://b7wvm1mbsotkh" path="res://resources/abilities/earth_seismic_slam.tres" id="8_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_pillar_leap.tres" id="9_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/earth_landslide.tres" id="10_ability"]
+[ext_resource type="Resource" uid="uid://cigkw8764nvf6" path="res://resources/abilities/earth_pillar_leap.tres" id="9_ability"]
+[ext_resource type="Resource" uid="uid://s52vbxgw8kf5" path="res://resources/abilities/earth_landslide.tres" id="10_ability"]
 
 [resource]
 script = ExtResource("1_element_script")

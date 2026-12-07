@@ -22,6 +22,8 @@ signal round_ended(player_won: bool)
 @export var show_crosshair: bool = true
 ## Tests turn this off to start fighting immediately.
 @export var countdown_enabled: bool = true
+## Online duel: the pause menu doesn't stop the game, and leaving closes the connection.
+@export var online: bool = false
 @export_range(0.05, 1.0, 0.05) var knockout_time_scale: float = 0.2
 @export_range(0.2, 4.0, 0.1) var knockout_real_seconds: float = 1.6
 
@@ -161,9 +163,13 @@ func _set_fighters_active(active: bool) -> void:
 
 func _reload_arena() -> void:
 	# Only change scenes when this arena *is* the running scene (not when embedded in a test).
-	if owner == null or get_tree().current_scene != owner:
+	if not _is_scene_root_match():
 		return
 	get_tree().reload_current_scene()
+
+func _is_scene_root_match() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and (owner == scene or (owner == null and get_parent() == scene))
 
 func _go_to_main_menu() -> void:
 	get_tree().paused = false
@@ -171,7 +177,12 @@ func _go_to_main_menu() -> void:
 	if feel != null:
 		feel.call("reset_time")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if owner != null and get_tree().current_scene == owner:
+	var scene_root := _is_scene_root_match()
+	if online:
+		var network := get_tree().root.get_node_or_null(^"Network")
+		if network != null:
+			network.call("leave")
+	if scene_root:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 func _rematch() -> void:
@@ -219,6 +230,8 @@ func _show_match_end(player_won: bool) -> void:
 	rematch.custom_minimum_size = Vector2(200, 56)
 	rematch.pressed.connect(_rematch)
 	buttons.add_child(rematch)
+	# Online rematches go back through the lobby.
+	rematch.visible = not online
 	var menu := UiKit.button("Main Menu")
 	menu.custom_minimum_size = Vector2(200, 56)
 	menu.pressed.connect(_go_to_main_menu)
@@ -228,7 +241,10 @@ func _show_match_end(player_won: bool) -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(column, "modulate:a", 1.0, 0.35)
 	tween.tween_property(column, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	rematch.grab_focus()
+	if online:
+		menu.grab_focus()
+	else:
+		rematch.grab_focus()
 
 func _score(for_player: bool) -> int:
 	if _settings == null:
@@ -242,10 +258,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _settings_panel != null and _settings_panel.visible:
 			return
 		get_viewport().set_input_as_handled()
-		set_paused(not get_tree().paused)
+		set_paused(not _pause_layer.visible)
 
 func set_paused(paused: bool) -> void:
-	get_tree().paused = paused
+	# Online the world keeps running for the other player; the menu is just an overlay.
+	if not online:
+		get_tree().paused = paused
 	_pause_layer.visible = paused
 	if paused:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -287,6 +305,8 @@ func _build_pause_menu() -> void:
 		["Main Menu", _go_to_main_menu],
 		["Quit Game", func() -> void: get_tree().quit()]]
 	for entry in entries:
+		if online and entry[0] == "Restart Match":
+			continue
 		var button := UiKit.button(entry[0])
 		button.name = String(entry[0]).replace(" ", "")
 		button.pressed.connect(entry[1])

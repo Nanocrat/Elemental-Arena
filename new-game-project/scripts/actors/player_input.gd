@@ -100,6 +100,10 @@ func use_ability(ability_id: StringName) -> bool:
 		return false
 	return ability_controller.begin_ability(ability_id, aim_provider.get_aim_context())
 
+## Public for online play: the fighter's owner tells other peers which element they switched to.
+func select_element(index: int) -> void:
+	_select_element(index)
+
 func _select_element(index: int) -> void:
 	if ability_controller == null:
 		return

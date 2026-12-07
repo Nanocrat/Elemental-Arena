@@ -1,35 +1,41 @@
-[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3 uid="uid://cjdo28j8jnrtd"]
 
-[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/projectile_ability_executor.tscn" id="2_executor"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/fireball.tscn" id="3_projectile"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
-projectile_scene = ExtResource("3_projectile")
 ability_id = &"c"
 display_name = "Meteor"
 behavior_type = 0
 cooldown_seconds = 10.0
+executor_scene = ExtResource("2_executor")
 cast_animation = &"ual2/OverhandThrow"
 cast_animation_speed = 1.5
+cast_full_body = false
 cast_sound = &"fire_burst"
 cast_sound_volume_db = 0.0
+heat_cost = 30.0
 knockback_force = 12.0
 knockup_force = 6.0
 hitstun_seconds = 0.5
+knockdown_seconds = 0.0
 hit_feel = 1.4
 hit_color = Color(1, 0.42, 0.08, 1)
 ai_min_range = 6.0
 ai_max_range = 18.0
 ai_use_chance = 0.2
-heat_cost = 30.0
+ai_max_health_fraction = 1.0
+projectile_scene = ExtResource("3_projectile")
 projectile_damage = 30.0
 projectile_speed = 22.0
 projectile_lifetime = 4.0
 projectile_gravity = Vector3(0, -14, 0)
 projectile_arc_velocity = 6.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
 projectile_scale = 2.2
 impact_color = Color(1, 0.42, 0.08, 1)
 explosion_radius = 3.5
@@ -37,3 +43,4 @@ explosion_damage = 22.0
 impact_hazard_damage = 5.0
 impact_hazard_radius = 2.2
 impact_hazard_duration = 3.0
+freeze_seconds = 0.0

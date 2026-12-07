@@ -32,7 +32,7 @@ func is_alive() -> bool:
 	return current_health > 0.0
 
 func apply_damage(amount: float, source: Node = null) -> void:
-	if amount <= 0.0 or current_health <= 0.0:
+	if amount <= 0.0 or current_health <= 0.0 or is_damage_blocked():
 		return
 	current_health = maxf(current_health - amount, 0.0)
 	damaged.emit(amount, source)
@@ -41,7 +41,7 @@ func apply_damage(amount: float, source: Node = null) -> void:
 		depleted.emit()
 
 func heal(amount: float) -> void:
-	if amount <= 0.0 or current_health <= 0.0:
+	if amount <= 0.0 or current_health <= 0.0 or is_damage_blocked():
 		return
 	current_health = minf(current_health + amount, maximum_health)
 	health_changed.emit(current_health, maximum_health)
@@ -51,6 +51,25 @@ func reset_to_full() -> void:
 		return
 	current_health = maximum_health
 	health_changed.emit(current_health, maximum_health)
+
+## Online: health arriving from the host. Emits the same signals a local hit would.
+func set_networked_health(value: float) -> void:
+	value = clampf(value, 0.0, maximum_health)
+	if is_equal_approx(value, current_health):
+		return
+	var dropped := current_health - value
+	current_health = value
+	if dropped > 0.0:
+		damaged.emit(dropped, null)
+	health_changed.emit(current_health, maximum_health)
+	if dropped > 0.0 and is_zero_approx(current_health):
+		depleted.emit()
+
+## True on online clients: only the host resolves damage and healing, then sends health out.
+static func is_damage_blocked() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	return network != null and bool(network.call("blocks_local_damage"))
 
 static func find_on(node: Node) -> HealthComponent:
 	## Returns the HealthComponent on this node or the nearest ancestor that owns one.

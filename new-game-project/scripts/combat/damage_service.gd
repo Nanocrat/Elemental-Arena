@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared entry point for damage resolution; ability effects call this service.
 
 static func apply_damage(target: Node, amount: float, source: Node = null) -> bool:
-	if target == null or amount <= 0.0:
+	if target == null or amount <= 0.0 or HealthComponent.is_damage_blocked():
 		return false
 	var health := target as HealthComponent
 	if health == null:

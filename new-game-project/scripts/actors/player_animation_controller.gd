@@ -192,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 		_levitate_particles.emitting = _movement.is_levitating()
 
 	var current_state := _playback.get_current_node()
-	var grounded := _movement.is_on_floor()
+	var grounded := _movement.is_grounded()
 	if not _has_grounded_once:
 		if not grounded:
 			return
@@ -334,7 +334,7 @@ func _on_landed(fall_speed: float) -> void:
 ## Footsteps by distance travelled, roll whooshes and the float/skate loops.
 func _update_movement_audio() -> void:
 	var position := _movement.global_position
-	var grounded := _movement.is_on_floor()
+	var grounded := _movement.is_grounded()
 	var rolling := _movement.movement_mode == CharacterMovement.MovementMode.DASH and _movement.dash_style == &"roll"
 	if rolling and not _was_rolling:
 		Sound.play(&"whoosh", position + Vector3.UP * 0.5, -4.0)
@@ -380,7 +380,7 @@ func _update_lean(delta: float) -> void:
 	_previous_yaw = yaw
 	var planar_speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 	var speed_factor := clampf(planar_speed / maxf(_movement.sprint_speed, 0.1), 0.0, 1.2)
-	var grounded := _movement.is_on_floor()
+	var grounded := _movement.is_grounded()
 	var target := clampf(-yaw_rate * lean_per_turn_speed * speed_factor, -max_lean_radians, max_lean_radians) if grounded else 0.0
 	rotation.z = lerpf(rotation.z, target, 1.0 - exp(-10.0 * delta))
 

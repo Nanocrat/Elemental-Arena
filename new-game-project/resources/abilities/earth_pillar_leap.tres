@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="LaunchDefinition" load_steps=3 format=3 uid="uid://cigkw8764nvf6"]
 
-[ext_resource type="Script" path="res://scripts/abilities/launch_definition.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cij2dx0mk2u5u" path="res://scripts/abilities/launch_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/launch_executor.tscn" id="2_executor"]
 
 [resource]
@@ -19,6 +19,9 @@ display_name = "Pillar Leap"
 behavior_type = 3
 cooldown_seconds = 8.0
 executor_scene = ExtResource("2_executor")
+cast_animation = &"bend/earth_stomp"
+cast_animation_speed = 1.8
+cast_full_body = true
 cast_sound = &""
 cast_sound_volume_db = 0.0
 heat_cost = 0.0
@@ -48,6 +51,3 @@ impact_hazard_damage = 0.0
 impact_hazard_radius = 2.0
 impact_hazard_duration = 3.0
 freeze_seconds = 0.0
-cast_animation = &"bend/earth_stomp"
-cast_animation_speed = 1.8
-cast_full_body = true

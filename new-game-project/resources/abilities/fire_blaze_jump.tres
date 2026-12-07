@@ -1,26 +1,10 @@
-[gd_resource type="Resource" script_class="LaunchDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="LaunchDefinition" load_steps=3 format=3 uid="uid://qfwd35udyycc"]
 
-[ext_resource type="Script" path="res://scripts/abilities/launch_definition.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cij2dx0mk2u5u" path="res://scripts/abilities/launch_definition.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/executors/launch_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_script")
-executor_scene = ExtResource("2_executor")
-ability_id = &"f"
-display_name = "Blaze Jump"
-behavior_type = 3
-cooldown_seconds = 7.0
-cast_sound = &"fire_burst"
-cast_sound_volume_db = 0.0
-knockback_force = 9.0
-knockup_force = 5.0
-hitstun_seconds = 0.3
-hit_feel = 1.0
-hit_color = Color(1, 0.42, 0.08, 1)
-ai_min_range = 0.0
-ai_max_range = 6.0
-ai_use_chance = 0.12
-heat_cost = 18.0
 launch_style = 0
 launch_forward = 11.0
 launch_up = 10.0
@@ -28,6 +12,42 @@ takeoff_radius = 2.6
 takeoff_damage = 12.0
 launch_color = Color(1, 0.42, 0.08, 1)
 trail_seconds = 0.9
+pillar_height = 0.0
+pillar_lifetime = 8.0
+ability_id = &"f"
+display_name = "Blaze Jump"
+behavior_type = 3
+cooldown_seconds = 7.0
+executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/double_push"
 cast_animation_speed = 1.4
 cast_full_body = false
+cast_sound = &"fire_burst"
+cast_sound_volume_db = 0.0
+heat_cost = 18.0
+knockback_force = 9.0
+knockup_force = 5.0
+hitstun_seconds = 0.3
+knockdown_seconds = 0.0
+hit_feel = 1.0
+hit_color = Color(1, 0.42, 0.08, 1)
+ai_min_range = 0.0
+ai_max_range = 6.0
+ai_use_chance = 0.12
+ai_max_health_fraction = 1.0
+projectile_damage = 25.0
+projectile_speed = 30.0
+projectile_lifetime = 5.0
+projectile_gravity = Vector3(0, 0, 0)
+projectile_arc_velocity = 0.0
+projectile_spawn_height = 1.25
+projectile_spawn_distance = 0.85
+projectile_aim_distance = 150.0
+projectile_scale = 1.0
+impact_color = Color(1, 1, 1, 1)
+explosion_radius = 0.0
+explosion_damage = 0.0
+impact_hazard_damage = 0.0
+impact_hazard_radius = 2.0
+impact_hazard_duration = 3.0
+freeze_seconds = 0.0

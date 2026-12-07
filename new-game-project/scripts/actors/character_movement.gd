@@ -9,6 +9,16 @@ signal landed(fall_speed: float)
 signal knocked_back(impulse: Vector3)
 signal knocked_down
 signal got_up
+## Online: emitted on a remote player's fighter when a hit would push it; the owner applies it.
+signal remote_hit(impulse: Vector3, stun: float, knockdown_seconds: float)
+
+const NET_GROUNDED: int = 1
+const NET_SKATING: int = 2
+const NET_SPRINT: int = 4
+const NET_LEVITATING: int = 8
+## Online: true on a fighter another peer controls. Its state is streamed in, not simulated.
+var net_puppet: bool = false
+var net_flags: int = NET_GROUNDED
 
 enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 
@@ -141,6 +151,9 @@ func apply_element_traits(element: ElementDefinition) -> void:
 
 ## Knockback/launch from a hit. Cancels dashes and levitation and briefly removes control.
 func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
+	if net_puppet:
+		remote_hit.emit(impulse, stun, 0.0)
+		return
 	end_movement_ability()
 	_end_rail()
 	_levitating = false
@@ -154,6 +167,9 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 ## Knocks the fighter off their feet: they fall, stay down `seconds` after landing, then get up.
 func apply_knockdown(seconds: float) -> void:
 	if seconds <= 0.0:
+		return
+	if net_puppet:
+		remote_hit.emit(Vector3.ZERO, 0.0, seconds)
 		return
 	end_movement_ability()
 	_end_rail()
@@ -250,15 +266,32 @@ func is_wading() -> bool:
 	return _wading
 
 func is_skating() -> bool:
-	return _skating
+	return net_flags & NET_SKATING != 0 if net_puppet else _skating
+
+## is_on_floor() for local fighters; the streamed flag for online puppets.
+func is_grounded() -> bool:
+	return net_flags & NET_GROUNDED != 0 if net_puppet else is_on_floor()
+
+## Packs the state an online puppet needs to animate (see NET_* flags).
+func get_net_flags() -> int:
+	var flags := 0
+	if is_on_floor():
+		flags |= NET_GROUNDED
+	if _skating:
+		flags |= NET_SKATING
+	if _sprint_active:
+		flags |= NET_SPRINT
+	if _levitating:
+		flags |= NET_LEVITATING
+	return flags
 
 ## Sliding on ice momentum after letting go of sprint.
 func is_gliding() -> bool:
-	return can_ice_skate and not _skating and movement_mode == MovementMode.NORMAL and is_on_floor() \
+	return can_ice_skate and not _skating and movement_mode == MovementMode.NORMAL and is_grounded() \
 		and Vector2(velocity.x, velocity.z).length() > base_speed * 1.25
 
 func is_levitating() -> bool:
-	return _levitating
+	return net_flags & NET_LEVITATING != 0 if net_puppet else _levitating
 
 func get_levitate_fraction() -> float:
 	return clampf(_levitate_energy / maxf(levitate_max_seconds, 0.01), 0.0, 1.0)
@@ -300,7 +333,7 @@ func set_sprint_active(active: bool) -> void:
 	_sprint_active = active and not _input_locked
 
 func is_sprint_active() -> bool:
-	return _sprint_active
+	return net_flags & NET_SPRINT != 0 if net_puppet else _sprint_active
 
 func jump() -> void:
 	if _input_locked:

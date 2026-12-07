@@ -25,6 +25,7 @@ var _kit_label: Label
 var _passive_label: Label
 var _menu_panel: Control
 var _settings_panel: SettingsPanel
+var _lobby_panel: OnlineLobbyPanel
 var _fade: ColorRect
 
 func _ready() -> void:
@@ -139,6 +140,12 @@ func _build_ui() -> void:
 	fight.custom_minimum_size = Vector2(0, 64)
 	fight.pressed.connect(_start_match)
 	column.add_child(fight)
+	var online_button := UiKit.button("PLAY ONLINE", Color(0.45, 0.8, 1.0), 22)
+	online_button.custom_minimum_size = Vector2(0, 48)
+	online_button.pressed.connect(func() -> void:
+		_menu_panel.visible = false
+		_lobby_panel.open())
+	column.add_child(online_button)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
@@ -163,6 +170,12 @@ func _build_ui() -> void:
 	_settings_panel.closed.connect(func() -> void:
 		_menu_panel.visible = true
 		settings_button.grab_focus())
+	_lobby_panel = OnlineLobbyPanel.new()
+	_lobby_panel.visible = false
+	center.add_child(_lobby_panel)
+	_lobby_panel.closed.connect(func() -> void:
+		_menu_panel.visible = true
+		online_button.grab_focus())
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 1)
