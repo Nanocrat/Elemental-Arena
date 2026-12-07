@@ -1,35 +1,44 @@
-[gd_resource type="Resource" script_class="MeleeAttackDefinition" load_steps=3 format=3 uid="uid://6h836740utgq"]
+[gd_resource type="Resource" script_class="WaterWhipDefinition" load_steps=3 format=3 uid="uid://6h836740utgq"]
 
-[ext_resource type="Script" uid="uid://dm4uh7d07lu6w" path="res://scripts/abilities/melee_attack_definition.gd" id="1_definition"]
-[ext_resource type="PackedScene" path="res://scenes/abilities/melee/melee_ability_executor.tscn" id="2_executor"]
+[ext_resource type="Script" path="res://scripts/abilities/water_whip_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/melee/water_whip_executor.tscn" id="2_executor"]
 
 [resource]
 script = ExtResource("1_definition")
-attack_range = 3.2
-hit_radius = 0.36
-cone_half_angle_degrees = 17.0
-startup_seconds = 0.06
+style = 0
+hand = 1
+windup_seconds = 0.06
+strike_seconds = 0.13
+hold_seconds = 0.05
+retract_seconds = 0.16
+sweep_degrees = 120.0
+impact_radius = 2.0
+whip_thickness = 0.085
+attack_range = 7.0
+hit_radius = 0.45
+cone_half_angle_degrees = 20.0
+startup_seconds = 0.08
 active_seconds = 0.12
 strike_height = 1.0
 melee_collision_mask = 1
-melee_damage = 18.0
-effect_color = Color(0.12, 0.82, 1, 0.78)
-arc_width = 0.18
-effect_intensity = 1.0
+melee_damage = 16.0
+effect_color = Color(0.18, 0.75, 1, 1)
+arc_width = 0.22
+effect_intensity = 1.2
 ability_id = &"water_basic_1"
-display_name = "Water Whip"
+display_name = "Whip Crack"
 behavior_type = 1
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
-cast_animation = &"bend/whip_sweep_r"
-cast_animation_speed = 1.5
+cast_animation = &"bend/whip_crack_r"
+cast_animation_speed = 1.0
 cast_full_body = false
 cast_sound = &"whip_crack"
-cast_sound_volume_db = -7.0
+cast_sound_volume_db = -6.0
 heat_cost = 0.0
 knockback_force = 2.5
 knockup_force = 0.0
-hitstun_seconds = 0.1
+hitstun_seconds = 0.12
 knockdown_seconds = 0.0
 hit_feel = 1.0
 hit_color = Color(0.2, 0.72, 1, 1)

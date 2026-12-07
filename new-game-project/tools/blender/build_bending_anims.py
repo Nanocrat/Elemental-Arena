@@ -248,6 +248,45 @@ def burst_out():
     return [(0.0, lambda: None), (0.2, gather), (0.34, burst), (0.5, burst), (0.85, lambda: None)]
 
 
+def whip_crack(s):
+    """Hand cocks back past the ear, then snaps forward and down like cracking a whip."""
+    sfx = "r" if s > 0 else "l"
+    def ready():
+        guard(s); guard(-s)
+    def cock():
+        twist(-22 * s); lean(-6)
+        point(f"upperarm_{sfx}", n(U * 0.75, B * 0.35, side_vec(s) * 0.35))
+        point(f"lowerarm_{sfx}", n(U * 0.55, B * 0.7))
+        point(f"hand_{sfx}", n(B, U * 0.3))
+        guard(-s)
+    def snap():
+        twist(26 * s); lean(10)
+        arm_out(s, n(F, D * 0.18, side_vec(s) * 0.08))
+        point(f"hand_{sfx}", n(F, D * 0.5))
+        guard(-s)
+    return [(0.0, ready), (0.07, cock), (0.15, snap), (0.26, snap), (0.5, ready)]
+
+
+def overhead_slam():
+    """Both arms swing up behind the head, then crash down in front with a crouch."""
+    def ready():
+        guard(1); guard(-1)
+    def raise_up():
+        lean(-14)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(U, B * 0.3, side_vec(s) * 0.15))
+            point(f"lowerarm_{sfx}", n(U * 0.8, B * 0.6, -side_vec(s) * 0.15))
+    def slam():
+        lean(24)
+        legs_squat(0.1)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(F * 0.8, D * 0.55, side_vec(s) * 0.1))
+            point(f"lowerarm_{sfx}", n(F * 0.7, D * 0.7, -side_vec(s) * 0.1))
+    return [(0.0, ready), (0.18, raise_up), (0.3, slam), (0.48, slam), (0.85, ready)]
+
+
 MOVES = {
     "palm_strike_r": palm_strike(1),
     "palm_strike_l": palm_strike(-1),
@@ -259,9 +298,12 @@ MOVES = {
     "spin_sweep": spin_sweep(),
     "breath_stance": breath_stance(),
     "burst_out": burst_out(),
+    "whip_crack_r": whip_crack(1),
+    "overhead_slam": overhead_slam(),
 }
 PEAKS = {"palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
-         "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4}
+         "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4,
+         "whip_crack_r": 0.15, "overhead_slam": 0.3}
 
 
 def build(name, keys):

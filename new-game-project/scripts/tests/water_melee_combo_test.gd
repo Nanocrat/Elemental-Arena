@@ -1,9 +1,10 @@
 extends Node3D
 
-const WATER_ATTACK_1: MeleeAttackDefinition = preload("res://resources/abilities/water_basic_attack_1.tres")
-const WATER_ATTACK_2: MeleeAttackDefinition = preload("res://resources/abilities/water_basic_attack_2.tres")
-const WATER_ATTACK_3: MeleeAttackDefinition = preload("res://resources/abilities/water_basic_attack_3.tres")
+const WATER_ATTACK_1: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_1.tres")
+const WATER_ATTACK_2: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_2.tres")
+const WATER_ATTACK_3: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_3.tres")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
+const STEP: float = 1.0 / 60.0
 
 var _failures: int = 0
 var _started_indices: Array[int] = []
@@ -13,52 +14,70 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	var user := Node3D.new()
-	user.name = "MeleeTestUser"
+	user.name = "WhipTestUser"
 	add_child(user)
-	var center_target := _make_target("CenterTarget", Vector3(0.0, 0.0, -2.5))
-	var side_target := _make_target("SideTarget", Vector3(1.7, 0.0, -2.1))
-	var rear_target := _make_target("RearTarget", Vector3(0.0, 0.0, 1.2))
-	var far_target := _make_target("FarTarget", Vector3(0.0, 0.0, -3.6))
+	var reach_target := _make_target("ReachTarget", Vector3(0.0, 0.0, -5.0))
+	var side_target := _make_target("SideTarget", Vector3(3.5, 0.0, -2.0))
+	var rear_target := _make_target("RearTarget", Vector3(0.0, 0.0, 1.5))
+	var far_target := _make_target("FarTarget", Vector3(0.0, 0.0, -8.6))
 	await get_tree().physics_frame
 
-	var first_executor := _start_attack(user, WATER_ATTACK_1)
-	first_executor._physics_process(WATER_ATTACK_1.startup_seconds * 0.5)
-	_check(_health(center_target) == 100.0, "Water Whip does not hit before its active window")
-	first_executor._physics_process(WATER_ATTACK_1.startup_seconds * 0.5 + 0.001)
-	first_executor._sweep_hit_area()
-	first_executor._sweep_hit_area()
-	_check(_health(center_target) == 82.0, "Water Whip damages the forward target once")
-	_check(_health(side_target) == 100.0, "narrow Water Whip misses targets outside its angle")
-	_check(_health(rear_target) == 100.0, "Water Whip never hits behind the player")
-	_check(_health(far_target) == 100.0, "Water Whip respects its configured range")
-	first_executor._physics_process(WATER_ATTACK_1.active_seconds + 0.01)
-	_check(first_executor.is_queued_for_deletion(), "Water Whip executor finishes after its active window")
+	# 1: Whip Crack lashes straight out and reaches well past old melee range.
+	var crack := _start_attack(user, WATER_ATTACK_1)
+	_advance(crack, WATER_ATTACK_1.windup_seconds * 0.8)
+	_check(_health(reach_target) == 100.0, "Whip Crack does not hit while the water is still gathering")
+	_advance(crack, WATER_ATTACK_1.strike_seconds + WATER_ATTACK_1.hold_seconds)
+	_check(_health(reach_target) == 100.0 - WATER_ATTACK_1.melee_damage, "Whip Crack hits a target 5 m away exactly once")
+	_check(_health(side_target) == 100.0, "Whip Crack is a narrow lash and misses targets off to the side")
+	_check(_health(rear_target) == 100.0, "Whip Crack never hits behind the bender")
+	_check(_health(far_target) == 100.0, "Whip Crack stops at its length")
+	_advance(crack, WATER_ATTACK_1.retract_seconds + 0.05)
+	_check(crack.is_queued_for_deletion(), "Whip Crack finishes once the whip is pulled back")
 
-	var second_executor := _start_attack(user, WATER_ATTACK_2)
-	second_executor._physics_process(WATER_ATTACK_2.startup_seconds + 0.01)
-	second_executor._sweep_hit_area()
-	_check(_health(side_target) == 77.0, "Sweeping Slash reaches a lateral target in its wider angle")
-	second_executor._physics_process(WATER_ATTACK_2.active_seconds + 0.01)
+	# 2: Backhand Sweep swings across the front and catches a target off to the side.
+	_reset(side_target)
+	_reset(reach_target)
+	var sweep := _start_attack(user, WATER_ATTACK_2)
+	_advance(sweep, WATER_ATTACK_2.windup_seconds + WATER_ATTACK_2.strike_seconds + 0.02)
+	_check(_health(side_target) == 100.0 - WATER_ATTACK_2.melee_damage, "Backhand Sweep catches a target 60 degrees off to the side")
+	_check(_health(rear_target) == 100.0, "Backhand Sweep doesn't reach behind the bender")
+	_advance(sweep, 1.0)
 
-	var third_executor := _start_attack(user, WATER_ATTACK_3)
-	third_executor._physics_process(WATER_ATTACK_3.startup_seconds + 0.01)
-	third_executor._sweep_hit_area()
-	_check(_health(far_target) == 64.0, "Heavy Water Lash reaches farther and deals its configured damage")
-	third_executor._physics_process(WATER_ATTACK_3.active_seconds + 0.01)
+	# 3: Tidal Crash slams down in front and splashes everything near the impact.
+	var slam_target := _make_target("SlamTarget", Vector3(0.6, 0.0, -6.6))
+	await get_tree().physics_frame
+	var slam := _start_attack(user, WATER_ATTACK_3)
+	_advance(slam, WATER_ATTACK_3.windup_seconds + WATER_ATTACK_3.strike_seconds * 0.5)
+	_check(_health(slam_target) == 100.0, "Tidal Crash doesn't hurt before the whip lands")
+	_advance(slam, WATER_ATTACK_3.strike_seconds * 0.5 + 0.02)
+	_check(_health(slam_target) == 100.0 - WATER_ATTACK_3.melee_damage, "Tidal Crash damages a target near where it lands")
+	_advance(slam, 1.0)
+	_check(slam.is_queued_for_deletion(), "Tidal Crash finishes")
 
 	await _check_water_combo_sequence()
-	_check(_failures == 0, "all Water melee combo checks pass")
+	_check(_failures == 0, "all Water whip combo checks pass")
 	if _failures == 0:
-		print("Water melee checks passed: active window, range, width, rear exclusion, per-attack damage cap, and combo order.")
+		print("Water whip checks passed: wind-up, reach, narrow crack, sweeping arc, slam splash, single hits, and combo order.")
 	get_tree().quit(0 if _failures == 0 else 1)
 
-func _start_attack(user: Node3D, attack: MeleeAttackDefinition) -> MeleeAbilityExecutor:
-	var executor := attack.executor_scene.instantiate() as MeleeAbilityExecutor
+func _start_attack(user: Node3D, attack: WaterWhipDefinition) -> WaterWhipExecutor:
+	var executor := attack.executor_scene.instantiate() as WaterWhipExecutor
 	user.add_child(executor)
+	executor.set_physics_process(false)
 	executor.setup(user, attack)
 	var aim := AimContext.new(user.global_position + Vector3.UP, Vector3.FORWARD)
 	_check(executor.activate(aim), "%s activates" % attack.display_name)
 	return executor
+
+func _advance(executor: WaterWhipExecutor, seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not executor.is_queued_for_deletion():
+		executor.advance(minf(STEP, left))
+		left -= STEP
+
+func _reset(target: StaticBody3D) -> void:
+	var health := target.get_node("HealthComponent") as HealthComponent
+	health.current_health = health.maximum_health
 
 func _make_target(target_name: String, position: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -101,7 +120,7 @@ func _check_water_combo_sequence() -> void:
 	_check(combo.request_attack(), "Water combo stage 3 starts after stage 2 recovery")
 	await get_tree().create_timer(combo.combo_definition.duration_for(2) + 0.03).timeout
 	_check(_started_indices == [1, 2, 3], "Water combo triggers all three attacks in order")
-	_check(combo.get_next_combo_index() == 0, "Water combo resets after Heavy Water Lash")
+	_check(combo.get_next_combo_index() == 0, "Water combo resets after Tidal Crash")
 
 func _on_attack_started(combo_index: int, _attack: AbilityDefinition) -> void:
 	_started_indices.append(combo_index)
