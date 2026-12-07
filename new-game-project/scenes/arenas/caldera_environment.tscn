@@ -1,0 +1,79 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/caldera_builder.gd" id="1_builder"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
+sky_top_color = Color(0.06, 0.04, 0.07, 1)
+sky_horizon_color = Color(0.55, 0.2, 0.1, 1)
+sky_curve = 0.18
+sky_energy_multiplier = 1.1
+ground_bottom_color = Color(0.05, 0.02, 0.02, 1)
+ground_horizon_color = Color(0.45, 0.14, 0.05, 1)
+sun_angle_max = 12.0
+sun_curve = 0.25
+
+[sub_resource type="Sky" id="Sky_caldera"]
+sky_material = SubResource("Sky_material")
+
+[sub_resource type="Environment" id="Environment_caldera"]
+background_mode = 2
+sky = SubResource("Sky_caldera")
+ambient_light_source = 3
+ambient_light_color = Color(0.48, 0.42, 0.58, 1)
+ambient_light_sky_contribution = 0.25
+ambient_light_energy = 0.9
+tonemap_mode = 3
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.4
+glow_enabled = true
+glow_levels/1 = 1.0
+glow_levels/2 = 1.0
+glow_levels/3 = 1.0
+glow_levels/5 = 0.0
+glow_intensity = 1.0
+glow_strength = 1.05
+glow_bloom = 0.05
+glow_blend_mode = 1
+glow_hdr_threshold = 1.0
+fog_enabled = true
+fog_light_color = Color(0.3, 0.16, 0.14, 1)
+fog_light_energy = 1.0
+fog_density = 0.0035
+fog_aerial_perspective = 0.3
+fog_sky_affect = 0.35
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.005
+volumetric_fog_albedo = Color(0.9, 0.82, 0.78, 1)
+volumetric_fog_emission = Color(0.02, 0.005, 0.0, 1)
+volumetric_fog_anisotropy = 0.5
+volumetric_fog_length = 70.0
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_brightness = 1.02
+adjustment_contrast = 1.12
+adjustment_saturation = 1.0
+
+[node name="CalderaEnvironment" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_caldera")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766044, 0.413176, -0.492404, 0, 0.766044, 0.642788, 0.642788, -0.492404, 0.586824, 0, 20, 0)
+light_color = Color(1, 0.78, 0.6, 1)
+light_energy = 1.15
+light_volumetric_fog_energy = 1.2
+shadow_enabled = true
+shadow_blur = 1.6
+directional_shadow_max_distance = 80.0
+
+[node name="SkyFill" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, 0.433013, -0.75, 0, 20, 0)
+light_color = Color(0.6, 0.35, 0.5, 1)
+light_energy = 0.3
+
+[node name="Caldera" type="Node3D" parent="."]
+script = ExtResource("1_builder")

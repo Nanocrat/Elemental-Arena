@@ -470,6 +470,10 @@ func _navigation_available() -> bool:
 ## True when nothing static blocks a straight run at knee and chest height.
 func _direct_path_clear(other: Node3D) -> bool:
 	var me := movement as Node3D
+	# Never run straight through a hazard (lava): go round by the navigation path instead.
+	for hazard in get_tree().get_nodes_in_group(&"terrain_hazards"):
+		if bool(hazard.call("crosses", me.global_position, other.global_position)):
+			return false
 	var space := me.get_world_3d().direct_space_state
 	var exclude: Array[RID] = [(movement as CollisionObject3D).get_rid()]
 	for height in [0.5, 1.2]:

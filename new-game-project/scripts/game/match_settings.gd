@@ -17,8 +17,8 @@ static func element_loadout(index: int) -> AbilityLoadout:
 static func element_combo(index: int) -> BasicAttackComboDefinition:
 	return load("res://resources/abilities/%s_basic_combo.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as BasicAttackComboDefinition
 const RANDOM_ELEMENT: int = -1
-const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena"]
-const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res://scenes/arenas/duel_arena.tscn"]
+const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena", "Cinder Caldera"]
+const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res://scenes/arenas/duel_arena.tscn", "res://scenes/arenas/duel_caldera.tscn"]
 
 # --- Match setup (title screen) ---
 var player_element: int = 0
