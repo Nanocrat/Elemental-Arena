@@ -15,50 +15,79 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 	var element := _element_of(health.get_parent())
 	if element != null:
 		amount *= element.damage_taken
+	var was_alive := health.is_alive()
 	health.apply_damage(amount, source)
+	if was_alive:
+		_charge_ultimate(source, amount * AbilityController.ULTIMATE_PER_DAMAGE_DEALT)
+		_charge_ultimate(health.get_parent(), amount * AbilityController.ULTIMATE_PER_DAMAGE_TAKEN)
 	return true
+
+static func _charge_ultimate(node: Node, amount: float) -> void:
+	var fighter := find_movement(node)
+	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
+	if abilities != null and abilities.get_ability(AbilityController.ULTIMATE_ID) != null:
+		abilities.add_ultimate_charge(amount)
 
 ## Damage plus knockback, hitstun and hit feedback. push_direction is the horizontal shove.
 static func apply_hit(target: Node, amount: float, source: Node, push_direction: Vector3,
 		knockback: float = 0.0, knockup: float = 0.0, stun: float = 0.0,
 		color: Color = Color.WHITE, feel: float = 1.0) -> bool:
+	return resolve_hit(target, amount, source, push_direction, knockback, knockup, stun, color, feel, 0.0, 0.0)
+
+## Same as apply_hit, reading knockback/knockup/stun/feel/knockdown from an ability definition.
+## direct_freeze encases the target in ice (only for direct hits, not splash).
+static func apply_ability_hit(target: Node, amount: float, source: Node, push_direction: Vector3,
+		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0, direct_freeze: float = 0.0) -> bool:
+	if definition == null:
+		return resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale, 0.0, direct_freeze)
+	return resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
+		definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
+
+const ROUTE_APPLY: int = 0
+const ROUTE_SENT: int = 1
+const ROUTE_DROP: int = 2
+
+## Every direct hit goes through here. Online, the attacker's own machine decides whether a
+## hit landed (so it feels instant for both players) and the host applies it (see Network.route_hit).
+static func resolve_hit(target: Node, amount: float, source: Node, push_direction: Vector3,
+		knockback: float, knockup: float, stun: float, color: Color, feel: float,
+		knockdown: float, freeze: float) -> bool:
+	if target == null:
+		return false
+	var tree := Engine.get_main_loop() as SceneTree
+	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	if network != null:
+		var route := int(network.call("route_hit", target, amount, source, push_direction, knockback, knockup, stun, color, feel, knockdown, freeze))
+		if route == ROUTE_SENT:
+			return true
+		if route == ROUTE_DROP:
+			return false
 	if not apply_damage(target, amount, source):
 		return false
 	var body := find_movement(target)
 	var target_3d := target as Node3D
 	var target_element := _element_of(target)
-	if target_element != null and target_element.knockback_resistance > 0.0:
-		var keep := 1.0 - target_element.knockback_resistance
-		knockback *= keep
-		knockup *= keep
-		stun *= keep
+	var keep := 1.0 - (target_element.knockback_resistance if target_element != null else 0.0)
+	knockback *= keep
+	knockup *= keep
+	stun *= keep
 	_apply_burn(target, source)
 	if body != null and (knockback > 0.0 or knockup > 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
 		impulse.y = knockup
 		body.apply_knockback(impulse, stun)
+	if body != null and knockdown > 0.0:
+		body.apply_knockdown(knockdown * keep)
+	if freeze > 0.0:
+		var health := HealthComponent.find_on(target)
+		if health != null and health.is_alive():
+			StatusEffects.for_target(health.get_parent()).apply_freeze(freeze)
 	if target_3d != null:
-		var tree := Engine.get_main_loop() as SceneTree
 		var feel_node := tree.root.get_node_or_null(^"GameFeel") if tree != null else null
 		if feel_node != null:
 			feel_node.call("on_hit", target_3d.global_position, amount, color, feel)
 	return true
-
-## Same as apply_hit, reading knockback/knockup/stun/feel from an ability definition.
-static func apply_ability_hit(target: Node, amount: float, source: Node, push_direction: Vector3,
-		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0) -> bool:
-	if definition == null:
-		return apply_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale)
-	var landed := apply_hit(target, amount, source, push_direction, definition.knockback_force,
-		definition.knockup_force, definition.hitstun_seconds, color, definition.hit_feel * feel_scale)
-	if landed and definition.knockdown_seconds > 0.0:
-		var body := find_movement(target)
-		if body != null:
-			var target_element := _element_of(target)
-			var keep := 1.0 - (target_element.knockback_resistance if target_element != null else 0.0)
-			body.apply_knockdown(definition.knockdown_seconds * keep)
-	return landed
 
 ## Fire's Heat passive bonus: every hit sets the target alight briefly.
 static func _apply_burn(target: Node, source: Node) -> void:

@@ -24,6 +24,7 @@ stone_color = Color(0.3, 0.24, 0.17, 1)
 dust_intensity = 2.0
 ability_id = &"e"
 display_name = "Ground Shatter"
+description = "Smash the ground and send rock bursting toward your aim."
 behavior_type = 4
 cooldown_seconds = 6.0
 executor_scene = ExtResource("2_executor")

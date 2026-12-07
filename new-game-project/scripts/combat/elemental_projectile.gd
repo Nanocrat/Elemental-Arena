@@ -112,9 +112,8 @@ func _apply_damage_to_target(collider: Node) -> Node:
 	var target := collider
 	var push := velocity
 	while target != null:
-		if DamageService.apply_ability_hit(target, _damage, _owner_node, push, _definition, _impact_color):
-			if _definition != null and _definition.freeze_seconds > 0.0:
-				_freeze(target, _definition.freeze_seconds)
+		var freeze := _definition.freeze_seconds if _definition != null else 0.0
+		if DamageService.apply_ability_hit(target, _damage, _owner_node, push, _definition, _impact_color, 1.0, freeze):
 			return target
 		target = target.get_parent()
 	return null
@@ -144,39 +143,6 @@ func _explode(position: Vector3, direct: Node) -> void:
 			hazard.configure(owner_node, _definition.impact_hazard_radius, _definition.impact_hazard_damage, 0.3, _definition.impact_hazard_duration, _impact_color)
 			get_tree().current_scene.add_child(hazard)
 			hazard.global_position = ground.position
-
-## Encases a fighter in ice: they can't move or act until it shatters.
-func _freeze(target: Node, seconds: float) -> void:
-	var body := DamageService.find_movement(target)
-	if body == null:
-		return
-	body.velocity = Vector3.ZERO
-	body.apply_knockback(Vector3.ZERO, seconds)
-	var block := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.0, 2.1, 1.0)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.7, 0.92, 1.0, 0.45)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.05
-	material.metallic = 0.3
-	material.emission_enabled = true
-	material.emission = Color(0.5, 0.85, 1.0)
-	material.emission_energy_multiplier = 0.4
-	mesh.material = material
-	block.mesh = mesh
-	body.add_child(block)
-	block.position = Vector3.UP * 1.0
-	block.rotation.y = randf() * TAU
-	block.scale = Vector3(0.2, 0.2, 0.2)
-	Sound.play(&"rock_crack", body.global_position + Vector3.UP, 0.0)
-	var tween := block.create_tween()
-	tween.tween_property(block, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_interval(maxf(seconds - 0.12, 0.05))
-	tween.tween_callback(func() -> void:
-		Vfx.burst(block.global_position, Color(0.75, 0.95, 1.0), 24, 6.0, 0.1, 0.6, -12.0, Vector3.UP, 120.0, true)
-		Sound.play(&"rock_crack", block.global_position, -2.0))
-	tween.tween_callback(block.queue_free)
 
 func _spawn_impact(impact_position: Vector3) -> void:
 	var effect := MeshInstance3D.new()

@@ -16,6 +16,10 @@ const NET_GROUNDED: int = 1
 const NET_SKATING: int = 2
 const NET_SPRINT: int = 4
 const NET_LEVITATING: int = 8
+const NET_STAGGERED: int = 16
+const NET_KNOCKED_DOWN: int = 32
+const NET_LYING: int = 64
+const NET_GETTING_UP: int = 128
 ## Online: true on a fighter another peer controls. Its state is streamed in, not simulated.
 var net_puppet: bool = false
 var net_flags: int = NET_GROUNDED
@@ -183,12 +187,18 @@ func apply_knockdown(seconds: float) -> void:
 
 ## True from the hit until the fighter is back on their feet.
 func is_knocked_down() -> bool:
+	if net_puppet:
+		return net_flags & NET_KNOCKED_DOWN != 0
 	return _knockdown_pending or _lying_left > 0.0 or _getup_left > 0.0
 
 func is_lying_down() -> bool:
+	if net_puppet:
+		return net_flags & NET_LYING != 0
 	return _lying_left > 0.0
 
 func is_getting_up() -> bool:
+	if net_puppet:
+		return net_flags & NET_GETTING_UP != 0
 	return _getup_left > 0.0 and _lying_left <= 0.0
 
 func _update_knockdown(delta: float, grounded: bool) -> void:
@@ -224,6 +234,8 @@ func refund_air_jump() -> void:
 	_air_jumps_left = max_air_jumps
 
 func is_staggered() -> bool:
+	if net_puppet:
+		return net_flags & NET_STAGGERED != 0
 	return _stagger_left > 0.0
 
 ## Dodge key held: dives while ice-railing.
@@ -283,6 +295,14 @@ func get_net_flags() -> int:
 		flags |= NET_SPRINT
 	if _levitating:
 		flags |= NET_LEVITATING
+	if _stagger_left > 0.0:
+		flags |= NET_STAGGERED
+	if is_knocked_down():
+		flags |= NET_KNOCKED_DOWN
+	if is_lying_down():
+		flags |= NET_LYING
+	if is_getting_up():
+		flags |= NET_GETTING_UP
 	return flags
 
 ## Sliding on ice momentum after letting go of sprint.

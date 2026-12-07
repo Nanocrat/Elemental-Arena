@@ -8,6 +8,9 @@ signal connection_succeeded
 signal connection_failed
 ## Fired when the session ends for any reason (host left, client left, leave()).
 signal session_ended(reason: String)
+## Both players have loaded this round's arena: start the countdown now.
+signal round_start
+signal rematch_votes_changed(votes: int, needed: int)
 
 const DEFAULT_PORT: int = 7777
 const MAX_CLIENTS: int = 1
@@ -19,6 +22,13 @@ var players: Dictionary = {}
 var in_match: bool = false
 ## Tests set this so the round starts without the 3-2-1 countdown.
 var skip_countdown: bool = false
+## Host: peers whose arena has loaded for the round being started.
+var _round_ready: Dictionary = {}
+var _rematch_votes: Dictionary = {}
+## True while the host applies a hit a client reported (so it isn't routed again).
+var applying_remote_hit: bool = false
+## Why the last online match ended early (shown once on the title screen).
+var last_end_reason: String = ""
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -71,6 +81,8 @@ func leave(reason: String = "") -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	players.clear()
 	in_match = false
+	_round_ready.clear()
+	_rematch_votes.clear()
 	if was_online:
 		session_ended.emit(reason)
 
@@ -108,6 +120,94 @@ func start_match() -> bool:
 	_begin_match.rpc(map_index, rounds, players)
 	return true
 
+# --- Hits (attacker decides, host applies) --------------------------------------------
+
+## Called by DamageService for every direct hit. Returns DamageService.ROUTE_*.
+## - Hits by a fighter someone else controls are dropped: that player's machine decides them.
+## - A client's own hits are sent to the host to apply, with instant local feedback.
+## - The host applies its own hits (and everything when offline).
+func route_hit(target: Node, amount: float, source: Node, push: Vector3, knockback: float, knockup: float,
+		stun: float, color: Color, feel: float, knockdown: float, freeze: float) -> int:
+	if not is_online() or applying_remote_hit:
+		return DamageService.ROUTE_APPLY
+	var attacker := DamageService.find_movement(source)
+	var sync := attacker.get_node_or_null("NetSync") as NetworkFighterSync if attacker != null else null
+	if sync == null:
+		return DamageService.ROUTE_APPLY
+	if attacker.net_puppet:
+		return DamageService.ROUTE_DROP
+	if multiplayer.is_server():
+		return DamageService.ROUTE_APPLY
+	var health := HealthComponent.find_on(target)
+	if health == null or not health.is_alive() or not DamageService.can_damage(source, health):
+		return DamageService.ROUTE_DROP
+	var victim := health.get_parent() as Node3D
+	if victim == null:
+		return DamageService.ROUTE_DROP
+	sync.report_hit(victim, amount, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+	var feel_node := get_tree().root.get_node_or_null(^"GameFeel")
+	if feel_node != null:
+		feel_node.call("on_hit", victim.global_position, amount, color, feel)
+	return DamageService.ROUTE_SENT
+
+# --- Rounds and rematches ---------------------------------------------------------------
+
+## Each peer calls this once its arena for the round has loaded.
+func mark_round_ready() -> void:
+	if not is_online():
+		round_start.emit()
+	elif multiplayer.is_server():
+		_on_round_ready(1)
+	else:
+		_round_ready_rpc.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _round_ready_rpc() -> void:
+	if multiplayer.is_server():
+		_on_round_ready(multiplayer.get_remote_sender_id())
+
+func _on_round_ready(peer_id: int) -> void:
+	_round_ready[peer_id] = true
+	if _round_ready.size() >= players.size():
+		_round_ready.clear()
+		_start_round.rpc()
+
+@rpc("authority", "call_local", "reliable")
+func _start_round() -> void:
+	round_start.emit()
+
+## Both players must ask for a rematch; then everyone restarts the match together.
+func request_rematch() -> void:
+	if multiplayer.is_server():
+		_on_rematch_vote(1)
+	else:
+		_rematch_vote_rpc.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rematch_vote_rpc() -> void:
+	if multiplayer.is_server():
+		_on_rematch_vote(multiplayer.get_remote_sender_id())
+
+func _on_rematch_vote(peer_id: int) -> void:
+	_rematch_votes[peer_id] = true
+	_rematch_status.rpc(_rematch_votes.size(), players.size())
+	if _rematch_votes.size() >= players.size():
+		_rematch_votes.clear()
+		_round_ready.clear()
+		_do_rematch.rpc()
+
+@rpc("authority", "call_local", "reliable")
+func _rematch_status(votes: int, needed: int) -> void:
+	rematch_votes_changed.emit(votes, needed)
+
+@rpc("authority", "call_local", "reliable")
+func _do_rematch() -> void:
+	var settings := _settings()
+	if settings != null:
+		settings.call("start_new_match")
+	get_tree().paused = false
+	get_tree().change_scene_to_file(ONLINE_DUEL_SCENE)
+
 # --- RPCs -------------------------------------------------------------------------------
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -125,6 +225,8 @@ func _sync_lobby(lobby: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func _begin_match(map_index: int, rounds_to_win: int, lobby: Dictionary) -> void:
 	players = lobby.duplicate(true)
+	_round_ready.clear()
+	_rematch_votes.clear()
 	var settings := _settings()
 	if settings != null:
 		settings.set("map_index", map_index)
@@ -169,6 +271,7 @@ func _on_server_disconnected() -> void:
 		leave("The host closed the lobby.")
 
 func _end_match(reason: String) -> void:
+	last_end_reason = reason
 	leave(reason)
 	get_tree().paused = false
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")

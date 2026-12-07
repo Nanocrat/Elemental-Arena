@@ -1,0 +1,26 @@
+class_name UltimateDefinition
+extends AbilityDefinition
+## An element's ultimate: unlocked by a full meter (see AbilityController.ULTIMATE_*).
+
+enum Style {
+	## Fire: a small sun falls from the sky on the aim point and sets the ground ablaze.
+	SUNFALL,
+	## Water: a towering wave rolls forward and carries everyone in its way.
+	TIDAL_WAVE,
+	## Earth: the ground splits toward the aim and rock spires erupt one after another.
+	FAULT_LINE,
+	## Air: a huge tornado drags enemies into its eye, then hurls them skyward.
+	STORM,
+}
+
+@export_group("Ultimate")
+@export var style: Style = Style.SUNFALL
+@export var ult_range: float = 20.0
+## Impact radius (Sunfall, Storm), half-width of the wave, or spire hit radius (Fault Line).
+@export var ult_radius: float = 6.0
+@export var ult_damage: float = 50.0
+@export var ult_color: Color = Color(1.0, 0.5, 0.15)
+## Wind-up before the hit lands (Sunfall drop time).
+@export_range(0.0, 3.0, 0.05) var ult_windup: float = 1.0
+## How long the effect lasts (wave travel, storm lifetime, spires standing).
+@export_range(0.2, 8.0, 0.1) var ult_duration: float = 2.0

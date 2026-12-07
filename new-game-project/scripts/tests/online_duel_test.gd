@@ -57,11 +57,20 @@ func _run_host() -> void:
 	var my_health := HealthComponent.find_on(me)
 	_check(await _wait_until(func() -> bool: return them.get_node("NetSync").casts_received > 0), "client's cast is mirrored on the host")
 	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client's fireball damages the host (resolved on the host)")
+	_check(them.get_node("NetSync").hits_reported > 0, "the client's own machine decided that hit and reported it")
 	await _seconds(0.5)
 	var their_health := HealthComponent.find_on(them)
 	var cast := _cast_at(me, them)
 	_check(cast, "host casts a fireball at the client")
 	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's fireball damages the client's fighter")
+	await _seconds(0.4)
+	# Statuses and poses the host applies must show on the client.
+	StatusEffects.for_target(them).apply_freeze(1.2)
+	me.apply_knockdown(1.5)
+	# Rematch needs both votes.
+	await _seconds(2.0)
+	Network.request_rematch()
+	_check(await _wait_for_rematch(duel), "both rematch votes restart the duel")
 	# Wait for the client to finish its own checks and disconnect.
 	await _wait_until(func() -> bool: return Network.players.size() < 2 or not Network.is_online())
 
@@ -89,7 +98,25 @@ func _run_client() -> void:
 	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's health drop reaches the client")
 	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client takes damage from the host's fireball")
 	_check(await _wait_until(func() -> bool: return me.get_node("NetSync").hits_received > 0), "host forwards the knockback to the client")
+	_check(await _wait_until(func() -> bool:
+		var status := me.get_node_or_null("StatusEffects") as StatusEffects
+		return status != null and status.burning), "the host's Fire burn shows on the client's fighter")
+	_check(await _wait_until(func() -> bool:
+		var status := me.get_node_or_null("StatusEffects") as StatusEffects
+		return status != null and status.frozen_left > 0.0 and me.is_staggered()), "a freeze the host applies locks the client's own fighter")
+	_check(await _wait_until(func() -> bool: return them.is_knocked_down()), "the host's knockdown shows on its puppet")
+	await _seconds(0.5)
+	Network.request_rematch()
+	_check(await _wait_for_rematch(duel), "rematch restarts on the client too")
 	await _seconds(0.3)
+
+func _wait_for_rematch(old_duel: OnlineDuel) -> bool:
+	var old_id := old_duel.get_instance_id()
+	return await _wait_until(func() -> bool:
+		var scene := get_tree().current_scene as OnlineDuel
+		if scene == null or scene.get_instance_id() == old_id or scene.match_node == null:
+			return false
+		return scene.match_node.state == ArenaMatch.State.FIGHTING)
 
 func _cast_at(caster: CharacterMovement, target: CharacterMovement) -> bool:
 	var origin := caster.global_position + Vector3.UP * 1.3

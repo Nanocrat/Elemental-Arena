@@ -79,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		use_ability(&"f")
 	elif event.is_action_pressed("ability_c"):
 		use_ability(&"c")
+	elif event.is_action_pressed("ultimate"):
+		use_ability(AbilityController.ULTIMATE_ID)
 	elif movement != null and event.is_action_pressed("jump"):
 		movement.jump()
 	elif movement != null and event.is_action_released("jump"):

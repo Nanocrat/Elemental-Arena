@@ -5,14 +5,6 @@ extends Node
 
 enum State { COUNTDOWN, FIGHTING, KNOCKOUT, ROUND_OVER, MATCH_OVER }
 
-const ELEMENT_COLORS: Dictionary = {
-	&"fire": Color(1.0, 0.42, 0.12),
-	&"water": Color(0.2, 0.7, 1.0),
-	&"earth": Color(0.62, 0.48, 0.28),
-	&"air": Color(0.82, 0.95, 1.0),
-}
-const ABILITY_KEYS: Array[String] = ["Q", "E", "R", "F", "C"]
-const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
 const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
 
 signal round_ended(player_won: bool)
@@ -38,25 +30,16 @@ var _player_health: HealthComponent
 var _opponent_health: HealthComponent
 var _player_abilities: AbilityController
 var _opponent_abilities: AbilityController
-var _player_bar: ProgressBar
-var _opponent_bar: ProgressBar
-var _player_label: Label
-var _opponent_label: Label
-var _special_label: Label
-var _heat_bar: ProgressBar
-var _heat_fill: StyleBoxFlat
-var _heat_label: Label
+var _hud: MatchHud
 var _message: Label
 var _sub_message: Label
-var _round_label: Label
-var _score_row: HBoxContainer
 var _fade: ColorRect
-var _hud_root: Control
 var _pause_layer: CanvasLayer
 var _pause_menu: Control
 var _settings_panel: SettingsPanel
 var _end_layer: CanvasLayer
 var _message_token: int = 0
+var _rematch_button: Button
 
 func _ready() -> void:
 	player = get_node_or_null(player_path) as Node3D
@@ -77,19 +60,32 @@ func _ready() -> void:
 	_apply_rival_element()
 	_build_hud()
 	_build_pause_menu()
-	_player_health.health_changed.connect(_on_health_changed.bind(_player_bar))
-	_opponent_health.health_changed.connect(_on_health_changed.bind(_opponent_bar))
 	_player_health.depleted.connect(_on_knockout.bind(false))
 	_opponent_health.depleted.connect(_on_knockout.bind(true))
-	_on_health_changed(_player_health.current_health, _player_health.maximum_health, _player_bar)
-	_on_health_changed(_opponent_health.current_health, _opponent_health.maximum_health, _opponent_bar)
 	_update_score_display()
 	Sound.music("battle")
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.45)
+	if online:
+		# Wait until both players have loaded this round, then everyone counts down together.
+		_set_fighters_active(false)
+		var network := get_tree().root.get_node(^"Network")
+		network.connect("round_start", _begin_online_round, CONNECT_ONE_SHOT)
+		network.connect("rematch_votes_changed", _on_rematch_votes)
+		_sub_message.text = "Waiting for your opponent…"
+		_sub_message.visible = true
+		network.call("mark_round_ready")
+	elif countdown_enabled:
+		_run_countdown()
+	else:
+		state = State.FIGHTING
+
+func _begin_online_round() -> void:
+	_sub_message.visible = false
 	if countdown_enabled:
 		_run_countdown()
 	else:
 		state = State.FIGHTING
+		_set_fighters_active(true)
 
 func _apply_rival_element() -> void:
 	var brain := opponent.get_node_or_null("AIFighterBrain") as AIFighterBrain
@@ -211,6 +207,7 @@ func _show_match_end(player_won: bool) -> void:
 	create_tween().tween_property(dim, "color:a", 0.55, 0.4)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.theme = UiKit.theme()
 	_end_layer.add_child(center)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -228,10 +225,15 @@ func _show_match_end(player_won: bool) -> void:
 	column.add_child(buttons)
 	var rematch := UiKit.button("Rematch")
 	rematch.custom_minimum_size = Vector2(200, 56)
-	rematch.pressed.connect(_rematch)
+	_rematch_button = rematch
+	if online:
+		rematch.pressed.connect(func() -> void:
+			rematch.disabled = true
+			rematch.text = "Waiting…"
+			get_tree().root.get_node(^"Network").call("request_rematch"))
+	else:
+		rematch.pressed.connect(_rematch)
 	buttons.add_child(rematch)
-	# Online rematches go back through the lobby.
-	rematch.visible = not online
 	var menu := UiKit.button("Main Menu")
 	menu.custom_minimum_size = Vector2(200, 56)
 	menu.pressed.connect(_go_to_main_menu)
@@ -241,10 +243,11 @@ func _show_match_end(player_won: bool) -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(column, "modulate:a", 1.0, 0.35)
 	tween.tween_property(column, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if online:
-		menu.grab_focus()
-	else:
-		rematch.grab_focus()
+	rematch.grab_focus()
+
+func _on_rematch_votes(votes: int, needed: int) -> void:
+	if _rematch_button != null and is_instance_valid(_rematch_button):
+		_rematch_button.text = "Rematch  %d/%d" % [votes, needed]
 
 func _score(for_player: bool) -> int:
 	if _settings == null:
@@ -285,6 +288,7 @@ func _build_pause_menu() -> void:
 	_pause_layer.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.theme = UiKit.theme()
 	_pause_layer.add_child(center)
 	_pause_menu = UiKit.panel(380.0)
 	center.add_child(_pause_menu)
@@ -343,29 +347,10 @@ func _flash_message(text: String, hold: float, color: Color, size: int) -> void:
 		create_tween().set_ignore_time_scale(true).tween_property(_message, "modulate:a", 0.0, 0.15)
 
 func _update_score_display() -> void:
-	for child in _score_row.get_children():
-		child.queue_free()
 	if _settings == null:
-		_round_label.text = ""
+		_hud.set_score(1, 1, 0, 0)
 		return
-	var to_win := int(_settings.get("rounds_to_win"))
-	_round_label.text = "ROUND %d  ·  FIRST TO %d" % [mini(int(_settings.get("round_number")), to_win * 2 - 1), to_win]
-	_score_row.add_child(_pips(_score(true), to_win, Color(0.35, 0.9, 0.5)))
-	_score_row.add_child(_pips(_score(false), to_win, Color(0.95, 0.35, 0.3)))
-
-## One round-win pip per round needed; filled ones are rounds already won.
-func _pips(score: int, to_win: int, color: Color) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for index in range(to_win):
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(16, 16)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var won := index < score
-		pip.add_theme_stylebox_override("panel", UiKit.box_style(color if won else Color(0, 0, 0, 0.45), 8, Color(1, 1, 1, 0.85) if not won else color.lightened(0.4), 2))
-		row.add_child(pip)
-	return row
+	_hud.set_score(int(_settings.get("round_number")), int(_settings.get("rounds_to_win")), _score(true), _score(false))
 
 func _fade_out() -> void:
 	var tween := create_tween().set_ignore_time_scale(true)
@@ -380,205 +365,11 @@ func _wait_real(seconds: float) -> void:
 
 # --- HUD --------------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
-	if _player_label == null:
-		return
-	_update_fighter_label(_player_label, "YOU", _player_abilities)
-	_update_fighter_label(_opponent_label, "RIVAL", _opponent_abilities)
-	if _player_abilities != null:
-		var parts: PackedStringArray = []
-		for index in range(ABILITY_IDS.size()):
-			var ability := _player_abilities.get_ability(ABILITY_IDS[index])
-			if ability == null:
-				continue
-			var remaining := _player_abilities.get_cooldown_remaining(ABILITY_IDS[index])
-			parts.append("[%s] %s %s" % [ABILITY_KEYS[index], ability.display_name, "✓" if remaining <= 0.0 else "%.1f" % remaining])
-		var movement := player as CharacterMovement
-		if movement != null and movement.can_levitate:
-			parts.append("Float %d%%" % roundi(movement.get_levitate_fraction() * 100.0))
-		if movement != null and movement.can_ice_rail:
-			parts.append("Ice %d%%" % roundi(movement.get_rail_fraction() * 100.0))
-		var element := _player_abilities.get_element()
-		if element != null and not element.passive_name.is_empty() and not element.uses_heat:
-			parts.append("· %s" % element.passive_name)
-		_special_label.text = "   ".join(parts)
-		_update_heat(_player_abilities)
-
-func _update_heat(abilities: AbilityController) -> void:
-	var row := _heat_bar.get_parent() as Control
-	row.visible = abilities.uses_heat()
-	if not row.visible:
-		return
-	var fraction := abilities.get_heat_fraction()
-	_heat_bar.max_value = 1.0
-	_heat_bar.value = fraction
-	if abilities.is_overheated():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
-		_heat_fill.bg_color = Color(1.0, 0.15 + 0.2 * pulse, 0.05)
-		_heat_label.text = "OVERHEATED"
-		_heat_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.1))
-	else:
-		_heat_fill.bg_color = Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.18, 0.05), fraction)
-		_heat_label.text = "HEAT %d%%  ·  cooldowns x%.1f" % [roundi(fraction * 100.0), abilities.get_cooldown_rate()]
-		_heat_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.4) if fraction < 0.8 else Color(1.0, 0.35, 0.15))
-
-func _update_fighter_label(label: Label, title: String, abilities: AbilityController) -> void:
-	var element := abilities.get_element() if abilities != null else null
-	if element == null:
-		label.text = title
-		return
-	label.text = "%s  ·  %s" % [title, element.display_name.to_upper()]
-	label.add_theme_color_override("font_color", ELEMENT_COLORS.get(element.element_id, Color.WHITE))
-
-func _on_health_changed(current: float, maximum: float, bar: ProgressBar) -> void:
-	bar.max_value = maximum
-	bar.value = current
-
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "HUD"
-	add_child(layer)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(root)
-
-	var left := _make_fighter_panel(root, false, Color(0.25, 0.85, 0.45), 620.0)
-	_player_label = left[0]
-	_player_bar = left[1]
-	_special_label = _make_label(16)
-	(left[2] as VBoxContainer).add_child(_special_label)
-	var heat_row := HBoxContainer.new()
-	heat_row.add_theme_constant_override("separation", 8)
-	(left[2] as VBoxContainer).add_child(heat_row)
-	_heat_bar = ProgressBar.new()
-	_heat_bar.custom_minimum_size = Vector2(220, 12)
-	_heat_bar.show_percentage = false
-	_heat_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var heat_background := StyleBoxFlat.new()
-	heat_background.bg_color = Color(0, 0, 0, 0.55)
-	heat_background.set_corner_radius_all(3)
-	_heat_fill = StyleBoxFlat.new()
-	_heat_fill.set_corner_radius_all(3)
-	_heat_bar.add_theme_stylebox_override("background", heat_background)
-	_heat_bar.add_theme_stylebox_override("fill", _heat_fill)
-	heat_row.add_child(_heat_bar)
-	_heat_label = _make_label(15)
-	heat_row.add_child(_heat_label)
-	heat_row.visible = false
-	var right := _make_fighter_panel(root, true, Color(0.9, 0.25, 0.25))
-	_opponent_label = right[0]
-	_opponent_bar = right[1]
-
-	_message = _make_label(72)
-	_message.set_anchors_preset(Control.PRESET_CENTER)
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_message.position.y -= 90.0
-	_message.add_theme_constant_override("outline_size", 14)
-	_message.visible = false
-	root.add_child(_message)
-	_sub_message = _make_label(26)
-	_sub_message.set_anchors_preset(Control.PRESET_CENTER)
-	_sub_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_sub_message.position.y -= 10.0
-	_sub_message.visible = false
-	root.add_child(_sub_message)
-
-	var round_box := VBoxContainer.new()
-	round_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	round_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	round_box.offset_top = 14.0
-	round_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	round_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(round_box)
-	_round_label = _make_label(18)
-	_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	round_box.add_child(_round_label)
-	_score_row = HBoxContainer.new()
-	_score_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_score_row.add_theme_constant_override("separation", 40)
-	_score_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	round_box.add_child(_score_row)
-
-	var help := _make_label(14)
-	help.text = "LMB combo · Q/RMB, E, R, F, C abilities · 1-4 element · Space jump · Shift sprint · Ctrl dodge · Water: skate + Space/Ctrl to ride an ice rail · Esc pause"
-	help.modulate = Color(1, 1, 1, 0.6)
-	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	help.position.y -= 12.0
-	root.add_child(help)
-
-	if show_crosshair:
-		_build_crosshair(root)
-
-	_fade = ColorRect.new()
-	_fade.color = Color(0, 0, 0, 1)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_fade)
-	_hud_root = root
-
-
-func _build_crosshair(root: Control) -> void:
-	var holder := Control.new()
-	holder.set_anchors_preset(Control.PRESET_CENTER)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(holder)
-	var dot := ColorRect.new()
-	dot.color = Color(1, 1, 1, 0.9)
-	dot.size = Vector2(4, 4)
-	dot.position = Vector2(-2, -2)
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(dot)
-	for offset in [Vector2(-14, -1), Vector2(8, -1), Vector2(-1, -14), Vector2(-1, 8)]:
-		var tick := ColorRect.new()
-		tick.color = Color(1, 1, 1, 0.55)
-		tick.size = Vector2(6, 2) if absf(offset.x) > 2.0 else Vector2(2, 6)
-		tick.position = offset
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(tick)
-
-func _make_fighter_panel(root: Control, right_side: bool, fill_color: Color, panel_width: float = 340.0) -> Array:
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(340, 0)
-	box.add_theme_constant_override("separation", 4)
-	var anchor := 1.0 if right_side else 0.0
-	box.anchor_left = anchor
-	box.anchor_right = anchor
-	box.offset_left = -360.0 if right_side else 20.0
-	box.offset_right = -20.0 if right_side else 20.0 + panel_width
-	box.offset_top = 16.0
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(box)
-	var label := _make_label(20)
-	if right_side:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(label)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(340, 22)
-	bar.show_percentage = false
-	bar.size_flags_horizontal = Control.SIZE_SHRINK_END if right_side else Control.SIZE_SHRINK_BEGIN
-	bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN if right_side else ProgressBar.FILL_BEGIN_TO_END
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0, 0, 0, 0.55)
-	background.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = fill_color
-	fill.set_corner_radius_all(4)
-	bar.add_theme_stylebox_override("background", background)
-	bar.add_theme_stylebox_override("fill", fill)
-	box.add_child(bar)
-	return [label, bar, box]
-
-func _make_label(font_size: int) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 6)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+	_hud = MatchHud.new()
+	_hud.name = "HUD"
+	add_child(_hud)
+	_hud.setup(player, opponent, show_crosshair, online)
+	_message = _hud.message
+	_sub_message = _hud.sub_message
+	_fade = _hud.fade

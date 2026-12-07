@@ -1,6 +1,7 @@
 class_name StatusEffects
 extends Node
-## Per-fighter status effects (currently: burn). Created on demand as a child of the fighter.
+## Per-fighter status effects (burn, freeze). Created on demand as a child of the fighter.
+## Online, only the host applies statuses; it tells the other peers through the fighter's NetSync.
 
 var burning: bool = false
 var _burn_left: float = 0.0
@@ -9,6 +10,9 @@ var _burn_damage: float = 0.0
 var _burn_interval: float = 0.25
 var _burn_source: Node
 var _flames: CPUParticles3D
+var frozen_left: float = 0.0
+## True while replaying a status the host sent us (bypasses the client-side block).
+var _from_network: bool = false
 
 static func for_target(target: Node) -> StatusEffects:
 	var existing := target.get_node_or_null("StatusEffects") as StatusEffects
@@ -21,6 +25,9 @@ static func for_target(target: Node) -> StatusEffects:
 
 ## Sets the target alight (or refreshes the burn). Ticks deal plain damage, so they never re-apply burn.
 func apply_burn(source: Node, seconds: float, tick_damage: float, interval: float) -> void:
+	if not _may_apply():
+		return
+	_broadcast(&"burn", seconds)
 	var fresh := not burning
 	burning = true
 	_burn_left = maxf(_burn_left, seconds)
@@ -31,7 +38,66 @@ func apply_burn(source: Node, seconds: float, tick_damage: float, interval: floa
 		_burn_tick_left = _burn_interval
 		_set_flames(true)
 
+## Encases the fighter in ice: they can't move or act until it shatters.
+func apply_freeze(seconds: float) -> void:
+	if seconds <= 0.0 or not _may_apply():
+		return
+	_broadcast(&"freeze", seconds)
+	var body := DamageService.find_movement(get_parent())
+	if body == null:
+		return
+	frozen_left = maxf(frozen_left, seconds)
+	body.velocity = Vector3.ZERO
+	body.apply_knockback(Vector3.ZERO, seconds)
+	var block := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(1.0, 2.1, 1.0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.7, 0.92, 1.0, 0.45)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.05
+	material.metallic = 0.3
+	material.emission_enabled = true
+	material.emission = Color(0.5, 0.85, 1.0)
+	material.emission_energy_multiplier = 0.4
+	mesh.material = material
+	block.mesh = mesh
+	body.add_child(block)
+	block.position = Vector3.UP * 1.0
+	block.rotation.y = randf() * TAU
+	block.scale = Vector3(0.2, 0.2, 0.2)
+	Sound.play(&"rock_crack", body.global_position + Vector3.UP, 0.0)
+	var tween := block.create_tween()
+	tween.tween_property(block, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(maxf(seconds - 0.12, 0.05))
+	tween.tween_callback(func() -> void:
+		Vfx.burst(block.global_position, Color(0.75, 0.95, 1.0), 24, 6.0, 0.1, 0.6, -12.0, Vector3.UP, 120.0, true)
+		Sound.play(&"rock_crack", block.global_position, -2.0))
+	tween.tween_callback(block.queue_free)
+
+## Online: replays a status the host applied (visuals and, on the owner, the stun).
+func apply_networked(kind: StringName, seconds: float) -> void:
+	_from_network = true
+	match kind:
+		&"burn":
+			apply_burn(null, seconds, 0.0, 0.25)
+		&"freeze":
+			apply_freeze(seconds)
+	_from_network = false
+
+## Clients never start statuses themselves; they wait for the host's word.
+func _may_apply() -> bool:
+	return _from_network or not HealthComponent.is_damage_blocked()
+
+func _broadcast(kind: StringName, seconds: float) -> void:
+	if _from_network or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	var sync := get_parent().get_node_or_null("NetSync")
+	if sync != null:
+		sync.call("broadcast_status", kind, seconds)
+
 func _process(delta: float) -> void:
+	frozen_left = maxf(frozen_left - delta, 0.0)
 	if not burning:
 		return
 	_burn_left -= delta

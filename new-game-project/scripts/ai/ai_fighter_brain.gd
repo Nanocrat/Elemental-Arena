@@ -12,7 +12,7 @@ enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR }
 enum Difficulty { EASY, NORMAL, HARD }
 
 const FIGHTER_GROUP: StringName = &"fighters"
-const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
+const ABILITY_IDS: Array[StringName] = [&"x", &"q", &"e", &"r", &"f", &"c"]
 const PROJECTILE_ATTACK_RANGE: float = 18.0
 
 @export var element_choice: ElementChoice = ElementChoice.RANDOM
@@ -359,6 +359,8 @@ func _punish(distance: float, toward: Vector3) -> bool:
 		var ability := ability_controller.get_ability(ability_id)
 		if ability == null or ability.ai_max_range <= 0.0 or ability_controller.get_cooldown_remaining(ability_id) > 0.0:
 			continue
+		if ability_id == AbilityController.ULTIMATE_ID and not ability_controller.is_ultimate_ready():
+			continue
 		if distance < ability.ai_min_range or distance > ability.ai_max_range or ability.ai_max_health_fraction < 1.0:
 			continue
 		var damage := _estimated_damage(ability)
@@ -375,7 +377,7 @@ func _punish(distance: float, toward: Vector3) -> bool:
 	return true
 
 func _estimated_damage(ability: AbilityDefinition) -> float:
-	for property in ["burst_damage", "roll_damage", "strike_damage", "takeoff_damage", "eruption_damage", "lash_damage", "final_damage"]:
+	for property in ["burst_damage", "roll_damage", "strike_damage", "takeoff_damage", "eruption_damage", "lash_damage", "final_damage", "ult_damage"]:
 		var value = ability.get(property)
 		if value != null and float(value) > 0.0:
 			return float(value)
@@ -432,6 +434,8 @@ func _try_ability(distance: float) -> void:
 	for ability_id in ABILITY_IDS:
 		var ability := ability_controller.get_ability(ability_id)
 		if ability == null or ability.ai_max_range <= 0.0:
+			continue
+		if ability_id == AbilityController.ULTIMATE_ID and not ability_controller.is_ultimate_ready():
 			continue
 		if ability.ai_max_health_fraction < 1.0 and health != null \
 				and health.current_health / health.maximum_health > ability.ai_max_health_fraction:

@@ -16,6 +16,7 @@ pull_stun = 0.7
 lash_color = Color(0.25, 0.75, 1, 1)
 ability_id = &"q"
 display_name = "Riptide Lash"
+description = "A whip that hooks an enemy and yanks them to you."
 behavior_type = 0
 cooldown_seconds = 4.5
 executor_scene = ExtResource("2_executor")

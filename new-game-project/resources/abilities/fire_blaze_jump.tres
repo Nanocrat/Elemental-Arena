@@ -16,6 +16,7 @@ pillar_height = 0.0
 pillar_lifetime = 8.0
 ability_id = &"f"
 display_name = "Blaze Jump"
+description = "Rocket into the air on a blast of fire."
 behavior_type = 3
 cooldown_seconds = 7.0
 executor_scene = ExtResource("2_executor")

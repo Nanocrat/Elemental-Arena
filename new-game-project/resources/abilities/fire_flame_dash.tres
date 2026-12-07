@@ -28,6 +28,7 @@ end_burst_knockback = 10.0
 end_burst_knockup = 5.0
 ability_id = &"e"
 display_name = "Flame Dash"
+description = "Burst forward in a trail of fire, burning anyone you pass."
 behavior_type = 3
 cooldown_seconds = 5.0
 executor_scene = ExtResource("2_executor")

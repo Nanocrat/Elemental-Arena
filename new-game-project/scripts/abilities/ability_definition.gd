@@ -6,6 +6,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 
 @export var ability_id: StringName
 @export var display_name: String = ""
+## One-line summary shown on the fighter select screen.
+@export_multiline var description: String = ""
 @export var behavior_type: BehaviorType = BehaviorType.PROJECTILE
 @export_range(0.0, 300.0, 0.1, "or_greater") var cooldown_seconds: float = 1.0
 @export var executor_scene: PackedScene

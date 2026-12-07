@@ -12,6 +12,7 @@ roll_damage = 26.0
 stone_color = Color(0.45, 0.38, 0.3, 1)
 ability_id = &"c"
 display_name = "Landslide"
+description = "Roll a boulder that flattens and knocks down anyone in its path."
 behavior_type = 0
 cooldown_seconds = 9.0
 executor_scene = ExtResource("2_executor")

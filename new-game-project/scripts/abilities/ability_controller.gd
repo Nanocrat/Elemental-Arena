@@ -11,6 +11,16 @@ signal loadout_changed(element: ElementDefinition)
 ## Emitted with the aim of every successful cast and release (online play mirrors these).
 signal ability_cast(ability_id: StringName, aim: AimContext)
 signal ability_released(ability_id: StringName, aim: AimContext)
+signal ultimate_charge_changed(charge: float, maximum: float)
+signal ultimate_cast(ability: AbilityDefinition)
+
+const ULTIMATE_ID: StringName = &"x"
+## Meter gained per point of damage dealt / taken, and per second of fighting.
+const ULTIMATE_PER_DAMAGE_DEALT: float = 0.5
+const ULTIMATE_PER_DAMAGE_TAKEN: float = 0.3
+const ULTIMATE_PER_SECOND: float = 0.6
+const ULTIMATE_MAX: float = 100.0
+var ultimate_charge: float = 0.0
 
 @export var loadout: AbilityLoadout:
 	set(value):
@@ -32,6 +42,7 @@ var enabled: bool = true
 var _active_executors: Dictionary = {}
 var _activating_ids: Dictionary = {}
 var _finished_during_activation: Dictionary = {}
+var _remote_cast: bool = false
 
 func _ready() -> void:
 	_user = get_node_or_null(user_path) as Node3D
@@ -45,6 +56,9 @@ func _apply_element_traits() -> void:
 		movement.apply_element_traits(get_element())
 
 func _process(delta: float) -> void:
+	# Online clients receive their meter from the host instead of filling it themselves.
+	if enabled and get_ability(ULTIMATE_ID) != null and not HealthComponent.is_damage_blocked():
+		add_ultimate_charge(ULTIMATE_PER_SECOND * delta)
 	var rate := get_cooldown_rate()
 	for ability_id in _cooldown_left.keys():
 		var left: float = _cooldown_left[ability_id] - delta * rate
@@ -148,7 +162,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		ability_rejected.emit(definition, &"dead")
 		return false
 	var user_movement := _user as CharacterMovement
-	if user_movement != null and user_movement.is_staggered():
+	if user_movement != null and user_movement.is_staggered() and not user_movement.net_puppet:
 		ability_rejected.emit(definition, &"staggered")
 		return false
 	if _active_executors.has(ability_id):
@@ -159,6 +173,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		return false
 	if float(_cooldown_left.get(ability_id, 0.0)) > 0.0:
 		ability_rejected.emit(definition, &"cooldown")
+		return false
+	if ability_id == ULTIMATE_ID and not _remote_cast and not is_ultimate_ready():
+		ability_rejected.emit(definition, &"charging")
 		return false
 	var instance := definition.executor_scene.instantiate()
 	if instance == null:
@@ -192,6 +209,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	_face_aim(aim)
 	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
 	add_heat(definition.heat_cost)
+	if ability_id == ULTIMATE_ID:
+		set_ultimate_charge(0.0)
+		ultimate_cast.emit(definition)
 	ability_started.emit(definition)
 	ability_cast.emit(ability_id, aim)
 	if _finished_during_activation.has(ability_id):
@@ -225,9 +245,30 @@ func begin_remote_ability(ability_id: StringName, aim: AimContext) -> bool:
 		cancel_ability(ability_id)
 	var was_enabled := enabled
 	enabled = true
+	_remote_cast = true
 	var started := begin_ability(ability_id, aim)
+	_remote_cast = false
 	enabled = was_enabled
 	return started
+
+# --- Ultimate ---------------------------------------------------------------------------
+
+func is_ultimate_ready() -> bool:
+	return ultimate_charge >= ULTIMATE_MAX and get_ability(ULTIMATE_ID) != null
+
+func get_ultimate_fraction() -> float:
+	return clampf(ultimate_charge / ULTIMATE_MAX, 0.0, 1.0)
+
+func add_ultimate_charge(amount: float) -> void:
+	if amount > 0.0 and ultimate_charge < ULTIMATE_MAX:
+		set_ultimate_charge(ultimate_charge + amount)
+
+func set_ultimate_charge(value: float) -> void:
+	value = clampf(value, 0.0, ULTIMATE_MAX)
+	if is_equal_approx(value, ultimate_charge):
+		return
+	ultimate_charge = value
+	ultimate_charge_changed.emit(ultimate_charge, ULTIMATE_MAX)
 
 func cancel_ability(ability_id: StringName) -> void:
 	var executor := _active_executors.get(ability_id) as AbilityExecutor

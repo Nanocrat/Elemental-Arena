@@ -11,6 +11,7 @@ heal_ticks = 10
 heal_color = Color(0.3, 0.8, 1, 1)
 ability_id = &"c"
 display_name = "Tidal Mend"
+description = "Heal yourself with a rush of water."
 behavior_type = 2
 cooldown_seconds = 14.0
 executor_scene = ExtResource("2_executor")

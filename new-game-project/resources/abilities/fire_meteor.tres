@@ -8,6 +8,7 @@
 script = ExtResource("1_script")
 ability_id = &"c"
 display_name = "Meteor"
+description = "Hurl a meteor that explodes and leaves the ground burning."
 behavior_type = 0
 cooldown_seconds = 10.0
 executor_scene = ExtResource("2_executor")

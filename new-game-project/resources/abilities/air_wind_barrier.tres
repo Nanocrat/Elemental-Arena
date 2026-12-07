@@ -13,6 +13,7 @@ tick_interval = 0.2
 barrier_color = Color(0.85, 0.97, 1, 1)
 ability_id = &"c"
 display_name = "Wind Barrier"
+description = "Spin a shield of wind that shoves enemies away and sends projectiles back."
 behavior_type = 1
 cooldown_seconds = 11.0
 executor_scene = ExtResource("2_executor")

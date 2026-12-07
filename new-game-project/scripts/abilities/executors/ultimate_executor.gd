@@ -1,0 +1,501 @@
+class_name UltimateExecutor
+extends AbilityExecutor
+## Runs an element's ultimate (see UltimateDefinition.Style). Each one builds its own
+## effect node in the scene so it keeps going even if the caster is knocked around.
+
+var _ult: UltimateDefinition
+
+func activate(aim: AimContext) -> bool:
+	_ult = definition as UltimateDefinition
+	if _ult == null or aim == null or user == null or not user.is_inside_tree():
+		return false
+	var forward := _flat_aim(aim)
+	var feel := get_tree().root.get_node_or_null(^"GameFeel")
+	if feel != null:
+		feel.call("fov_kick", 10.0, 0.5)
+		feel.call("shake", 0.35, user.global_position)
+	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 6.0, 9.0, 0.5)
+	Vfx.burst(user.global_position + Vector3.UP, _ult.ult_color, 36, 7.0, 0.09, 0.6, 0.0, Vector3.UP, 180.0)
+	match _ult.style:
+		UltimateDefinition.Style.SUNFALL:
+			_start_sunfall(aim, forward)
+		UltimateDefinition.Style.TIDAL_WAVE:
+			_start_wave(forward)
+		UltimateDefinition.Style.FAULT_LINE:
+			_start_fault_line(forward)
+		UltimateDefinition.Style.STORM:
+			_start_storm(aim, forward)
+	finish.call_deferred()
+	return true
+
+func _flat_aim(aim: AimContext) -> Vector3:
+	var direction := aim.direction
+	if aim.has_target_position:
+		direction = aim.target_position - user.global_position
+	direction.y = 0.0
+	if direction.length_squared() < 0.01:
+		direction = -user.global_transform.basis.z
+		direction.y = 0.0
+	return direction.normalized()
+
+## Ground point at the aim (clamped to range), or straight ahead.
+func _aim_ground(aim: AimContext, forward: Vector3, fallback_distance: float) -> Vector3:
+	var spot := user.global_position + forward * fallback_distance
+	if aim.has_target_position:
+		var offset := aim.target_position - user.global_position
+		offset.y = 0.0
+		spot = user.global_position + offset.limit_length(_ult.ult_range)
+	var ground := CombatQuery.ground_below(user, spot + Vector3.UP * 2.0, user, 6.0, 30.0, 0.3)
+	return ground.position if not ground.is_empty() else Vector3(spot.x, user.global_position.y, spot.z)
+
+# --- Fire: Sunfall ----------------------------------------------------------------------
+
+func _start_sunfall(aim: AimContext, forward: Vector3) -> void:
+	var target := _aim_ground(aim, forward, 12.0)
+	var movement := user as CharacterMovement
+	if movement != null:
+		movement.launch(Vector3(0.0, 8.5, 0.0))
+	var sun := SunfallEffect.new()
+	sun.setup(user, _ult, target)
+	Vfx.scene_root().add_child(sun)
+
+# --- Water: Tidal Wave ------------------------------------------------------------------
+
+func _start_wave(forward: Vector3) -> void:
+	var wave := TidalWaveEffect.new()
+	wave.setup(user, _ult, forward)
+	Vfx.scene_root().add_child(wave)
+	var ground := CombatQuery.ground_below(user, user.global_position + forward * 2.0, user, 3.0, 8.0, 0.3)
+	wave.global_position = ground.position if not ground.is_empty() else user.global_position + forward * 2.0
+
+# --- Earth: Fault Line ------------------------------------------------------------------
+
+func _start_fault_line(forward: Vector3) -> void:
+	var fault := FaultLineEffect.new()
+	fault.setup(user, _ult, forward)
+	Vfx.scene_root().add_child(fault)
+	fault.global_position = user.global_position
+
+# --- Air: Eye of the Storm --------------------------------------------------------------
+
+func _start_storm(aim: AimContext, forward: Vector3) -> void:
+	var spot := _aim_ground(aim, forward, 10.0)
+	var cyclone_definition := CycloneDefinition.new()
+	cyclone_definition.travel_speed = 1.2
+	cyclone_definition.cyclone_duration = _ult.ult_duration
+	cyclone_definition.radius = _ult.ult_radius
+	cyclone_definition.pull_strength = 15.0
+	cyclone_definition.lift_speed = 3.2
+	cyclone_definition.tick_interval = 0.25
+	cyclone_definition.tick_damage = 3.0
+	cyclone_definition.final_damage = _ult.ult_damage
+	cyclone_definition.final_knockback = 18.0
+	cyclone_definition.cyclone_color = _ult.ult_color
+	var storm := Cyclone.new()
+	storm.configure(user, cyclone_definition, forward)
+	Vfx.scene_root().add_child(storm)
+	storm.global_position = spot
+	storm.add_child(StormFunnel.new(_ult.ult_radius, _ult.ult_color))
+	Sound.play(&"wind_gust", spot + Vector3.UP * 2.0, 6.0)
+
+
+## -------------------------------------------------------------------------------------
+## Effect nodes. Each one damages with the caster as the source, so online the caster's
+## machine decides the hits like any other attack.
+
+class SunfallEffect extends Node3D:
+	var _source: Node3D
+	var _ult: UltimateDefinition
+	var _target: Vector3
+	var _age: float = 0.0
+	var _sun: MeshInstance3D
+	var _trail: CPUParticles3D
+	var _marker: Node3D
+	var _landed: bool = false
+
+	func setup(source: Node3D, ult: UltimateDefinition, target: Vector3) -> void:
+		_source = source
+		_ult = ult
+		_target = target
+
+	func _ready() -> void:
+		global_position = _target
+		_marker = Vfx.telegraph(_target, _ult.ult_radius, _ult.ult_color)
+		var mesh := SphereMesh.new()
+		mesh.radius = 2.0
+		mesh.height = 4.0
+		mesh.material = Vfx.glow_material(Color(1.0, 0.75, 0.35, 0.95), 4.0, false)
+		_sun = MeshInstance3D.new()
+		_sun.mesh = mesh
+		_sun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_sun)
+		var halo := MeshInstance3D.new()
+		var halo_mesh := SphereMesh.new()
+		halo_mesh.radius = 3.2
+		halo_mesh.height = 6.4
+		var halo_material := Vfx.glow_material(Color(_ult.ult_color, 0.35), 2.0)
+		halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo_mesh.material = halo_material
+		halo.mesh = halo_mesh
+		_sun.add_child(halo)
+		var light := OmniLight3D.new()
+		light.light_color = _ult.ult_color
+		light.light_energy = 6.0
+		light.omni_range = 18.0
+		_sun.add_child(light)
+		_trail = CPUParticles3D.new()
+		_trail.amount = 90
+		_trail.lifetime = 0.7
+		_trail.local_coords = false
+		_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_trail.emission_sphere_radius = 1.6
+		_trail.direction = Vector3.UP
+		_trail.spread = 25.0
+		_trail.initial_velocity_min = 3.0
+		_trail.initial_velocity_max = 8.0
+		_trail.gravity = Vector3.ZERO
+		Vfx.style_glow_particles(_trail, _ult.ult_color, 0.22)
+		_sun.add_child(_trail)
+		_trail.emitting = true
+		_sun.position = Vector3(6.0, 34.0, -4.0)
+		Sound.play(&"fire_burst", _target + Vector3.UP * 10.0, 6.0)
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		if _landed:
+			if _age > _ult.ult_windup + 1.0:
+				queue_free()
+			return
+		var t := clampf(_age / _ult.ult_windup, 0.0, 1.0)
+		var fall := t * t
+		_sun.position = Vector3(6.0, 34.0, -4.0).lerp(Vector3.UP * 0.5, fall)
+		_sun.rotate_y(delta * 2.0)
+		if t >= 1.0:
+			_land()
+
+	func _land() -> void:
+		_landed = true
+		if is_instance_valid(_marker):
+			_marker.queue_free()
+		_trail.emitting = false
+		_sun.visible = false
+		var source := _source if is_instance_valid(_source) else null
+		for target in CombatQuery.targets_in_sphere(self, _target + Vector3.UP, _ult.ult_radius, source):
+			var push := target.global_position - _target
+			DamageService.apply_ability_hit(target, _ult.ult_damage, source, push, _ult, _ult.ult_color, 1.6)
+		Vfx.ring(_target, _ult.ult_radius * 1.5, _ult.ult_color, 0.55, 0.35)
+		Vfx.ring(_target, _ult.ult_radius * 0.9, Color(1.0, 0.85, 0.5), 0.35, 0.5)
+		Vfx.burst(_target + Vector3.UP * 0.5, _ult.ult_color, 120, 16.0, 0.2, 0.9, 2.0, Vector3.UP, 80.0)
+		Vfx.column(_target, _ult.ult_radius * 0.55, 9.0, _ult.ult_color, 0.8)
+		Vfx.flash_light(_target + Vector3.UP * 2.0, _ult.ult_color, 14.0, 30.0, 0.8)
+		Sound.play(&"nova", _target, 6.0)
+		Sound.play(&"rock_crack", _target, 3.0)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.9, _target)
+		# A ring of fire is left burning where it hit (and the grass catches).
+		var hazard := ElementalHazard.new()
+		hazard.ignites_grass = true
+		hazard.configure(source, _ult.ult_radius * 0.75, 5.0, 0.35, 4.0, _ult.ult_color)
+		get_parent().add_child(hazard)
+		hazard.global_position = _target
+		for index in range(10):
+			var angle := TAU * float(index) / 10.0
+			GrassFire.ignite_at(get_tree(), _target + Vector3(cos(angle), 0.0, sin(angle)) * _ult.ult_radius * 0.8, source)
+
+
+class TidalWaveEffect extends Node3D:
+	const SPEED: float = 15.0
+	const HEIGHT: float = 3.8
+	var _source: Node3D
+	var _ult: UltimateDefinition
+	var _direction: Vector3
+	var _age: float = 0.0
+	var _hit: Dictionary = {}
+	var _carried: Dictionary = {}
+	var _push_left: float = 0.0
+	var _body: Node3D
+	var _spray: CPUParticles3D
+
+	func setup(source: Node3D, ult: UltimateDefinition, direction: Vector3) -> void:
+		_source = source
+		_ult = ult
+		_direction = direction
+
+	func _ready() -> void:
+		basis = Basis.looking_at(_direction, Vector3.UP)
+		_body = Node3D.new()
+		add_child(_body)
+		var width := _ult.ult_radius * 2.0
+		# A curling wave: a swept cross-section, deep blue at the base fading to a pale crest.
+		var wave := MeshInstance3D.new()
+		wave.mesh = _wave_mesh(width)
+		wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body.add_child(wave)
+		var foam_mesh := CapsuleMesh.new()
+		foam_mesh.radius = 0.28
+		foam_mesh.height = width * 0.9
+		foam_mesh.material = Vfx.glow_material(Color(0.92, 0.98, 1.0, 0.8), 1.6)
+		var foam := MeshInstance3D.new()
+		foam.mesh = foam_mesh
+		foam.rotation.z = PI * 0.5
+		foam.position = Vector3(0.0, HEIGHT + 0.15, -0.95)
+		foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_body.add_child(foam)
+		_spray = CPUParticles3D.new()
+		_spray.amount = 140
+		_spray.lifetime = 0.8
+		_spray.local_coords = false
+		_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_spray.emission_box_extents = Vector3(width * 0.5, 0.2, 0.4)
+		_spray.direction = Vector3(0.0, 1.0, -0.6)
+		_spray.spread = 25.0
+		_spray.initial_velocity_min = 3.0
+		_spray.initial_velocity_max = 7.0
+		_spray.gravity = Vector3(0.0, -12.0, 0.0)
+		Vfx.style_glow_particles(_spray, Color(0.85, 0.97, 1.0), 0.1)
+		_body.add_child(_spray)
+		_spray.position = Vector3(0.0, HEIGHT + 0.1, -1.2)
+		_spray.emitting = true
+		_body.scale = Vector3(1.0, 0.05, 1.0)
+		create_tween().tween_property(_body, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Sound.play(&"water_splash", global_position + Vector3.UP * 2.0, 8.0)
+
+	## Cross-section (z, y) from the back slope up over the crest and down the curling face.
+	const PROFILE: Array[Vector2] = [
+		Vector2(3.2, 0.0), Vector2(2.2, 0.9), Vector2(1.2, 2.1), Vector2(0.4, 3.2), Vector2(-0.4, 3.85),
+		Vector2(-1.1, 3.95), Vector2(-1.7, 3.55), Vector2(-1.95, 2.9), Vector2(-1.55, 2.6),
+		Vector2(-1.0, 2.0), Vector2(-0.7, 1.0), Vector2(-0.6, 0.0)]
+
+	func _wave_mesh(width: float) -> ArrayMesh:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var columns := 24
+		var deep := Color(0.03, 0.3, 0.62, 0.82)
+		var crest := Color(0.7, 0.93, 1.0, 0.92)
+		var rows: Array[PackedVector3Array] = []
+		var colours: Array[PackedColorArray] = []
+		for column in range(columns + 1):
+			var u := float(column) / float(columns)
+			var x := (u - 0.5) * width
+			# Taper the height toward both ends so the wave isn't a hard-edged slab.
+			var taper := 1.0 - pow(absf(u - 0.5) * 2.0, 3.0) * 0.75
+			var ripple := 1.0 + 0.06 * sin(u * TAU * 3.0)
+			var row := PackedVector3Array()
+			var row_colours := PackedColorArray()
+			for point in PROFILE:
+				var y := point.y * taper * ripple
+				row.append(Vector3(x, y, point.x * (0.6 + 0.4 * taper)))
+				row_colours.append(deep.lerp(crest, clampf(y / HEIGHT, 0.0, 1.0)))
+			rows.append(row)
+			colours.append(row_colours)
+		for column in range(columns):
+			for index in range(PROFILE.size() - 1):
+				var quad := [[column, index], [column + 1, index], [column, index + 1],
+					[column + 1, index], [column + 1, index + 1], [column, index + 1]]
+				for corner in quad:
+					tool.set_color(colours[corner[0]][corner[1]])
+					tool.add_vertex(rows[corner[0]][corner[1]])
+		tool.generate_normals()
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.roughness = 0.08
+		material.metallic_specular = 0.9
+		material.emission_enabled = true
+		material.emission = Color(0.1, 0.45, 0.8)
+		material.emission_energy_multiplier = 0.35
+		material.rim_enabled = true
+		material.rim = 0.6
+		tool.set_material(material)
+		return tool.commit()
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		if _age >= _ult.ult_duration:
+			_crash()
+			return
+		var next := global_position + _direction * SPEED * delta
+		var ground := CombatQuery.ground_below(self, next + Vector3.UP * 2.0, _source if is_instance_valid(_source) else null, 4.0, 10.0, 0.2)
+		if not ground.is_empty():
+			next.y = lerpf(global_position.y, (ground.position as Vector3).y, 0.4)
+		global_position = next
+		var source := _source if is_instance_valid(_source) else null
+		var right := _direction.cross(Vector3.UP).normalized()
+		for step in range(-2, 3):
+			var probe := global_position + right * (_ult.ult_radius * 0.4 * step) + Vector3.UP * 1.4
+			for target in CombatQuery.targets_in_sphere(self, probe, 1.9, source):
+				var key := target.get_instance_id()
+				if not _hit.has(key):
+					_hit[key] = true
+					if DamageService.apply_ability_hit(target, _ult.ult_damage, source, _direction, _ult, _ult.ult_color, 1.4):
+						_carried[key] = target
+		# Carry everyone it caught along with it (throttled: online each push is a message).
+		_push_left -= delta
+		if _push_left <= 0.0:
+			_push_left = 0.1
+			for key in _carried.keys():
+				if not is_instance_valid(_carried[key]):
+					_carried.erase(key)
+					continue
+				var target := _carried[key] as Node3D
+				var body := DamageService.find_movement(target)
+				var ahead := (target.global_position - global_position).dot(_direction)
+				if body != null and ahead < 3.0:
+					body.apply_knockback(_direction * SPEED * 1.15 + Vector3.UP * 2.5, 0.25)
+
+	func _crash() -> void:
+		set_physics_process(false)
+		_spray.emitting = false
+		Vfx.burst(global_position + Vector3.UP * 2.0, _ult.ult_color, 90, 11.0, 0.14, 0.8, -14.0, _direction + Vector3.UP, 70.0)
+		Vfx.ring(global_position, _ult.ult_radius * 1.3, _ult.ult_color, 0.45)
+		Sound.play(&"water_splash", global_position + Vector3.UP, 6.0)
+		GrassFire.extinguish_at(get_tree(), global_position, _ult.ult_radius * 1.5)
+		var tween := create_tween()
+		tween.tween_property(_body, "scale", Vector3(1.2, 0.02, 1.4), 0.35).set_ease(Tween.EASE_IN)
+		tween.tween_callback(queue_free)
+
+
+class FaultLineEffect extends Node3D:
+	const SPACING: float = 1.5
+	const START: float = 2.0
+	const STEP_SECONDS: float = 0.035
+	var _source: Node3D
+	var _ult: UltimateDefinition
+	var _direction: Vector3
+	var _age: float = 0.0
+	var _spawned: int = 0
+	var _count: int = 0
+	var _hit: Dictionary = {}
+	var _rock: StandardMaterial3D
+
+	func setup(source: Node3D, ult: UltimateDefinition, direction: Vector3) -> void:
+		_source = source
+		_ult = ult
+		_direction = direction
+
+	func _ready() -> void:
+		_count = int((_ult.ult_range - START) / SPACING)
+		_rock = Vfx.rock_material(_ult.ult_color)
+		Sound.play(&"rock_crack", global_position, 6.0)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.6, global_position)
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		while _spawned < _count and _age >= _spawned * STEP_SECONDS:
+			_spawn_spire(_spawned)
+			_spawned += 1
+		if _age > _count * STEP_SECONDS + _ult.ult_duration + 1.0:
+			queue_free()
+
+	func _spawn_spire(index: int) -> void:
+		var right := _direction.cross(Vector3.UP).normalized()
+		var wobble := sin(index * 1.7) * 0.5
+		var spot := global_position + _direction * (START + index * SPACING) + right * wobble
+		var ground := CombatQuery.ground_below(self, spot + Vector3.UP * 3.0, _source if is_instance_valid(_source) else null, 6.0, 20.0, 0.2)
+		if ground.is_empty():
+			return
+		var base: Vector3 = ground.position
+		var height := randf_range(3.0, 4.6) * (0.8 + 0.4 * sin(float(index) / float(maxi(_count, 1)) * PI))
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.05
+		mesh.bottom_radius = randf_range(0.8, 1.1)
+		mesh.height = height
+		mesh.radial_segments = 6
+		mesh.material = _rock
+		var spire := MeshInstance3D.new()
+		spire.mesh = mesh
+		add_child(spire)
+		var tilt := Basis(right, randf_range(-0.25, 0.25)) * Basis(_direction, randf_range(-0.3, 0.3))
+		spire.global_transform = Transform3D(tilt, base - Vector3.UP * height * 0.5)
+		var risen := base + tilt.y * height * 0.42
+		var tween := spire.create_tween()
+		tween.tween_property(spire, "global_position", risen, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_interval(_ult.ult_duration + randf_range(0.0, 0.3))
+		tween.tween_property(spire, "global_position", base - Vector3.UP * height * 0.6, 0.5).set_ease(Tween.EASE_IN)
+		tween.tween_callback(spire.queue_free)
+		Vfx.burst(base + Vector3.UP * 0.3, Color(0.6, 0.52, 0.42), 10, 6.0, 0.12, 0.5, -14.0, Vector3.UP, 60.0, true)
+		if index % 3 == 0:
+			Sound.play(&"rock_crack", base, 0.0, 0.15)
+		var source := _source if is_instance_valid(_source) else null
+		for target in CombatQuery.targets_in_sphere(self, base + Vector3.UP, _ult.ult_radius, source):
+			var key := target.get_instance_id()
+			if _hit.has(key):
+				continue
+			_hit[key] = true
+			DamageService.apply_ability_hit(target, _ult.ult_damage, source, _direction, _ult, _ult.ult_color, 1.5)
+
+
+class StormFunnel extends Node3D:
+	const SHADER: String = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform vec4 tint : source_color = vec4(0.8, 0.9, 1.0, 1.0);
+uniform float speed = 1.6;
+uniform float opacity = 0.35;
+void fragment() {
+	// Diagonal bands that scroll around the funnel read as spinning wind.
+	float band = sin((UV.x * 6.0 + UV.y * 2.5 - TIME * speed) * 6.2831);
+	float streak = smoothstep(0.35, 1.0, band);
+	float fade = smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.75, UV.y);
+	ALBEDO = mix(tint.rgb * 0.75, vec3(1.0), streak * 0.6);
+	ALPHA = (0.06 + streak * opacity) * fade;
+}
+"""
+	var _funnels: Array[MeshInstance3D] = []
+	var _flash_left: float = 0.3
+
+	func _init(radius: float, color: Color) -> void:
+		var shader := Shader.new()
+		shader.code = SHADER
+		for index in range(3):
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = radius * (1.3 - index * 0.25)
+			mesh.bottom_radius = 0.7 + index * 0.35
+			mesh.height = 13.0 - index * 2.5
+			mesh.radial_segments = 24
+			mesh.rings = 6
+			mesh.cap_top = false
+			mesh.cap_bottom = false
+			var material := ShaderMaterial.new()
+			material.shader = shader
+			material.set_shader_parameter("tint", color.darkened(0.15 * index))
+			material.set_shader_parameter("speed", 1.2 + index * 0.6)
+			material.set_shader_parameter("opacity", 0.3 - index * 0.06)
+			mesh.material = material
+			var funnel := MeshInstance3D.new()
+			funnel.mesh = mesh
+			funnel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			funnel.position.y = mesh.height * 0.5
+			add_child(funnel)
+			_funnels.append(funnel)
+		var debris := CPUParticles3D.new()
+		debris.amount = 90
+		debris.lifetime = 1.6
+		debris.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		debris.emission_ring_axis = Vector3.UP
+		debris.emission_ring_radius = radius
+		debris.emission_ring_inner_radius = 1.0
+		debris.emission_ring_height = 6.0
+		debris.direction = Vector3.UP
+		debris.spread = 20.0
+		debris.initial_velocity_min = 3.0
+		debris.initial_velocity_max = 7.0
+		debris.orbit_velocity_min = 0.6
+		debris.orbit_velocity_max = 1.0
+		debris.gravity = Vector3.ZERO
+		debris.position.y = 3.0
+		Vfx.style_glow_particles(debris, Color(0.7, 0.8, 0.85), 0.09)
+		add_child(debris)
+		debris.emitting = true
+
+	func _process(delta: float) -> void:
+		for index in range(_funnels.size()):
+			_funnels[index].rotate_y(delta * (2.0 + index * 1.2))
+		_flash_left -= delta
+		if _flash_left <= 0.0:
+			_flash_left = randf_range(0.35, 0.8)
+			Vfx.flash_light(global_position + Vector3(randf_range(-3, 3), randf_range(6, 11), randf_range(-3, 3)), Color(0.85, 0.9, 1.0), 9.0, 22.0, 0.12)

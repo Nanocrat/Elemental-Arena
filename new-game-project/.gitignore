@@ -3,3 +3,5 @@
 /android/
 .export/
 *.tmp
+# Local game builds
+/build/

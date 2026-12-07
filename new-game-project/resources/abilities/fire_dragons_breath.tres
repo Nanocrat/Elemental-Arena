@@ -16,6 +16,7 @@ move_speed_multiplier = 0.55
 flame_color = Color(1, 0.45, 0.08, 1)
 ability_id = &"q"
 display_name = "Dragon's Breath"
+description = "Hold to pour out a stream of flame that sets the grass alight."
 behavior_type = 2
 cooldown_seconds = 5.0
 executor_scene = ExtResource("2_executor")

@@ -27,7 +27,8 @@ func _run() -> void:
 	for fighter in [player, ai]:
 		var ground := valley.ground_height(fighter.global_position.x, fighter.global_position.z)
 		_check(fighter.is_on_floor() and absf(fighter.global_position.y - ground) < 0.6, "%s stands on the terrain (y %.2f, ground %.2f)" % [fighter.name, fighter.global_position.y, ground])
-	_check(valley.find_child("Trunks", true, false) != null, "trees are built")
+	_check(valley.find_child("Pine_As", true, false) != null and valley.find_child("Broadleaf_As", true, false) != null, "trees are built from the Blender models")
+	_check(valley.find_child("Mountains", true, false) != null, "the mountain range is built")
 	_check(valley.find_child("Grass", true, false) == null, "grass blades are disabled")
 
 	# Navigation bakes in the background.
@@ -112,6 +113,9 @@ func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: Char
 	var aim := AimContext.new(player.global_position + Vector3.UP * 1.3, (meadow - player.global_position - Vector3.UP * 1.0).normalized())
 	aim.target_position = meadow
 	aim.has_target_position = true
+	# Spreading is a dice roll; seed it so the test is repeatable.
+	var seeded := GrassFire.get_for(get_tree())
+	(seeded.get("_rng") as RandomNumberGenerator).seed = 20261207
 	_check(abilities.begin_ability(&"q", aim), "Dragon's Breath fires on the meadow")
 	await get_tree().create_timer(1.6).timeout
 	var fire := get_tree().get_first_node_in_group(&"grass_fire") as GrassFire

@@ -8,6 +8,7 @@
 script = ExtResource("1_script")
 ability_id = &"f"
 display_name = "Frostbind"
+description = "An icy bolt that freezes whoever it hits."
 behavior_type = 0
 cooldown_seconds = 9.0
 executor_scene = ExtResource("2_executor")

@@ -17,6 +17,7 @@ stone_color = Color(0.42, 0.34, 0.26, 1)
 rise_damage = 12.0
 ability_id = &"q"
 display_name = "Stone Wall"
+description = "Raise a stone wall that stands for the whole match."
 behavior_type = 4
 cooldown_seconds = 6.0
 executor_scene = ExtResource("2_executor")

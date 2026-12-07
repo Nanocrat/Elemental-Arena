@@ -16,6 +16,7 @@ pillar_height = 3.2
 pillar_lifetime = 8.0
 ability_id = &"f"
 display_name = "Pillar Leap"
+description = "A pillar launches you skyward and knocks nearby enemies down."
 behavior_type = 3
 cooldown_seconds = 8.0
 executor_scene = ExtResource("2_executor")

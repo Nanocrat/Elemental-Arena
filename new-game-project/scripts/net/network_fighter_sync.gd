@@ -18,6 +18,8 @@ var health: HealthComponent
 var player_input: PlayerInput
 
 var _send_left: float = 0.0
+var _charge_send_left: float = 0.0
+var _charge_sent: float = -1.0
 var _target_position: Vector3
 var _target_yaw: float = 0.0
 var _target_velocity: Vector3
@@ -29,6 +31,7 @@ const MAX_EXTRAPOLATION: float = 0.1
 var states_received: int = 0
 var casts_received: int = 0
 var hits_received: int = 0
+var hits_reported: int = 0
 
 func _ready() -> void:
 	fighter = get_parent() as CharacterMovement
@@ -51,6 +54,13 @@ func _ready() -> void:
 		health.health_changed.connect(_on_server_health_changed)
 
 func _physics_process(delta: float) -> void:
+	if multiplayer.is_server() and abilities != null:
+		# The host owns everyone's ultimate meter.
+		_charge_send_left -= delta
+		if _charge_send_left <= 0.0 and absf(abilities.ultimate_charge - _charge_sent) >= 0.5:
+			_charge_send_left = 0.2
+			_charge_sent = abilities.ultimate_charge
+			_charge.rpc(_charge_sent)
 	if is_multiplayer_authority():
 		_send_left -= delta
 		if _send_left <= 0.0:
@@ -131,14 +141,52 @@ func _health(value: float) -> void:
 		if feel != null:
 			feel.call("on_hit", fighter.global_position, before - value, Color.WHITE, 0.6)
 
-## Host hit a fighter someone else controls: let its owner apply the push.
+## Client: this fighter landed a hit; ask the host to apply it.
+func report_hit(victim: Node3D, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
+		color: Color, feel: float, knockdown: float, freeze: float) -> void:
+	_report_hit.rpc_id(1, victim.get_path(), amount, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+
+@rpc("authority", "call_remote", "reliable")
+func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
+		color: Color, feel: float, knockdown: float, freeze: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var victim := get_node_or_null(victim_path) as Node3D
+	if victim == null or victim == fighter:
+		return
+	# Light sanity checks: nothing absurd, and the victim was within reach of the attacker.
+	amount = clampf(amount, 0.0, 150.0)
+	if victim.global_position.distance_to(fighter.global_position) > 60.0:
+		return
+	hits_reported += 1
+	var network := get_tree().root.get_node(^"Network")
+	network.set("applying_remote_hit", true)
+	DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+	network.set("applying_remote_hit", false)
+
+## Host: tell everyone a status (burn, freeze) landed on this fighter.
+func broadcast_status(kind: StringName, seconds: float) -> void:
+	_status.rpc(kind, seconds)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _status(kind: StringName, seconds: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	StatusEffects.for_target(fighter).apply_networked(kind, seconds)
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _charge(value: float) -> void:
+	if multiplayer.get_remote_sender_id() == 1 and abilities != null:
+		abilities.set_ultimate_charge(value)
+
+## Something on this machine pushed a fighter someone else controls (a hit, a pull, a wave):
+## its owner applies the push, since they drive its movement.
 func _on_puppet_hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> void:
-	if multiplayer.is_server():
-		_hit.rpc_id(get_multiplayer_authority(), impulse, stun, knockdown_seconds)
+	_hit.rpc_id(get_multiplayer_authority(), impulse, stun, knockdown_seconds)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> void:
-	if multiplayer.get_remote_sender_id() != 1 or not is_multiplayer_authority():
+	if not is_multiplayer_authority():
 		return
 	hits_received += 1
 	if not impulse.is_zero_approx() or stun > 0.0:

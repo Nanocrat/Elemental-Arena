@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=11 format=3 uid="uid://darddg11mo5jx"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=12 format=3 uid="uid://darddg11mo5jx"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
@@ -8,14 +8,15 @@
 [ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
 [ext_resource type="Resource" uid="uid://7n17tpyh2k5k" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
 [ext_resource type="Resource" uid="uid://d0a7f1757gh88" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_blaze_jump.tres" id="9_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_meteor.tres" id="10_ability"]
+[ext_resource type="Resource" uid="uid://qfwd35udyycc" path="res://resources/abilities/fire_blaze_jump.tres" id="9_ability"]
+[ext_resource type="Resource" uid="uid://cjdo28j8jnrtd" path="res://resources/abilities/fire_meteor.tres" id="10_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_sunfall.tres" id="ult_fire"]
 
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"fire"
 display_name = "Fire"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_fire")])
 air_jumps = 0
 can_levitate = false
 can_ice_skate = false

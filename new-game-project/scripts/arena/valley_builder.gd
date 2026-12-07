@@ -19,6 +19,8 @@ const WATER_SURFACE_LAYER: int = 2
 @export var lake_depth: float = 1.3
 @export var tree_count: int = 70
 @export var boulder_count: int = 28
+@export var bush_count: int = 60
+@export var mountains_enabled: bool = true
 ## Grass blades are off for now; flip this to bring them back.
 @export var grass_enabled: bool = false
 @export var grass_count: int = 40000
@@ -62,6 +64,8 @@ func _ready() -> void:
 	_build_lake()
 	_build_rocks()
 	_build_trees()
+	if mountains_enabled:
+		_build_mountains()
 	if grass_enabled:
 		_build_grass()
 	_build_shrines()
@@ -142,7 +146,8 @@ func _build_terrain() -> void:
 	var grass_a := Color(0.27, 0.45, 0.17)
 	var grass_b := Color(0.36, 0.52, 0.2)
 	var dry := Color(0.5, 0.5, 0.26)
-	var rock := Color(0.42, 0.39, 0.36)
+	# Terrain colours are linear (not sRGB), so rock is darker here than it looks on screen.
+	var rock := Color(0.15, 0.135, 0.115)
 	var sand := Color(0.55, 0.49, 0.36)
 	var mud := Color(0.3, 0.27, 0.2)
 	for iz in range(_size):
@@ -156,7 +161,8 @@ func _build_terrain() -> void:
 			color = color.lerp(dry, smoothstep(0.55, 0.9, _noise.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5) * 0.6)
 			if is_in_lake(x, z, 3.5) and h < water_level + 0.6:
 				color = sand.lerp(mud, smoothstep(water_level + 0.3, water_level - 0.6, h))
-			var rockiness := smoothstep(0.38, 0.75, slope) + smoothstep(5.0, 9.0, h) * 0.8
+			# Steep faces are rock; the rim tops stay partly grassy so the cliffs blend into the peaks.
+			var rockiness := smoothstep(0.42, 0.85, slope) + smoothstep(10.0, 18.0, h) * 0.45
 			color = color.lerp(rock.lerp(rock.darkened(0.25), 1.0 - variation), clampf(rockiness, 0.0, 1.0))
 			tool.set_color(color)
 			tool.set_uv(Vector2(x, z) * 0.25)
@@ -363,34 +369,37 @@ func _build_rocks() -> void:
 			body.position = Vector3(x, ground_height(x, z) + extents.y * 0.35, z)
 			body.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.08, 0.08))
 
-func _build_trees() -> void:
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.16
-	trunk_mesh.bottom_radius = 0.28
-	trunk_mesh.height = 1.0
-	trunk_mesh.radial_segments = 7
-	var trunk_material := StandardMaterial3D.new()
-	trunk_material.albedo_color = Color(0.33, 0.23, 0.15)
-	trunk_material.roughness = 1.0
-	trunk_mesh.material = trunk_material
-	var leaf_mesh := CylinderMesh.new()
-	leaf_mesh.top_radius = 0.0
-	leaf_mesh.bottom_radius = 1.0
-	leaf_mesh.height = 1.0
-	leaf_mesh.radial_segments = 8
-	var leaf_material := StandardMaterial3D.new()
-	leaf_material.vertex_color_use_as_albedo = true
-	leaf_material.roughness = 0.9
-	leaf_mesh.material = leaf_material
-	var round_mesh := SphereMesh.new()
-	round_mesh.radius = 1.0
-	round_mesh.height = 1.6
-	round_mesh.radial_segments = 8
-	round_mesh.rings = 5
-	round_mesh.material = leaf_material
+const TREE_MODELS: String = "res://assets/environments/trees.glb"
+const LEAF_SHADER: String = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float sway = 0.1;
+varying vec3 tint;
+void vertex() {
+	// Canopies sway in the wind; the higher up the model, the more it moves.
+	float lift = max(VERTEX.y - 1.5, 0.0);
+	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float t = TIME * 1.2 + origin.x * 0.13 + origin.z * 0.09;
+	VERTEX.x += sin(t) * sway * lift * 0.12;
+	VERTEX.z += cos(t * 0.83) * sway * lift * 0.09;
+	tint = COLOR.rgb;
+}
+void fragment() {
+	ALBEDO = tint;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.2;
+}
+"""
 
-	var trunks: Array[Transform3D] = []
-	var leaves: Array[Array] = []   # [transform, color, round]
+func _build_trees() -> void:
+	var meshes := _tree_meshes()
+	var pines: Array[String] = ["Pine_A", "Pine_B"]
+	var broadleaves: Array[String] = ["Broadleaf_A", "Broadleaf_B"]
+	var transforms: Dictionary = {}
+	var colors: Dictionary = {}
+	for key in meshes.keys():
+		transforms[key] = [] as Array[Transform3D]
+		colors[key] = [] as Array[Color]
 	var placed := 0
 	var attempts := 0
 	while placed < tree_count and attempts < tree_count * 30:
@@ -401,45 +410,152 @@ func _build_trees() -> void:
 		var z := sin(angle) * radius
 		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45:
 			continue
-		var y := ground_height(x, z)
-		var height := _rng.randf_range(3.0, 5.5)
-		trunks.append(Transform3D(Basis().scaled(Vector3(1.0, height, 1.0)), Vector3(x, y + height * 0.5, z)))
-		var conifer := _rng.randf() < 0.55
-		var green := Color(0.16, 0.36, 0.17).lerp(Color(0.3, 0.5, 0.2), _rng.randf())
-		if conifer:
-			for tier in range(3):
-				var width := lerpf(2.2, 1.0, tier / 2.0) * _rng.randf_range(0.85, 1.15)
-				var t := Transform3D(Basis().scaled(Vector3(width, 2.2, width)), Vector3(x, y + height * 0.55 + tier * 1.2 + 1.1, z))
-				leaves.append([t, green.darkened(tier * 0.05), false])
-		else:
-			for blob in range(3):
-				var off := Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(0.0, 1.0), _rng.randf_range(-0.8, 0.8))
-				var s := _rng.randf_range(1.2, 1.9)
-				leaves.append([Transform3D(Basis().scaled(Vector3(s, s, s)), Vector3(x, y + height + 0.3, z) + off), green.lightened(0.05), true])
+		var y := ground_height(x, z) - 0.1
+		var conifer := _rng.randf() < 0.5
+		var model: String = (pines if conifer else broadleaves)[_rng.randi() % 2]
+		var scale := _rng.randf_range(0.75, 1.2)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * _rng.randf_range(0.9, 1.1), scale))
+		(transforms[model] as Array[Transform3D]).append(Transform3D(basis, Vector3(x, y, z)))
+		var shade := _rng.randf_range(0.85, 1.12)
+		(colors[model] as Array[Color]).append(Color(shade, shade * _rng.randf_range(0.97, 1.05), shade * 0.95))
+		var trunk_height := (4.0 if conifer else 4.2) * scale
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.35
-		capsule.height = height
+		capsule.radius = 0.4 * scale
+		capsule.height = trunk_height
 		shape.shape = capsule
 		body.add_child(shape)
 		_static_root.add_child(body)
-		body.position = Vector3(x, y + height * 0.5, z)
+		body.position = Vector3(x, y + trunk_height * 0.5, z)
 		placed += 1
-	_add_multimesh(trunk_mesh, trunks, [], "Trunks")
-	var cones: Array[Transform3D] = []
-	var cone_colors: Array[Color] = []
-	var rounds: Array[Transform3D] = []
-	var round_colors: Array[Color] = []
-	for entry in leaves:
-		if entry[2]:
-			rounds.append(entry[0])
-			round_colors.append(entry[1])
-		else:
-			cones.append(entry[0])
-			cone_colors.append(entry[1])
-	_add_multimesh(leaf_mesh, cones, cone_colors, "ConiferLeaves")
-	_add_multimesh(round_mesh, rounds, round_colors, "RoundLeaves")
+	# Bushes: no collision, just to break up the open grass.
+	for index in range(bush_count):
+		var angle := _rng.randf() * TAU
+		var radius := lerpf(8.0, bowl_radius - 2.0, sqrt(_rng.randf()))
+		var x := cos(angle) * radius
+		var z := sin(angle) * radius
+		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5:
+			continue
+		var scale := _rng.randf_range(0.8, 1.7)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * 0.8, scale))
+		(transforms["Bush_A"] as Array[Transform3D]).append(Transform3D(basis, Vector3(x, ground_height(x, z) - 0.15, z)))
+		var shade := _rng.randf_range(0.85, 1.15)
+		(colors["Bush_A"] as Array[Color]).append(Color(shade, shade, shade * 0.9))
+	for key in meshes.keys():
+		_add_multimesh(meshes[key], transforms[key], colors[key], String(key) + "s")
+
+## Loads the Blender-built tree models and gives them the bark and swaying-leaf materials.
+func _tree_meshes() -> Dictionary:
+	var result: Dictionary = {}
+	var scene := load(TREE_MODELS) as PackedScene
+	if scene == null:
+		push_error("Missing tree models at %s" % TREE_MODELS)
+		return result
+	var root := scene.instantiate()
+	var bark := StandardMaterial3D.new()
+	bark.vertex_color_use_as_albedo = true
+	bark.roughness = 1.0
+	var leaf_shader := Shader.new()
+	leaf_shader.code = LEAF_SHADER
+	var leaves := ShaderMaterial.new()
+	leaves.shader = leaf_shader
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		var mesh := instance.mesh.duplicate() as Mesh
+		for surface in range(mesh.get_surface_count()):
+			var name := String(mesh.surface_get_material(surface).resource_name) if mesh.surface_get_material(surface) != null else ""
+			mesh.surface_set_material(surface, bark if name == "Bark" else leaves)
+		result[String(instance.name)] = mesh
+	root.free()
+	return result
+
+# --- Mountains --------------------------------------------------------------------------
+
+## A ring of jagged low-poly peaks around the valley (rock bands, snowy tops), and a hazier,
+## taller range further out for depth. Purely visual: nobody can get past the cliffs.
+func _build_mountains() -> void:
+	var ridges := FastNoiseLite.new()
+	ridges.seed = world_seed + 41
+	ridges.frequency = 0.011
+	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridges.fractal_octaves = 4
+	var snow_noise := FastNoiseLite.new()
+	snow_noise.seed = world_seed + 43
+	snow_noise.frequency = 0.03
+	_add_mountain_ring("Mountains", ridges, snow_noise, [72.0, 82.0, 94.0, 108.0, 124.0, 142.0, 164.0, 190.0, 220.0], 160, 1.0, 0.0)
+	_add_mountain_ring("FarMountains", ridges, snow_noise, [235.0, 265.0, 300.0, 340.0, 390.0], 120, 1.45, 0.6)
+
+func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: FastNoiseLite, radii: Array, segments: int,
+		scale: float, haze: float) -> void:
+	var points: Array[PackedVector3Array] = []
+	for ring in range(radii.size()):
+		var radius: float = radii[ring]
+		var row := PackedVector3Array()
+		for segment in range(segments):
+			var angle := TAU * float(segment) / float(segments)
+			var x := cos(angle) * radius
+			var z := sin(angle) * radius
+			var ridge := ridges.get_noise_2d(x / scale, z / scale) * 0.5 + 0.5
+			var rise := smoothstep(74.0, 150.0, radius) if haze <= 0.0 else 1.0
+			var peak := (16.0 + 46.0 * pow(ridge, 1.5)) * scale
+			var height := lerpf(6.0, peak, rise) + _rng.randf_range(-1.5, 1.5) * scale
+			# Jitter so the grid doesn't show.
+			row.append(Vector3(x + _rng.randf_range(-2.0, 2.0) * scale, height, z + _rng.randf_range(-2.0, 2.0) * scale))
+		points.append(row)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(0xFFFFFFFF)
+	var forest := Color(0.15, 0.25, 0.13)
+	var rock_low := Color(0.25, 0.23, 0.21)
+	var rock_high := Color(0.4, 0.38, 0.36)
+	var snow := Color(0.9, 0.93, 0.97)
+	var distant := Color(0.42, 0.5, 0.62)
+	for ring in range(radii.size() - 1):
+		for segment in range(segments):
+			var next := (segment + 1) % segments
+			var a := points[ring][segment]
+			var b := points[ring][next]
+			var c := points[ring + 1][segment]
+			var d := points[ring + 1][next]
+			for triangle in [[a, c, b], [b, c, d]]:
+				var p0: Vector3 = triangle[0]
+				var p1: Vector3 = triangle[1]
+				var p2: Vector3 = triangle[2]
+				var normal := (p1 - p0).cross(p2 - p0).normalized()
+				if normal.y < 0.0:
+					normal = -normal
+				var height := (p0.y + p1.y + p2.y) / 3.0
+				var center := (p0 + p1 + p2) / 3.0
+				var color := rock_low.lerp(rock_high, clampf((height - 12.0 * scale) / (45.0 * scale), 0.0, 1.0))
+				# Faint strata bands.
+				color = color.darkened(0.06 * (0.5 + 0.5 * sin(height * 0.45)))
+				# Forested lower slopes, thinning out with height.
+				var trees := 1.0 - clampf((height - 10.0 * scale) / (14.0 * scale), 0.0, 1.0)
+				color = color.lerp(forest, trees * clampf(normal.y * 1.4, 0.0, 1.0))
+				var snow_line := (40.0 + snow_noise.get_noise_2d(center.x, center.z) * 8.0) * scale
+				if height > snow_line and normal.y > 0.35:
+					color = snow.darkened(0.08 * (1.0 - normal.y))
+				color = color.lerp(distant, haze)
+				tool.set_color(color)
+				tool.add_vertex(p0)
+				tool.set_color(color)
+				tool.add_vertex(p1)
+				tool.set_color(color)
+				tool.add_vertex(p2)
+	tool.generate_normals()
+	var mesh := tool.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.vertex_color_is_srgb = true
+	mesh.surface_set_material(0, material)
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if haze > 0.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(instance)
 
 func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color], node_name: String) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()

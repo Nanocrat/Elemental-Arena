@@ -1,18 +1,109 @@
 class_name UiKit
 extends RefCounted
-## Shared look for menus and overlays, built in code so every screen matches.
+## Shared look for every menu, overlay and the HUD, built in code so all screens match:
+## dark slate glass panels with a thin gold edge, a condensed display face for headings,
+## and each element's colour as its accent.
 
-const PANEL_COLOR: Color = Color(0.06, 0.07, 0.1, 0.88)
+const PANEL_COLOR: Color = Color(0.055, 0.065, 0.095, 0.9)
+const PANEL_EDGE: Color = Color(0.95, 0.75, 0.42, 0.35)
 const ACCENT: Color = Color(1.0, 0.78, 0.4)
+const TEXT: Color = Color(0.94, 0.94, 0.96)
+const TEXT_DIM: Color = Color(0.66, 0.69, 0.76)
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.45, 0.15), Color(0.25, 0.7, 1.0), Color(0.72, 0.56, 0.34), Color(0.78, 0.93, 0.98)]
 
-static func label(text: String, size: int = 18, color: Color = Color.WHITE, outline: int = 6) -> Label:
+static var _display: Font
+static var _body: Font
+static var _theme: Theme
+
+## Bold condensed face for titles, numbers and the HUD (Bahnschrift on Windows, else the default).
+static func display_font() -> Font:
+	if _display == null:
+		var font := SystemFont.new()
+		font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow"])
+		font.font_weight = 700
+		font.font_stretch = 85
+		var variation := FontVariation.new()
+		variation.base_font = font
+		variation.spacing_glyph = 1
+		_display = variation
+	return _display
+
+static func body_font() -> Font:
+	if _body == null:
+		var font := SystemFont.new()
+		font.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "Roboto", "Arial"])
+		font.font_weight = 400
+		_body = font
+	return _body
+
+static func element_color(element_id: StringName) -> Color:
+	var index := ELEMENT_IDS.find(element_id)
+	return ELEMENT_COLORS[index] if index >= 0 else ACCENT
+
+## Theme for any Control tree: put it on a screen's root Control.
+static func theme() -> Theme:
+	if _theme != null:
+		return _theme
+	var result := Theme.new()
+	result.default_font = body_font()
+	result.default_font_size = 18
+	result.set_color("font_color", "Label", TEXT)
+	result.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.85))
+	for type in ["Button", "OptionButton", "CheckBox", "MenuButton"]:
+		result.set_font("font", type, display_font())
+		result.set_color("font_color", type, TEXT)
+		result.set_color("font_hover_color", type, Color.WHITE)
+		result.set_color("font_focus_color", type, Color.WHITE)
+		result.set_color("font_pressed_color", type, Color.WHITE)
+		result.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.5))
+	for type in ["Button", "OptionButton", "MenuButton"]:
+		result.set_stylebox("normal", type, box_style(Color(0.11, 0.12, 0.17, 0.95), 4, Color(PANEL_EDGE, 0.25), 1))
+		result.set_stylebox("hover", type, box_style(Color(0.17, 0.18, 0.25, 0.97), 4, ACCENT, 1))
+		result.set_stylebox("pressed", type, box_style(Color(ACCENT.darkened(0.6), 0.97), 4, ACCENT, 1))
+		result.set_stylebox("focus", type, box_style(Color(0, 0, 0, 0), 4, ACCENT, 2))
+		result.set_stylebox("disabled", type, box_style(Color(0.08, 0.09, 0.12, 0.8), 4, Color(1, 1, 1, 0.05), 1))
+	result.set_stylebox("panel", "PanelContainer", panel_style())
+	result.set_stylebox("panel", "PopupMenu", box_style(Color(0.07, 0.08, 0.11, 0.98), 4, PANEL_EDGE, 1))
+	result.set_stylebox("hover", "PopupMenu", box_style(Color(ACCENT.darkened(0.55), 0.95), 3))
+	result.set_color("font_color", "PopupMenu", TEXT)
+	result.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	result.set_font("font", "PopupMenu", body_font())
+	result.set_stylebox("normal", "LineEdit", box_style(Color(0.03, 0.035, 0.05, 0.95), 4, Color(1, 1, 1, 0.1), 1))
+	result.set_stylebox("focus", "LineEdit", box_style(Color(0, 0, 0, 0), 4, ACCENT, 2))
+	result.set_color("font_color", "LineEdit", TEXT)
+	result.set_color("caret_color", "LineEdit", ACCENT)
+	var track := box_style(Color(0.03, 0.035, 0.05, 0.95), 3)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	result.set_stylebox("slider", "HSlider", track)
+	var filled := box_style(Color(ACCENT, 0.85), 3)
+	filled.content_margin_top = 3
+	filled.content_margin_bottom = 3
+	result.set_stylebox("grabber_area", "HSlider", filled)
+	result.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	result.set_icon("grabber", "HSlider", _dot_texture(16, Color.WHITE))
+	result.set_icon("grabber_highlight", "HSlider", _dot_texture(18, ACCENT))
+	result.set_color("font_color", "CheckBox", TEXT)
+	_theme = result
+	return result
+
+static func label(text: String, size: int = 18, color: Color = TEXT, outline: int = 6) -> Label:
 	var result := Label.new()
 	result.text = text
+	if size >= 24:
+		result.add_theme_font_override("font", display_font())
 	result.add_theme_font_size_override("font_size", size)
 	result.add_theme_color_override("font_color", color)
-	result.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	result.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	result.add_theme_constant_override("outline_size", outline)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return result
+
+## Small spaced-out caps used above groups of options ("CHOOSE YOUR ELEMENT").
+static func caption(text: String, color: Color = ACCENT) -> Label:
+	var result := label(text.to_upper(), 15, color, 0)
+	result.add_theme_font_override("font", display_font())
 	return result
 
 static func box_style(color: Color, radius: int = 6, border: Color = Color.TRANSPARENT, border_width: int = 0) -> StyleBoxFlat:
@@ -25,35 +116,74 @@ static func box_style(color: Color, radius: int = 6, border: Color = Color.TRANS
 	style.content_margin_right = 14
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
+	style.anti_aliasing = true
+	return style
+
+static func panel_style() -> StyleBoxFlat:
+	var style := box_style(PANEL_COLOR, 8, PANEL_EDGE, 1)
+	style.content_margin_left = 28
+	style.content_margin_right = 28
+	style.content_margin_top = 24
+	style.content_margin_bottom = 24
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 18
 	return style
 
 static func button(text: String, accent: Color = ACCENT, size: int = 22) -> Button:
 	var result := Button.new()
 	result.text = text
 	result.focus_mode = Control.FOCUS_ALL
+	result.add_theme_font_override("font", display_font())
 	result.add_theme_font_size_override("font_size", size)
-	result.add_theme_color_override("font_color", Color(0.92, 0.92, 0.95))
+	result.add_theme_color_override("font_color", TEXT)
 	result.add_theme_color_override("font_hover_color", Color.WHITE)
 	result.add_theme_color_override("font_focus_color", Color.WHITE)
-	result.add_theme_stylebox_override("normal", box_style(Color(0.12, 0.13, 0.18, 0.92), 6, Color(accent, 0.35), 2))
-	result.add_theme_stylebox_override("hover", box_style(Color(0.18, 0.19, 0.26, 0.95), 6, accent, 2))
-	result.add_theme_stylebox_override("focus", box_style(Color(0.18, 0.19, 0.26, 0.0), 6, accent, 3))
-	result.add_theme_stylebox_override("pressed", box_style(Color(accent.darkened(0.55), 0.95), 6, accent, 2))
+	var normal := box_style(Color(0.11, 0.12, 0.17, 0.95), 4, Color(accent, 0.3), 1)
+	normal.border_width_bottom = 3
+	var hover := box_style(Color(0.17, 0.18, 0.25, 0.97), 4, accent, 1)
+	hover.border_width_bottom = 3
+	result.add_theme_stylebox_override("normal", normal)
+	result.add_theme_stylebox_override("hover", hover)
+	result.add_theme_stylebox_override("focus", box_style(Color(0, 0, 0, 0), 4, accent, 2))
+	result.add_theme_stylebox_override("pressed", box_style(Color(accent.darkened(0.55), 0.97), 4, accent, 1))
+	result.add_theme_stylebox_override("disabled", box_style(Color(0.08, 0.09, 0.12, 0.8), 4, Color(1, 1, 1, 0.05), 1))
 	result.pressed.connect(func() -> void: Sound.play(&"ui_click"))
 	result.mouse_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
 	result.focus_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
 	return result
 
+## The main call-to-action: filled with the accent colour.
+static func primary_button(text: String, accent: Color = ACCENT, size: int = 28) -> Button:
+	var result := button(text, accent, size)
+	result.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04))
+	result.add_theme_color_override("font_hover_color", Color(0.05, 0.04, 0.02))
+	result.add_theme_color_override("font_focus_color", Color(0.05, 0.04, 0.02))
+	result.add_theme_color_override("font_pressed_color", Color(0.05, 0.04, 0.02))
+	var normal := box_style(accent, 4)
+	normal.border_width_bottom = 4
+	normal.border_color = accent.darkened(0.35)
+	var hover := box_style(accent.lightened(0.15), 4)
+	hover.border_width_bottom = 4
+	hover.border_color = accent.darkened(0.2)
+	result.add_theme_stylebox_override("normal", normal)
+	result.add_theme_stylebox_override("hover", hover)
+	result.add_theme_stylebox_override("pressed", box_style(accent.darkened(0.15), 4))
+	result.add_theme_stylebox_override("focus", box_style(Color(0, 0, 0, 0), 4, Color.WHITE, 2))
+	return result
+
 static func panel(min_width: float = 0.0) -> PanelContainer:
 	var result := PanelContainer.new()
-	var style := box_style(PANEL_COLOR, 10, Color(1, 1, 1, 0.08), 1)
-	style.content_margin_left = 28
-	style.content_margin_right = 28
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
-	result.add_theme_stylebox_override("panel", style)
+	result.add_theme_stylebox_override("panel", panel_style())
 	result.custom_minimum_size.x = min_width
 	return result
+
+## A thin gold rule used to separate sections.
+static func divider(width: float = 0.0) -> Control:
+	var line := ColorRect.new()
+	line.color = Color(PANEL_EDGE, 0.5)
+	line.custom_minimum_size = Vector2(width, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return line
 
 static func slider_row(title: String, minimum: float, maximum: float, step: float, value: float, format: String) -> Array:
 	var row := HBoxContainer.new()
@@ -75,3 +205,181 @@ static func slider_row(title: String, minimum: float, maximum: float, step: floa
 	row.add_child(value_label)
 	slider.value_changed.connect(func(new_value: float) -> void: value_label.text = format % new_value)
 	return [row, slider]
+
+static func _dot_texture(size: int, color: Color) -> Texture2D:
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(size, size) * 0.5
+	for y in range(size):
+		for x in range(size):
+			var distance := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			var alpha := clampf(size * 0.5 - distance, 0.0, 1.0)
+			image.set_pixel(x, y, Color(color, alpha))
+	return ImageTexture.create_from_image(image)
+
+# --- Vector emblems and ability glyphs ---------------------------------------------------
+
+## Draws an element's emblem (flame, droplet, peaks, swirl) centred in a circle of `radius`.
+static func draw_emblem(canvas: CanvasItem, element_id: StringName, center: Vector2, radius: float, color: Color) -> void:
+	match element_id:
+		&"fire":
+			# A main tongue of flame with two smaller ones, and a hot core.
+			canvas.draw_colored_polygon(_teardrop(center + Vector2(-radius * 0.38, radius * 0.25), radius * 0.32, radius * 0.95, -0.45), color.darkened(0.15))
+			canvas.draw_colored_polygon(_teardrop(center + Vector2(radius * 0.38, radius * 0.25), radius * 0.32, radius * 0.95, 0.45), color.darkened(0.15))
+			canvas.draw_colored_polygon(_teardrop(center + Vector2(0, radius * 0.3), radius * 0.45, radius * 1.65, 0.0), color)
+			canvas.draw_colored_polygon(_teardrop(center + Vector2(0, radius * 0.42), radius * 0.22, radius * 0.75, 0.0), color.lightened(0.6))
+		&"water":
+			var drop := PackedVector2Array()
+			for index in range(21):
+				var angle := lerpf(-PI * 0.15, PI * 1.15, float(index) / 20.0)
+				drop.append(center + Vector2(cos(angle), sin(angle)) * radius * 0.55 + Vector2(0, radius * 0.25))
+			drop.append(center + Vector2(0, -radius * 0.9))
+			canvas.draw_colored_polygon(drop, color)
+			canvas.draw_arc(center + Vector2(radius * 0.05, radius * 0.3), radius * 0.3, PI * 0.1, PI * 0.75, 10, color.lightened(0.6), radius * 0.09, true)
+		&"earth":
+			canvas.draw_colored_polygon(PackedVector2Array([
+				center + Vector2(-radius * 0.85, radius * 0.6), center + Vector2(-radius * 0.25, -radius * 0.55),
+				center + Vector2(0.0, -radius * 0.2), center + Vector2(radius * 0.3, -radius * 0.8),
+				center + Vector2(radius * 0.85, radius * 0.6)]), color)
+			canvas.draw_colored_polygon(PackedVector2Array([
+				center + Vector2(radius * 0.3, -radius * 0.8), center + Vector2(radius * 0.47, -radius * 0.45),
+				center + Vector2(radius * 0.18, -radius * 0.5)]), color.lightened(0.5))
+		_:
+			for index in range(3):
+				var r := radius * (0.85 - index * 0.25)
+				var start := PI * (0.9 + index * 0.35)
+				canvas.draw_arc(center + Vector2(index * radius * 0.06, 0), r, start, start + PI * 1.25, 18, color, radius * 0.12, true)
+
+## A drop shape: round bottom at `base`, a point `height` above it, leaning by `lean` radians.
+static func _teardrop(base: Vector2, width: float, height: float, lean: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for index in range(17):
+		var angle := lerpf(0.0, PI, float(index) / 16.0)
+		points.append(Vector2(cos(angle) * width, sin(angle) * width))
+	for index in range(1, 9):
+		var t := float(index) / 9.0
+		points.append(Vector2(-width * (1.0 - t) * (1.0 - t * 0.3), -height * t))
+	points.append(Vector2(0, -height))
+	for index in range(8, 0, -1):
+		var t := float(index) / 9.0
+		points.append(Vector2(width * (1.0 - t) * (1.0 - t * 0.3), -height * t))
+	var rotated := PackedVector2Array()
+	for point in points:
+		rotated.append(base + point.rotated(lean))
+	return rotated
+
+## Picks a glyph for an ability from what it does (its definition type).
+static func glyph_for(ability: AbilityDefinition) -> StringName:
+	if ability == null:
+		return &"none"
+	if ability is UltimateDefinition:
+		return &"ultimate"
+	if ability is FlameStreamDefinition:
+		return &"stream"
+	if ability is DashStrikeDefinition:
+		return &"dash"
+	if ability is AreaBurstDefinition:
+		return &"burst"
+	if ability is LaunchDefinition:
+		return &"launch"
+	if ability is StoneWallDefinition:
+		return &"wall"
+	if ability is BarrierDefinition:
+		return &"shield"
+	if ability is HealDefinition:
+		return &"heal"
+	if ability is LashDefinition:
+		return &"lash"
+	if ability is CycloneDefinition:
+		return &"swirl"
+	if ability is RollerDefinition:
+		return &"roller"
+	if ability is GaleBurstDefinition:
+		return &"gust"
+	if ability is RockThrowDefinition or ability is EarthAttackDefinition:
+		return &"rock"
+	if ability.freeze_seconds > 0.0:
+		return &"frost"
+	return &"orb"
+
+static func draw_glyph(canvas: CanvasItem, glyph: StringName, center: Vector2, radius: float, color: Color) -> void:
+	var light := color.lightened(0.5)
+	var width := maxf(radius * 0.13, 2.0)
+	match glyph:
+		&"orb":
+			canvas.draw_circle(center + Vector2(radius * 0.25, -radius * 0.2), radius * 0.38, color)
+			canvas.draw_circle(center + Vector2(radius * 0.32, -radius * 0.27), radius * 0.16, light)
+			for index in range(3):
+				var offset := Vector2(-radius * (0.2 + index * 0.25), radius * (0.15 + index * 0.2))
+				canvas.draw_circle(center + offset, radius * (0.16 - index * 0.04), Color(color, 0.8 - index * 0.2))
+		&"frost":
+			for index in range(3):
+				var direction := Vector2.from_angle(PI / 3.0 * index) * radius * 0.75
+				canvas.draw_line(center - direction, center + direction, light, width, true)
+			canvas.draw_circle(center, radius * 0.18, color)
+		&"stream":
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-radius * 0.8, 0), center + Vector2(radius * 0.8, -radius * 0.55),
+				center + Vector2(radius * 0.95, 0), center + Vector2(radius * 0.8, radius * 0.55)]), color)
+			canvas.draw_circle(center + Vector2(-radius * 0.55, 0), radius * 0.2, light)
+		&"dash":
+			for index in range(3):
+				var x := -radius * 0.6 + index * radius * 0.45
+				canvas.draw_polyline(PackedVector2Array([center + Vector2(x, -radius * 0.5), center + Vector2(x + radius * 0.35, 0), center + Vector2(x, radius * 0.5)]),
+					Color(color, 0.5 + index * 0.25), width * 1.3, true)
+		&"burst":
+			for index in range(8):
+				var direction := Vector2.from_angle(TAU * index / 8.0)
+				canvas.draw_line(center + direction * radius * 0.35, center + direction * radius * 0.85, color, width, true)
+			canvas.draw_circle(center, radius * 0.25, light)
+		&"launch":
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -radius * 0.85), center + Vector2(radius * 0.55, -radius * 0.1),
+				center + Vector2(radius * 0.2, -radius * 0.1), center + Vector2(radius * 0.2, radius * 0.75),
+				center + Vector2(-radius * 0.2, radius * 0.75), center + Vector2(-radius * 0.2, -radius * 0.1), center + Vector2(-radius * 0.55, -radius * 0.1)]), color)
+		&"wall":
+			for row in range(3):
+				for column in range(2 + row % 2):
+					var x := -radius * 0.75 + column * radius * 0.55 + (radius * 0.27 if row % 2 == 0 else 0.0)
+					var y := -radius * 0.6 + row * radius * 0.42
+					canvas.draw_rect(Rect2(center + Vector2(x, y), Vector2(radius * 0.48, radius * 0.34)), color if (row + column) % 2 == 0 else color.darkened(0.2))
+		&"shield":
+			var shield := PackedVector2Array()
+			for index in range(13):
+				var angle := lerpf(PI * 1.1, PI * 1.9, float(index) / 12.0)
+				shield.append(center + Vector2(cos(angle), sin(angle)) * radius * 0.8 + Vector2(0, radius * 0.2))
+			shield.append(center + Vector2(0, radius * 0.85))
+			canvas.draw_colored_polygon(shield, color)
+			canvas.draw_line(center + Vector2(0, -radius * 0.45), center + Vector2(0, radius * 0.6), light, width, true)
+		&"heal":
+			canvas.draw_rect(Rect2(center - Vector2(radius * 0.18, radius * 0.7), Vector2(radius * 0.36, radius * 1.4)), color)
+			canvas.draw_rect(Rect2(center - Vector2(radius * 0.7, radius * 0.18), Vector2(radius * 1.4, radius * 0.36)), color)
+		&"lash":
+			var points := PackedVector2Array()
+			for index in range(16):
+				var t := float(index) / 15.0
+				points.append(center + Vector2(lerpf(-radius * 0.8, radius * 0.8, t), sin(t * TAU * 1.2) * radius * 0.4))
+			canvas.draw_polyline(points, color, width * 1.4, true)
+			canvas.draw_circle(points[points.size() - 1], radius * 0.18, light)
+		&"swirl":
+			draw_emblem(canvas, &"air", center, radius, color)
+		&"roller":
+			canvas.draw_circle(center, radius * 0.62, color)
+			canvas.draw_arc(center, radius * 0.62, 0.0, TAU, 24, color.darkened(0.3), width * 0.7, true)
+			for index in range(3):
+				canvas.draw_line(center + Vector2(-radius * (0.75 + index * 0.1), -radius * 0.3 + index * radius * 0.3), center + Vector2(-radius * 0.95 - index * 0.1, -radius * 0.3 + index * radius * 0.3), light, width * 0.7, true)
+		&"gust":
+			for index in range(3):
+				var y := -radius * 0.45 + index * radius * 0.45
+				canvas.draw_line(center + Vector2(-radius * 0.8, y), center + Vector2(radius * (0.35 - index * 0.1), y), color, width, true)
+				canvas.draw_arc(center + Vector2(radius * (0.35 - index * 0.1), y - radius * 0.18), radius * 0.18, PI * 0.5, PI * 2.0, 10, color, width, true)
+		&"rock":
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-radius * 0.65, radius * 0.2), center + Vector2(-radius * 0.3, -radius * 0.55),
+				center + Vector2(radius * 0.45, -radius * 0.6), center + Vector2(radius * 0.75, radius * 0.05), center + Vector2(radius * 0.3, radius * 0.65),
+				center + Vector2(-radius * 0.4, radius * 0.6)]), color)
+			canvas.draw_line(center + Vector2(-radius * 0.1, -radius * 0.3), center + Vector2(radius * 0.15, radius * 0.25), color.darkened(0.35), width * 0.7, true)
+		&"ultimate":
+			var star := PackedVector2Array()
+			for index in range(10):
+				var r := radius * (0.85 if index % 2 == 0 else 0.38)
+				star.append(center + Vector2.from_angle(-PI * 0.5 + PI * index / 5.0) * r)
+			canvas.draw_colored_polygon(star, color)
+		_:
+			canvas.draw_circle(center, radius * 0.3, color)
