@@ -45,6 +45,8 @@ var _heights := PackedFloat32Array()
 var _size: int = 0
 var _nav_region: NavigationRegion3D
 var _static_root: Node3D
+## Broadleaf crown positions: the falling-leaf particles start here.
+var _leaf_spots := PackedVector3Array()
 
 func _ready() -> void:
 	add_to_group(&"flammable_terrain")
@@ -73,6 +75,9 @@ func _ready() -> void:
 		_build_grass()
 	_build_shrines()
 	CastleBuilder.new().build(_static_root, CASTLE_GROUND, _detail_texture())
+	var dressing := ValleyDressing.new()
+	add_child(dressing)
+	dressing.build(self, _static_root, _detail_texture(), _leaf_spots)
 	_build_boundary()
 	if bake_navigation:
 		_bake_navigation.call_deferred()
@@ -114,7 +119,7 @@ func is_flammable(position: Vector3) -> bool:
 		return false
 	var x := position.x
 	var z := position.z
-	if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 3.5) or CastleBuilder.covers(x, z, 1.0):
+	if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 3.5) or CastleBuilder.covers(x, z, 1.0) or ValleyDressing.covers(x, z):
 		return false
 	return slope_at(x, z) < 0.38 and ground_height(x, z) < 4.5
 
@@ -333,7 +338,7 @@ func _build_rocks() -> void:
 		var radius := sqrt(_rng.randf()) * (bowl_radius - 4.0)
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0) or CastleBuilder.covers(x, z, 3.0):
+		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0) or CastleBuilder.covers(x, z, 3.0) or ValleyDressing.covers(x, z, 2.0):
 			continue
 		var size := _rng.randf_range(0.7, 2.2)
 		var body := StaticBody3D.new()
@@ -424,7 +429,7 @@ func _build_trees() -> void:
 		var radius := lerpf(12.0, bowl_radius - 3.0, sqrt(_rng.randf()))
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45 or CastleBuilder.covers(x, z, 4.0):
+		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45 or CastleBuilder.covers(x, z, 4.0) or ValleyDressing.covers(x, z, 2.5):
 			continue
 		var y := ground_height(x, z) - 0.1
 		var conifer := _rng.randf() < 0.5
@@ -435,6 +440,8 @@ func _build_trees() -> void:
 		var shade := _rng.randf_range(0.85, 1.12)
 		(colors[model] as Array[Color]).append(Color(shade, shade * _rng.randf_range(0.97, 1.05), shade * 0.95))
 		var trunk_height := (4.0 if conifer else 4.2) * scale
+		if not conifer:
+			_leaf_spots.append(Vector3(x, y + 4.6 * scale, z))
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
@@ -451,7 +458,7 @@ func _build_trees() -> void:
 		var radius := lerpf(8.0, bowl_radius - 2.0, sqrt(_rng.randf()))
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5 or CastleBuilder.covers(x, z, 1.0):
+		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5 or CastleBuilder.covers(x, z, 1.0) or ValleyDressing.covers(x, z, 0.5):
 			continue
 		var scale := _rng.randf_range(0.8, 1.7)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * 0.8, scale))

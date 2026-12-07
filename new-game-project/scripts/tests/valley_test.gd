@@ -86,6 +86,7 @@ func _run() -> void:
 	_check(radius < valley.bowl_radius + 6.0, "the valley boundary keeps fighters in")
 
 	await _test_castle(valley, player, ai)
+	await _test_dressing(valley, player)
 	await _test_grass_fire(valley, player, ai)
 
 	if _failures == 0:
@@ -108,8 +109,10 @@ func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: Characte
 	player.velocity = Vector3.ZERO
 	await get_tree().create_timer(1.0).timeout
 	hall = player.global_position
-	print("  In the great hall: y %.2f" % hall.y)
-	_check(absf(player.velocity.y) < 0.5 and hall.y > 0.4 and hall.y < 1.2, "fighters stand on the great hall floor")
+	await get_tree().create_timer(0.3).timeout
+	var settled := absf(player.global_position.y - hall.y)
+	print("  In the great hall: y %.2f (moved %.3f)" % [hall.y, settled])
+	_check(settled < 0.05 and hall.y > 0.4 and hall.y < 1.2, "fighters stand on the great hall floor")
 	# A hard knockback into the hall wall splats.
 	var splats := [0]
 	var on_splat := func(_normal: Vector3) -> void: splats[0] += 1
@@ -133,6 +136,35 @@ func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: Characte
 	player.set_sprint_active(false)
 	print("  Beside the castle after running north: z %.1f" % player.global_position.z)
 	_check(player.global_position.z > -57.0, "the boundary beside the castle keeps fighters in")
+	player.global_position = valley.spawn_position(0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.3).timeout
+
+func _test_dressing(valley: ValleyBuilder, player: CharacterMovement) -> void:
+	for node_name in ["LakeBridge", "Waterfall", "Birds", "FallingLeaves", "Pollen"]:
+		_check(valley.find_child(node_name, true, false) != null, "the valley has its %s" % node_name)
+	_check(valley.find_children("Ruin_*", "", true, false).size() == ValleyDressing.RUINS.size(), "all ruins are built")
+	# A Fire bender walks over the lake on the bridge instead of wading.
+	(player.get_node("PlayerInput") as PlayerInput)._select_element(0)
+	var middle := (ValleyDressing.BRIDGE_X.x + ValleyDressing.BRIDGE_X.y) * 0.5
+	player.global_position = Vector3(ValleyDressing.BRIDGE_X.y + 1.5, valley.ground_height(ValleyDressing.BRIDGE_X.y + 1.5, ValleyDressing.BRIDGE_Z) + 0.5, ValleyDressing.BRIDGE_Z)
+	player.velocity = Vector3.ZERO
+	player.set_move_direction(Vector3.LEFT)
+	var waited := 0.0
+	while player.global_position.x > middle and waited < 6.0:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	player.set_move_direction(Vector3.ZERO)
+	print("  Bridge middle reached after %.1fs at y %.2f" % [waited, player.global_position.y])
+	_check(player.global_position.x <= middle + 0.5 and player.global_position.y > valley.water_level + 1.2 and not player.is_wading(),
+		"fighters can walk up and over the lake bridge")
+	# Ruins are solid: walking into the wall ruin stops you.
+	var ruin: Array = ValleyDressing.RUINS[1]
+	var ruin_spot := Vector3(float(ruin[0]), 0.0, float(ruin[1]))
+	player.global_position = Vector3(ruin_spot.x, valley.ground_height(ruin_spot.x, ruin_spot.z) + 8.0, ruin_spot.z)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(1.2).timeout
+	_check(player.global_position.y > valley.ground_height(ruin_spot.x, ruin_spot.z) + 0.2, "ruins have solid collision (landed at y %.2f)" % player.global_position.y)
 	player.global_position = valley.spawn_position(0)
 	player.velocity = Vector3.ZERO
 	await get_tree().create_timer(0.3).timeout
