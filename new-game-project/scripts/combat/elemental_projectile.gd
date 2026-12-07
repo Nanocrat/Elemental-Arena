@@ -109,6 +109,8 @@ func _add_owner_collision_exceptions(node: Node) -> void:
 
 ## Returns the fighter that was directly hit (or null).
 func _apply_damage_to_target(collider: Node) -> Node:
+	if not is_instance_valid(_owner_node):
+		_owner_node = null
 	var target := collider
 	var push := velocity
 	while target != null:
@@ -139,7 +141,7 @@ func _explode(position: Vector3, direct: Node) -> void:
 		var ground := CombatQuery.ground_below(self, position, owner_node, 1.5, 6.0)
 		if not ground.is_empty():
 			var hazard := ElementalHazard.new()
-			hazard.ignites_grass = _impact_color.r > 0.8 and _impact_color.b < 0.3  # fire-coloured hazards light grass
+			hazard.ignites_grass = _definition.impact_hazard_ignites_grass and _impact_color.r > 0.8 and _impact_color.b < 0.3  # fire-coloured hazards light grass
 			hazard.configure(owner_node, _definition.impact_hazard_radius, _definition.impact_hazard_damage, 0.3, _definition.impact_hazard_duration, _impact_color)
 			get_tree().current_scene.add_child(hazard)
 			hazard.global_position = ground.position

@@ -5,6 +5,10 @@
 
 [resource]
 script = ExtResource("1_script")
+placement_bar_size = Vector2(6.5, 1)
+placement_shape = 1
+placement_min_range = 2.6
+placement_range = 11.0
 max_range = 11.0
 min_distance = 2.6
 wall_width = 6.5

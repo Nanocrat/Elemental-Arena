@@ -287,6 +287,396 @@ def overhead_slam():
     return [(0.0, ready), (0.18, raise_up), (0.3, slam), (0.48, slam), (0.85, ready)]
 
 
+def flame_flip():
+    """Fire's double jump: frog-leg split, both arms blasting flame down, a full front flip."""
+    def tuck(flip):
+        def pose():
+            rotate("pelvis", (1, 0, 0), flip)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"thigh_{sfx}", n(F * 0.9, U * 0.4, side_vec(s) * 0.25))
+                point(f"calf_{sfx}", n(D, B * 0.4))
+                point(f"upperarm_{sfx}", n(D * 0.6, F * 0.6, side_vec(s) * 0.2))
+                point(f"lowerarm_{sfx}", n(D, F * 0.3))
+        return pose
+    def frog(flip):
+        def pose():
+            rotate("pelvis", (1, 0, 0), flip)
+            lean(10)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                # Knees out to the sides, feet kicked down and out.
+                point(f"thigh_{sfx}", n(side_vec(s) * 0.85, F * 0.35, D * 0.25))
+                point(f"calf_{sfx}", n(D, side_vec(s) * 0.35))
+                # Arms straight down, palms to the ground: the flame boost.
+                point(f"upperarm_{sfx}", n(D, side_vec(s) * 0.3, F * 0.1))
+                point(f"lowerarm_{sfx}", n(D, side_vec(s) * 0.15))
+                point(f"hand_{sfx}", n(D, B * 0.4))
+        return pose
+    return [(0.0, tuck(0)), (0.08, frog(20)), (0.18, frog(110)), (0.28, tuck(200)), (0.38, tuck(290)),
+            (0.48, frog(350)), (0.62, lambda: None)]
+
+
+def flame_spin():
+    """Inferno Vortex: arms flung wide, low stance (the code spins the whole model)."""
+    def wide(bob):
+        def pose():
+            lean(6 + bob)
+            legs_squat(0.08 + bob * 0.01)
+            twist(-12)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                arm_out(s, n(side_vec(s), U * (0.18 + bob * 0.02), B * 0.2))
+                point(f"hand_{sfx}", n(side_vec(s), U * 0.6))
+        return pose
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.12, wide(0)), (0.9, wide(3)), (1.8, wide(0)), (2.7, wide(3)), (3.2, wide(0))]
+
+
+def ground_pull():
+    """Sinkhole: crouch, claw both hands into the earth, then rip them upward."""
+    def reach():
+        lean(32)
+        legs_squat(0.22)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D * 0.8, F * 0.55, side_vec(s) * 0.15))
+            point(f"lowerarm_{sfx}", n(D, F * 0.25))
+            point(f"hand_{sfx}", n(D, F * 0.3))
+    def twist_in():
+        reach()
+        twist(14)
+    def rip():
+        lean(-10)
+        legs_squat(0.06)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(F * 0.55, U * 0.75, side_vec(s) * 0.2))
+            point(f"lowerarm_{sfx}", n(U, F * 0.2))
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.16, reach), (0.3, twist_in), (0.42, rip), (0.58, rip),
+            (0.9, lambda: (guard(1), guard(-1)))]
+
+
+def side_tilt(degrees):
+    """Leans the upper body sideways (positive = toward the character's right)."""
+    for bone, share in (("spine_01", 0.3), ("spine_02", 0.35), ("spine_03", 0.35)):
+        rotate(bone, (0, 1, 0), -degrees * share)
+
+
+def launch_tumble():
+    """Sent flying: a backward tumble with flailing arms and kicking legs (loops)."""
+    def flail(angle, phase):
+        def pose():
+            rotate("pelvis", (1, 0, 0), -angle)
+            lean(-14)
+            rotate("Head", (1, 0, 0), -18)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                swing = phase * s
+                point(f"upperarm_{sfx}", n(side_vec(s) * 0.7, U * 0.55, F * (0.35 * swing)))
+                point(f"lowerarm_{sfx}", n(side_vec(s) * 0.4, U * 0.7, B * (0.3 * swing)))
+                if swing > 0:
+                    point(f"thigh_{sfx}", n(F * 0.75, D * 0.5, side_vec(s) * 0.2))
+                    point(f"calf_{sfx}", n(D, B * 0.55))
+                else:
+                    point(f"thigh_{sfx}", n(D, B * 0.45, side_vec(s) * 0.25))
+                    point(f"calf_{sfx}", n(D * 0.6, B * 0.8))
+        return pose
+    return [(0.0, flail(0, 1)), (0.2, flail(90, -1)), (0.4, flail(180, 1)), (0.6, flail(270, -1)), (0.8, flail(360, 1))]
+
+
+def air_recover():
+    """Flip upright out of a launch: tuck, a quick forward roll in the air, open into a ready stance."""
+    def tuck(angle):
+        def pose():
+            rotate("pelvis", (1, 0, 0), angle)
+            lean(25)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"thigh_{sfx}", n(F * 0.9, U * 0.35, side_vec(s) * 0.15))
+                point(f"calf_{sfx}", n(D, B * 0.6))
+                point(f"upperarm_{sfx}", n(F * 0.7, D * 0.4, -side_vec(s) * 0.2))
+                point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.7, U * 0.5))
+        return pose
+    def ready():
+        legs_squat(0.12)
+        lean(8)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"thigh_{sfx}", n(D, F * 0.25, side_vec(s) * 0.2))
+            arm_out(s, n(side_vec(s) * 0.8, F * 0.4, D * 0.1), 0.2)
+    return [(0.0, tuck(0)), (0.1, tuck(140)), (0.2, tuck(280)), (0.28, tuck(360)), (0.36, ready), (0.5, lambda: (guard(1), guard(-1)))]
+
+
+def wall_splat():
+    """Slammed into a wall: flattened against it, head snapping back, then slumping off it."""
+    def splat():
+        lean(-20)
+        rotate("Head", (1, 0, 0), -28)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(side_vec(s) * 0.9, B * 0.35, U * 0.35))
+            point(f"lowerarm_{sfx}", n(side_vec(s) * 0.6, U * 0.75, B * 0.2))
+            point(f"thigh_{sfx}", n(D, side_vec(s) * 0.25, B * 0.15))
+    def slump():
+        lean(18)
+        legs_squat(0.28)
+        rotate("Head", (1, 0, 0), 22)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D, side_vec(s) * 0.35, F * 0.15))
+            point(f"lowerarm_{sfx}", n(D, F * 0.25))
+    def shake():
+        slump()
+        rotate("Head", (0, 0, 1), 14)
+    return [(0.0, splat), (0.12, splat), (0.45, slump), (0.65, shake), (0.8, slump), (1.05, lambda: (guard(1), guard(-1)))]
+
+
+def skid_turn():
+    """Reversing at speed: lean back, lead foot planted ahead, arms out, twisting toward the new way."""
+    def plant(turn):
+        def pose():
+            lean(-34)
+            twist(turn)
+            legs_squat(0.2)
+            point("thigh_r", n(F * 0.9, D * 0.55))
+            point("calf_r", n(D * 0.8, F * 0.55))
+            point("foot_r", n(F, U * 0.7))
+            point("thigh_l", n(D * 0.8, B * 0.45))
+            point("calf_l", n(D * 0.5, B * 0.85))
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(side_vec(s) * 0.85, U * 0.35, F * (0.35 if s > 0 else -0.25)))
+                point(f"lowerarm_{sfx}", n(side_vec(s) * 0.7, U * 0.55))
+        return pose
+    return [(0.0, lambda: None), (0.06, plant(0)), (0.18, plant(-18)), (0.28, plant(-40)), (0.4, lambda: None)]
+
+
+def backstep():
+    """A guarded hop backwards."""
+    def push():
+        lean(-10)
+        legs_squat(0.2)
+        point("thigh_r", n(D * 0.8, F * 0.6))
+        point("calf_r", n(D, F * 0.25))
+        point("thigh_l", n(D, B * 0.3))
+        guard(1)
+        guard(-1)
+    def airborne():
+        lean(-20)
+        rotate("Head", (1, 0, 0), 10)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"thigh_{sfx}", n(D * 0.75, F * 0.6, side_vec(s) * 0.12))
+            point(f"calf_{sfx}", n(D, B * 0.6))
+            point(f"upperarm_{sfx}", n(F * 0.55, D * 0.5, side_vec(s) * 0.35))
+            point(f"lowerarm_{sfx}", n(F * 0.6, U * 0.55))
+    def land():
+        lean(6)
+        legs_squat(0.16)
+        guard(1)
+        guard(-1)
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.06, push), (0.16, airborne), (0.28, land), (0.42, lambda: (guard(1), guard(-1)))]
+
+
+def sidestep(s):
+    """A quick hop to side s while still facing forward, leaning into the move."""
+    lead = "r" if s > 0 else "l"
+    trail = "l" if s > 0 else "r"
+    def push():
+        side_tilt(10 * s)
+        legs_squat(0.12)
+        point(f"thigh_{trail}", n(D, -side_vec(s) * 0.45))
+        point(f"calf_{trail}", n(D, -side_vec(s) * 0.2))
+        point(f"thigh_{lead}", n(D * 0.85, side_vec(s) * 0.35, F * 0.1))
+        guard(1)
+        guard(-1)
+    def glide():
+        side_tilt(26 * s)
+        legs_squat(0.08)
+        point(f"thigh_{lead}", n(D * 0.7, side_vec(s) * 0.7, F * 0.1))
+        point(f"calf_{lead}", n(D, side_vec(s) * 0.2))
+        point(f"thigh_{trail}", n(D * 0.8, -side_vec(s) * 0.6))
+        point(f"calf_{trail}", n(D, -side_vec(s) * 0.4, B * 0.2))
+        arm_out(s, n(side_vec(s) * 0.7, F * 0.5, D * 0.2), 0.3)
+        guard(-s)
+    def land():
+        side_tilt(4 * s)
+        legs_squat(0.14)
+        guard(1)
+        guard(-1)
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.05, push), (0.15, glide), (0.27, land), (0.4, lambda: (guard(1), guard(-1)))]
+
+
+def dash_charge():
+    """Flame Dash: a low football-player charge, shoulder lowered, arms pumping."""
+    def stride(sign):
+        def pose():
+            lean(34)
+            twist(16)
+            rotate("Head", (1, 0, 0), -22)
+            front = "r" if sign > 0 else "l"
+            back = "l" if sign > 0 else "r"
+            point(f"thigh_{front}", n(F * 0.75, D * 0.6))
+            point(f"calf_{front}", n(D, B * 0.45))
+            point(f"thigh_{back}", n(D * 0.75, B * 0.65))
+            point(f"calf_{back}", n(B * 0.8, D * 0.4))
+            # Lead shoulder tucked behind a raised forearm, the other arm driving back.
+            point("upperarm_r", n(D * 0.45, F * 0.65, -side_vec(1) * 0.2))
+            point("lowerarm_r", n(U * 0.75, F * 0.35, -side_vec(1) * 0.3))
+            point("upperarm_l", n(B * 0.7, D * 0.55) if sign > 0 else n(F * 0.5, D * 0.6))
+            point("lowerarm_l", n(B * 0.4, U * 0.6) if sign > 0 else n(F * 0.4, U * 0.6))
+        return pose
+    def crouch():
+        lean(26)
+        legs_squat(0.18)
+        guard(1)
+        guard(-1)
+    return [(0.0, crouch), (0.07, stride(1)), (0.16, stride(-1)), (0.25, stride(1)), (0.34, stride(-1)), (0.48, lambda: (guard(1), guard(-1)))]
+
+
+def dash_glide():
+    """Gust Dash: streamlined, body almost horizontal, arms and legs swept back."""
+    def prep():
+        lean(18)
+        legs_squat(0.16)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(B * 0.6, D * 0.6, side_vec(s) * 0.2))
+    def glide():
+        lean(55)
+        rotate("Head", (1, 0, 0), -35)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(B * 0.85, D * 0.35, side_vec(s) * 0.25))
+            point(f"lowerarm_{sfx}", n(B, side_vec(s) * 0.15))
+            point(f"hand_{sfx}", n(B, side_vec(s) * 0.3))
+            point(f"thigh_{sfx}", n(D * 0.55, B * 0.75, side_vec(s) * 0.08))
+            point(f"calf_{sfx}", n(B * 0.85, D * 0.35))
+    return [(0.0, prep), (0.06, glide), (0.26, glide), (0.38, lambda: (guard(1), guard(-1)))]
+
+
+def surf_ride():
+    """Tidal Surf: a sideways surfer's stance, knees soft, arms out for balance, bobbing."""
+    def stance(bob):
+        def pose():
+            twist(-35)
+            lean(14)
+            legs_squat(0.24 + bob)
+            point("thigh_r", n(D * 0.7, F * 0.5))
+            point("calf_r", n(D, B * 0.4))
+            point("thigh_l", n(D * 0.75, B * 0.45))
+            point("calf_l", n(D, B * 0.5))
+            arm_out(1, n(side_vec(1), F * 0.45, U * (0.12 + bob)))
+            arm_out(-1, n(side_vec(-1), B * 0.35, U * (0.12 - bob)))
+            point("hand_r", n(side_vec(1), D * 0.3))
+            point("hand_l", n(side_vec(-1), D * 0.3))
+        return pose
+    return [(0.0, lambda: None), (0.12, stance(0.0)), (0.45, stance(0.05)), (0.8, stance(0.0)), (1.15, stance(0.05)), (1.4, stance(0.0)), (1.6, lambda: None)]
+
+
+def ult_gather():
+    """Ultimate wind-up: crouch and draw the power in, then sweep it up overhead."""
+    def draw_in():
+        lean(18)
+        legs_squat(0.2)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D * 0.8, F * 0.4, -side_vec(s) * 0.2))
+            point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.8, D * 0.3, F * 0.2))
+    def rise(tremble):
+        def pose():
+            lean(-12)
+            legs_squat(0.06)
+            rotate("Head", (1, 0, 0), -16)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(U * 0.85, side_vec(s) * 0.45, F * 0.1))
+                point(f"lowerarm_{sfx}", n(U, side_vec(s) * (0.25 + tremble)))
+                point(f"hand_{sfx}", n(U, side_vec(s) * 0.4))
+        return pose
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.25, draw_in), (0.5, rise(0.0)), (0.7, rise(0.06)), (0.9, rise(0.0))]
+
+
+def air_dodge_fire():
+    """Fire air dodge: leaning into the dash, both hands thrust back blasting flame, knees tucked."""
+    def cock():
+        lean(10)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(F * 0.5, D * 0.6, side_vec(s) * 0.3))
+            point(f"lowerarm_{sfx}", n(F * 0.6, U * 0.5))
+            point(f"thigh_{sfx}", n(F * 0.6, D * 0.7, side_vec(s) * 0.1))
+            point(f"calf_{sfx}", n(D, B * 0.5))
+    def thrust():
+        lean(32)
+        rotate("Head", (1, 0, 0), -18)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(B * 0.85, D * 0.35, side_vec(s) * 0.3))
+            point(f"lowerarm_{sfx}", n(B, D * 0.2, side_vec(s) * 0.15))
+            point(f"hand_{sfx}", n(B, U * 0.6))
+            point(f"thigh_{sfx}", n(F * 0.7, D * 0.55, side_vec(s) * 0.12))
+            point(f"calf_{sfx}", n(D * 0.7, B * 0.7))
+    return [(0.0, cock), (0.06, thrust), (0.3, thrust), (0.46, lambda: (guard(1), guard(-1)))]
+
+
+def air_dodge_spin():
+    """Air air dodge: a streamlined screwdriver (the code spins the model along the dash)."""
+    def stretch():
+        lean(62)
+        rotate("Head", (1, 0, 0), -30)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            # Arms crossed tight over the chest, legs together and straight behind.
+            point(f"upperarm_{sfx}", n(D * 0.45, F * 0.3, -side_vec(s) * 0.6))
+            point(f"lowerarm_{sfx}", n(-side_vec(s), U * 0.45))
+            point(f"thigh_{sfx}", n(D * 0.55, B * 0.8, -side_vec(s) * 0.05))
+            point(f"calf_{sfx}", n(B * 0.85, D * 0.45))
+    def prep():
+        lean(20)
+        legs_squat(0.1)
+        guard(1)
+        guard(-1)
+    return [(0.0, prep), (0.05, stretch), (0.32, stretch), (0.46, lambda: (guard(1), guard(-1)))]
+
+
+def air_dodge_water():
+    """Water air dodge: a diving streamline on a jet of water, lead arm reaching ahead."""
+    def dive():
+        lean(46)
+        rotate("Head", (1, 0, 0), -24)
+        arm_out(1, n(F * 0.9, U * 0.15, side_vec(1) * 0.1))
+        point("upperarm_l", n(B * 0.7, D * 0.6, side_vec(-1) * 0.2))
+        point("lowerarm_l", n(B, D * 0.25))
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"thigh_{sfx}", n(D * 0.6, B * 0.7, side_vec(s) * 0.06))
+            point(f"calf_{sfx}", n(B * 0.75, D * 0.6))
+    def prep():
+        lean(16)
+        legs_squat(0.12)
+        guard(1)
+        guard(-1)
+    return [(0.0, prep), (0.06, dive), (0.32, dive), (0.46, lambda: (guard(1), guard(-1)))]
+
+
+def air_dodge():
+    """Generic air dodge (Earth for now): a tucked, twisting leap with the guard up."""
+    def tuck(turn):
+        def pose():
+            lean(22)
+            twist(turn)
+            side_tilt(10)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"thigh_{sfx}", n(F * 0.8, U * 0.25, side_vec(s) * 0.15))
+                point(f"calf_{sfx}", n(D, B * 0.55))
+            guard(1)
+            guard(-1)
+        return pose
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.08, tuck(-20)), (0.22, tuck(25)), (0.34, tuck(10)), (0.48, lambda: (guard(1), guard(-1)))]
+
+
 MOVES = {
     "palm_strike_r": palm_strike(1),
     "palm_strike_l": palm_strike(-1),
@@ -300,10 +690,32 @@ MOVES = {
     "burst_out": burst_out(),
     "whip_crack_r": whip_crack(1),
     "overhead_slam": overhead_slam(),
+    "flame_flip": flame_flip(),
+    "flame_spin": flame_spin(),
+    "ground_pull": ground_pull(),
+    "launch_tumble": launch_tumble(),
+    "air_recover": air_recover(),
+    "wall_splat": wall_splat(),
+    "skid_turn": skid_turn(),
+    "backstep": backstep(),
+    "sidestep_r": sidestep(1),
+    "sidestep_l": sidestep(-1),
+    "dash_charge": dash_charge(),
+    "dash_glide": dash_glide(),
+    "surf_ride": surf_ride(),
+    "ult_gather": ult_gather(),
+    "air_dodge_fire": air_dodge_fire(),
+    "air_dodge_spin": air_dodge_spin(),
+    "air_dodge_water": air_dodge_water(),
+    "air_dodge": air_dodge(),
 }
 PEAKS = {"palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
          "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4,
-         "whip_crack_r": 0.15, "overhead_slam": 0.3}
+         "whip_crack_r": 0.15, "overhead_slam": 0.3,
+         "flame_flip": 0.18, "flame_spin": 0.9, "ground_pull": 0.3,
+         "launch_tumble": 0.3, "air_recover": 0.12, "wall_splat": 0.1, "skid_turn": 0.18, "backstep": 0.16,
+         "sidestep_r": 0.15, "sidestep_l": 0.15, "dash_charge": 0.16, "dash_glide": 0.15, "surf_ride": 0.45, "ult_gather": 0.6,
+         "air_dodge_fire": 0.15, "air_dodge_spin": 0.15, "air_dodge_water": 0.15, "air_dodge": 0.22}
 
 
 def build(name, keys):

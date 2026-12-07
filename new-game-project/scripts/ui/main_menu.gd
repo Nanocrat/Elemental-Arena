@@ -273,6 +273,17 @@ func _build_select_screen() -> Control:
 		_element_cards.append(card)
 	return screen
 
+## Esc (or the controller's B / Start) always steps back one screen.
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+		return
+	if _settings_panel.visible or _lobby_panel.visible:
+		return  # those panels handle their own Back
+	if _select_screen.visible:
+		get_viewport().set_input_as_handled()
+		Sound.play(&"ui_click")
+		_show(Screen.MAIN)
+
 func _show(screen: Screen) -> void:
 	_settings_panel.visible = false
 	_lobby_panel.visible = false

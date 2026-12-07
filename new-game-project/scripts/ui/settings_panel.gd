@@ -44,6 +44,12 @@ func _ready() -> void:
 	invert.add_theme_font_size_override("font_size", 18)
 	invert.toggled.connect(func(on: bool) -> void: settings.invert_y = on)
 	column.add_child(invert)
+	var quick := CheckBox.new()
+	quick.text = "Quick cast (placed abilities cast instantly, no aim preview)"
+	quick.button_pressed = settings.quick_cast
+	quick.add_theme_font_size_override("font_size", 18)
+	quick.toggled.connect(func(on: bool) -> void: settings.quick_cast = on)
+	column.add_child(quick)
 	var controls := UiKit.label("Controller: LS move · RS look · A jump · B dodge · X/RT attack · LB/RB/Y abilities · LT sprint · D-pad elements · Start pause", 14, Color(1, 1, 1, 0.6), 4)
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.custom_minimum_size.x = 560
@@ -63,6 +69,6 @@ func _close() -> void:
 	closed.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		get_viewport().set_input_as_handled()
 		_close()

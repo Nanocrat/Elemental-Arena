@@ -5,6 +5,10 @@
 
 [resource]
 script = ExtResource("1_definition")
+placement_shape = 2
+placement_radius = 5.0
+placement_range = 26.0
+cast_seconds = 0.9
 style = 1
 ult_range = 26.0
 ult_radius = 5.0
@@ -18,7 +22,7 @@ description = "A towering wave rolls forward and carries enemies away."
 behavior_type = 0
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
-cast_animation = &"bend/double_push"
+cast_animation = &"bend/ult_gather"
 cast_animation_speed = 1.0
 cast_full_body = true
 cast_sound = &"water_splash"

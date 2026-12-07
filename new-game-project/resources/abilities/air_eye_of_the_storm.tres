@@ -5,6 +5,9 @@
 
 [resource]
 script = ExtResource("1_definition")
+cast_seconds = 0.8
+placement_radius = 5.5
+placement_range = 18.0
 style = 3
 ult_range = 18.0
 ult_radius = 5.5
@@ -18,7 +21,7 @@ description = "A towering tornado pulls everyone in, then hurls them skyward."
 behavior_type = 0
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
-cast_animation = &"bend/spin_sweep"
+cast_animation = &"bend/ult_gather"
 cast_animation_speed = 1.0
 cast_full_body = true
 cast_sound = &"wind_gust"

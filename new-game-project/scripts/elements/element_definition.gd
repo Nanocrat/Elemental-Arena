@@ -9,6 +9,8 @@ extends Resource
 @export_group("Movement Traits")
 ## Extra jumps available in the air (Air benders get one).
 @export_range(0, 3, 1) var air_jumps: int = 0
+## Height of the air jump relative to a normal one (Fire's flame boost is a bit lower).
+@export_range(0.3, 1.5, 0.05) var air_jump_scale: float = 1.0
 ## Hold jump while falling to hover.
 @export var can_levitate: bool = false
 ## Hold sprint on the ground to ice skate (fast, carving, momentum-based).

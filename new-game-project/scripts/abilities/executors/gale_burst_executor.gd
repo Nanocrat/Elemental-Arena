@@ -10,16 +10,31 @@ func activate(aim: AimContext) -> bool:
 	var direction := (aim.target_position - origin) if aim.has_target_position else aim.direction
 	if direction.is_zero_approx():
 		direction = -user.global_transform.basis.z
-	direction.y = clampf(direction.normalized().y, -0.4, 0.4)
+	var movement := user as CharacterMovement
+	var airborne := movement != null and not movement.is_on_floor()
+	# From the air you can blast steeply down (a spike); on the ground it stays fairly level.
+	direction = direction.normalized()
+	direction.y = clampf(direction.y, -0.95 if airborne else -0.4, 0.5)
 	direction = direction.normalized()
 	var flat := Vector3(direction.x, 0.0, direction.z).normalized()
+	if flat.is_zero_approx():
+		flat = -user.global_transform.basis.z
+	var spike := airborne and direction.y < -0.35
 	var minimum_dot := cos(deg_to_rad(gale.cone_half_angle_degrees))
 
 	for target in CombatQuery.targets_in_sphere(user, origin + direction * gale.cone_range * 0.5, gale.cone_range * 0.6, user):
 		var to_target := target.global_position + Vector3.UP - origin
 		if to_target.length() > gale.cone_range or (to_target.length() > 1.2 and to_target.normalized().dot(direction) < minimum_dot):
 			continue
-		DamageService.apply_ability_hit(target, gale.burst_damage, user, flat, gale, gale.gale_color)
+		if spike:
+			# Hammer them into the ground along the aim, then they're knocked down.
+			if DamageService.apply_hit(target, gale.burst_damage, user, Vector3.ZERO, 0.0, 0.0, 0.5, gale.gale_color, gale.hit_feel * 1.2):
+				var body := DamageService.find_movement(target)
+				if body != null:
+					body.apply_knockback(direction * gale.spike_force, 0.6)
+					body.apply_knockdown(gale.spike_knockdown_seconds)
+		else:
+			DamageService.apply_ability_hit(target, gale.burst_damage, user, flat, gale, gale.gale_color)
 
 	var reflected := 0
 	for node in get_tree().get_nodes_in_group(ElementalProjectile.GROUP):

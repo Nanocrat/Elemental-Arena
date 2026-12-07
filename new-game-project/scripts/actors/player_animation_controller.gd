@@ -36,6 +36,16 @@ const STATE_KNOCKDOWN: StringName = &"Knockdown"
 const BENDING_SOURCE: String = "res://assets/animations/bending/bending_moves.glb"
 const BENDING_LIBRARY: StringName = &"bend"
 const STATE_GETUP: StringName = &"GetUp"
+const STATE_LAUNCHED: StringName = &"Launched"
+## Bending clips that loop when played as a locomotion state.
+const LOOPED_BENDING_CLIPS: Array[String] = ["launch_tumble"]
+const DODGE_CLIPS: Dictionary = {&"backstep": &"bend/backstep", &"sidestep_l": &"bend/sidestep_l", &"sidestep_r": &"bend/sidestep_r"}
+## Each element's air dodge animation (Earth uses the generic one for now).
+const AIR_DODGE_CLIPS: Dictionary = {&"fire": &"bend/air_dodge_fire", &"water": &"bend/air_dodge_water", &"air": &"bend/air_dodge_spin"}
+const SCREW_SECONDS: float = 0.32
+## How much of the Roll clip a dodge roll plays before handing over to the run.
+const ROLL_USED_FRACTION: float = 0.7
+const SCREW_TURNS: float = 2.0
 const GETUP_ANIMATION: StringName = &"ual2/LayToIdle"
 const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
 const STATE_LEVITATE: StringName = &"Levitate"
@@ -107,6 +117,31 @@ func _ready() -> void:
 	_movement.air_jump_started.connect(_on_air_jump_started)
 	_movement.jumped.connect(_on_jumped)
 	_movement.landed.connect(_on_landed)
+	_movement.skidded.connect(func(_direction: Vector3) -> void:
+		play_action(&"bend/skid_turn", 1.15, true)
+		Sound.play(&"land", _movement.global_position, -8.0, 0.2)
+		Vfx.burst(_movement.global_position + Vector3.UP * 0.1, Color(0.55, 0.5, 0.42), 10, 3.0, 0.06, 0.4, -6.0, Vector3.UP, 70.0, true))
+	_movement.dodged.connect(func(style: StringName) -> void:
+		if style == &"air_dodge":
+			_air_dodge()
+		elif DODGE_CLIPS.has(style):
+			play_action(DODGE_CLIPS[style], 1.15, true)
+			Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -10.0))
+	_movement.dash_finished.connect(_on_dash_finished)
+	_movement.ground_bounced.connect(func(fall_speed: float) -> void:
+		Sound.play(&"land", _movement.global_position, clampf(-6.0 + fall_speed * 0.3, -6.0, 3.0))
+		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 18, 5.0, 0.1, 0.5, -10.0, Vector3.UP, 80.0, true)
+		Vfx.ring(_movement.global_position, 1.8, Color(0.75, 0.7, 0.6), 0.3, 0.3))
+	_movement.wall_splatted.connect(func(normal: Vector3) -> void:
+		var spot := _movement.global_position + Vector3.UP * 1.1 - normal * 0.4
+		Sound.play(&"rock_crack", spot, 2.0)
+		Sound.play(&"hit_heavy", spot, 0.0)
+		Vfx.burst(spot, Color(0.6, 0.55, 0.5), 26, 6.0, 0.1, 0.5, -10.0, normal, 70.0, true)
+		Vfx.ring(spot, 1.6, Color(1, 1, 1, 0.8), 0.25, 0.3)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.4, spot)
+			feel.call("hitstop", 0.08))
 	_movement.knocked_down.connect(func() -> void:
 		Sound.play(&"land", _movement.global_position, 0.0)
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 12, 3.0, 0.1, 0.5, -8.0, Vector3.UP, 80.0, true))
@@ -185,6 +220,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	_update_lean(_delta)
 	_update_movement_audio()
+	if _update_hit_states():
+		return
 	if _movement.is_knocked_down():
 		_animate_knockdown()
 		return
@@ -202,6 +239,10 @@ func _physics_process(_delta: float) -> void:
 		_wall_jump_animation_active = false
 		if current_state != STATE_ROLL:
 			_roll_elapsed = 0.0
+			# Play the whole roll clip in exactly the time the roll moves.
+			var roll_length := _source_player.get_animation(&"Roll").length if _source_player.has_animation(&"Roll") else 1.0
+			# Only the tumble part of the clip (its tail is a stand-up) — the run takes over from there.
+			_animation_tree.set(LOCOMOTION_PATH + "Roll/RollTimeScale/scale", roll_length * ROLL_USED_FRACTION / maxf(_movement.roll_duration, 0.1))
 			_playback.travel(STATE_ROLL)
 		else:
 			_roll_elapsed += _delta
@@ -273,9 +314,8 @@ func _physics_process(_delta: float) -> void:
 			_playback.travel(STATE_GROUND)
 		return
 	if current_state == STATE_ROLL:
-		_roll_elapsed += _delta
-		if _roll_elapsed >= roll_animation_duration:
-			_playback.travel(STATE_GROUND)
+		# The roll is over as soon as its movement is: straight back to running or standing.
+		_playback.travel(STATE_GROUND)
 		return
 
 	var skating := _movement.is_skating() or _movement.is_gliding()
@@ -287,33 +327,68 @@ func _physics_process(_delta: float) -> void:
 		_leave_ice_trail()
 		return
 	_last_ice_position = _movement.global_position
-	_animation_tree.set(LOCOMOTION_PATH + "Ground/blend_position", _get_ground_blend_position())
+	var blend := _get_ground_blend_position()
+	_animation_tree.set(LOCOMOTION_PATH + "Ground/Blend/blend_position", blend)
+	_animation_tree.set(LOCOMOTION_PATH + "Ground/Cadence/scale", _ground_cadence(blend))
 	if current_state != STATE_GROUND:
 		_playback.travel(STATE_GROUND)
 
+## Natural ground speed (m/s) of the walk, jog and sprint clips, measured from their foot travel.
+const WALK_PACE: float = 1.3
+const JOG_PACE: float = 2.7
+const SPRINT_PACE: float = 4.6
+
+## Blend by actual speed so dashes, surfing and knockback read correctly.
 func _get_ground_blend_position() -> float:
-	var planar_speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
-	if planar_speed <= 0.1:
+	var speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
+	if speed <= 0.1:
 		return 0.0
-	# Blend by actual speed so dashes, surfing and knockback read correctly.
-	if planar_speed < _movement.base_speed * 0.6:
-		return 0.33 * planar_speed / maxf(_movement.base_speed * 0.6, 0.01)
-	if planar_speed < _movement.base_speed * 1.1:
-		return lerpf(0.33, jog_speed_fraction, inverse_lerp(_movement.base_speed * 0.6, _movement.base_speed * 1.1, planar_speed))
-	if not _movement.is_sprint_active() and planar_speed < _movement.sprint_speed * 0.9:
-		return jog_speed_fraction
-	return 1.0
+	if speed < WALK_PACE:
+		return 0.33 * speed / WALK_PACE
+	if speed < JOG_PACE + 0.3:
+		return lerpf(0.33, jog_speed_fraction, inverse_lerp(WALK_PACE, JOG_PACE + 0.3, speed))
+	return lerpf(jog_speed_fraction, 1.0, clampf(inverse_lerp(JOG_PACE + 0.3, SPRINT_PACE + 0.9, speed), 0.0, 1.0))
+
+## Plays the run cycle faster when the fighter moves faster than the clip's own stride,
+## so the feet keep up with the ground instead of sliding.
+func _ground_cadence(blend: float) -> float:
+	var speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
+	if blend <= 0.33:
+		return 1.0
+	var pace: float
+	if blend < jog_speed_fraction:
+		pace = lerpf(WALK_PACE, JOG_PACE, inverse_lerp(0.33, jog_speed_fraction, blend))
+	else:
+		pace = lerpf(JOG_PACE, SPRINT_PACE, inverse_lerp(jog_speed_fraction, 1.0, blend))
+	return clampf(speed / pace, 0.75, 1.9)
 
 func _on_wall_jump_started() -> void:
 	_wall_jump_pending = true
 
 func _on_air_jump_started() -> void:
+	var abilities := get_node_or_null(ability_controller_path) as AbilityController
+	var element := abilities.get_element() if abilities != null else null
+	if element != null and element.element_id == &"fire":
+		_flame_boost()
+		return
 	_wall_jump_pending = true
 	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
 	Sound.play(&"double_jump", _movement.global_position, -3.0)
 	var feet := _movement.global_position
 	Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
 	Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
+
+## Fire's double jump: a frog-leg flip that blasts flame straight down.
+func _flame_boost() -> void:
+	play_action(&"bend/flame_flip", 1.0, true)
+	_squash(Vector3(0.88, 1.15, 0.88), 0.2)
+	var feet := _movement.global_position
+	var flame := Color(1.0, 0.5, 0.12)
+	Sound.play(&"fire_burst", feet, -2.0)
+	Vfx.burst(feet + Vector3.UP * 0.3, flame, 26, 9.0, 0.09, 0.4, 0.0, Vector3.DOWN, 25.0)
+	Vfx.burst(feet, Color(1.0, 0.85, 0.45), 10, 4.0, 0.06, 0.3, 0.0, Vector3.DOWN, 70.0)
+	Vfx.ring(feet - Vector3.UP * 0.2, 1.8, flame, 0.3, 0.35)
+	Vfx.flash_light(feet, flame, 3.0, 5.0, 0.2)
 
 func _on_jumped() -> void:
 	_squash(Vector3(0.9, 1.12, 0.9), 0.18)
@@ -322,6 +397,11 @@ func _on_jumped() -> void:
 func _on_landed(fall_speed: float) -> void:
 	if _dead:
 		return
+	# Landing out of an air dodge / flame flip while already moving: go straight into the run.
+	if _animation_tree != null and bool(_animation_tree.get("parameters/FullAction/active")):
+		var airborne_clips := AIR_DODGE_CLIPS.values() + [&"bend/air_dodge", &"bend/flame_flip", &"bend/air_recover"]
+		if _full_clip.animation in airborne_clips and _movement.get_move_direction().length_squared() > 0.01:
+			_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	if fall_speed > 2.0:
 		Sound.play(&"land", _movement.global_position, clampf(-14.0 + fall_speed, -14.0, 0.0))
 	if fall_speed < 5.0:
@@ -372,8 +452,56 @@ func _squash(target_scale: Vector3, duration: float) -> void:
 	_squash_tween = create_tween()
 	_squash_tween.tween_property(self, "scale", Vector3.ONE, duration).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
+var _screw_left: float = 0.0
+
+## Element air dodges: Fire blasts flame from its hands, Air screws through the air,
+## Water rides a jet of water, Earth tucks and twists through a spray of rock.
+func _air_dodge() -> void:
+	var abilities := get_node_or_null(ability_controller_path) as AbilityController
+	var element := abilities.get_element() if abilities != null else null
+	var element_id: StringName = element.element_id if element != null else &""
+	play_action(AIR_DODGE_CLIPS.get(element_id, &"bend/air_dodge"), 1.0, true)
+	var travel := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z).normalized()
+	var center := _movement.global_position + Vector3.UP * 1.0
+	match element_id:
+		&"fire":
+			Sound.play(&"fire_burst", center, -1.0)
+			Vfx.flash_light(center, Color(1.0, 0.5, 0.15), 3.0, 5.0, 0.25)
+			for pulse in range(4):
+				var right := travel.cross(Vector3.UP)
+				for side in [-1.0, 1.0]:
+					var hand: Vector3 = _movement.global_position + Vector3.UP * 1.15 + right * 0.35 * float(side) - travel * 0.3
+					Vfx.burst(hand, Color(1.0, 0.5, 0.12), 8, 9.0, 0.08, 0.3, 0.0, -travel, 14.0)
+				await get_tree().create_timer(0.05).timeout
+		&"air":
+			Sound.play(&"wind_gust", center, -3.0)
+			_screw_left = SCREW_SECONDS
+			for pulse in range(4):
+				Vfx.burst(_movement.global_position + Vector3.UP, Color(0.88, 0.97, 1.0), 6, 3.0, 0.06, 0.35, 0.0, -travel, 60.0)
+				await get_tree().create_timer(0.06).timeout
+		&"water":
+			Sound.play(&"water_splash", center, -3.0)
+			for pulse in range(4):
+				Vfx.burst(_movement.global_position + Vector3.UP * 0.7 - travel * 0.4, Color(0.3, 0.75, 1.0), 9, 6.0, 0.07, 0.4, -9.0, -travel + Vector3.DOWN * 0.3, 30.0)
+				await get_tree().create_timer(0.05).timeout
+		_:
+			Sound.play(&"rock_crack", center, -8.0)
+			Vfx.burst(center, Color(0.55, 0.47, 0.38), 12, 4.0, 0.09, 0.45, -12.0, -travel, 70.0, true)
+			Vfx.ring(center, 1.3, Color(0.8, 0.72, 0.6), 0.25, 0.3)
+
+## Air's screwdriver spin: rolls the model around its waist along the direction of travel.
+func _update_screw(delta: float) -> void:
+	_screw_left = maxf(_screw_left - delta, 0.0)
+	var angle := TAU * SCREW_TURNS * (1.0 - _screw_left / SCREW_SECONDS) if _screw_left > 0.0 else 0.0
+	rotation.z = angle
+	var pivot := Vector3.UP * 1.0
+	position = pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO
+
 func _update_lean(delta: float) -> void:
 	if delta <= 0.0:
+		return
+	if _screw_left > 0.0 or position != Vector3.ZERO:
+		_update_screw(delta)
 		return
 	var yaw := _movement.rotation.y
 	var yaw_rate := angle_difference(_previous_yaw, yaw) / delta
@@ -518,6 +646,21 @@ func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool
 		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	return true
 
+## Cuts any playing action clip short (held abilities call this when they end).
+func stop_actions() -> void:
+	_abort_actions()
+
+## When a dodge or dash ends, a clip still finishing must not freeze a fighter who is
+## already running again (that read as sliding): fade it into the run.
+func _on_dash_finished(style: StringName) -> void:
+	if _animation_tree == null or not bool(_animation_tree.get("parameters/FullAction/active")):
+		return
+	var moving := _movement.get_move_direction().length_squared() > 0.01 or Vector2(_movement.velocity.x, _movement.velocity.z).length() > 2.0
+	if style == &"air_dodge" and not _movement.is_grounded():
+		return  # finish the air dodge pose while still airborne
+	if moving or style in [&"pose", &"roll"]:
+		_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+
 func _abort_actions() -> void:
 	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
@@ -535,7 +678,7 @@ func _register_bending_moves(source_player: AnimationPlayer) -> void:
 		var library := AnimationLibrary.new()
 		for clip_name in player.get_animation_list():
 			var clip := player.get_animation(clip_name).duplicate() as Animation
-			clip.loop_mode = Animation.LOOP_NONE
+			clip.loop_mode = Animation.LOOP_LINEAR if String(clip_name).get_file() in LOOPED_BENDING_CLIPS else Animation.LOOP_NONE
 			library.add_animation(StringName(String(clip_name).get_file()), clip)
 		source_player.add_animation_library(BENDING_LIBRARY, library)
 	instance.free()
@@ -632,11 +775,35 @@ func _on_ability_started(ability: AbilityDefinition) -> void:
 	var speed := ability.cast_animation_speed if ability.cast_animation_speed > 0.0 else default_cast_speed
 	play_action(clip, speed, ability.cast_full_body)
 
+var _was_launched: bool = false
+var _was_wall_splatted: bool = false
+
+## Launch tumbles, air recoveries and wall splats override everything else while they last.
+## Edge-detected from movement state so it also works for online puppets.
+func _update_hit_states() -> bool:
+	var launched := _movement.is_launched()
+	var splatted := _movement.is_wall_splatted()
+	if splatted and not _was_wall_splatted:
+		play_action(&"bend/wall_splat", 1.0, true)
+	if _was_launched and not launched and not splatted and not _movement.is_grounded():
+		play_action(&"bend/air_recover", 1.0, true)
+		Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -4.0)
+		Vfx.ring(_movement.global_position + Vector3.UP * 0.8, 1.4, Color(1, 1, 1, 0.7), 0.25, 0.25)
+	_was_launched = launched
+	_was_wall_splatted = splatted
+	if launched:
+		_abort_actions()
+		if _playback.get_current_node() != STATE_LAUNCHED:
+			_playback.travel(STATE_LAUNCHED)
+		_was_airborne = true
+		return true
+	return splatted
+
 func _on_damaged(_amount: float, _source: Node) -> void:
 	if _animation_tree == null:
 		return
 	_flash_hit()
-	if _movement != null and _movement.is_knocked_down():
+	if _movement != null and (_movement.is_knocked_down() or _movement.is_launched() or _movement.is_wall_splatted()):
 		return
 	# Don't let every chip of damage cancel the fighter's own attack animation.
 	if bool(_animation_tree.get("parameters/Action/active")) and _action_clip.animation != HIT_ANIMATION:
@@ -691,7 +858,12 @@ func _setup_animation_tree() -> void:
 	ground_blend.add_blend_point(_animation_node("Walk"), 0.33)
 	ground_blend.add_blend_point(_animation_node("Jog_Fwd"), jog_speed_fraction)
 	ground_blend.add_blend_point(_animation_node("Sprint"), 1.0)
-	state_machine.add_node(STATE_GROUND, ground_blend)
+	var ground_tree := AnimationNodeBlendTree.new()
+	ground_tree.add_node("Blend", ground_blend, Vector2(-200.0, 0.0))
+	ground_tree.add_node("Cadence", AnimationNodeTimeScale.new(), Vector2(0.0, 0.0))
+	ground_tree.connect_node("Cadence", 0, "Blend")
+	ground_tree.connect_node("output", 0, "Cadence")
+	state_machine.add_node(STATE_GROUND, ground_tree)
 	state_machine.add_node(STATE_JUMP_START, _animation_node("Jump_Start"))
 	state_machine.add_node(STATE_JUMP, _animation_node("Jump"))
 	state_machine.add_node(STATE_JUMP_LAND, _animation_node("Jump_Land"))
@@ -712,8 +884,10 @@ func _setup_animation_tree() -> void:
 	state_machine.add_node(STATE_KNOCKDOWN, _scaled_node(DEATH_ANIMATION, "KnockdownScale"))
 	var getup_clip := GETUP_ANIMATION if _source_player.has_animation(GETUP_ANIMATION) else &"Jump_Land"
 	state_machine.add_node(STATE_GETUP, _scaled_node(getup_clip, "GetUpScale"))
+	var tumble_clip := &"bend/launch_tumble" if _source_player.has_animation(&"bend/launch_tumble") else &"Jump"
+	state_machine.add_node(STATE_LAUNCHED, _animation_node(tumble_clip))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP, STATE_LAUNCHED]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:
@@ -727,8 +901,10 @@ func _setup_animation_tree() -> void:
 				# The imported clip's length is tracked by this controller; avoid premature auto-advance.
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
 			elif from_state == STATE_ROLL and to_state == STATE_GROUND:
-				# The controller exits Roll after its scaled playback duration.
+				# The controller exits Roll the moment the roll's movement ends; blend into the
+				# run quickly so there's no upright pause in between.
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
+				transition.xfade_time = 0.07
 			state_machine.add_transition(from_state, to_state, transition)
 
 	# Root blend tree: locomotion state machine with an upper-body one-shot layered on top.

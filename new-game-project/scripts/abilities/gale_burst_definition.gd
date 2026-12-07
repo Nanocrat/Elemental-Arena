@@ -13,3 +13,6 @@ extends AbilityDefinition
 @export var air_recoil_up: float = 5.0
 @export var ground_recoil: float = 4.0
 @export var gale_color: Color = Color(0.85, 0.97, 1.0)
+## Aimed steeply down from the air: drives the target into the ground and knocks them down.
+@export var spike_force: float = 20.0
+@export var spike_knockdown_seconds: float = 0.9

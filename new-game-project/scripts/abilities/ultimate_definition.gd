@@ -14,6 +14,9 @@ enum Style {
 }
 
 @export_group("Ultimate")
+## Wind-up before the ultimate goes off: the caster is rooted and everyone sees a warning
+## marker, so the opponent has time to react. Knockdowns and freezes cancel it (half refund).
+@export_range(0.0, 2.0, 0.05) var cast_seconds: float = 0.8
 @export var style: Style = Style.SUNFALL
 @export var ult_range: float = 20.0
 ## Impact radius (Sunfall, Storm), half-width of the wave, or spire hit radius (Fault Line).

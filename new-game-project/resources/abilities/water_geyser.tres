@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_script")
+placement_radius = 2.6
+placement_range = 18.0
 center_mode = 1
 burst_style = 1
 max_range = 18.0

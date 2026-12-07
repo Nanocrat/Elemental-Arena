@@ -92,6 +92,12 @@ func _ready() -> void:
 		_refresh())
 	_refresh()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+		get_viewport().set_input_as_handled()
+		visible = false
+		closed.emit()
+
 func open() -> void:
 	visible = true
 	# Re-send the element in case it changed on the title screen since joining.

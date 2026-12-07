@@ -138,6 +138,9 @@ func _test_ice_rail() -> void:
 	await _settle()
 	water.get_node("PlayerInput").set_process(false)
 	_check(water.can_ice_rail, "Water has the Ice Rail passive")
+	_check(water.ice_rail_drain_rate > water.ice_rail_regen_rate * 2.0, "ice drains much faster than it refills")
+	# The rest checks the rail's controls, so give it the old slower drain to have time to dive.
+	water.ice_rail_drain_rate = 1.0
 	water.global_position = Vector3(0.0, 0.05, 36.0)  # long run-up on the test floor
 	await _settle()
 	water.set_move_direction(Vector3.FORWARD)
@@ -231,6 +234,8 @@ func _test_fire_burn() -> void:
 	var burn_damage := after_hit - health.current_health
 	print("  Burn dealt %.0f extra damage after a %.0f-damage bolt" % [burn_damage, bolt.projectile_damage])
 	_check(burn_damage >= 6.0, "the burn keeps damaging for about a second")
+	# The bolt leaves a short-lived ember patch that relights anyone standing in it; once that dies the burn ends.
+	await _wait(1.4)
 	_check(status != null and not status.burning, "the burn wears off")
 	await _cleanup()
 
@@ -319,8 +324,13 @@ func _test_no_air_jump_for_fire() -> void:
 	player.jump()
 	await _wait(0.25)
 	player.jump()
+	await get_tree().physics_frame
+	var boost := player.velocity.y
 	await _wait(0.1)
-	_check(air_jumps[0] == 0 and player.max_air_jumps == 0 and not player.can_levitate, "Fire has no double jump or levitation")
+	player.jump()
+	await _wait(0.1)
+	_check(air_jumps[0] == 1 and not player.can_levitate, "Fire gets one flame-boost double jump and no levitation")
+	_check(boost > 0.0 and boost < player.jump_velocity, "the flame boost is a bit lower than a normal jump (%.1f)" % boost)
 	await _cleanup()
 
 func _test_earth_combo() -> void:
@@ -378,13 +388,13 @@ func _test_wall_blocks_projectiles() -> void:
 func _test_lash_pulls_target() -> void:
 	var world := _make_world()
 	var player := _spawn_player(world, 1)
-	var target := _spawn_target(world, 11.0)
+	var target := _spawn_target(world, 8.0)
 	await _settle()
 	var abilities := player.get_node("AbilityController") as AbilityController
 	_check(abilities.begin_ability(&"q", _aim_at(player, target)), "Riptide Lash fires")
 	await _wait(1.6)
 	var distance := Vector2(target.global_position.x - player.global_position.x, target.global_position.z - player.global_position.z).length()
-	print("  Riptide Lash pulled the target from 11.0m to %.1fm" % distance)
+	print("  Riptide Lash pulled the target from 8.0m to %.1fm" % distance)
 	_check(distance < 4.5, "Riptide Lash yanks the target in close")
 	await _cleanup()
 
@@ -422,8 +432,10 @@ func _test_heat_gauge() -> void:
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var health := player.get_node("HealthComponent") as HealthComponent
 	_check(abilities.uses_heat() and abilities.heat == 0.0, "Fire starts cold and uses heat")
-	_check(abilities.begin_ability(&"r", _aim_at(player, target)), "Inferno Nova casts")
-	_check(abilities.heat > 0.0, "casting builds heat (%.0f)" % abilities.heat)
+	_check(abilities.begin_ability(&"r", _aim_at(player, target)), "Inferno Vortex starts spinning")
+	await _wait(0.6)
+	abilities.release_ability(&"r", _aim_at(player, target))
+	_check(abilities.heat > 10.0, "spinning builds heat fast (%.0f)" % abilities.heat)
 	abilities.add_heat(40.0)
 	var rate := abilities.get_cooldown_rate()
 	print("  Heat %.0f%% -> cooldown rate x%.2f" % [abilities.get_heat_fraction() * 100.0, rate])

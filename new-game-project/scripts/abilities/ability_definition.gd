@@ -70,3 +70,17 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var impact_hazard_duration: float = 3.0
 ## Freezes a directly hit fighter solid for this long (0 = no freeze).
 @export var freeze_seconds: float = 0.0
+## Hold-to-aim placement: hold the key to show where this lands, release to cast.
+## 0 range = casts instantly. Shapes: 0 circle (placement_radius), 1 wall bar (width x depth),
+## 2 line from the caster (placement_radius = half width).
+@export_group("Placement")
+@export var placement_range: float = 0.0
+@export var placement_min_range: float = 0.0
+@export var placement_radius: float = 2.0
+@export_range(0, 2, 1) var placement_shape: int = 0
+@export var placement_bar_size: Vector2 = Vector2(6.5, 1.0)
+@export_group("")
+## Heat change on the caster each time this lands (negative cools: Fire's autos vent heat).
+@export var heat_on_hit: float = 0.0
+## Whether the impact hazard (if any) sets grass alight.
+@export var impact_hazard_ignites_grass: bool = true

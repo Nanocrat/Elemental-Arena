@@ -6,6 +6,8 @@
 
 [resource]
 script = ExtResource("1_definition")
+impact_hazard_ignites_grass = false
+heat_on_hit = -2.5
 ability_id = &"fire_basic_1"
 display_name = "Fire Combo 1"
 behavior_type = 0
@@ -16,7 +18,7 @@ cast_animation_speed = 1.5
 cast_full_body = false
 cast_sound = &"fire_burst"
 cast_sound_volume_db = -7.0
-heat_cost = 7.0
+heat_cost = 0.0
 knockback_force = 2.5
 knockup_force = 0.0
 hitstun_seconds = 0.1
@@ -29,7 +31,7 @@ ai_use_chance = 0.1
 ai_max_health_fraction = 1.0
 projectile_scene = ExtResource("3_projectile")
 projectile_damage = 20.0
-projectile_speed = 40.0
+projectile_speed = 34.0
 projectile_lifetime = 4.0
 projectile_gravity = Vector3(0, 0, 0)
 projectile_arc_velocity = 0.0
@@ -40,7 +42,7 @@ projectile_scale = 0.85
 impact_color = Color(1, 0.22, 0.035, 1)
 explosion_radius = 0.0
 explosion_damage = 0.0
-impact_hazard_damage = 0.0
-impact_hazard_radius = 2.0
-impact_hazard_duration = 3.0
+impact_hazard_damage = 1.5
+impact_hazard_radius = 0.9
+impact_hazard_duration = 1.3
 freeze_seconds = 0.0

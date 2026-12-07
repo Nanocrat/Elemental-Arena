@@ -34,9 +34,9 @@ func _run_tests() -> void:
 	_check(combo.combo_definition.attacks[2] == AIR_ATTACK_3, "third attack is air_basic_attack_3")
 
 	# 2. Verify projectile properties and tuning
-	_check(AIR_ATTACK_1.projectile_damage == 16.0, "air attack 1 has 16 damage")
-	_check(AIR_ATTACK_2.projectile_damage == 19.0, "air attack 2 has 19 damage")
-	_check(AIR_ATTACK_3.projectile_damage == 28.0, "air attack 3 has 28 damage")
+	_check(AIR_ATTACK_1.projectile_damage == 11.0, "air attack 1 has 11 damage")
+	_check(AIR_ATTACK_2.projectile_damage == 13.0, "air attack 2 has 13 damage")
+	_check(AIR_ATTACK_3.projectile_damage == 19.0, "air attack 3 has 19 damage")
 	_check(AIR_ATTACK_1.projectile_speed == 48.0, "air attack 1 has fast 48 speed")
 	_check(AIR_ATTACK_2.projectile_speed == 45.0, "air attack 2 has 45 speed")
 	_check(AIR_ATTACK_3.projectile_speed == 42.0, "air attack 3 has 42 speed")
@@ -92,19 +92,19 @@ func _run_tests() -> void:
 	_execute_attack(player, AIR_ATTACK_1, aim)
 	for frame in range(20):
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 84.0), "Air attack 1 deals 16 damage (100 -> 84 HP)")
+	_check(is_equal_approx(_health(target), 89.0), "Air attack 1 deals 11 damage (100 -> 89 HP)")
 
 	# Test attack 2 damage
 	_execute_attack(player, AIR_ATTACK_2, aim)
 	for frame in range(20):
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 65.0), "Air attack 2 deals 19 damage (84 -> 65 HP)")
+	_check(is_equal_approx(_health(target), 76.0), "Air attack 2 deals 13 damage (89 -> 76 HP)")
 
 	# Test attack 3 damage
 	_execute_attack(player, AIR_ATTACK_3, aim)
 	for frame in range(20):
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 37.0), "Air attack 3 deals 28 damage (65 -> 37 HP)")
+	_check(is_equal_approx(_health(target), 57.0), "Air attack 3 deals 19 damage (76 -> 57 HP)")
 
 	_check(_failures == 0, "all Air basic attack combo checks pass")
 	if _failures == 0:

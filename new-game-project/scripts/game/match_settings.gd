@@ -36,6 +36,8 @@ var mouse_sensitivity: float = 0.0025
 var controller_look_speed: float = 3.0
 var field_of_view: float = 75.0
 var invert_y: bool = false
+## Cast placed abilities instantly at the crosshair instead of hold-to-aim.
+var quick_cast: bool = false
 var master_volume: float = 0.9
 var music_volume: float = 0.6
 var sfx_volume: float = 0.85
@@ -74,6 +76,7 @@ func load_settings() -> void:
 	mouse_sensitivity = float(config.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 	controller_look_speed = float(config.get_value("controls", "controller_look_speed", controller_look_speed))
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
+	quick_cast = bool(config.get_value("controls", "quick_cast", quick_cast))
 	field_of_view = float(config.get_value("video", "field_of_view", field_of_view))
 	master_volume = float(config.get_value("audio", "master", master_volume))
 	music_volume = float(config.get_value("audio", "music", music_volume))
@@ -84,6 +87,7 @@ func save_settings() -> void:
 	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	config.set_value("controls", "controller_look_speed", controller_look_speed)
 	config.set_value("controls", "invert_y", invert_y)
+	config.set_value("controls", "quick_cast", quick_cast)
 	config.set_value("video", "field_of_view", field_of_view)
 	config.set_value("audio", "master", master_volume)
 	config.set_value("audio", "music", music_volume)

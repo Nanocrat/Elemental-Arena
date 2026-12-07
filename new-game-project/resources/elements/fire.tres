@@ -14,10 +14,11 @@
 
 [resource]
 script = ExtResource("1_element_script")
+air_jump_scale = 0.8
 element_id = &"fire"
 display_name = "Fire"
 abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_fire")])
-air_jumps = 0
+air_jumps = 1
 can_levitate = false
 can_ice_skate = false
 passive_name = "Heat"

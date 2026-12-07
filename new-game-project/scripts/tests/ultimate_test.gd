@@ -31,6 +31,7 @@ func _trial(element: int) -> void:
 	player.get_node("PlayerInput").set_process(false)
 	(rival.get_node("AIFighterBrain") as AIFighterBrain).active = false
 	rival.get_node("AIFighterBrain").set_physics_process(false)
+	rival.set_move_direction(Vector3.ZERO)
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var ult := abilities.get_ability(AbilityController.ULTIMATE_ID)
 	_check(ult != null, "%s has an ultimate" % NAMES[element])

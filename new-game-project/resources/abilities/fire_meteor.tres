@@ -6,6 +6,8 @@
 
 [resource]
 script = ExtResource("1_script")
+placement_radius = 3.5
+placement_range = 18.0
 ability_id = &"c"
 display_name = "Meteor"
 description = "Hurl a meteor that explodes and leaves the ground burning."

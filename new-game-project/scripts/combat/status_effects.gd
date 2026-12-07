@@ -11,6 +11,7 @@ var _burn_interval: float = 0.25
 var _burn_source: Node
 var _flames: CPUParticles3D
 var frozen_left: float = 0.0
+var _ice_block: MeshInstance3D
 ## True while replaying a status the host sent us (bypasses the client-side block).
 var _from_network: bool = false
 
@@ -50,6 +51,7 @@ func apply_freeze(seconds: float) -> void:
 	body.velocity = Vector3.ZERO
 	body.apply_knockback(Vector3.ZERO, seconds)
 	var block := MeshInstance3D.new()
+	_ice_block = block
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(1.0, 2.1, 1.0)
 	var material := StandardMaterial3D.new()
@@ -75,6 +77,34 @@ func apply_freeze(seconds: float) -> void:
 		Sound.play(&"rock_crack", block.global_position, -2.0))
 	tween.tween_callback(block.queue_free)
 
+## Quicksand and similar: slows the fighter's movement for a moment.
+func apply_slow(factor: float, seconds: float) -> void:
+	if seconds <= 0.0 or not _may_apply():
+		return
+	_broadcast(&"slow", seconds)
+	var body := DamageService.find_movement(get_parent())
+	if body != null:
+		body.apply_slow(factor, seconds)
+
+## The first hit on a frozen fighter breaks the ice (Frostbind's payoff): returns true once.
+func try_shatter() -> bool:
+	if frozen_left <= 0.0:
+		return false
+	shatter()
+	return true
+
+func shatter() -> void:
+	frozen_left = 0.0
+	_broadcast(&"shatter", 0.0)
+	if _ice_block != null and is_instance_valid(_ice_block):
+		var where := _ice_block.global_position
+		Vfx.burst(where, Color(0.8, 0.96, 1.0), 40, 9.0, 0.12, 0.7, -14.0, Vector3.UP, 140.0, true)
+		Vfx.ring(where - Vector3.UP * 0.9, 2.4, Color(0.7, 0.92, 1.0), 0.35, 0.35)
+		Vfx.flash_light(where, Color(0.7, 0.9, 1.0), 4.0, 6.0, 0.25)
+		Sound.play(&"rock_crack", where, 4.0)
+		_ice_block.queue_free()
+	_ice_block = null
+
 ## Online: replays a status the host applied (visuals and, on the owner, the stun).
 func apply_networked(kind: StringName, seconds: float) -> void:
 	_from_network = true
@@ -83,6 +113,10 @@ func apply_networked(kind: StringName, seconds: float) -> void:
 			apply_burn(null, seconds, 0.0, 0.25)
 		&"freeze":
 			apply_freeze(seconds)
+		&"slow":
+			apply_slow(0.35, seconds)
+		&"shatter":
+			shatter()
 	_from_network = false
 
 ## Clients never start statuses themselves; they wait for the host's word.

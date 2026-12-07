@@ -40,8 +40,21 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0, direct_freeze: float = 0.0) -> bool:
 	if definition == null:
 		return resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale, 0.0, direct_freeze)
-	return resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
+	var landed := resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
 		definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
+	if landed and definition.heat_on_hit != 0.0:
+		var fighter := find_movement(source)
+		var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
+		if abilities != null:
+			if definition.heat_on_hit < 0.0:
+				abilities.cool_heat(-definition.heat_on_hit)
+			else:
+				abilities.add_heat(definition.heat_on_hit)
+	return landed
+
+## Frostbind payoff: extra damage the first time a frozen fighter is hit (plus a knockdown).
+const SHATTER_BONUS_DAMAGE: float = 14.0
+const SHATTER_KNOCKDOWN: float = 1.0
 
 const ROUTE_APPLY: int = 0
 const ROUTE_SENT: int = 1
@@ -56,6 +69,20 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	# Hitting a frozen fighter shatters the ice: bonus damage and a knockdown, once per freeze.
+	# (A hit the host is replaying already includes the bonus; it just breaks the ice there.)
+	var replaying := network != null and bool(network.get("applying_remote_hit"))
+	var frozen_health := HealthComponent.find_on(target)
+	if frozen_health != null and freeze <= 0.0 and can_damage(source, frozen_health):
+		var status := frozen_health.get_parent().get_node_or_null("StatusEffects") as StatusEffects
+		if status != null and status.frozen_left > 0.0:
+			if replaying:
+				status.shatter()
+			elif status.try_shatter():
+				amount += SHATTER_BONUS_DAMAGE
+				knockdown = maxf(knockdown, SHATTER_KNOCKDOWN)
+				if tree != null:
+					Vfx.damage_number((frozen_health.get_parent() as Node3D).global_position + Vector3.UP * 2.3, SHATTER_BONUS_DAMAGE, Color(0.7, 0.95, 1.0))
 	if network != null:
 		var route := int(network.call("route_hit", target, amount, source, push_direction, knockback, knockup, stun, color, feel, knockdown, freeze))
 		if route == ROUTE_SENT:

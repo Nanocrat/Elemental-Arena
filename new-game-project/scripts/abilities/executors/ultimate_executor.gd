@@ -5,28 +5,108 @@ extends AbilityExecutor
 
 var _ult: UltimateDefinition
 
+var _aim: AimContext
+var _forward: Vector3
+var _casting_left: float = 0.0
+var _movement: CharacterMovement
+var _warning: PlacementIndicator
+var danger_center: Vector3
+var danger_radius: float = 0.0
+
 func activate(aim: AimContext) -> bool:
 	_ult = definition as UltimateDefinition
 	if _ult == null or aim == null or user == null or not user.is_inside_tree():
 		return false
-	var forward := _flat_aim(aim)
+	_aim = aim
+	_forward = _flat_aim(aim)
+	_movement = user as CharacterMovement
+	_casting_left = _ult.cast_seconds
+	if _movement != null:
+		_movement.speed_multiplier = 0.0
+		_movement.face_direction(_forward, _ult.cast_seconds + 0.2)
+	# Gathering power: glow, rising particles, and a warning where it will land.
+	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 4.0, 7.0, _ult.cast_seconds)
+	Vfx.burst(user.global_position + Vector3.UP * 0.3, _ult.ult_color, 30, 3.0, 0.08, _ult.cast_seconds, 4.0, Vector3.UP, 30.0)
+	Vfx.ring(user.global_position, 2.2, _ult.ult_color, _ult.cast_seconds, 0.25)
+	_show_warning()
+	add_to_group(&"danger_zone")
+	if _casting_left <= 0.0:
+		_release_ultimate()
+	return true
+
+func _physics_process(delta: float) -> void:
+	if _ult == null or _casting_left <= 0.0:
+		return
+	var status := user.get_node_or_null("StatusEffects") as StatusEffects
+	if (_movement != null and _movement.is_knocked_down()) or (status != null and status.frozen_left > 0.0):
+		_interrupt()
+		return
+	_casting_left -= delta
+	if _casting_left <= 0.0:
+		_release_ultimate()
+
+func _show_warning() -> void:
+	var target := _aim_ground(_aim, _forward, 12.0)
+	match _ult.style:
+		UltimateDefinition.Style.TIDAL_WAVE, UltimateDefinition.Style.FAULT_LINE:
+			danger_center = user.global_position + _forward * _ult.ult_range * 0.5
+			danger_radius = _ult.ult_range * 0.5
+		_:
+			danger_center = target
+			danger_radius = _ult.ult_radius
+	if _ult.placement_range <= 0.0:
+		return
+	_warning = PlacementIndicator.new()
+	_warning.setup(_ult, _ult.ult_color.lerp(Color(1.0, 0.2, 0.15), 0.35))
+	get_tree().current_scene.add_child(_warning)
+	_warning.place(target, user.global_position)
+
+func _clear_warning() -> void:
+	if _warning != null and is_instance_valid(_warning):
+		_warning.queue_free()
+	_warning = null
+	if _movement != null:
+		_movement.speed_multiplier = 1.0
+
+func _interrupt() -> void:
+	_casting_left = 0.0
+	_clear_warning()
+	var abilities := user.get_node_or_null("AbilityController") as AbilityController
+	if abilities != null:
+		abilities.add_ultimate_charge(AbilityController.ULTIMATE_MAX * 0.5)
+	Vfx.burst(user.global_position + Vector3.UP, Color(0.6, 0.6, 0.65), 18, 4.0, 0.07, 0.4, -6.0, Vector3.UP, 120.0)
+	finish()
+
+func _release_ultimate() -> void:
+	_casting_left = 0.0
+	_clear_warning()
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.call("fov_kick", 10.0, 0.5)
 		feel.call("shake", 0.35, user.global_position)
 	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 6.0, 9.0, 0.5)
 	Vfx.burst(user.global_position + Vector3.UP, _ult.ult_color, 36, 7.0, 0.09, 0.6, 0.0, Vector3.UP, 180.0)
+	# The release move (Sunfall's cast animation already covers its whole wind-up).
+	var release_clips := {UltimateDefinition.Style.TIDAL_WAVE: &"bend/double_push",
+		UltimateDefinition.Style.FAULT_LINE: &"bend/earth_stomp", UltimateDefinition.Style.STORM: &"bend/spin_sweep"}
+	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController
+	if rig != null and release_clips.has(_ult.style):
+		rig.play_action(release_clips[_ult.style], 1.2, true)
 	match _ult.style:
 		UltimateDefinition.Style.SUNFALL:
-			_start_sunfall(aim, forward)
+			_start_sunfall(_aim, _forward)
 		UltimateDefinition.Style.TIDAL_WAVE:
-			_start_wave(forward)
+			_start_wave(_forward)
 		UltimateDefinition.Style.FAULT_LINE:
-			_start_fault_line(forward)
+			_start_fault_line(_forward)
 		UltimateDefinition.Style.STORM:
-			_start_storm(aim, forward)
-	finish.call_deferred()
-	return true
+			_start_storm(_aim, _forward)
+	finish()
+
+func cancel() -> void:
+	if _casting_left > 0.0:
+		_clear_warning()
+	super.cancel()
 
 func _flat_aim(aim: AimContext) -> Vector3:
 	var direction := aim.direction

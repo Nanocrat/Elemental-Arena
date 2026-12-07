@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
-lash_range = 13.0
+lash_range = 9.0
 extend_speed = 55.0
 hook_radius = 0.75
 lash_damage = 14.0
@@ -33,7 +33,7 @@ knockdown_seconds = 0.0
 hit_feel = 1.0
 hit_color = Color(0.2, 0.72, 1, 1)
 ai_min_range = 4.0
-ai_max_range = 13.0
+ai_max_range = 9.0
 ai_use_chance = 0.3
 ai_max_health_fraction = 1.0
 projectile_damage = 25.0

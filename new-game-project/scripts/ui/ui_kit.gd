@@ -275,6 +275,10 @@ static func glyph_for(ability: AbilityDefinition) -> StringName:
 		return &"ultimate"
 	if ability is FlameStreamDefinition:
 		return &"stream"
+	if ability is FlameSpinDefinition:
+		return &"swirl"
+	if ability is SinkholeDefinition:
+		return &"sinkhole"
 	if ability is DashStrikeDefinition:
 		return &"dash"
 	if ability is AreaBurstDefinition:
@@ -375,6 +379,11 @@ static func draw_glyph(canvas: CanvasItem, glyph: StringName, center: Vector2, r
 				center + Vector2(radius * 0.45, -radius * 0.6), center + Vector2(radius * 0.75, radius * 0.05), center + Vector2(radius * 0.3, radius * 0.65),
 				center + Vector2(-radius * 0.4, radius * 0.6)]), color)
 			canvas.draw_line(center + Vector2(-radius * 0.1, -radius * 0.3), center + Vector2(radius * 0.15, radius * 0.25), color.darkened(0.35), width * 0.7, true)
+		&"sinkhole":
+			for index in range(3):
+				var r := radius * (0.85 - index * 0.25)
+				canvas.draw_arc(center, r, PI * (0.2 + index * 0.4), PI * (1.6 + index * 0.4), 16, Color(color, 1.0 - index * 0.2), width, true)
+			canvas.draw_circle(center, radius * 0.14, light)
 		&"ultimate":
 			var star := PackedVector2Array()
 			for index in range(10):

@@ -36,7 +36,19 @@ func _ready() -> void:
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	_select_element(int(settings.get("player_element")) if settings != null else 0)
 
+## Ability being aimed with hold-to-place (empty when none) and its ground marker.
+var _placing: StringName = &""
+var _indicator: PlacementIndicator
+var _placement_target: Vector3
+
+const ABILITY_ACTIONS: Dictionary = {
+	"special_ability": &"q", "ability_e": &"e", "ability_r": &"r",
+	"ability_f": &"f", "ability_c": &"c", "ultimate": &"x",
+}
+
 func _process(_delta: float) -> void:
+	if not _placing.is_empty():
+		_update_placement()
 	if movement == null or camera == null:
 		return
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -47,6 +59,8 @@ func _process(_delta: float) -> void:
 	right.y = 0.0
 	var direction := right.normalized() * input_vector.x + forward.normalized() * -input_vector.y
 	movement.set_move_direction(direction)
+	# Dodges are chosen relative to where the camera looks (back/side steps keep you aiming).
+	movement.dodge_reference = forward.normalized()
 	movement.set_sprint_active(Input.is_action_pressed("sprint"))
 	movement.set_descend_held(Input.is_action_pressed("dodge"))
 
@@ -65,28 +79,92 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(2)
 	elif event.is_action_pressed("element_air"):
 		_select_element(3)
-	elif event.is_action_pressed("special_ability"):
-		use_special_ability()
-	elif event.is_action_released("special_ability"):
-		# Held abilities (e.g. Dragon's Breath) stop when the key is let go.
-		if ability_controller != null and aim_provider != null:
-			ability_controller.release_ability(SPECIAL_ABILITY_ID, aim_provider.get_aim_context())
-	elif event.is_action_pressed("ability_e"):
-		use_ability(&"e")
-	elif event.is_action_pressed("ability_r"):
-		use_ability(&"r")
-	elif event.is_action_pressed("ability_f"):
-		use_ability(&"f")
-	elif event.is_action_pressed("ability_c"):
-		use_ability(&"c")
-	elif event.is_action_pressed("ultimate"):
-		use_ability(AbilityController.ULTIMATE_ID)
+	elif _handle_ability_event(event):
+		return
 	elif movement != null and event.is_action_pressed("jump"):
 		movement.jump()
 	elif movement != null and event.is_action_released("jump"):
 		movement.release_jump()
 	elif movement != null and event.is_action_pressed("dodge"):
 		movement.dodge()
+
+## Presses start a cast (or start aiming a placed ability); releases end held abilities
+## (Dragon's Breath, Inferno Vortex) or drop the aimed one where the marker is.
+func _handle_ability_event(event: InputEvent) -> bool:
+	for action in ABILITY_ACTIONS:
+		var ability_id: StringName = ABILITY_ACTIONS[action]
+		if event.is_action_pressed(action):
+			if not _placing.is_empty() and _placing != ability_id:
+				_cancel_placement()
+			_press_ability(ability_id)
+			return true
+		if event.is_action_released(action):
+			if _placing == ability_id:
+				_finish_placement()
+			elif ability_controller != null and aim_provider != null:
+				ability_controller.release_ability(ability_id, aim_provider.get_aim_context())
+			return true
+	return false
+
+func _press_ability(ability_id: StringName) -> void:
+	if ability_controller == null:
+		return
+	var ability := ability_controller.get_ability(ability_id)
+	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
+	var quick := settings != null and bool(settings.get("quick_cast"))
+	if ability == null or ability.placement_range <= 0.0 or quick or not _can_cast_now(ability_id):
+		use_ability(ability_id)
+		return
+	_placing = ability_id
+	_indicator = PlacementIndicator.new()
+	var element := ability_controller.get_element()
+	_indicator.setup(ability, UiKit.element_color(element.element_id if element != null else &""))
+	get_tree().current_scene.add_child(_indicator)
+	_update_placement()
+
+## Only show a marker for something that would actually cast (otherwise the press just
+## reports cooldown/charging like before).
+func _can_cast_now(ability_id: StringName) -> bool:
+	if not ability_controller.enabled or ability_controller.get_cooldown_remaining(ability_id) > 0.0:
+		return false
+	if ability_id == AbilityController.ULTIMATE_ID and not ability_controller.is_ultimate_ready():
+		return false
+	return not (movement != null and (movement.is_staggered() or movement.is_input_locked()))
+
+func _update_placement() -> void:
+	var ability := ability_controller.get_ability(_placing) if ability_controller != null else null
+	if ability == null or aim_provider == null or movement == null or not _can_cast_now(_placing):
+		_cancel_placement()
+		return
+	var aim := aim_provider.get_aim_context()
+	var point := aim.target_position if aim.has_target_position else aim.origin + aim.direction * ability.placement_range
+	var offset := point - movement.global_position
+	offset.y = 0.0
+	if offset.length_squared() < 0.01:
+		offset = -movement.global_transform.basis.z
+	var distance := clampf(offset.length(), ability.placement_min_range, ability.placement_range)
+	var spot := movement.global_position + offset.normalized() * distance
+	var ground := CombatQuery.ground_below(movement, spot + Vector3.UP * 2.0, movement, 8.0, 30.0, 0.2)
+	_placement_target = ground.position if not ground.is_empty() else Vector3(spot.x, movement.global_position.y, spot.z)
+	if _indicator != null:
+		_indicator.place(_placement_target, movement.global_position)
+
+func _finish_placement() -> void:
+	var ability_id := _placing
+	var origin := movement.global_position + Vector3.UP * 1.5 if movement != null else _placement_target
+	_cancel_placement()
+	if ability_controller == null:
+		return
+	var aim := AimContext.new(origin, (_placement_target - origin).normalized())
+	aim.target_position = _placement_target
+	aim.has_target_position = true
+	ability_controller.begin_ability(ability_id, aim)
+
+func _cancel_placement() -> void:
+	_placing = &""
+	if _indicator != null and is_instance_valid(_indicator):
+		_indicator.queue_free()
+	_indicator = null
 
 func _is_element_event(event: InputEvent) -> bool:
 	for action in ["element_fire", "element_water", "element_earth", "element_air"]:
@@ -135,6 +213,7 @@ func _select_element(index: int) -> void:
 	element_changed.emit(element)
 
 func _on_depleted() -> void:
+	_cancel_placement()
 	if movement != null:
 		movement.set_input_locked(true)
 

@@ -40,6 +40,8 @@ const PROJECTILE_ATTACK_RANGE: float = 18.0
 @export var avoid_hazards: bool = true
 ## Rush in and use big moves on a knocked-down or frozen target (chance per opening).
 @export_range(0.0, 1.0, 0.01) var punish_chance: float = 0.6
+## Chance per think to flip upright out of a launch once it's allowed.
+@export_range(0.0, 1.0, 0.01) var air_recover_chance: float = 0.35
 ## Chance per think to use element-specific tactics (floating, ice rail, cover walls...).
 @export_range(0.0, 1.0, 0.01) var tactic_chance: float = 0.08
 ## Heat level (0-1) above which a Fire AI stops casting abilities.
@@ -116,6 +118,7 @@ func apply_difficulty(level: int) -> void:
 			threat_reaction_chance = 0.12
 			avoid_hazards = false
 			punish_chance = 0.15
+			air_recover_chance = 0.06
 			tactic_chance = 0.02
 			heat_limit = 0.95
 			aim = 11.0
@@ -128,6 +131,7 @@ func apply_difficulty(level: int) -> void:
 			threat_reaction_chance = 0.45
 			avoid_hazards = true
 			punish_chance = 0.6
+			air_recover_chance = 0.25
 			tactic_chance = 0.08
 			heat_limit = 0.65
 			aim = 6.0
@@ -140,6 +144,7 @@ func apply_difficulty(level: int) -> void:
 			threat_reaction_chance = 0.85
 			avoid_hazards = true
 			punish_chance = 1.0
+			air_recover_chance = 0.6
 			tactic_chance = 0.16
 			heat_limit = 0.8
 			aim = 3.0
@@ -166,6 +171,10 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	target = _find_target()
 	aim_provider.target = target
+	if movement.is_launched():
+		if randf() < air_recover_chance:
+			movement.try_air_recover()
+		return
 	if target == null or movement.is_knocked_down():
 		movement.set_move_direction(Vector3.ZERO)
 		movement.set_sprint_active(false)
@@ -334,7 +343,7 @@ func _target_opening() -> bool:
 	var body := target as CharacterMovement
 	if body == null:
 		return false
-	var open := body.is_knocked_down() or (body.is_staggered() and _target_frozen())
+	var open := body.is_knocked_down() or body.is_launched() or (body.is_staggered() and _target_frozen())
 	if not open:
 		_punishing = null
 	return open

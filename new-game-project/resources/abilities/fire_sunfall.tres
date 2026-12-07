@@ -5,6 +5,9 @@
 
 [resource]
 script = ExtResource("1_definition")
+cast_seconds = 0.6
+placement_radius = 6.5
+placement_range = 22.0
 style = 0
 ult_range = 22.0
 ult_radius = 6.5

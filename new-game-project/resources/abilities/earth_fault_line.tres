@@ -5,6 +5,10 @@
 
 [resource]
 script = ExtResource("1_definition")
+cast_seconds = 0.8
+placement_shape = 2
+placement_radius = 1.9
+placement_range = 24.0
 style = 2
 ult_range = 24.0
 ult_radius = 1.9
@@ -18,7 +22,7 @@ description = "Split the earth: rock spires erupt one after another toward your 
 behavior_type = 0
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
-cast_animation = &"bend/earth_stomp"
+cast_animation = &"bend/ult_gather"
 cast_animation_speed = 1.0
 cast_full_body = true
 cast_sound = &"rock_crack"

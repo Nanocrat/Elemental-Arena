@@ -98,6 +98,14 @@ func add_heat(amount: float) -> void:
 		_trigger_overheat()
 	heat_changed.emit(heat, element.heat_max, is_overheated())
 
+## Vents heat (Fire's autos cool you a little each time they land).
+func cool_heat(amount: float) -> void:
+	if amount <= 0.0 or not uses_heat() or is_overheated() or heat <= 0.0:
+		return
+	var element := get_element()
+	heat = maxf(heat - amount, 0.0)
+	heat_changed.emit(heat, element.heat_max, is_overheated())
+
 func _update_heat(delta: float) -> void:
 	if heat <= 0.0 and _overheat_left <= 0.0:
 		return
