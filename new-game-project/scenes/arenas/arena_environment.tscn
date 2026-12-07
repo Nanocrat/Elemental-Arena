@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/arena/toon_world.gd" id="1_toon"]
+
 [sub_resource type="FastNoiseLite" id="Noise_stone"]
 noise_type = 1
 frequency = 0.04
@@ -163,6 +165,7 @@ material = SubResource("Material_obstacle")
 size = Vector3(1.4, 1.6, 1.4)
 
 [node name="ArenaEnvironment" type="Node3D"]
+script = ExtResource("1_toon")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_arena")

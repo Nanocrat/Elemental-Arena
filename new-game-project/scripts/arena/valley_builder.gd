@@ -66,6 +66,7 @@ func _ready() -> void:
 	_build_trees()
 	if mountains_enabled:
 		_build_mountains()
+	_build_clouds()
 	if grass_enabled:
 		_build_grass()
 	_build_shrines()
@@ -181,12 +182,8 @@ func _build_terrain() -> void:
 			tool.add_index(c)
 	tool.generate_normals()
 	var mesh := tool.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.albedo_texture = _detail_texture()
-	material.uv1_triplanar = true
-	material.uv1_scale = Vector3(0.18, 0.18, 0.18)
-	material.roughness = 0.95
+	# Cel-shaded ground: soft two-tone light with the noise detail on top.
+	var material := ToonStyle.world(true, false, 0.14, _detail_texture(), false, Color(0.55, 0.6, 0.72))
 	mesh.surface_set_material(0, material)
 
 	var body := StaticBody3D.new()
@@ -313,12 +310,14 @@ func _build_rocks() -> void:
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3(0.6, 0.6, 0.6)
 	material.roughness = 0.92
+	# Rocks get the toon look and a thin ink outline like the fighters.
+	var toon_rock := ToonStyle.to_toon(material, 0.0018, ToonStyle.INK, false)
 	var boulder := SphereMesh.new()
 	boulder.radius = 1.0
 	boulder.height = 2.0
 	boulder.radial_segments = 7
 	boulder.rings = 4
-	boulder.material = material
+	boulder.material = toon_rock
 	var placed := 0
 	var attempts := 0
 	while placed < boulder_count and attempts < boulder_count * 20:
@@ -346,7 +345,7 @@ func _build_rocks() -> void:
 		placed += 1
 	# Slab outcrops on hilltops: tall flat faces to wall-run along.
 	var slab := BoxMesh.new()
-	slab.material = material
+	slab.material = toon_rock
 	for hill in hills:
 		var count := 2 + _rng.randi() % 3
 		for i in range(count):
@@ -386,8 +385,18 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = tint;
-	ROUGHNESS = 0.92;
-	SPECULAR = 0.2;
+	ROUGHNESS = 1.0;
+}
+void light() {
+	// Same cel split as everything else: a lit tone and a cool shadow tone.
+	float facing = dot(NORMAL, LIGHT) * 0.5 + 0.5;
+	float lit = smoothstep(0.44, 0.52, facing);
+	if (LIGHT_IS_DIRECTIONAL) {
+		lit *= smoothstep(0.3, 0.6, ATTENUATION);
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(vec3(0.45, 0.5, 0.62), vec3(1.0), lit);
+	} else {
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * lit * ATTENUATION;
+	}
 }
 """
 
@@ -453,9 +462,7 @@ func _tree_meshes() -> Dictionary:
 		push_error("Missing tree models at %s" % TREE_MODELS)
 		return result
 	var root := scene.instantiate()
-	var bark := StandardMaterial3D.new()
-	bark.vertex_color_use_as_albedo = true
-	bark.roughness = 1.0
+	var bark := ToonStyle.world(true, false, 0.06)
 	var leaf_shader := Shader.new()
 	leaf_shader.code = LEAF_SHADER
 	var leaves := ShaderMaterial.new()
@@ -469,6 +476,45 @@ func _tree_meshes() -> Dictionary:
 		result[String(instance.name)] = mesh
 	root.free()
 	return result
+
+# --- Sky ------------------------------------------------------------------------------
+
+## Puffy cel-shaded clouds circling slowly over the valley.
+var _clouds: Node3D
+
+func _build_clouds() -> void:
+	_clouds = Node3D.new()
+	_clouds.name = "Clouds"
+	add_child(_clouds)
+	var material := ToonStyle.world(false, false, 0.12, null, false, Color(0.72, 0.76, 0.92))
+	material.set_shader_parameter("albedo", Color(1.0, 1.0, 1.0))
+	material.set_shader_parameter("rim_amount", 0.4)
+	material.set_shader_parameter("rim_width", 0.4)
+	for index in range(16):
+		var angle := TAU * index / 16.0 + _rng.randf_range(-0.15, 0.15)
+		var distance := _rng.randf_range(140.0, 260.0)
+		var cluster := Node3D.new()
+		_clouds.add_child(cluster)
+		cluster.position = Vector3(cos(angle) * distance, _rng.randf_range(58.0, 92.0), sin(angle) * distance)
+		cluster.rotation.y = _rng.randf() * TAU
+		var size := _rng.randf_range(0.8, 1.6)
+		for puff_index in range(_rng.randi_range(4, 7)):
+			var puff := MeshInstance3D.new()
+			var mesh := SphereMesh.new()
+			mesh.radius = _rng.randf_range(6.0, 11.0) * size
+			mesh.height = mesh.radius * 1.4
+			mesh.radial_segments = 14
+			mesh.rings = 7
+			mesh.material = material
+			puff.mesh = mesh
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			puff.position = Vector3(_rng.randf_range(-14.0, 14.0) * size, _rng.randf_range(-1.0, 3.0), _rng.randf_range(-6.0, 6.0) * size)
+			puff.scale = Vector3(1.4, 0.75, 1.0)
+			cluster.add_child(puff)
+
+func _process(delta: float) -> void:
+	if _clouds != null:
+		_clouds.rotate_y(delta * 0.006)
 
 # --- Mountains --------------------------------------------------------------------------
 
@@ -545,11 +591,7 @@ func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: Fa
 				tool.add_vertex(p2)
 	tool.generate_normals()
 	var mesh := tool.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.vertex_color_is_srgb = true
+	var material := ToonStyle.world(true, true, 0.05, null, true, Color(0.55, 0.58, 0.74))
 	mesh.surface_set_material(0, material)
 	var instance := MeshInstance3D.new()
 	instance.name = node_name

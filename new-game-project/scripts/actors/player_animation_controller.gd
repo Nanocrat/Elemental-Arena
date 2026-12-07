@@ -171,6 +171,7 @@ func _ready() -> void:
 		_model_element = start_element.element_id
 	var character_root := start_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
+	ToonStyle.apply(character_root, 0.0026)
 	add_child(character_root)
 	for node in character_root.find_children("*", "MeshInstance3D", true, false):
 		_character_meshes.append(node as MeshInstance3D)
@@ -755,6 +756,8 @@ func _swap_character(scene: PackedScene) -> void:
 			new_root.free()
 		return
 	new_root.name = "CharacterModel"
+	# Cel-shaded with an ink outline: the game's illustrated look.
+	ToonStyle.apply(new_root, 0.0026)
 	add_child(new_root)
 	new_skeleton.reparent(_retarget_modifier, true)
 	if is_instance_valid(_target_skeleton):
