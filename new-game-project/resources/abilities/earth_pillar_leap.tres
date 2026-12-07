@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="LaunchDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/launch_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/launch_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"f"
+display_name = "Pillar Leap"
+behavior_type = 3
+cooldown_seconds = 8.0
+cast_animation = &"ual2/OverhandThrow"
+cast_animation_speed = 1.6
+cast_sound = &""
+cast_sound_volume_db = 0.0
+knockback_force = 4.0
+knockup_force = 11.0
+hitstun_seconds = 0.5
+hit_feel = 1.2
+hit_color = Color(0.45, 0.38, 0.3, 1)
+ai_min_range = 0.0
+ai_max_range = 5.0
+ai_use_chance = 0.15
+launch_style = 1
+launch_forward = 4.0
+launch_up = 15.0
+takeoff_radius = 2.4
+takeoff_damage = 12.0
+launch_color = Color(0.48, 0.42, 0.36, 1)
+trail_seconds = 0.5
+pillar_height = 3.2
+pillar_lifetime = 8.0

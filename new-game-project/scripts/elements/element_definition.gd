@@ -14,6 +14,23 @@ extends Resource
 ## Hold sprint on the ground to ice skate (fast, carving, momentum-based).
 @export var can_ice_skate: bool = false
 
+## Passive name/description shown in menus and the HUD.
+@export var passive_name: String = ""
+@export_multiline var passive_description: String = ""
+## Gravity multiplier while airborne (Air's Featherweight < 1).
+@export_range(0.2, 2.0, 0.05) var gravity_scale: float = 1.0
+## Air-control multiplier.
+@export_range(0.5, 4.0, 0.05) var air_control: float = 1.0
+## Extra seconds of levitation energy.
+@export var levitate_seconds: float = 2.5
+## Incoming damage multiplier (Earth's Stone Skin < 1).
+@export_range(0.1, 2.0, 0.05) var damage_taken: float = 1.0
+## Fraction of knockback ignored (0 = none, 1 = immovable).
+@export_range(0.0, 1.0, 0.05) var knockback_resistance: float = 0.0
+## Water's Ice Rail: while skating, Jump climbs and Dodge dives on a self-made ice track.
+@export var can_ice_rail: bool = false
+@export var ice_rail_seconds: float = 4.0
+
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
 @export var uses_heat: bool = false

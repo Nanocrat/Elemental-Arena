@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="HealDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/heal_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/heal_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"c"
+display_name = "Tidal Mend"
+behavior_type = 2
+cooldown_seconds = 14.0
+cast_animation = &"Spell_Simple_Shoot"
+cast_animation_speed = 0.8
+cast_sound = &"water_splash"
+cast_sound_volume_db = 0.0
+knockback_force = 0.0
+knockup_force = 0.0
+hitstun_seconds = 0.0
+hit_feel = 0.0
+hit_color = Color(0.3, 0.8, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 40.0
+ai_use_chance = 0.4
+ai_max_health_fraction = 0.6
+heal_total = 45.0
+heal_duration = 3.0
+heal_ticks = 10
+heal_color = Color(0.3, 0.8, 1, 1)

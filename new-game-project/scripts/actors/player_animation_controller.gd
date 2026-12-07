@@ -212,6 +212,13 @@ func _physics_process(_delta: float) -> void:
 				_playback.travel(STATE_JUMP)
 			# Keep ordinary Jump_Start logic from interrupting Wall_Jump or its exit.
 			return
+	if _movement.is_rail_skating():
+		_was_airborne = false
+		if current_state != STATE_SKATE:
+			_playback.travel(STATE_SKATE)
+		if _ice_spray != null:
+			_ice_spray.emitting = true
+		return
 	if _movement.is_levitating():
 		_was_airborne = true
 		if current_state != STATE_LEVITATE:
@@ -318,7 +325,7 @@ func _update_movement_audio() -> void:
 	if rolling and not _was_rolling:
 		Sound.play(&"whoosh", position + Vector3.UP * 0.5, -4.0)
 	_was_rolling = rolling
-	var skating := _movement.is_skating() or _movement.is_gliding()
+	var skating := _movement.is_skating() or _movement.is_gliding() or _movement.is_rail_skating()
 	if grounded and not skating and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL:
 		var planar := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 		_step_distance += Vector2(position.x - _last_step_position.x, position.z - _last_step_position.z).length()

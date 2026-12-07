@@ -38,7 +38,7 @@ Open this folder in Godot 4.4 and press **F5**. `scenes/ui/main_menu.tscn` is th
 - **Shift:** sprint
 - **Ctrl:** dodge/dash
 - **Left mouse:** basic attack combo
-- **Q / right mouse, E, R:** element abilities (cooldowns are per slot, so swapping elements does not reset them). Hold Q as Fire to keep breathing flame
+- **Q / right mouse, E, R, F, C:** element abilities (cooldowns are per slot, so swapping elements does not reset them). Hold Q as Fire to keep breathing flame
 - **Shift as Water:** ice skate; you carve turns and keep gliding after letting go
 - **1-4:** switch element (Fire, Water, Earth, Air)
 - **Esc:** pause menu (resume, settings, restart, main menu, quit)
@@ -48,16 +48,14 @@ Controller: left stick moves, right stick looks, A jumps, B dodges, X or RT atta
 
 ## Element kits
 
-| Element | Basic combo | Q | E | R |
-| --- | --- | --- | --- | --- |
-| Fire | fire bolts | Dragon's Breath: held flamethrower that follows your aim | Flame Dash: dash that leaves burning ground | Inferno Nova: hop then a fire shockwave |
-| Water | water whips | Riptide Lash: whip that hooks an enemy and reels them in | Tidal Surf: steerable surf that ends in a crashing wave | Geyser: delayed water column that launches the target |
-| Earth | rocks ripped from the ground, then a boulder | Stone Wall: permanent, wall-runnable cover that blocks projectiles | Ground Shatter: rock eruption under the target | Seismic Slam: leap and slam into a ring of spikes |
-| Air | air blasts | Gale Burst: cone blast that reflects projectiles; recoils you when airborne | Gust Dash: works in the air and refunds the double jump | Cyclone: travelling whirlwind that pulls, lifts and flings |
+| Element | Basic combo | Q | E | R | F | C | Passive |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Fire | fire bolts | Dragon's Breath | Flame Dash | Inferno Nova | Blaze Jump: fiery rocket leap | Meteor: arcing fireball that explodes and leaves burning ground | **Heat**: hotter means faster cooldowns; max it out and you overheat |
+| Water | water whips | Riptide Lash | Tidal Surf | Geyser | Frostbind: ice bolt that freezes the target solid | Tidal Mend: heal over time | **Ice Rail**: skate (Sprint); while skating, Space climbs and Ctrl dives on a rollercoaster ice track only Water benders can ride |
+| Earth | rock throws, boulder | Stone Wall (permanent) | Ground Shatter | Seismic Slam | Pillar Leap: a pillar launches you and nearby enemies | Landslide: a rolling boulder | **Stone Skin**: 15% less damage, half knockback |
+| Air | air blasts | Gale Burst | Gust Dash | Cyclone | Updraft: wind column that launches you skyward | Wind Barrier: shoves enemies away and reflects projectiles | **Featherweight**: low gravity, strong air control, double jump, long float |
 
-Air also gets a double jump and hold-to-levitate (`ElementDefinition.air_jumps` / `can_levitate`). Water can ice skate (`can_ice_skate`).
-
-**Fire heat:** every Fire move adds heat (`AbilityDefinition.heat_cost`). Hotter means faster cooldowns, up to 2.5x at full heat. Reaching 100% overheats you: a vent blast hurts you and anyone nearby, and Fire attacks lock for 3 seconds while heat drains. The `Heat` group on `ElementDefinition` holds the tuning.
+F and C are on L3 and R3 on a controller. Passive tuning lives on each `ElementDefinition`: `gravity_scale`, `air_control`, `damage_taken`, `knockback_resistance`, `can_ice_rail` and the heat settings.
 
 New abilities are data: create a resource from one of `DashStrikeDefinition`, `AreaBurstDefinition`, `CycloneDefinition`, `StoneWallDefinition`, `RockThrowDefinition`, `MeleeAttackDefinition`, `EarthAttackDefinition` or a projectile `AbilityDefinition`, then add it to an element. Its `Hit Reaction` group sets knockback, knockup, hitstun and hit feel, and its `AI` group sets the range band where the AI will use it.
 

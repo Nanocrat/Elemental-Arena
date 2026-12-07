@@ -12,6 +12,9 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 		return false
 	if not can_damage(source, health):
 		return false
+	var element := _element_of(health.get_parent())
+	if element != null:
+		amount *= element.damage_taken
 	health.apply_damage(amount, source)
 	return true
 
@@ -23,6 +26,12 @@ static func apply_hit(target: Node, amount: float, source: Node, push_direction:
 		return false
 	var body := find_movement(target)
 	var target_3d := target as Node3D
+	var target_element := _element_of(target)
+	if target_element != null and target_element.knockback_resistance > 0.0:
+		var keep := 1.0 - target_element.knockback_resistance
+		knockback *= keep
+		knockup *= keep
+		stun *= keep
 	if body != null and (knockback > 0.0 or knockup > 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
@@ -42,6 +51,12 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		return apply_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale)
 	return apply_hit(target, amount, source, push_direction, definition.knockback_force,
 		definition.knockup_force, definition.hitstun_seconds, color, definition.hit_feel * feel_scale)
+
+static func _element_of(node: Node) -> ElementDefinition:
+	if node == null:
+		return null
+	var abilities := node.get_node_or_null("AbilityController") as AbilityController
+	return abilities.get_element() if abilities != null else null
 
 static func find_movement(node: Node) -> CharacterMovement:
 	var current := node

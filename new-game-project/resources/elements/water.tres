@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=9 format=3 uid="uid://2ixkupbcsrb6"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=11 format=3 uid="uid://2ixkupbcsrb6"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
@@ -9,11 +9,13 @@
 [ext_resource type="Resource" path="res://resources/abilities/water_tidal_surf.tres" id="7_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/water_geyser.tres" id="8_ability"]
 
+[ext_resource type="Resource" path="res://resources/abilities/water_frostbind.tres" id="9_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/water_tidal_mend.tres" id="10_ability"]
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"water"
 display_name = "Water"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability")])
 air_jumps = 0
 can_levitate = false
 can_ice_skate = true
@@ -26,3 +28,7 @@ overheat_seconds = 3.0
 overheat_self_damage = 15.0
 overheat_blast_radius = 4.0
 overheat_blast_damage = 14.0
+passive_name = "Ice Rail"
+passive_description = "Hold Sprint to ice skate. While skating, hold Jump to climb and Dodge to dive on a self-made ice track."
+can_ice_rail = true
+ice_rail_seconds = 4.0

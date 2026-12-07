@@ -178,8 +178,9 @@ func _select_element(index: int, celebrate: bool) -> void:
 	var names := {}
 	for ability in element.abilities:
 		names[ability.ability_id] = ability.display_name
-	_kit_label.text = "Q  %s     E  %s     R  %s" % [names.get(&"q", "-"), names.get(&"e", "-"), names.get(&"r", "-")]
-	_passive_label.text = PASSIVES[index]
+	_kit_label.text = "Q  %s     E  %s     R  %s
+F  %s     C  %s" % [names.get(&"q", "-"), names.get(&"e", "-"), names.get(&"r", "-"), names.get(&"f", "-"), names.get(&"c", "-")]
+	_passive_label.text = "%s: %s" % [element.passive_name, element.passive_description] if not element.passive_name.is_empty() else PASSIVES[index]
 	var color: Color = MatchSettings.ELEMENT_COLORS[index]
 	_aura.light_color = color
 	var brain := _fighter.get_node("AIFighterBrain") as AIFighterBrain

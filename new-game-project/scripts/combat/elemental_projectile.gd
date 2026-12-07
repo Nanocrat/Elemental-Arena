@@ -89,7 +89,8 @@ func _physics_process(delta: float) -> void:
 	if _belongs_to_owner(collider):
 		return
 	_spent = true
-	_apply_damage_to_target(collider)
+	var direct := _apply_damage_to_target(collider)
+	_explode(collision.get_position(), direct)
 	_spawn_impact(collision.get_position())
 	queue_free()
 
@@ -106,13 +107,75 @@ func _add_owner_collision_exceptions(node: Node) -> void:
 	for child in node.get_children():
 		_add_owner_collision_exceptions(child)
 
-func _apply_damage_to_target(collider: Node) -> void:
+## Returns the fighter that was directly hit (or null).
+func _apply_damage_to_target(collider: Node) -> Node:
 	var target := collider
 	var push := velocity
 	while target != null:
 		if DamageService.apply_ability_hit(target, _damage, _owner_node, push, _definition, _impact_color):
-			return
+			if _definition != null and _definition.freeze_seconds > 0.0:
+				_freeze(target, _definition.freeze_seconds)
+			return target
 		target = target.get_parent()
+	return null
+
+## Splash damage and lingering hazards (Meteor and friends).
+func _explode(position: Vector3, direct: Node) -> void:
+	if _definition == null:
+		return
+	var owner_node := _owner_node if is_instance_valid(_owner_node) else null
+	if _definition.explosion_radius > 0.0:
+		for target in CombatQuery.targets_in_sphere(self, position + Vector3.UP * 0.5, _definition.explosion_radius, owner_node):
+			if target == direct:
+				continue
+			DamageService.apply_ability_hit(target, _definition.explosion_damage, owner_node, target.global_position - position, _definition, _impact_color)
+		Vfx.ring(position, _definition.explosion_radius * 1.3, _impact_color, 0.4, 0.4)
+		Vfx.burst(position + Vector3.UP * 0.3, _impact_color, 50, 11.0, 0.14, 0.6, 1.0, Vector3.UP, 85.0)
+		Vfx.flash_light(position + Vector3.UP, _impact_color, 7.0, _definition.explosion_radius * 3.0, 0.35)
+		Sound.play(&"nova", position, 3.0)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.45, position)
+	if _definition.impact_hazard_damage > 0.0:
+		var ground := CombatQuery.ground_below(self, position, owner_node, 1.5, 6.0)
+		if not ground.is_empty():
+			var hazard := ElementalHazard.new()
+			hazard.configure(owner_node, _definition.impact_hazard_radius, _definition.impact_hazard_damage, 0.3, _definition.impact_hazard_duration, _impact_color)
+			get_tree().current_scene.add_child(hazard)
+			hazard.global_position = ground.position
+
+## Encases a fighter in ice: they can't move or act until it shatters.
+func _freeze(target: Node, seconds: float) -> void:
+	var body := DamageService.find_movement(target)
+	if body == null:
+		return
+	body.velocity = Vector3.ZERO
+	body.apply_knockback(Vector3.ZERO, seconds)
+	var block := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(1.0, 2.1, 1.0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.7, 0.92, 1.0, 0.45)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.05
+	material.metallic = 0.3
+	material.emission_enabled = true
+	material.emission = Color(0.5, 0.85, 1.0)
+	material.emission_energy_multiplier = 0.4
+	mesh.material = material
+	block.mesh = mesh
+	body.add_child(block)
+	block.position = Vector3.UP * 1.0
+	block.rotation.y = randf() * TAU
+	block.scale = Vector3(0.2, 0.2, 0.2)
+	Sound.play(&"rock_crack", body.global_position + Vector3.UP, 0.0)
+	var tween := block.create_tween()
+	tween.tween_property(block, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(maxf(seconds - 0.12, 0.05))
+	tween.tween_callback(func() -> void:
+		Vfx.burst(block.global_position, Color(0.75, 0.95, 1.0), 24, 6.0, 0.1, 0.6, -12.0, Vector3.UP, 120.0, true)
+		Sound.play(&"rock_crack", block.global_position, -2.0))
+	tween.tween_callback(block.queue_free)
 
 func _spawn_impact(impact_position: Vector3) -> void:
 	var effect := MeshInstance3D.new()

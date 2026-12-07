@@ -40,6 +40,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var ai_max_range: float = 0.0
 ## Chance per AI decision tick to use it when ready and in range.
 @export_range(0.0, 1.0, 0.01) var ai_use_chance: float = 0.1
+## The AI only uses this when its own health fraction is at or below this (heals use < 1).
+@export_range(0.0, 1.0, 0.01) var ai_max_health_fraction: float = 1.0
 
 @export_group("Projectile")
 @export var projectile_scene: PackedScene
@@ -53,3 +55,12 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var projectile_aim_distance: float = 150.0
 @export_range(0.1, 3.0, 0.05) var projectile_scale: float = 1.0
 @export var impact_color: Color = Color.WHITE
+## Splash damage around the impact point (0 = none). Uses the Hit Reaction knockback.
+@export var explosion_radius: float = 0.0
+@export var explosion_damage: float = 0.0
+## Burning/lingering ground left at the impact point (0 damage = none).
+@export var impact_hazard_damage: float = 0.0
+@export var impact_hazard_radius: float = 2.0
+@export var impact_hazard_duration: float = 3.0
+## Freezes a directly hit fighter solid for this long (0 = no freeze).
+@export var freeze_seconds: float = 0.0

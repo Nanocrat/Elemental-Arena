@@ -48,6 +48,7 @@ func _process(_delta: float) -> void:
 	var direction := right.normalized() * input_vector.x + forward.normalized() * -input_vector.y
 	movement.set_move_direction(direction)
 	movement.set_sprint_active(Input.is_action_pressed("sprint"))
+	movement.set_descend_held(Input.is_action_pressed("dodge"))
 
 func _switching_allowed() -> bool:
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
@@ -74,6 +75,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		use_ability(&"e")
 	elif event.is_action_pressed("ability_r"):
 		use_ability(&"r")
+	elif event.is_action_pressed("ability_f"):
+		use_ability(&"f")
+	elif event.is_action_pressed("ability_c"):
+		use_ability(&"c")
 	elif movement != null and event.is_action_pressed("jump"):
 		movement.jump()
 	elif movement != null and event.is_action_released("jump"):

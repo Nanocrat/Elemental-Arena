@@ -15,7 +15,7 @@ func _run() -> void:
 	await _test_air_movement()
 	await _test_no_air_jump_for_fire()
 	for element_index in range(4):
-		for ability_id in [&"q", &"e", &"r"]:
+		for ability_id in [&"q", &"e", &"r", &"f", &"c"]:
 			await _test_ability(element_index, ability_id)
 	await _test_earth_combo()
 	await _test_wall_blocks_projectiles()
@@ -23,6 +23,9 @@ func _run() -> void:
 	await _test_gale_reflects_projectiles()
 	await _test_heat_gauge()
 	await _test_ice_skating()
+	await _test_ice_rail()
+	await _test_air_featherweight()
+	await _test_earth_stone_skin()
 	if _failures == 0:
 		print("Elemental ability tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -33,7 +36,7 @@ func _make_world() -> Node3D:
 	var floor_body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(80.0, 1.0, 80.0)
+	box.size = Vector3(160.0, 1.0, 160.0)
 	shape.shape = box
 	shape.position = Vector3(0.0, -0.5, 0.0)
 	floor_body.add_child(shape)
@@ -71,7 +74,7 @@ func _wait(seconds: float) -> void:
 
 func _test_ability(element_index: int, ability_id: StringName) -> void:
 	var distances := {&"q": 5.0, &"e": 5.0, &"r": 4.0}
-	var distance: float = distances[ability_id]
+	var distance: float = distances.get(ability_id, 5.0)
 	var world := _make_world()
 	var player := _spawn_player(world, element_index)
 	var abilities := player.get_node("AbilityController") as AbilityController
@@ -80,6 +83,15 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		distance = 6.0
 	if ability is CycloneDefinition:
 		distance = 6.0
+	if ability is LaunchDefinition or ability is BarrierDefinition:
+		distance = 1.8
+	if ability is RollerDefinition or (ability != null and ability.freeze_seconds > 0.0):
+		distance = 6.0
+	if ability != null and ability.explosion_radius > 0.0:
+		distance = 9.0
+	if ability is HealDefinition:
+		await _test_heal(world, player, ability)
+		return
 	var target := _spawn_target(world, distance)
 	var health := target.get_node("HealthComponent") as HealthComponent
 	await _settle()
@@ -100,7 +112,96 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 	var moved := target.global_position.distance_to(start_position)
 	print("  %s: %.0f damage, target moved %.2fm" % [label, damage, moved])
 	_check(damage > 0.0, "%s damages the target" % label)
+	if ability.freeze_seconds > 0.0:
+		_check(target.is_staggered(), "%s freezes the target" % label)
 	_check(is_equal_approx(player.get_node("HealthComponent").current_health, 200.0), "%s does not hurt its caster" % label)
+	await _cleanup()
+
+func _test_heal(world: Node3D, player: CharacterMovement, ability: AbilityDefinition) -> void:
+	await _settle()
+	var health := player.get_node("HealthComponent") as HealthComponent
+	health.apply_damage(80.0)
+	var before := health.current_health
+	var abilities := player.get_node("AbilityController") as AbilityController
+	_check(abilities.begin_ability(ability.ability_id, AimContext.new()), "%s activates" % ability.display_name)
+	await _wait(3.3)
+	print("  %s healed %.0f -> %.0f" % [ability.display_name, before, health.current_health])
+	_check(health.current_health >= before + 40.0, "%s heals over time" % ability.display_name)
+	await _cleanup()
+
+func _test_ice_rail() -> void:
+	var world := _make_world()
+	var water := _spawn_player(world, 1)
+	await _settle()
+	water.get_node("PlayerInput").set_process(false)
+	_check(water.can_ice_rail, "Water has the Ice Rail passive")
+	water.global_position = Vector3(0.0, 0.05, 36.0)  # long run-up on the test floor
+	await _settle()
+	water.set_move_direction(Vector3.FORWARD)
+	water.set_sprint_active(true)
+	await _wait(0.8)
+	var ground_y := water.global_position.y
+	water.jump()
+	await _wait(1.2)
+	var climbed := water.global_position.y - ground_y
+	var tracks := get_children().filter(func(n: Node) -> bool: return n is IceTrack)
+	var segments := 0
+	for track in tracks:
+		segments += track.get_child_count()
+	print("  Ice rail climbed %.1fm, %d track pieces" % [climbed, segments])
+	_check(water.is_rail_skating() and climbed > 3.0, "holding Jump while skating climbs an ice rail")
+	_check(segments > 5, "the rail leaves a solid ice track")
+	water.release_jump()
+	await _wait(0.5)
+	var level_y := water.global_position.y
+	await _wait(0.4)
+	_check(absf(water.global_position.y - level_y) < 0.3, "releasing Jump holds the rail level")
+	water.set_descend_held(true)
+	var landed := false
+	for _i in range(240):
+		await get_tree().physics_frame
+		if not water.is_rail_skating():
+			landed = true
+			break
+	water.set_descend_held(false)
+	_check(landed and water.global_position.y - ground_y < 0.6, "holding Dodge dives back down to the ground")
+	await _cleanup()
+
+func _test_air_featherweight() -> void:
+	var airtimes := {}
+	for element_index in [0, 3]:
+		var world := _make_world()
+		var player := _spawn_player(world, element_index)
+		await _settle()
+		player.get_node("PlayerInput").set_process(false)
+		player.jump()
+		player.release_jump.call_deferred()
+		var frames := 0
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		while not player.is_on_floor() and frames < 600:
+			await get_tree().physics_frame
+			frames += 1
+		airtimes[element_index] = frames
+		await _cleanup()
+	print("  Short-hop airtime: Fire %d frames, Air %d frames" % [airtimes[0], airtimes[3]])
+	_check(airtimes[3] > airtimes[0] * 1.3, "Air's Featherweight passive makes it floatier")
+
+func _test_earth_stone_skin() -> void:
+	var world := _make_world()
+	var earth := _spawn_player(world, 2)
+	var fire := _spawn_player(world, 0)
+	fire.global_position = Vector3(5.0, 0.05, 0.0)
+	await _settle()
+	var source := _spawn_target(world, 10.0)
+	await _settle()
+	var earth_health := earth.get_node("HealthComponent") as HealthComponent
+	var fire_health := fire.get_node("HealthComponent") as HealthComponent
+	DamageService.apply_hit(earth, 20.0, source, Vector3.RIGHT, 10.0, 0.0, 0.2)
+	DamageService.apply_hit(fire, 20.0, source, Vector3.RIGHT, 10.0, 0.0, 0.2)
+	await get_tree().physics_frame
+	_check(is_equal_approx(earth_health.maximum_health - earth_health.current_health, 17.0), "Stone Skin takes 15% less damage")
+	_check(earth.velocity.length() < fire.velocity.length() * 0.6, "Stone Skin halves knockback")
 	await _cleanup()
 
 func _test_air_movement() -> void:

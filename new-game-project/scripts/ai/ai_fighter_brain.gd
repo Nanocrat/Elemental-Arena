@@ -6,7 +6,7 @@ extends Node
 enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR }
 
 const FIGHTER_GROUP: StringName = &"fighters"
-const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r"]
+const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
 const PROJECTILE_ATTACK_RANGE: float = 18.0
 
 @export var element_choice: ElementChoice = ElementChoice.RANDOM
@@ -149,6 +149,8 @@ func _try_ability(distance: float) -> void:
 	for ability_id in ABILITY_IDS:
 		var ability := ability_controller.get_ability(ability_id)
 		if ability == null or ability.ai_max_range <= 0.0:
+			continue
+		if ability.ai_max_health_fraction < 1.0 and health != null 				and health.current_health / health.maximum_health > ability.ai_max_health_fraction:
 			continue
 		if distance < ability.ai_min_range or distance > ability.ai_max_range:
 			continue

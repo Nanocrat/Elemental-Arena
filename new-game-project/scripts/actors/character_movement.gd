@@ -59,6 +59,21 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 var max_air_jumps: int = 0
 var can_levitate: bool = false
 var can_ice_skate: bool = false
+var can_ice_rail: bool = false
+## Element traits (Air is floaty).
+var gravity_scale: float = 1.0
+var air_control: float = 1.0
+@export_group("Ice Rail")
+@export_range(0.5, 15.0, 0.25) var ice_rail_climb_speed: float = 6.0
+var ice_rail_max_seconds: float = 4.0
+var _railing: bool = false
+var _rail_energy: float = 4.0
+var _descend_held: bool = false
+var _rail_time: float = 0.0
+var _rail_track: IceTrack
+var _rail_last_point: Vector3
+signal ice_rail_started
+signal ice_rail_ended
 ## Scales normal movement speed (e.g. slowed while channelling).
 var speed_multiplier: float = 1.0
 ## Set every physics frame by a WaterZone the fighter is standing in (-INF when on land).
@@ -99,6 +114,14 @@ func apply_element_traits(element: ElementDefinition) -> void:
 	max_air_jumps = element.air_jumps if element != null else 0
 	can_levitate = element.can_levitate if element != null else false
 	can_ice_skate = element.can_ice_skate if element != null else false
+	can_ice_rail = element.can_ice_rail if element != null else false
+	gravity_scale = element.gravity_scale if element != null else 1.0
+	air_control = element.air_control if element != null else 1.0
+	levitate_max_seconds = element.levitate_seconds if element != null else 2.5
+	ice_rail_max_seconds = element.ice_rail_seconds if element != null else 4.0
+	_levitate_energy = minf(_levitate_energy, levitate_max_seconds)
+	if not can_ice_rail:
+		_end_rail()
 	if not can_ice_skate:
 		_skating = false
 	# Water benders collide with lake surfaces (layer 2) and can stand/skate on them.
@@ -110,6 +133,7 @@ func apply_element_traits(element: ElementDefinition) -> void:
 ## Knockback/launch from a hit. Cancels dashes and levitation and briefly removes control.
 func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 	end_movement_ability()
+	_end_rail()
 	_levitating = false
 	velocity.x = impulse.x
 	velocity.z = impulse.z
@@ -121,6 +145,7 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 ## Directly sets velocity for self-propelled moves (leaps, slams).
 func launch(new_velocity: Vector3) -> void:
 	end_movement_ability()
+	_end_rail()
 	_levitating = false
 	velocity = new_velocity
 
@@ -129,6 +154,42 @@ func refund_air_jump() -> void:
 
 func is_staggered() -> bool:
 	return _stagger_left > 0.0
+
+## Dodge key held: dives while ice-railing.
+func set_descend_held(held: bool) -> void:
+	_descend_held = held and not _input_locked
+
+func is_rail_skating() -> bool:
+	return _railing
+
+func get_rail_fraction() -> float:
+	return clampf(_rail_energy / maxf(ice_rail_max_seconds, 0.01), 0.0, 1.0)
+
+func _end_rail() -> void:
+	if not _railing:
+		return
+	_railing = false
+	set_collision_mask_value(WATER_SURFACE_LAYER, can_ice_skate)
+	if is_instance_valid(_rail_track):
+		_rail_track.finish()
+	_rail_track = null
+	ice_rail_ended.emit()
+
+## Lays track under the rider every ~0.5 m.
+func _lay_track() -> void:
+	if not is_inside_tree():
+		return
+	var feet := global_position - Vector3.UP * 0.02
+	if _rail_track == null or not is_instance_valid(_rail_track):
+		_rail_track = IceTrack.new()
+		var root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+		root.add_child(_rail_track)
+		_rail_track.add_point(feet)
+		_rail_last_point = feet
+		return
+	if feet.distance_to(_rail_last_point) >= 0.5:
+		_rail_track.add_point(feet)
+		_rail_last_point = feet
 
 func is_wading() -> bool:
 	return _wading
@@ -200,6 +261,8 @@ func release_jump() -> void:
 		velocity.y *= jump_release_multiplier
 
 func dodge() -> void:
+	if _railing:
+		return  # Ctrl dives instead while ice-railing.
 	if _input_locked or _dash_cooldown_left > 0.0:
 		return
 	var direction := _requested_direction
@@ -253,6 +316,8 @@ func _physics_process(delta: float) -> void:
 		_air_jumps_left = max_air_jumps
 		_levitating = false
 		_levitate_energy = minf(_levitate_energy + levitate_regen_per_second * delta, levitate_max_seconds)
+		if not _railing:
+			_rail_energy = minf(_rail_energy + 1.0 * delta, ice_rail_max_seconds)
 		if not _was_grounded:
 			landed.emit(maxf(-_last_vertical_speed, 0.0))
 	else:
@@ -270,14 +335,15 @@ func _physics_process(delta: float) -> void:
 	if movement_mode == MovementMode.WALL_RUN:
 		if grounded or not _refresh_wall_run(delta):
 			_detach_from_wall(true)
-	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0:
+	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0 and not _railing:
 		_try_start_wall_run()
 
+	_update_ice_rail(delta, grounded)
 	var wall_jumped := false
 	if _jump_buffer_left > 0.0 and movement_mode == MovementMode.WALL_RUN:
 		_perform_wall_jump()
 		wall_jumped = true
-	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0):
+	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing:
 		if movement_mode != MovementMode.NORMAL:
 			end_movement_ability()
 		velocity.y = jump_velocity
@@ -298,18 +364,24 @@ func _physics_process(delta: float) -> void:
 		and movement_mode == MovementMode.NORMAL and _stagger_left <= 0.0 \
 		and velocity.y <= 0.5 and _levitate_energy > 0.0
 
-	if movement_mode == MovementMode.WALL_RUN:
+	if _railing:
+		# Rail riding: Jump climbs, Dodge dives, neither holds the height.
+		var climb := (1.0 if _jump_held else 0.0) - (1.0 if _descend_held else 0.0)
+		velocity.y = move_toward(velocity.y, climb * ice_rail_climb_speed, 40.0 * delta)
+	elif movement_mode == MovementMode.WALL_RUN:
 		velocity.y = maxf(velocity.y - gravity_strength * wall_run_gravity_multiplier * delta, -2.0)
 	elif _levitating:
 		velocity.y = move_toward(velocity.y, -levitate_fall_speed, 45.0 * delta)
 		_levitate_energy = maxf(_levitate_energy - delta, 0.0)
 	elif not grounded:
 		var gravity_multiplier := falling_gravity_multiplier if velocity.y < 0.0 else 1.0
-		velocity.y -= gravity_strength * gravity_multiplier * delta
+		if gravity_scale < 1.0:
+			gravity_multiplier = minf(gravity_multiplier, 1.1)  # floaty fighters don't plummet
+		velocity.y -= gravity_strength * gravity_multiplier * gravity_scale * delta
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
 
-	var acceleration := ground_acceleration if grounded else air_acceleration
+	var acceleration := ground_acceleration if grounded else air_acceleration * air_control
 	if _levitating:
 		acceleration *= levitate_air_control
 	if _stagger_left > 0.0 and movement_mode == MovementMode.NORMAL:
@@ -333,7 +405,7 @@ func _physics_process(delta: float) -> void:
 		_apply_wall_run_movement(delta)
 	else:
 		var has_move_input := _requested_direction.length_squared() > 0.001
-		_skating = can_ice_skate and grounded and _sprint_active and has_move_input and not _input_locked
+		_skating = can_ice_skate and (grounded or _railing) and _sprint_active and has_move_input and not _input_locked
 		if _skating:
 			_apply_ice_skate(delta)
 		else:
@@ -353,6 +425,8 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
 	_last_vertical_speed = velocity.y
 	move_and_slide()
+	if _railing:
+		_lay_track()
 
 ## Skating carves: the velocity turns gradually toward the stick while speed builds up.
 func _apply_ice_skate(delta: float) -> void:
@@ -381,6 +455,40 @@ func _carve_toward(wanted: Vector3, delta: float) -> void:
 	var turned := current.rotated(Vector3.UP, step)
 	velocity.x = turned.x * speed
 	velocity.z = turned.z * speed
+
+## Starts/maintains/ends the Water bender's ice rail.
+func _update_ice_rail(delta: float, grounded: bool) -> void:
+	if not can_ice_rail:
+		return
+	var skating_now := can_ice_skate and _sprint_active and _requested_direction.length_squared() > 0.001 and not _input_locked
+	if not _railing:
+		# Jump while skating on the ground starts climbing a rail instead of a normal jump.
+		if _jump_fresh and grounded and skating_now and _rail_energy > 0.4 and _stagger_left <= 0.0 \
+				and movement_mode == MovementMode.NORMAL:
+			_railing = true
+			_rail_time = 0.0
+			# Ride through our own fresh track; it becomes solid again when the ride ends.
+			set_collision_mask_value(WATER_SURFACE_LAYER, false)
+			_jump_fresh = false
+			_jump_buffer_left = 0.0
+			ice_rail_started.emit()
+		return
+	_rail_energy = maxf(_rail_energy - delta, 0.0)
+	_rail_time += delta
+	# Back on real ground (diving down, or just levelled out at ground height): normal skating resumes.
+	var touched_ground := not _jump_held and velocity.y <= 0.05 and _rail_time > 0.3 and _ground_distance() < 0.2
+	if not skating_now or _rail_energy <= 0.0 or _stagger_left > 0.0 or movement_mode != MovementMode.NORMAL or touched_ground:
+		_end_rail()
+
+## Distance to real ground (layer 1) below the feet, ignoring ice tracks.
+func _ground_distance() -> float:
+	var world := get_world_3d()
+	if world == null:
+		return INF
+	var origin := global_position + Vector3.UP * 0.1
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 3.0, 1, [get_rid()])
+	var hit := world.direct_space_state.intersect_ray(query)
+	return INF if hit.is_empty() else origin.distance_to(hit.position) - 0.1
 
 func _perform_air_jump() -> void:
 	_air_jumps_left -= 1

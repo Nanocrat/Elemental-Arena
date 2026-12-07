@@ -11,8 +11,8 @@ const ELEMENT_COLORS: Dictionary = {
 	&"earth": Color(0.62, 0.48, 0.28),
 	&"air": Color(0.82, 0.95, 1.0),
 }
-const ABILITY_KEYS: Array[String] = ["Q", "E", "R"]
-const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r"]
+const ABILITY_KEYS: Array[String] = ["Q", "E", "R", "F", "C"]
+const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
 const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
 
 signal round_ended(player_won: bool)
@@ -375,6 +375,11 @@ func _process(_delta: float) -> void:
 		var movement := player as CharacterMovement
 		if movement != null and movement.can_levitate:
 			parts.append("Float %d%%" % roundi(movement.get_levitate_fraction() * 100.0))
+		if movement != null and movement.can_ice_rail:
+			parts.append("Ice %d%%" % roundi(movement.get_rail_fraction() * 100.0))
+		var element := _player_abilities.get_element()
+		if element != null and not element.passive_name.is_empty() and not element.uses_heat:
+			parts.append("· %s" % element.passive_name)
 		_special_label.text = "   ".join(parts)
 		_update_heat(_player_abilities)
 
@@ -479,7 +484,7 @@ func _build_hud() -> void:
 	round_box.add_child(_score_row)
 
 	var help := _make_label(14)
-	help.text = "LMB combo · Q/RMB, E, R abilities · 1-4 element · Space jump (Air: double jump, hold to float) · Shift sprint (Water: ice skate) · Ctrl dodge · Esc pause"
+	help.text = "LMB combo · Q/RMB, E, R, F, C abilities · 1-4 element · Space jump · Shift sprint · Ctrl dodge · Water: skate + Space/Ctrl to ride an ice rail · Esc pause"
 	help.modulate = Color(1, 1, 1, 0.6)
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	help.grow_horizontal = Control.GROW_DIRECTION_BOTH
