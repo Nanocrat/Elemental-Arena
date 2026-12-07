@@ -31,6 +31,12 @@ extends Resource
 @export var can_ice_rail: bool = false
 @export var ice_rail_seconds: float = 4.0
 
+@export_group("Burn")
+## Hits from this element set enemies alight for this long (0 = no burn).
+@export var burn_seconds: float = 0.0
+@export var burn_tick_damage: float = 2.0
+@export var burn_tick_interval: float = 0.25
+
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
 @export var uses_heat: bool = false

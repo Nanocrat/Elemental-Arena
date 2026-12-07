@@ -26,6 +26,9 @@ func _run() -> void:
 	await _test_ice_rail()
 	await _test_air_featherweight()
 	await _test_earth_stone_skin()
+	await _test_fire_burn()
+	for ability_id in [&"earth_basic_3", &"c", &"f"]:
+		await _test_knockdown(ability_id)
 	if _failures == 0:
 		print("Elemental ability tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -202,6 +205,67 @@ func _test_earth_stone_skin() -> void:
 	await get_tree().physics_frame
 	_check(is_equal_approx(earth_health.maximum_health - earth_health.current_health, 17.0), "Stone Skin takes 15% less damage")
 	_check(earth.velocity.length() < fire.velocity.length() * 0.6, "Stone Skin halves knockback")
+	await _cleanup()
+
+func _test_fire_burn() -> void:
+	var world := _make_world()
+	var fire := _spawn_player(world, 0)
+	var target := _spawn_target(world, 7.0)
+	await _settle()
+	(target.get_node("AIFighterBrain") as AIFighterBrain).select_element(AIFighterBrain.ElementChoice.FIRE)
+	var health := target.get_node("HealthComponent") as HealthComponent
+	var abilities := fire.get_node("AbilityController") as AbilityController
+	var bolt := abilities.get_ability(&"fire_basic_1")
+	_check(abilities.begin_ability(&"fire_basic_1", _aim_at(fire, target)), "fire bolt fires")
+	var burning_seen := false
+	for _i in range(60):
+		await get_tree().physics_frame
+		var status := target.get_node_or_null("StatusEffects") as StatusEffects
+		if status != null and status.burning:
+			burning_seen = true
+			break
+	_check(burning_seen, "Fire hits set the target alight")
+	var after_hit := health.current_health
+	await _wait(1.4)
+	var status := target.get_node_or_null("StatusEffects") as StatusEffects
+	var burn_damage := after_hit - health.current_health
+	print("  Burn dealt %.0f extra damage after a %.0f-damage bolt" % [burn_damage, bolt.projectile_damage])
+	_check(burn_damage >= 6.0, "the burn keeps damaging for about a second")
+	_check(status != null and not status.burning, "the burn wears off")
+	await _cleanup()
+
+func _test_knockdown(ability_id: StringName) -> void:
+	var world := _make_world()
+	var earth := _spawn_player(world, 2)
+	var abilities := earth.get_node("AbilityController") as AbilityController
+	var ability := abilities.get_ability(ability_id)
+	var distance := 1.8 if ability is LaunchDefinition else 8.0
+	var target := _spawn_target(world, distance)
+	await _settle()
+	(target.get_node("AIFighterBrain") as AIFighterBrain).select_element(AIFighterBrain.ElementChoice.FIRE)
+	_check(abilities.begin_ability(ability_id, _aim_at(earth, target)), "%s fires" % ability.display_name)
+	var knocked := false
+	var lay_seen := false
+	var acted_while_down := false
+	var rig := target.get_node("VisualRig") as PlayerAnimationController
+	var anim_ok := false
+	for _i in range(240):
+		await get_tree().physics_frame
+		if target.is_knocked_down():
+			knocked = true
+		if target.is_lying_down():
+			if not lay_seen:
+				lay_seen = true
+				var target_abilities := target.get_node("AbilityController") as AbilityController
+				acted_while_down = target_abilities.begin_ability(&"fire_basic_1", AimContext.new())
+				var playback := rig.find_children("AnimationTree", "AnimationTree", true, false)[0].get("parameters/Locomotion/playback") as AnimationNodeStateMachinePlayback
+				anim_ok = playback.get_current_node() == &"Knockdown"
+		if lay_seen and not target.is_knocked_down():
+			break
+	_check(knocked and lay_seen, "%s knocks the target down" % ability.display_name)
+	_check(not acted_while_down, "%s: a downed fighter can't attack" % ability.display_name)
+	_check(anim_ok, "%s: the target plays the knockdown animation" % ability.display_name)
+	_check(not target.is_knocked_down(), "%s: the target gets back up" % ability.display_name)
 	await _cleanup()
 
 func _test_air_movement() -> void:

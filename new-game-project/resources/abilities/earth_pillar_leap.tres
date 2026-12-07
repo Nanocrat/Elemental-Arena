@@ -31,3 +31,4 @@ launch_color = Color(0.48, 0.42, 0.36, 1)
 trail_seconds = 0.5
 pillar_height = 3.2
 pillar_lifetime = 8.0
+knockdown_seconds = 1.0

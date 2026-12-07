@@ -30,7 +30,10 @@ const UAL2_LIBRARY_NAME: StringName = &"ual2"
 const UAL2_WALL_JUMP_CLIP: StringName = &"NinjaJump_Start"
 const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 ## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
-const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback"]
+const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle"]
+const STATE_KNOCKDOWN: StringName = &"Knockdown"
+const STATE_GETUP: StringName = &"GetUp"
+const GETUP_ANIMATION: StringName = &"ual2/LayToIdle"
 const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
 const STATE_LEVITATE: StringName = &"Levitate"
 const STATE_SKATE: StringName = &"Skate"
@@ -100,6 +103,9 @@ func _ready() -> void:
 	_movement.air_jump_started.connect(_on_air_jump_started)
 	_movement.jumped.connect(_on_jumped)
 	_movement.landed.connect(_on_landed)
+	_movement.knocked_down.connect(func() -> void:
+		Sound.play(&"land", _movement.global_position, 0.0)
+		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 12, 3.0, 0.1, 0.5, -8.0, Vector3.UP, 80.0, true))
 
 	# The imported Quaternius character faces +Z; the controller's forward is -Z.
 	rotation.y = deg_to_rad(visual_yaw_offset_degrees)
@@ -174,6 +180,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	_update_lean(_delta)
 	_update_movement_audio()
+	if _movement.is_knocked_down():
+		_animate_knockdown()
+		return
 	if _levitate_particles != null:
 		_levitate_particles.emitting = _movement.is_levitating()
 
@@ -594,10 +603,25 @@ func _on_damaged(_amount: float, _source: Node) -> void:
 	if _animation_tree == null:
 		return
 	_flash_hit()
+	if _movement != null and _movement.is_knocked_down():
+		return
 	# Don't let every chip of damage cancel the fighter's own attack animation.
 	if bool(_animation_tree.get("parameters/Action/active")) and _action_clip.animation != HIT_ANIMATION:
 		return
 	play_action(HIT_ANIMATION, hit_reaction_speed)
+
+## Fall over while knocked (even mid-air), lie still, then the get-up clip.
+func _animate_knockdown() -> void:
+	var state := _playback.get_current_node()
+	if _movement.is_getting_up():
+		if state != STATE_GETUP:
+			_playback.travel(STATE_GETUP)
+		_was_airborne = false
+		return
+	if state != STATE_KNOCKDOWN:
+		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		_playback.travel(STATE_KNOCKDOWN)
+	_was_airborne = false
 
 func _upper_body_bone_names() -> Array[StringName]:
 	var names: Array[StringName] = []
@@ -652,8 +676,11 @@ func _setup_animation_tree() -> void:
 	var levitate_clip := LEVITATE_ANIMATION if _source_player.has_animation(LEVITATE_ANIMATION) else &"Jump"
 	state_machine.add_node(STATE_LEVITATE, _animation_node(levitate_clip))
 	state_machine.add_node(STATE_SKATE, _animation_node(SKATE_ANIMATION))
+	state_machine.add_node(STATE_KNOCKDOWN, _scaled_node(DEATH_ANIMATION, "KnockdownScale"))
+	var getup_clip := GETUP_ANIMATION if _source_player.has_animation(GETUP_ANIMATION) else &"Jump_Land"
+	state_machine.add_node(STATE_GETUP, _scaled_node(getup_clip, "GetUpScale"))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:
@@ -695,8 +722,22 @@ func _setup_animation_tree() -> void:
 	_animation_tree.tree_root = root_tree
 	add_child(_animation_tree)
 	_animation_tree.set(LOCOMOTION_PATH + "Roll/RollTimeScale/scale", roll_playback_speed)
+	_animation_tree.set(LOCOMOTION_PATH + "%s/KnockdownScale/scale" % STATE_KNOCKDOWN, 1.7)
+	var getup_length := 1.5
+	if _source_player.has_animation(GETUP_ANIMATION):
+		getup_length = _source_player.get_animation(GETUP_ANIMATION).length
+	_animation_tree.set(LOCOMOTION_PATH + "%s/GetUpScale/scale" % STATE_GETUP, getup_length / maxf(_movement.knockdown_getup_seconds, 0.1))
 	_animation_tree.active = true
 	_playback = _animation_tree.get(LOCOMOTION_PATH + "playback") as AnimationNodeStateMachinePlayback
+
+## A clip wrapped in a blend tree with an adjustable TimeScale (parameter: <state>/<scale_name>/scale).
+func _scaled_node(animation_name: StringName, scale_name: String) -> AnimationNodeBlendTree:
+	var tree := AnimationNodeBlendTree.new()
+	tree.add_node("Clip", _animation_node(animation_name), Vector2(-180.0, 0.0))
+	tree.add_node(scale_name, AnimationNodeTimeScale.new(), Vector2(0.0, 0.0))
+	tree.connect_node(scale_name, 0, "Clip")
+	tree.connect_node("output", 0, scale_name)
+	return tree
 
 func _animation_node(animation_name: StringName) -> AnimationNodeAnimation:
 	var animation_node := AnimationNodeAnimation.new()

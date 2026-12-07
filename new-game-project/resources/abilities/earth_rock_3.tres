@@ -34,3 +34,4 @@ side_offset = 0.0
 forward_offset = 1.2
 hold_height = 1.9
 launch_shake = 0.25
+knockdown_seconds = 1.0

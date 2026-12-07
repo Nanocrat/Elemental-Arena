@@ -7,6 +7,8 @@ signal jumped
 signal air_jump_started
 signal landed(fall_speed: float)
 signal knocked_back(impulse: Vector3)
+signal knocked_down
+signal got_up
 
 enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 
@@ -70,6 +72,13 @@ var _railing: bool = false
 var _rail_energy: float = 4.0
 var _descend_held: bool = false
 var _rail_time: float = 0.0
+@export_group("Knockdown")
+@export_range(0.1, 2.0, 0.05) var knockdown_getup_seconds: float = 0.8
+var _knockdown_pending: bool = false
+var _knockdown_wait: float = 0.0
+var _knockdown_duration: float = 0.0
+var _lying_left: float = 0.0
+var _getup_left: float = 0.0
 var _rail_track: IceTrack
 var _rail_last_point: Vector3
 signal ice_rail_started
@@ -141,6 +150,52 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 		velocity.y = impulse.y
 	_stagger_left = maxf(_stagger_left, stun)
 	knocked_back.emit(impulse)
+
+## Knocks the fighter off their feet: they fall, stay down `seconds` after landing, then get up.
+func apply_knockdown(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	end_movement_ability()
+	_end_rail()
+	_levitating = false
+	_knockdown_pending = true
+	_knockdown_wait = 0.0
+	_knockdown_duration = maxf(_knockdown_duration if is_knocked_down() else 0.0, seconds)
+	_lying_left = 0.0
+	_getup_left = 0.0
+	_stagger_left = maxf(_stagger_left, 0.2)
+
+## True from the hit until the fighter is back on their feet.
+func is_knocked_down() -> bool:
+	return _knockdown_pending or _lying_left > 0.0 or _getup_left > 0.0
+
+func is_lying_down() -> bool:
+	return _lying_left > 0.0
+
+func is_getting_up() -> bool:
+	return _getup_left > 0.0 and _lying_left <= 0.0
+
+func _update_knockdown(delta: float, grounded: bool) -> void:
+	if not is_knocked_down():
+		return
+	if _knockdown_pending:
+		_knockdown_wait += delta
+		if grounded and _knockdown_wait > 0.15 and velocity.y <= 0.1:
+			_knockdown_pending = false
+			_lying_left = _knockdown_duration
+			knocked_down.emit()
+	elif _lying_left > 0.0:
+		_lying_left -= delta
+		if _lying_left <= 0.0:
+			_getup_left = knockdown_getup_seconds
+			got_up.emit()
+	else:
+		_getup_left = maxf(_getup_left - delta, 0.0)
+		if _getup_left <= 0.0:
+			_knockdown_duration = 0.0
+	# Downed fighters can't act until they're up (stagger also blocks abilities).
+	if is_knocked_down():
+		_stagger_left = maxf(_stagger_left, 0.05)
 
 ## Directly sets velocity for self-propelled moves (leaps, slams).
 func launch(new_velocity: Vector3) -> void:
@@ -261,6 +316,8 @@ func release_jump() -> void:
 		velocity.y *= jump_release_multiplier
 
 func dodge() -> void:
+	if is_knocked_down():
+		return
 	if _railing:
 		return  # Ctrl dives instead while ice-railing.
 	if _input_locked or _dash_cooldown_left > 0.0:
@@ -308,6 +365,7 @@ func _physics_process(delta: float) -> void:
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
+	_update_knockdown(delta, is_on_floor())
 	_wading = global_position.y < water_surface_y - 0.25
 	water_surface_y = -INF
 	var grounded := is_on_floor()
@@ -343,7 +401,7 @@ func _physics_process(delta: float) -> void:
 	if _jump_buffer_left > 0.0 and movement_mode == MovementMode.WALL_RUN:
 		_perform_wall_jump()
 		wall_jumped = true
-	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing:
+	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing and not is_knocked_down():
 		if movement_mode != MovementMode.NORMAL:
 			end_movement_ability()
 		velocity.y = jump_velocity
@@ -386,6 +444,8 @@ func _physics_process(delta: float) -> void:
 		acceleration *= levitate_air_control
 	if _stagger_left > 0.0 and movement_mode == MovementMode.NORMAL:
 		var friction := stagger_ground_friction if grounded else 1.0
+		if _lying_left > 0.0 or _getup_left > 0.0:
+			friction = 40.0  # a downed fighter skids to a stop instead of sliding along the ground
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
 		velocity.z = move_toward(velocity.z, 0.0, friction * delta)
 	elif movement_mode == MovementMode.DASH and _dash_time_left > 0.0:

@@ -2,15 +2,15 @@
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_dragons_breath.tres" id="3_ability"]
+[ext_resource type="Resource" uid="uid://c4f5ph14oi8e3" path="res://resources/abilities/fire_dragons_breath.tres" id="3_ability"]
 [ext_resource type="Resource" uid="uid://da0lrkryi3kv2" path="res://resources/abilities/fire_basic_attack_1.tres" id="4_ability"]
 [ext_resource type="Resource" uid="uid://viq4abxqwlyf" path="res://resources/abilities/fire_basic_attack_2.tres" id="5_ability"]
 [ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
-
+[ext_resource type="Resource" uid="uid://7n17tpyh2k5k" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
+[ext_resource type="Resource" uid="uid://d0a7f1757gh88" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/fire_blaze_jump.tres" id="9_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/fire_meteor.tres" id="10_ability"]
+
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"fire"
@@ -19,6 +19,14 @@ abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), Ex
 air_jumps = 0
 can_levitate = false
 can_ice_skate = false
+passive_name = "Heat"
+gravity_scale = 1.0
+air_control = 1.0
+levitate_seconds = 2.5
+damage_taken = 1.0
+knockback_resistance = 0.0
+can_ice_rail = false
+ice_rail_seconds = 4.0
 uses_heat = true
 heat_max = 100.0
 heat_decay_per_second = 14.0
@@ -28,5 +36,7 @@ overheat_seconds = 3.0
 overheat_self_damage = 15.0
 overheat_blast_radius = 4.0
 overheat_blast_damage = 14.0
-passive_name = "Heat"
-passive_description = "Every move heats you up and speeds your cooldowns; max it out and you overheat."
+burn_seconds = 1.0
+burn_tick_damage = 2.0
+burn_tick_interval = 0.25
+passive_description = "Every move heats you up and speeds your cooldowns; max it out and you overheat. Your fire hits also burn enemies for 1 second."

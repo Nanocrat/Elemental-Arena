@@ -32,6 +32,7 @@ static func apply_hit(target: Node, amount: float, source: Node, push_direction:
 		knockback *= keep
 		knockup *= keep
 		stun *= keep
+	_apply_burn(target, source)
 	if body != null and (knockback > 0.0 or knockup > 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
@@ -49,8 +50,27 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0) -> bool:
 	if definition == null:
 		return apply_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale)
-	return apply_hit(target, amount, source, push_direction, definition.knockback_force,
+	var landed := apply_hit(target, amount, source, push_direction, definition.knockback_force,
 		definition.knockup_force, definition.hitstun_seconds, color, definition.hit_feel * feel_scale)
+	if landed and definition.knockdown_seconds > 0.0:
+		var body := find_movement(target)
+		if body != null:
+			var target_element := _element_of(target)
+			var keep := 1.0 - (target_element.knockback_resistance if target_element != null else 0.0)
+			body.apply_knockdown(definition.knockdown_seconds * keep)
+	return landed
+
+## Fire's Heat passive bonus: every hit sets the target alight briefly.
+static func _apply_burn(target: Node, source: Node) -> void:
+	if source == null:
+		return
+	var element := _element_of(source)
+	if element == null or element.burn_seconds <= 0.0:
+		return
+	var health := HealthComponent.find_on(target)
+	if health == null or not health.is_alive():
+		return
+	StatusEffects.for_target(health.get_parent()).apply_burn(source, element.burn_seconds, element.burn_tick_damage, element.burn_tick_interval)
 
 static func _element_of(node: Node) -> ElementDefinition:
 	if node == null:

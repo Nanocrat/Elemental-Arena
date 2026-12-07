@@ -30,6 +30,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var knockup_force: float = 0.0
 ## Seconds the target loses control after being hit.
 @export_range(0.0, 2.0, 0.01) var hitstun_seconds: float = 0.0
+## Knocks a hit fighter off their feet: they stay down this long after landing, then get up.
+@export_range(0.0, 3.0, 0.05) var knockdown_seconds: float = 0.0
 ## Scales hitstop and camera shake for this ability's hits (0 = none).
 @export_range(0.0, 3.0, 0.05) var hit_feel: float = 1.0
 @export var hit_color: Color = Color.WHITE
