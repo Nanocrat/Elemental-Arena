@@ -15,6 +15,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var cast_animation: StringName = &""
 ## Playback speed; 0 uses the animation controller's default.
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
+## Play the cast animation on the whole body (legs too) instead of only the upper body.
+@export var cast_full_body: bool = false
 
 ## Sound played at the caster when the ability starts (see assets/audio/README.md).
 @export var cast_sound: StringName = &""

@@ -85,6 +85,12 @@ blender -b --factory-startup --python tools/blender/build_heroes.py -- "<path to
 
 ## Animations
 
+**Custom bending moves:** `tools/blender/build_bending_anims.py` keyframes original moves on the animation library's skeleton and exports them to `assets/animations/bending/bending_moves.glb`. The moves are palm strikes, a double push, water-whip sweeps, an earth stomp, an earth raise, a wind spin, a fire-breath stance and a crouch-and-burst. Poses are written as directions in armature space, for example "right arm straight forward" or "lean 15°", so they're easy to tweak. They load as the `bend/` library. Abilities use them via `cast_animation = &"bend/<move>"`, and `cast_full_body = true` plays a move on the whole body (legs too) instead of only over the running legs. To rebuild:
+
+```
+blender -b --factory-startup --python tools/blender/build_bending_anims.py -- "<path to UAL1_Standard.glb>" assets/animations/bending/bending_moves.glb [preview_dir]
+```
+
 `PlayerAnimationController` retargets the Quaternius Universal Animation Library onto the character at runtime. It layers an upper-body one-shot on top of locomotion. Each `AbilityDefinition` names its clip with `cast_animation` (a UAL1 clip name, or `ual2/<clip>` for clips registered from UAL2) and its playback speed with `cast_animation_speed`. Hits play `Hit_Chest` and defeat plays `Death01`.
 
 ## Tests

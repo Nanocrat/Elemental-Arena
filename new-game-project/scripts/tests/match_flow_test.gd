@@ -17,6 +17,7 @@ func _run() -> void:
 	await _test_main_menu()
 	_test_audio_library()
 	await _test_outfits()
+	await _test_bending_animations()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	if _failures == 0:
@@ -140,6 +141,36 @@ func _test_outfits() -> void:
 	await get_tree().process_frame
 	var names := _skinned_mesh_names(rig)
 	_check(rig.get_model_element() == &"earth" and names.has("EarthHero") and not names.has("FireHero"), "switching element swaps the whole model")
+	arena.queue_free()
+	await get_tree().process_frame
+
+func _test_bending_animations() -> void:
+	MatchSettings.player_element = 2
+	MatchSettings.start_new_match()
+	var arena := DUEL_ARENA.instantiate()
+	(arena.get_node("ArenaMatch") as ArenaMatch).countdown_enabled = false
+	add_child(arena)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var player := arena.get_node("Player") as CharacterMovement
+	var rig := player.get_node("VisualRig") as PlayerAnimationController
+	var source := rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var moves := ["palm_strike_r", "palm_strike_l", "double_push", "whip_sweep_r", "whip_sweep_l", "earth_raise", "earth_stomp", "spin_sweep", "breath_stance", "burst_out"]
+	var missing := moves.filter(func(m: String) -> bool: return not source.has_animation("bend/" + m))
+	_check(missing.is_empty(), "all custom bending moves are loaded %s" % (str(missing) if not missing.is_empty() else ""))
+	var tree := rig.find_child("AnimationTree", true, false) as AnimationTree
+	var abilities := player.get_node("AbilityController") as AbilityController
+	var aim := AimContext.new(player.global_position + Vector3.UP, Vector3.FORWARD)
+	aim.target_position = player.global_position + Vector3(0, 0, -6)
+	aim.has_target_position = true
+	var cast_e := abilities.begin_ability(&"e", aim)  # Ground Shatter: full-body stomp
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(cast_e and bool(tree.get("parameters/FullAction/active")), "full-body bending moves play on the full-body layer (Earth stomp)")
+	var cast_q := abilities.begin_ability(&"q", aim)  # Stone Wall: upper-body earth raise
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(cast_q and bool(tree.get("parameters/Action/active")), "upper-body bending moves play over locomotion (Earth raise)")
 	arena.queue_free()
 	await get_tree().process_frame
 

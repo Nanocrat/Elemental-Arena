@@ -32,6 +32,9 @@ const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 ## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
 const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle"]
 const STATE_KNOCKDOWN: StringName = &"Knockdown"
+## Original bending moves keyed in Blender (tools/blender/build_bending_anims.py), played as "bend/<move>".
+const BENDING_SOURCE: String = "res://assets/animations/bending/bending_moves.glb"
+const BENDING_LIBRARY: StringName = &"bend"
 const STATE_GETUP: StringName = &"GetUp"
 const GETUP_ANIMATION: StringName = &"ual2/LayToIdle"
 const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
@@ -69,6 +72,7 @@ var _wall_jump_duration: float = 0.0
 var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
+var _full_clip: AnimationNodeAnimation
 var _dead: bool = false
 var _target_skeleton: Skeleton3D
 var _character_root: Node3D
@@ -138,6 +142,7 @@ func _ready() -> void:
 		return
 	_source_player = source_player
 	_source_skeleton = source_skeleton
+	_register_bending_moves(source_player)
 	if _register_ual2_clips(source_player):
 		_wall_jump_animation = UAL2_WALL_JUMP_PATH
 	else:
@@ -495,22 +500,50 @@ func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 		return false
 	return source_player.has_animation(UAL2_WALL_JUMP_PATH)
 
-## Plays a one-shot upper-body animation over locomotion (attacks, casts, hit reactions).
-func play_action(animation_name: StringName, speed: float = 1.0) -> bool:
+## Plays a one-shot animation over locomotion: upper body only (attacks while running) or the whole
+## body (stomps, spins, bursts that need the legs).
+func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool = false) -> bool:
 	if _animation_tree == null or _dead or _source_player == null:
 		return false
 	if not _source_player.has_animation(animation_name):
 		push_warning("Action animation '%s' not found." % animation_name)
 		return false
-	_action_clip.animation = animation_name
-	_animation_tree.set("parameters/ActionSpeed/scale", maxf(speed, 0.05))
-	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if full_body:
+		_full_clip.animation = animation_name
+		_animation_tree.set("parameters/FullSpeed/scale", maxf(speed, 0.05))
+		_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	else:
+		_action_clip.animation = animation_name
+		_animation_tree.set("parameters/ActionSpeed/scale", maxf(speed, 0.05))
+		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	return true
+
+func _abort_actions() -> void:
+	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+
+## Adds the hand-keyed bending moves to the animation source as library "bend".
+func _register_bending_moves(source_player: AnimationPlayer) -> void:
+	if source_player.has_animation_library(BENDING_LIBRARY) or not ResourceLoader.exists(BENDING_SOURCE):
+		return
+	var scene := load(BENDING_SOURCE) as PackedScene
+	if scene == null:
+		return
+	var instance := scene.instantiate()
+	var player := instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player != null:
+		var library := AnimationLibrary.new()
+		for clip_name in player.get_animation_list():
+			var clip := player.get_animation(clip_name).duplicate() as Animation
+			clip.loop_mode = Animation.LOOP_NONE
+			library.add_animation(StringName(String(clip_name).get_file()), clip)
+		source_player.add_animation_library(BENDING_LIBRARY, library)
+	instance.free()
 
 func play_death() -> void:
 	if _playback == null or _dead:
 		return
-	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_abort_actions()
 	_dead = true
 	_playback.travel(STATE_DEATH)
 
@@ -597,7 +630,7 @@ func _on_ability_started(ability: AbilityDefinition) -> void:
 	if clip.is_empty():
 		clip = &"Spell_Simple_Shoot"
 	var speed := ability.cast_animation_speed if ability.cast_animation_speed > 0.0 else default_cast_speed
-	play_action(clip, speed)
+	play_action(clip, speed, ability.cast_full_body)
 
 func _on_damaged(_amount: float, _source: Node) -> void:
 	if _animation_tree == null:
@@ -619,7 +652,7 @@ func _animate_knockdown() -> void:
 		_was_airborne = false
 		return
 	if state != STATE_KNOCKDOWN:
-		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		_abort_actions()
 		_playback.travel(STATE_KNOCKDOWN)
 	_was_airborne = false
 
@@ -714,7 +747,18 @@ func _setup_animation_tree() -> void:
 	root_tree.connect_node("ActionSpeed", 0, "ActionClip")
 	root_tree.connect_node("Action", 0, "Locomotion")
 	root_tree.connect_node("Action", 1, "ActionSpeed")
-	root_tree.connect_node("output", 0, "Action")
+	# Full-body layer on top (no bone filter) for moves that need the legs.
+	_full_clip = _animation_node(&"Idle")
+	root_tree.add_node("FullClip", _full_clip, Vector2(0.0, 200.0))
+	root_tree.add_node("FullSpeed", AnimationNodeTimeScale.new(), Vector2(200.0, 200.0))
+	var full_action := AnimationNodeOneShot.new()
+	full_action.fadein_time = 0.08
+	full_action.fadeout_time = 0.2
+	root_tree.add_node("FullAction", full_action, Vector2(400.0, 0.0))
+	root_tree.connect_node("FullSpeed", 0, "FullClip")
+	root_tree.connect_node("FullAction", 0, "Action")
+	root_tree.connect_node("FullAction", 1, "FullSpeed")
+	root_tree.connect_node("output", 0, "FullAction")
 
 	_animation_tree = AnimationTree.new()
 	_animation_tree.name = "AnimationTree"
