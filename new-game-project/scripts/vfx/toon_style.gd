@@ -38,11 +38,15 @@ static func to_toon(source: Material, outline_width: float = 0.0, outline_color:
 	# Glowing bits (gems, effects) stay unshaded/emissive as they are.
 	if standard.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or standard.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return null
+	# Small facial features (eyes, brows, mouth) would turn into ink blobs with an outline.
+	if standard.resource_name.begins_with("face"):
+		outline_width = 0.0
 	var key := "%d:%.4f:%s" % [standard.get_instance_id(), outline_width, rim]
 	if _cache.has(key):
 		return _cache[key]
 	var toon := ShaderMaterial.new()
-	toon.shader = TOON_SHADER
+	# Single-sided cloth (capes, flaps, sash tails) must render from both sides.
+	toon.shader = _shader(standard.cull_mode == BaseMaterial3D.CULL_DISABLED)
 	toon.set_shader_parameter("albedo", standard.albedo_color)
 	if standard.albedo_texture != null:
 		toon.set_shader_parameter("albedo_texture", standard.albedo_texture)
@@ -71,13 +75,7 @@ static var _double_sided: Shader
 static func world(use_vertex_color: bool, vertex_srgb: bool = false, softness: float = 0.08, texture: Texture2D = null,
 		double_sided: bool = false, tint: Color = Color(0.5, 0.52, 0.66)) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	if double_sided:
-		if _double_sided == null:
-			_double_sided = Shader.new()
-			_double_sided.code = TOON_SHADER.code.replace("cull_back", "cull_disabled")
-		material.shader = _double_sided
-	else:
-		material.shader = TOON_SHADER
+	material.shader = _shader(double_sided)
 	material.set_shader_parameter("use_vertex_color", use_vertex_color)
 	material.set_shader_parameter("vertex_color_is_srgb", vertex_srgb)
 	material.set_shader_parameter("shade_softness", softness)
@@ -89,6 +87,14 @@ static func world(use_vertex_color: bool, vertex_srgb: bool = false, softness: f
 		material.set_shader_parameter("albedo_texture", texture)
 		material.set_shader_parameter("use_texture", true)
 	return material
+
+static func _shader(double_sided: bool) -> Shader:
+	if not double_sided:
+		return TOON_SHADER
+	if _double_sided == null:
+		_double_sided = Shader.new()
+		_double_sided.code = TOON_SHADER.code.replace("cull_back", "cull_disabled")
+	return _double_sided
 
 static func outline(width: float, color: Color = INK) -> ShaderMaterial:
 	var key := "%.4f:%s" % [width, color.to_html()]
