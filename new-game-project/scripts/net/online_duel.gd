@@ -6,11 +6,12 @@ extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 const ENVIRONMENTS: Array[String] = ["res://scenes/arenas/valley_environment.tscn", "res://scenes/arenas/arena_environment.tscn",
-	"res://scenes/arenas/caldera_environment.tscn"]
+	"res://scenes/arenas/caldera_environment.tscn", "res://scenes/arenas/harbor_environment.tscn"]
 ## Spawn [position, yaw] per map, host first.
 const SPAWNS: Array = [
 	[[Vector3(0.0, 3.0, 22.0), 0.0], [Vector3(0.0, 3.0, -22.0), PI]],
 	[[Vector3(0.0, 0.05, 9.0), 0.0], [Vector3(0.0, 0.05, -9.0), PI]],
+	[[Vector3(0.0, 2.0, 17.0), 0.0], [Vector3(0.0, 2.0, -17.0), PI]],
 	[[Vector3(0.0, 2.0, 17.0), 0.0], [Vector3(0.0, 2.0, -17.0), PI]],
 ]
 
