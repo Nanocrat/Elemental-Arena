@@ -7,11 +7,10 @@ extends Node3D
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const ELEMENT_FILES: Array[String] = ["fire", "water", "earth", "air"]
-const TAGLINES: Array[String] = ["Relentless pressure", "Flowing control", "Unbreakable force", "Untouchable movement"]
-const KIT_ORDER: Array[StringName] = [&"q", &"e", &"r", &"f", &"c", &"x"]
-const KIT_KEYS: Array[String] = ["Q", "E", "R", "F", "C", "X"]
-const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep"]
+const TAGLINES: Array[String] = ["Relentless pressure", "Flowing control", "Unbreakable force", "Untouchable movement", "Blinding speed"]
+const KIT_ORDER: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c", &"x"]
+const KIT_KEYS: Array[String] = ["RMB", "Q", "E", "R", "F", "C", "X"]
+const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap"]
 const VERSION_TEXT: String = "v0.7  ·  online alpha"
 
 enum Screen { MAIN, SELECT }
@@ -142,7 +141,7 @@ func _build_main_screen() -> Control:
 	screen.add_child(column)
 	var emblems := HBoxContainer.new()
 	emblems.add_theme_constant_override("separation", 10)
-	for index in range(4):
+	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		emblems.add_child(EmblemIcon.new(UiKit.ELEMENT_IDS[index], 18.0))
 	column.add_child(emblems)
 	var title := UiKit.label("ELEMENTAL", 92, Color(1.0, 0.9, 0.7), 0)
@@ -193,7 +192,7 @@ func _build_select_screen() -> Control:
 	kit.anchor_top = 0.5
 	kit.anchor_bottom = 0.5
 	kit.offset_left = 40
-	kit.offset_top = -300
+	kit.offset_top = -365
 	kit.offset_right = 510
 	screen.add_child(kit)
 	var kit_column := VBoxContainer.new()
@@ -206,7 +205,7 @@ func _build_select_screen() -> Control:
 	kit_column.add_child(_spacer(4))
 	kit_column.add_child(UiKit.divider())
 	_kit_list = VBoxContainer.new()
-	_kit_list.add_theme_constant_override("separation", 6)
+	_kit_list.add_theme_constant_override("separation", 3)
 	kit_column.add_child(_kit_list)
 	kit_column.add_child(UiKit.divider())
 	_passive_title = UiKit.caption("")
@@ -234,7 +233,7 @@ func _build_select_screen() -> Control:
 	local.add_theme_constant_override("separation", 10)
 	option_column.add_child(local)
 	_local_options = local
-	local.add_child(_option_row("Rival", ["Random", "Fire", "Water", "Earth", "Air"], int(_settings.get("rival_element")) + 1,
+	local.add_child(_option_row("Rival", ["Random"] + MatchSettings.ELEMENT_NAMES, int(_settings.get("rival_element")) + 1,
 		func(index: int) -> void: _settings.set("rival_element", index - 1)))
 	local.add_child(_option_row("Difficulty", MatchSettings.DIFFICULTY_NAMES, int(_settings.get("ai_difficulty")),
 		func(index: int) -> void: _settings.set("ai_difficulty", index)))
@@ -244,7 +243,7 @@ func _build_select_screen() -> Control:
 	option_column.add_child(_option_row("Length", ["Single round", "Best of 3", "Best of 5"], rounds_index,
 		func(index: int) -> void: _settings.set("rounds_to_win", index + 1)))
 	var switching := CheckBox.new()
-	switching.text = "Switch elements mid-fight (1-4)"
+	switching.text = "Switch elements mid-fight (1-%d)" % MatchSettings.ELEMENT_IDS.size()
 	switching.button_pressed = bool(_settings.get("free_element_switching"))
 	switching.add_theme_font_size_override("font_size", 16)
 	switching.toggled.connect(func(on: bool) -> void: _settings.set("free_element_switching", on))
@@ -263,10 +262,13 @@ func _build_select_screen() -> Control:
 	cards.anchor_bottom = 1.0
 	cards.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	cards.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	cards.offset_bottom = -34
+	cards.offset_bottom = -30
+	# Sit the cards in the gap between the kit panel and the match panel.
+	cards.offset_left = 50
+	cards.offset_right = 50
 	cards.add_theme_constant_override("separation", 14)
 	screen.add_child(cards)
-	for index in range(4):
+	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		var card := ElementCard.new(index, MatchSettings.ELEMENT_NAMES[index], TAGLINES[index])
 		card.pressed.connect(_select_element.bind(index, true))
 		cards.add_child(card)
@@ -312,7 +314,7 @@ func _select_element(index: int, celebrate: bool) -> void:
 	_settings.set("player_element", index)
 	for card_index in range(_element_cards.size()):
 		_element_cards[card_index].set_selected(card_index == index)
-	var element := load("res://resources/elements/%s.tres" % ELEMENT_FILES[index]) as ElementDefinition
+	var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[index]) as ElementDefinition
 	var color: Color = UiKit.ELEMENT_COLORS[index]
 	_kit_title.text = element.display_name.to_upper()
 	_kit_title.add_theme_color_override("font_color", color.lightened(0.15))
@@ -336,7 +338,7 @@ func _select_element(index: int, celebrate: bool) -> void:
 	if celebrate:
 		var rig := _fighter.get_node("VisualRig") as PlayerAnimationController
 		rig.play_action(CAST_CLIPS[index], 1.0, true)
-		Sound.play([&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust"][index], _fighter.global_position + Vector3.UP, -2.0)
+		Sound.play([&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap"][index], _fighter.global_position + Vector3.UP, -2.0)
 		Vfx.burst(_fighter.global_position + Vector3.UP * 1.2, color, 40, 6.0, 0.08, 0.6, 1.0, Vector3.UP, 180.0)
 		Vfx.ring(_fighter.global_position, 2.4, color, 0.45)
 
@@ -351,7 +353,7 @@ func _kit_row(key: String, ability: AbilityDefinition, color: Color, ultimate: b
 	var name_label := UiKit.label(ability.display_name.to_upper() + ("   ULTIMATE" if ultimate else ""), 18, color.lightened(0.35) if ultimate else UiKit.TEXT, 0)
 	name_label.add_theme_font_override("font", UiKit.display_font())
 	text.add_child(name_label)
-	var description := UiKit.label(ability.description, 14, UiKit.TEXT_DIM, 0)
+	var description := UiKit.label(ability.description, 13, UiKit.TEXT_DIM, 0)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size.x = 340
 	text.add_child(description)
@@ -443,7 +445,7 @@ class ElementCard extends Button:
 		_index = index
 		_title = title
 		_tagline = tagline
-		custom_minimum_size = Vector2(176, 150)
+		custom_minimum_size = Vector2(128, 138)
 		focus_mode = Control.FOCUS_ALL
 		flat = true
 		var empty := StyleBoxEmpty.new()
@@ -473,12 +475,12 @@ class ElementCard extends Button:
 			draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y)), Color(color.darkened(0.6), 0.55))
 		draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - 4.0), Vector2(rect.size.x, 4.0)), color if _selected else Color(color, 0.35 + _hover * 0.4))
 		draw_rect(rect, color if _selected else Color(1, 1, 1, 0.08 + _hover * 0.25), false, 2.0 if _selected else 1.0)
-		var center := rect.position + Vector2(rect.size.x * 0.5, 54.0)
-		draw_circle(center, 34.0, Color(0, 0, 0, 0.35))
-		UiKit.draw_emblem(self, UiKit.ELEMENT_IDS[_index], center, 28.0, color if _selected or _hover > 0.0 else Color(color, 0.7))
+		var center := rect.position + Vector2(rect.size.x * 0.5, 48.0)
+		draw_circle(center, 30.0, Color(0, 0, 0, 0.35))
+		UiKit.draw_emblem(self, UiKit.ELEMENT_IDS[_index], center, 24.0, color if _selected or _hover > 0.0 else Color(color, 0.7))
 		var font := UiKit.display_font()
-		draw_string(font, rect.position + Vector2(0, 116.0), _title.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 24, UiKit.TEXT if _selected else UiKit.TEXT_DIM)
-		draw_string(UiKit.body_font(), rect.position + Vector2(0, 138.0), _tagline, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 13, Color(color.lightened(0.3), 0.85))
+		draw_string(font, rect.position + Vector2(0, 104.0), _title.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 21, UiKit.TEXT if _selected else UiKit.TEXT_DIM)
+		draw_string(UiKit.body_font(), rect.position + Vector2(0, 124.0), _tagline, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 11, Color(color.lightened(0.3), 0.85))
 
 
 class EmblemIcon extends Control:
@@ -520,6 +522,6 @@ class GlyphIcon extends Control:
 			draw_rect(box, Color(0.04, 0.05, 0.07, 0.95))
 			draw_rect(box, Color(_color, 0.7), false, 1.5)
 		UiKit.draw_glyph(self, _glyph, box.get_center(), 15.0, _color)
-		var cap := Rect2(Vector2(-5, -5), Vector2(18, 16))
+		var cap := Rect2(Vector2(-5, -5), Vector2(maxf(18.0, 8.0 * _key.length() + 4.0), 16))
 		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
 		draw_string(UiKit.display_font(), cap.position + Vector2(0, 12.5), _key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 13, UiKit.ACCENT)

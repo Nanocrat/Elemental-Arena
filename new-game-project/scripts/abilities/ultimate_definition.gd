@@ -11,6 +11,8 @@ enum Style {
 	FAULT_LINE,
 	## Air: a huge tornado drags enemies into its eye, then hurls them skyward.
 	STORM,
+	## Lightning: a thundercloud follows the enemy, calling down strikes with warning circles.
+	THUNDERSTORM,
 }
 
 @export_group("Ultimate")

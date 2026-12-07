@@ -454,6 +454,21 @@ def air_extras(p):
     GRADIENTS.append((tail, lambda co: {"neck_01": 0.4, "spine_03": 0.6}))
 
 
+def lightning_extras(p):
+    # A zigzag bolt sash across the chest, banded forearms and a gem at the collar.
+    path = [Vector((0.15, BODY_Y - 0.075, 1.46)), Vector((0.05, BODY_Y - 0.14, 1.38)), Vector((0.1, BODY_Y - 0.145, 1.3)),
+            Vector((-0.03, BODY_Y - 0.14, 1.22)), Vector((0.02, BODY_Y - 0.13, 1.14)), Vector((-0.12, BODY_Y - 0.116, 1.07))]
+    loft("BoltSash", [Ring(pt, 0.026, 0.006, p["accent"]) for pt in path], Y, ["spine_02", "spine_03", "spine_01", "clavicle_l"], sides=6)
+    for side in (-1, 1):
+        s = "l" if side > 0 else "r"
+        up, low, hand = H(f"upperarm_{s}"), H(f"lowerarm_{s}"), H(f"hand_{s}")
+        for k, t in enumerate((0.35, 0.65)):
+            loft(f"ForearmBand_{s}{k}", [Ring(low.lerp(hand, t - 0.05), 0.05, 0.048, p["accent"]), Ring(low.lerp(hand, t + 0.05), 0.048, 0.046, p["accent"])],
+                 Z, [f"lowerarm_{s}"], sides=8)
+    prim("CollarGem", "sphere", (0, BODY_Y - 0.11, 1.47), (0.02, 0.01, 0.024), p["gem"], ["spine_03", "neck_01"], segments=8)
+    buckle(p)
+
+
 def buckle(p, size=1.0):
     prim("Buckle", "cube", (0, BODY_Y - 0.122 * size ** 0.3, HIP + 0.068), (0.035 * size, 0.008, 0.028 * size), p["metal"], ["pelvis"])
     prim("BuckleGem", "sphere", (0, BODY_Y - 0.132 * size ** 0.3, HIP + 0.068), (0.013 * size, 0.006, 0.013 * size), p["gem"], ["pelvis"], segments=8)
@@ -518,6 +533,22 @@ DESIGNS = {
                       hem=mat((0.35, 0.15, 0.06), 0.85), hair=mat((0.03, 0.03, 0.03), 0.7), brows=mat((0.03, 0.03, 0.03)),
                       band=mat((0.35, 0.15, 0.06)), gem=gem((1.0, 0.6, 0.2)), iris=mat((0.1, 0.06, 0.04), 0.3)),
         "extras": earth_extras,
+    },
+    "lightning": {
+        "design": {"hair": "spiky", "sleeve": "none", "width": 0.97, "flap_length": 0.33, "split_flaps": True, "brow_angle": -0.32},
+        "hero": dict(skin="light", top=mat((0.07, 0.07, 0.2), 0.7), yoke=mat((0.95, 0.8, 0.15), 0.6), sleeve=mat((0.07, 0.07, 0.2)),
+                     pants=mat((0.04, 0.04, 0.09), 0.85), belt=mat((0.95, 0.8, 0.15), 0.6), metal=metal((0.85, 0.85, 0.95)),
+                     wrist=mat((0.95, 0.8, 0.15), 0.6), boots=mat((0.05, 0.05, 0.08), 0.6), legwrap=mat((0.95, 0.8, 0.15), 0.6),
+                     flap=mat((0.07, 0.07, 0.2), 0.7), hem=mat((0.95, 0.8, 0.15), 0.6), hair=mat((0.85, 0.87, 0.95), 0.5),
+                     brows=mat((0.55, 0.57, 0.65)), band=mat((0.95, 0.8, 0.15), 0.6), accent=mat((0.98, 0.85, 0.2), 0.5),
+                     gem=gem((0.65, 0.5, 1.0)), iris=mat((0.35, 0.28, 0.6), 0.3)),
+        "rival": dict(skin="deep", top=mat((0.03, 0.03, 0.035), 0.7), yoke=mat((0.1, 0.75, 0.7), 0.6), sleeve=mat((0.03, 0.03, 0.035)),
+                      pants=mat((0.06, 0.08, 0.1), 0.85), belt=mat((0.1, 0.75, 0.7), 0.6), metal=metal((0.7, 0.75, 0.8)),
+                      wrist=mat((0.1, 0.75, 0.7), 0.6), boots=mat((0.03, 0.03, 0.035), 0.6), legwrap=mat((0.1, 0.75, 0.7), 0.6),
+                      flap=mat((0.03, 0.03, 0.035), 0.7), hem=mat((0.1, 0.75, 0.7), 0.6), hair=mat((0.92, 0.93, 0.95), 0.5),
+                      brows=mat((0.7, 0.7, 0.72)), band=mat((0.1, 0.75, 0.7), 0.6), accent=mat((0.2, 0.95, 0.85), 0.5),
+                      gem=gem((0.3, 1.0, 0.9)), iris=mat((0.1, 0.3, 0.3), 0.3)),
+        "extras": lightning_extras,
     },
     "air": {
         "design": {"hair": "topknot", "sleeve": "flared", "pants_loose": 1.18, "flap_length": 0.0, "brow_angle": -0.05, "width": 0.96},

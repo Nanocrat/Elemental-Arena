@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="VacuumDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/vacuum_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/vacuum_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"rmb"
+display_name = "Vacuum"
+description = "Drop a pocket of low pressure that drags enemies and projectiles in, then pops and throws them skyward."
+behavior_type = 0
+cooldown_seconds = 8.0
+cast_animation = &"bend/vacuum_cast"
+cast_animation_speed = 1.0
+cast_full_body = false
+cast_sound = &"whoosh"
+cast_sound_volume_db = -2.0
+radius = 4.5
+duration = 1.6
+pull_speed = 8.0
+pop_damage = 14.0
+vacuum_color = Color(0.78, 0.9, 1, 1)
+knockback_force = 5.0
+knockup_force = 10.0
+hitstun_seconds = 0.4
+hit_feel = 1.2
+hit_color = Color(0.82, 0.95, 1, 1)
+placement_range = 16.0
+placement_min_range = 3.0
+placement_radius = 4.5
+placement_shape = 0
+ai_min_range = 4.0
+ai_max_range = 15.0
+ai_use_chance = 0.3
+ai_max_health_fraction = 1.0

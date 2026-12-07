@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_movement.gd" id="1_movement"]
 [ext_resource type="Script" path="res://scripts/actors/player_input.gd" id="2_input"]
@@ -24,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/earth_hero.glb" id="32_earth_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/air_hero.glb" id="33_air_model"]
 
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/lightning_hero.glb" id="34_lightning_model"]
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.42
 height = 1.8
@@ -43,7 +44,8 @@ element_models = {
 &"fire": ExtResource("30_fire_model"),
 &"water": ExtResource("31_water_model"),
 &"earth": ExtResource("32_earth_model"),
-&"air": ExtResource("33_air_model")
+&"air": ExtResource("33_air_model"),
+&"lightning": ExtResource("34_lightning_model")
 }
 character_scene = ExtResource("11_character")
 animation_source_scene = ExtResource("12_animation_source")

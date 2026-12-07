@@ -5,8 +5,17 @@ extends Node
 signal settings_changed
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air"]
-const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0)]
+## Every playable element, in menu order. Each id has resources/elements/<id>.tres,
+## resources/actors/<id>_loadout.tres and resources/abilities/<id>_basic_combo.tres.
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning"]
+const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0)]
+
+static func element_loadout(index: int) -> AbilityLoadout:
+	return load("res://resources/actors/%s_loadout.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as AbilityLoadout
+
+static func element_combo(index: int) -> BasicAttackComboDefinition:
+	return load("res://resources/abilities/%s_basic_combo.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as BasicAttackComboDefinition
 const RANDOM_ELEMENT: int = -1
 const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena"]
 const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res://scenes/arenas/duel_arena.tscn"]
@@ -50,11 +59,11 @@ func start_new_match() -> void:
 	player_score = 0
 	rival_score = 0
 	round_number = 1
-	_resolved_rival_element = rival_element if rival_element >= 0 else randi() % 4
+	_resolved_rival_element = rival_element if rival_element >= 0 else randi() % ELEMENT_IDS.size()
 
 func get_rival_element() -> int:
 	if _resolved_rival_element < 0:
-		_resolved_rival_element = rival_element if rival_element >= 0 else randi() % 4
+		_resolved_rival_element = rival_element if rival_element >= 0 else randi() % ELEMENT_IDS.size()
 	return _resolved_rival_element
 
 ## Records a round result. Returns true when the match is decided.

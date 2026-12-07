@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="LightningDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/lightning_definitions.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/overcharge_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+bolt_color = Color(0.7, 0.62, 1, 1)
+ability_id = &"c"
+display_name = "Overcharge"
+description = "Crackle with power for 4 seconds: faster movement, attacks and cooldowns, but you take 15% more damage."
+behavior_type = 0
+cooldown_seconds = 14.0
+cast_animation = &"bend/power_up"
+cast_animation_speed = 1.0
+cast_full_body = true
+cast_sound = &"thunder"
+cast_sound_volume_db = -4.0
+buff_seconds = 4.0
+buff_move_speed = 1.3
+buff_cooldown_rate = 1.6
+buff_damage_taken = 1.15
+ai_min_range = 0.0
+ai_max_range = 14.0
+ai_use_chance = 0.15
+hit_color = Color(0.7, 0.62, 1, 1)
+ai_max_health_fraction = 1.0

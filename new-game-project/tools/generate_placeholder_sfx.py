@@ -305,6 +305,33 @@ def wind_gust(rng):
     return apply(gust, bell(n, 0.3))
 
 
+def zap(rng):
+    """Electric snap: a buzzy square-wave chirp over sharp crackles."""
+    d = 0.32
+    n = int(SR * d)
+    buzz = apply(tone(d, 120, "square"), envelope(n, 0.001, 0.08))
+    sizzle = apply(highpass(noise(d, rng), 3000), envelope(n, 0.0005, 0.06))
+    return mix(gain(buzz, 0.5), gain(sizzle, 1.1), gain(crackles(d, rng, 260, 0.002, 6000), 1.3))
+
+
+def thunder(rng):
+    """A sharp crack followed by a long rolling rumble."""
+    d = 1.6
+    n = int(SR * d)
+    crack = apply(highpass(noise(d, rng), 1800), envelope(n, 0.0005, 0.05))
+    roll = apply(lowpass(noise(d, rng), 260), bell(n, 0.18))
+    trem = [0.6 + 0.4 * abs(math.sin(2 * math.pi * 5.5 * i / SR)) for i in range(n)]
+    return mix(gain(crack, 1.4), gain(apply(roll, trem), 2.4), gain(thump(d, 70, 30, 0.5), 0.9))
+
+
+def electric_loop(rng):
+    """Steady crackling hum for charging and overcharge."""
+    d = 1.5
+    n = int(SR * d)
+    hum = gain(tone(d, 90, "square"), 0.25)
+    return make_loop(mix(hum, gain(crackles(d, rng, 90, 0.003, 5500), 0.9), gain(bandpass(noise(d, rng), 3500, 2.0), 0.3)))
+
+
 def cyclone_loop(rng):
     d = 2.0
     n = int(SR * d)
@@ -420,6 +447,8 @@ def defeat(rng):
 
 
 SOUNDS = {
+    "zap": (zap, 3, 0.8),
+    "thunder": (thunder, 2, 0.95),
     "hit_light": (hit_light, 3, 0.85),
     "hit_heavy": (hit_heavy, 2, 0.9),
     "whoosh": (whoosh, 3, 0.75),
@@ -449,6 +478,7 @@ SOUNDS = {
     "defeat": (defeat, 1, 0.8),
 }
 LOOPS = {
+    "electric_loop": (electric_loop, 0.55),
     "fire_loop": (fire_loop, 0.7),
     "ice_skate_loop": (ice_skate_loop, 0.55),
     "cyclone_loop": (cyclone_loop, 0.75),

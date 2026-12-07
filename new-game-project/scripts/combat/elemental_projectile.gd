@@ -90,6 +90,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_spent = true
 	var direct := _apply_damage_to_target(collider)
+	if direct != null and _definition != null and _definition.chain_count > 0:
+		_chain_from(direct)
 	_explode(collision.get_position(), direct)
 	_spawn_impact(collision.get_position())
 	queue_free()
@@ -119,6 +121,31 @@ func _apply_damage_to_target(collider: Node) -> Node:
 			return target
 		target = target.get_parent()
 	return null
+
+## Lightning autos and the like: after a direct hit, arc on to more enemies nearby.
+func _chain_from(first: Node) -> void:
+	var hit: Array[Node] = [first]
+	var from := (first as Node3D).global_position + Vector3.UP if first is Node3D else global_position
+	var damage := _damage
+	var owner_node := _owner_node if is_instance_valid(_owner_node) else null
+	for jump in range(_definition.chain_count):
+		damage *= _definition.chain_damage_scale
+		var next: Node3D = null
+		var best := INF
+		for target in CombatQuery.targets_in_sphere(self, from, _definition.chain_range, owner_node):
+			if target in hit:
+				continue
+			var distance := from.distance_to(target.global_position)
+			if distance < best:
+				best = distance
+				next = target
+		if next == null:
+			return
+		var to := next.global_position + Vector3.UP
+		LightningArc.strike(from, to, _impact_color, 0.2, 0.04)
+		DamageService.apply_ability_hit(next, damage, owner_node, to - from, _definition, _impact_color, 0.6)
+		hit.append(next)
+		from = to
 
 ## Splash damage and lingering hazards (Meteor and friends).
 func _explode(position: Vector3, direct: Node) -> void:

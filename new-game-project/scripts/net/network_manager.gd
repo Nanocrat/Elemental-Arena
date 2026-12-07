@@ -214,7 +214,7 @@ func _do_rematch() -> void:
 func _register(element: int) -> void:
 	if not multiplayer.is_server():
 		return
-	players[multiplayer.get_remote_sender_id()] = {"element": clampi(element, 0, 3)}
+	players[multiplayer.get_remote_sender_id()] = {"element": clampi(element, 0, MatchSettings.ELEMENT_IDS.size() - 1)}
 	_broadcast_lobby()
 
 @rpc("authority", "call_remote", "reliable")

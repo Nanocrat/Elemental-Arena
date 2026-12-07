@@ -21,6 +21,8 @@ const ULTIMATE_PER_DAMAGE_TAKEN: float = 0.3
 const ULTIMATE_PER_SECOND: float = 0.6
 const ULTIMATE_MAX: float = 100.0
 var ultimate_charge: float = 0.0
+## Temporary buffs (Overcharge) multiply how fast cooldowns recover.
+var cooldown_rate_bonus: float = 1.0
 
 @export var loadout: AbilityLoadout:
 	set(value):
@@ -85,8 +87,8 @@ func is_overheated() -> bool:
 ## Cooldowns recover faster the hotter a heat element runs.
 func get_cooldown_rate() -> float:
 	if not uses_heat() or is_overheated():
-		return 1.0
-	return 1.0 + get_element().heat_cooldown_bonus * get_heat_fraction()
+		return cooldown_rate_bonus
+	return (1.0 + get_element().heat_cooldown_bonus * get_heat_fraction()) * cooldown_rate_bonus
 
 func add_heat(amount: float) -> void:
 	if amount <= 0.0 or not uses_heat() or is_overheated():

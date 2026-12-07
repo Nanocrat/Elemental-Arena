@@ -102,7 +102,7 @@ func _test_main_menu() -> void:
 	var buttons := menu.find_children("*", "Button", true, false)
 	var names := buttons.map(func(b: Node) -> String: return (b as Button).text)
 	_check(names.has("PLAY") and names.has("PLAY ONLINE") and names.has("FIGHT"), "title screen shows Play, Play Online and FIGHT")
-	_check(menu.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return b is MainMenu.ElementCard).size() == 4, "fighter select has a card per element")
+	_check(menu.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return b is MainMenu.ElementCard).size() == MatchSettings.ELEMENT_IDS.size(), "fighter select has a card per element")
 	menu.call("_select_element", 3, true)
 	_check(MatchSettings.player_element == 3, "picking Air stores the choice for the match")
 	menu.queue_free()

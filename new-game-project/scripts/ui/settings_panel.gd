@@ -50,7 +50,7 @@ func _ready() -> void:
 	quick.add_theme_font_size_override("font_size", 18)
 	quick.toggled.connect(func(on: bool) -> void: settings.quick_cast = on)
 	column.add_child(quick)
-	var controls := UiKit.label("Controller: LS move · RS look · A jump · B dodge · X/RT attack · LB/RB/Y abilities · LT sprint · D-pad elements · Start pause", 14, Color(1, 1, 1, 0.6), 4)
+	var controls := UiKit.label("Controller: LS move · RS look · A jump · B dodge · RT attack · LB special · X/RB/Y abilities · LT sprint · D-pad elements · Start pause", 14, Color(1, 1, 1, 0.6), 4)
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.custom_minimum_size.x = 560
 	column.add_child(controls)

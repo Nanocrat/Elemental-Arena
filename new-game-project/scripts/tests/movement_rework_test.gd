@@ -20,6 +20,7 @@ func _run() -> void:
 	await _test_gale_spike()
 	await _test_frost_shatter()
 	await _test_ultimate_windup()
+	await _test_phase_two()
 	if _failures == 0:
 		print("Movement rework tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -295,6 +296,39 @@ func _test_ultimate_windup() -> void:
 	earth.apply_knockdown(1.0)
 	await _wait(1.0)
 	_check(absf(abilities.ultimate_charge - AbilityController.ULTIMATE_MAX * 0.5) < 3.0, "a knockdown cancels the wind-up and refunds half (%.0f)" % abilities.ultimate_charge)
+	await _cleanup()
+
+func _test_phase_two() -> void:
+	_make_world()
+	# Heads aren't platforms: landing on someone slides you off.
+	var bottom := _fighter(2, Vector3(0.0, 0.05, 0.0), true)
+	var top := _fighter(0, Vector3(0.0, 2.6, 0.0), true)
+	await _wait(1.0)
+	_check(top.global_position.y < 0.5 and Vector2(top.global_position.x, top.global_position.z).length() > 0.5, "a fighter dropped on someone's head slides off (y %.2f)" % top.global_position.y)
+	await _cleanup()
+	_make_world()
+	var body := _fighter(2, Vector3(0.0, 0.05, 0.0), true)
+	await _frames(10)
+	# Heavy grounded shove: skid back on the heels facing where it came from.
+	body.apply_knockback(Vector3(0.0, 1.0, -14.0), 0.5)
+	await _frames(3)
+	_check(body.is_shoved(), "a heavy grounded hit shoves them back")
+	_check((-body.global_transform.basis.z).dot(Vector3.BACK) > 0.8, "facing the direction the hit came from")
+	var rig := body.get_node("VisualRig") as PlayerAnimationController
+	var tree := rig.get("_animation_tree") as AnimationTree
+	var playback := tree.get("parameters/Locomotion/playback") as AnimationNodeStateMachinePlayback
+	await _frames(3)
+	_check(playback.get_current_node() == &"Shoved", "the shove plays the heel-skid animation")
+	await _wait(1.0)
+	_check(not body.is_shoved(), "the shove ends")
+	# Hit direction is picked relative to facing.
+	body.rotation.y = 0.0  # facing -Z
+	await _frames(2)
+	var me := body.global_position
+	_check(rig.call("_hit_side", me + Vector3(0, 0, -3)) == &"front", "a hit from ahead is a front hit")
+	_check(rig.call("_hit_side", me + Vector3(0, 0, 3)) == &"back", "a hit from behind is a back hit")
+	_check(rig.call("_hit_side", me + Vector3(3, 0, 0)) == &"right", "a hit from the right is a right hit")
+	_check(rig.call("_hit_side", me + Vector3(-3, 0, 0)) == &"left", "a hit from the left is a left hit")
 	await _cleanup()
 
 func _check(condition: bool, label: String) -> void:

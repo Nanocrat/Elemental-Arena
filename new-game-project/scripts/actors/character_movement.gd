@@ -121,6 +121,8 @@ signal ice_rail_started
 signal ice_rail_ended
 ## Scales normal movement speed (e.g. slowed while channelling).
 var speed_multiplier: float = 1.0
+## Buffs (Overcharge) that speed up movement, kept apart from channelled-ability slowdowns.
+var buff_speed_multiplier: float = 1.0
 
 @export_group("Launches")
 ## Upward hit speed that turns a knockback into a launch (tumbling, no control).
@@ -139,6 +141,9 @@ var speed_multiplier: float = 1.0
 ## Horizontal knockback speed needed to be stunned against a wall.
 @export var wall_splat_speed: float = 9.0
 @export var wall_splat_stun: float = 0.9
+@export_group("Shove")
+## Grounded knockback at least this fast is a heavy shove: dig in and skid back, facing the hit.
+@export var shove_speed: float = 9.0
 @export_group("Skid")
 @export var skid_seconds: float = 0.2
 @export var skid_friction: float = 55.0
@@ -151,6 +156,7 @@ var _hang_used: bool = false
 var _knockdown_immune_left: float = 0.0
 var _wall_splat_left: float = 0.0
 var _skid_left: float = 0.0
+var _shove_left: float = 0.0
 var _skid_cooldown: float = 0.0
 var _dash_exit_speed: float = -1.0
 ## Forward the player is aiming (camera); dodges pick their style relative to it.
@@ -227,11 +233,21 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 		_juggle_count += 1
 		var keep := pow(juggle_decay, _juggle_count)
 		impulse = Vector3(impulse.x * keep, impulse.y * keep if impulse.y > 0.0 else impulse.y, impulse.z * keep)
+	var planar_push := Vector2(impulse.x, impulse.z)
+	var shoved := planar_push.length() >= shove_speed and impulse.y < launch_threshold * 0.6 and is_on_floor()
+	if shoved:
+		impulse.y = 0.0  # a shove skids you along the ground; it doesn't pop you up
 	velocity.x = impulse.x
 	velocity.z = impulse.z
 	if impulse.y > 0.0 or impulse.y < -0.01:
 		velocity.y = impulse.y
 	_stagger_left = maxf(_stagger_left, stun)
+	if shoved:
+		# Heavy shove: turn to face where it came from and skid back on your heels.
+		var from := Vector3(-impulse.x, 0.0, -impulse.z).normalized()
+		_shove_left = maxf(stun, 0.35)
+		face_direction(from, _shove_left)
+		rotation.y = atan2(-from.x, -from.z)
 	if impulse.y >= launch_threshold * (pow(juggle_decay, _juggle_count) if _launched else 1.0):
 		if not _launched:
 			_juggle_count = 0
@@ -251,6 +267,13 @@ func is_wall_splatted() -> bool:
 
 func is_knockdown_immune() -> bool:
 	return _knockdown_immune_left > 0.0
+
+## Being shoved back across the ground by a heavy hit (works for online puppets too).
+func is_shoved() -> bool:
+	var planar := Vector2(velocity.x, velocity.z).length()
+	if net_puppet:
+		return net_flags & NET_STAGGERED != 0 and is_grounded() and planar > 4.0 and not is_launched() and not is_knocked_down()
+	return _shove_left > 0.0 and is_on_floor() and planar > 2.5 and not _launched and not is_knocked_down() and _wall_splat_left <= 0.0
 
 func is_skidding() -> bool:
 	return _skid_left > 0.0
@@ -342,6 +365,19 @@ func apply_slow(factor: float, seconds: float) -> void:
 		return
 	_slow_factor = minf(_slow_factor, factor) if _slow_left > 0.0 else factor
 	_slow_left = maxf(_slow_left, seconds)
+
+## Online: show another player's dodge on their puppet (mode, style and the dodged signal),
+## then hand back to running like a real dash ending.
+func play_puppet_dash(style: StringName, duration: float) -> void:
+	if not net_puppet:
+		return
+	movement_mode = MovementMode.DASH
+	dash_style = style
+	dodged.emit(style)
+	await get_tree().create_timer(duration).timeout
+	if movement_mode == MovementMode.DASH and dash_style == style:
+		movement_mode = MovementMode.NORMAL
+		dash_finished.emit(style)
 
 func is_slowed() -> bool:
 	return _slow_left > 0.0
@@ -577,6 +613,7 @@ func _physics_process(delta: float) -> void:
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_knockdown_immune_left = maxf(_knockdown_immune_left - delta, 0.0)
 	_skid_cooldown = maxf(_skid_cooldown - delta, 0.0)
+	_shove_left = maxf(_shove_left - delta, 0.0)
 	if _wall_splat_left > 0.0:
 		_wall_splat_left = maxf(_wall_splat_left - delta, 0.0)
 		_stagger_left = maxf(_stagger_left, 0.05)
@@ -709,7 +746,7 @@ func _physics_process(delta: float) -> void:
 		if _skating:
 			_apply_ice_skate(delta)
 		else:
-			var target_speed := (sprint_speed if _sprint_active else base_speed) * speed_multiplier * _slow_factor
+			var target_speed := (sprint_speed if _sprint_active else base_speed) * speed_multiplier * buff_speed_multiplier * _slow_factor
 			if _skid_left > 0.0:
 				target_speed = 0.0
 			if _wading:
@@ -729,6 +766,7 @@ func _physics_process(delta: float) -> void:
 	var planar_before := Vector2(velocity.x, velocity.z)
 	move_and_slide()
 	_check_wall_splat(planar_before)
+	_slide_off_heads()
 	if _railing:
 		_lay_track()
 
@@ -746,6 +784,26 @@ func _land_from_launch(fall_speed: float) -> void:
 		apply_knockdown(0.5 + 0.1 * juggles)
 	else:
 		_stagger_left = maxf(_stagger_left, 0.2)
+
+## Landing on another fighter's head: slip off instead of standing (and riding) on them.
+func _slide_off_heads() -> void:
+	for index in range(get_slide_collision_count()):
+		var collision := get_slide_collision(index)
+		if collision.get_normal().y < 0.5:
+			continue
+		var other := collision.get_collider() as CharacterMovement
+		if other == null or other == self:
+			continue
+		var away := global_position - other.global_position
+		away.y = 0.0
+		if away.length_squared() < 0.0004:
+			away = -global_transform.basis.z
+		away = away.normalized()
+		velocity.x = away.x * 5.0
+		velocity.z = away.z * 5.0
+		velocity.y = maxf(velocity.y, 2.5)
+		global_position += away * 0.05
+		return
 
 ## Hard knockback into a wall: stop dead against it, stunned.
 func _check_wall_splat(planar_before: Vector2) -> void:

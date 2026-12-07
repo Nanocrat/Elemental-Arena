@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_basic_attack_1.tres" id="3_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_basic_attack_2.tres" id="4_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_basic_attack_3.tres" id="5_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_chain.tres" id="6_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_blink.tres" id="7_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_thunderclap.tres" id="8_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_storm_step.tres" id="9_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_overcharge.tres" id="10_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_thunderstorm.tres" id="11_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_rail_shot.tres" id="12_ext"]
+
+[resource]
+script = ExtResource("1_script")
+element_id = &"lightning"
+display_name = "Lightning"
+abilities = Array[ExtResource("2_ext")]([ExtResource("3_ext"), ExtResource("4_ext"), ExtResource("5_ext"), ExtResource("6_ext"), ExtResource("7_ext"), ExtResource("8_ext"), ExtResource("9_ext"), ExtResource("10_ext"), ExtResource("11_ext"), ExtResource("12_ext")])
+air_jumps = 0
+can_levitate = false
+can_ice_skate = false
+passive_name = "Static"
+passive_description = "Every hit adds a Static stack. At 5 stacks they discharge: bonus damage and a short stun. Lightning is fast but fragile, taking 15% more damage."
+gravity_scale = 1.0
+air_control = 1.15
+damage_taken = 1.15
+knockback_resistance = 0.0
+static_per_hit = 1
+static_threshold = 5
+static_stun_seconds = 0.7
+static_discharge_damage = 14.0

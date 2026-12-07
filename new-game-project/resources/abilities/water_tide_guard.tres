@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="GuardDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/guard_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/guard_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"rmb"
+display_name = "Tide Guard"
+description = "Hold to raise a shield of water: it destroys projectiles and blunts hits from the front."
+behavior_type = 0
+cooldown_seconds = 6.0
+cast_animation = &"bend/guard_water"
+cast_animation_speed = 1.0
+cast_full_body = false
+cast_sound = &"water_splash"
+cast_sound_volume_db = -6.0
+look = 0
+max_hold_seconds = 2.5
+damage_reduction = 0.7
+guard_half_angle_degrees = 70.0
+guard_radius = 2.4
+move_speed_multiplier = 0.5
+guard_color = Color(0.3, 0.75, 1, 1)
+throw_on_release = false
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0
+ai_max_health_fraction = 1.0

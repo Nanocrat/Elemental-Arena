@@ -18,6 +18,8 @@ var _active: bool = false
 var _remaining: float = 0.0
 var _time_since_last_attack: float = INF
 var _buffered: bool = false
+## Buffs (Overcharge) make attacks recover faster.
+var speed_scale: float = 1.0
 
 func _ready() -> void:
 	ability_controller = get_node_or_null(ability_controller_path) as AbilityController
@@ -94,7 +96,7 @@ func _start_next_attack() -> bool:
 		attack_rejected.emit(&"activation_failed")
 		return false
 	_active = true
-	_remaining = combo_definition.duration_for(index)
+	_remaining = combo_definition.duration_for(index) / maxf(speed_scale, 0.1)
 	_time_since_last_attack = 0.0
 	_next_index = (index + 1) % combo_definition.attacks.size()
 	attack_started.emit(index + 1, definition)

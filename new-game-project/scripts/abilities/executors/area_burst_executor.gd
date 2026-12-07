@@ -9,6 +9,8 @@ var _elapsed: float = 0.0
 var _leaping: bool = false
 var _slamming: bool = false
 var _telegraph: Node3D
+var _hover_left: float = 0.0
+var _hovered: bool = false
 ## Read by the AI: where this burst will land and how big it is (group "danger_zone").
 var danger_center: Vector3
 var danger_radius: float = 0.0
@@ -62,8 +64,23 @@ func _physics_process(delta: float) -> void:
 		danger_center = user.global_position
 	if _leaping:
 		if not _slamming and _movement.velocity.y <= 0.0 and _elapsed > 0.1:
+			if _burst.hover_seconds > 0.0 and not _hovered:
+				# Hang crackling at the apex (once), then dive.
+				_hovered = true
+				_hover_left = _burst.hover_seconds
+				Sound.play(&"zap", user.global_position + Vector3.UP, 0.0)
+			if _hover_left > 0.0:
+				_hover_left -= delta
+				_movement.velocity = Vector3.ZERO
+				Vfx.burst(user.global_position + Vector3.UP, _burst.burst_color, 2, 2.0, 0.04, 0.2, 0.0, Vector3.UP, 180.0)
+				return
 			_slamming = true
-			_movement.velocity.y = -_burst.slam_speed
+			if _burst.dive_to_target:
+				var dive := (_center - user.global_position).normalized()
+				_movement.launch(dive * _burst.slam_speed)
+				_movement.face_direction(Vector3(dive.x, 0.0, dive.z), 1.0)
+			else:
+				_movement.velocity.y = -_burst.slam_speed
 		if (_movement.is_on_floor() and _elapsed > 0.15) or _elapsed > 2.5:
 			_center = user.global_position
 			_detonate()
@@ -96,6 +113,19 @@ func _detonate() -> void:
 			Vfx.burst(_center + Vector3.UP * 0.5, color, 50, 16.0, 0.13, 1.0, -20.0, Vector3.UP, 22.0)
 			Vfx.ring(_center, _burst.radius * 1.6, color.lightened(0.4), 0.35)
 			_shake(0.3)
+		AreaBurstDefinition.BurstStyle.THUNDER:
+			Sound.play(&"thunder", _center + Vector3.UP, 2.0)
+			Sound.play(&"zap", _center + Vector3.UP, 4.0)
+			var origin := _center + Vector3.UP * 1.0
+			for index in range(10):
+				var angle := TAU * index / 10.0 + randf_range(-0.2, 0.2)
+				LightningArc.strike(origin, _center + Vector3(cos(angle), 0.1, sin(angle)) * _burst.radius * randf_range(0.6, 1.0), color, 0.25, 0.05)
+			for target in CombatQuery.targets_in_sphere(user, hit_center, _burst.radius, user):
+				LightningArc.strike(origin, target.global_position + Vector3.UP, Color.WHITE, 0.3, 0.06)
+			Vfx.ring(_center, _burst.radius * 1.3, color, 0.3, 0.35)
+			Vfx.burst(origin, color.lightened(0.3), 40, 10.0, 0.06, 0.35, 0.0, Vector3.UP, 180.0)
+			Vfx.flash_light(origin, color, 10.0, _burst.radius * 3.0, 0.25)
+			_shake(0.45)
 		AreaBurstDefinition.BurstStyle.SEISMIC_SLAM:
 			Sound.play(&"boulder_impact", _center + Vector3.UP, 4.0)
 			Sound.play(&"earth_rumble", _center, 0.0)

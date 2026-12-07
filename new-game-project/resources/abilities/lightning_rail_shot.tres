@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="LightningDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/lightning_definitions.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/rail_shot_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+bolt_color = Color(0.7, 0.62, 1, 1)
+ability_id = &"rmb"
+display_name = "Rail Shot"
+description = "Hold to gather a charge, release to fire a piercing beam. A full charge shoves and adds extra Static."
+behavior_type = 0
+cooldown_seconds = 5.0
+cast_animation = &"bend/rail_charge"
+cast_animation_speed = 1.0
+cast_full_body = false
+cast_sound = &"zap"
+cast_sound_volume_db = -8.0
+charge_seconds = 0.9
+max_hold_seconds = 1.8
+beam_range = 32.0
+min_damage = 12.0
+max_damage = 30.0
+min_knockback = 4.0
+max_knockback = 12.0
+knockup_force = 1.0
+hitstun_seconds = 0.25
+hit_feel = 1.2
+ai_min_range = 6.0
+ai_max_range = 26.0
+ai_use_chance = 0.3
+hit_color = Color(0.7, 0.62, 1, 1)
+ai_max_health_fraction = 1.0

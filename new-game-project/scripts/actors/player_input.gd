@@ -43,7 +43,7 @@ var _placement_target: Vector3
 
 const ABILITY_ACTIONS: Dictionary = {
 	"special_ability": &"q", "ability_e": &"e", "ability_r": &"r",
-	"ability_f": &"f", "ability_c": &"c", "ultimate": &"x",
+	"ability_f": &"f", "ability_c": &"c", "ultimate": &"x", "secondary": &"rmb",
 }
 
 func _process(_delta: float) -> void:
@@ -79,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(2)
 	elif event.is_action_pressed("element_air"):
 		_select_element(3)
+	elif event.is_action_pressed("element_lightning"):
+		_select_element(4)
 	elif _handle_ability_event(event):
 		return
 	elif movement != null and event.is_action_pressed("jump"):
@@ -167,7 +169,7 @@ func _cancel_placement() -> void:
 	_indicator = null
 
 func _is_element_event(event: InputEvent) -> bool:
-	for action in ["element_fire", "element_water", "element_earth", "element_air"]:
+	for action in ["element_fire", "element_water", "element_earth", "element_air", "element_lightning"]:
 		if event.is_action_pressed(action):
 			return true
 	return false
@@ -185,28 +187,14 @@ func select_element(index: int) -> void:
 	_select_element(index)
 
 func _select_element(index: int) -> void:
-	if ability_controller == null:
+	if ability_controller == null or index < 0 or index >= MatchSettings.ELEMENT_IDS.size():
 		return
-	var selected_loadout: AbilityLoadout
-	var selected_combo: BasicAttackComboDefinition
-	match index:
-		0:
-			selected_loadout = fire_loadout
-			selected_combo = fire_basic_combo
-		1:
-			selected_loadout = water_loadout
-			selected_combo = water_basic_combo
-		2:
-			selected_loadout = earth_loadout
-			selected_combo = earth_basic_combo
-		3:
-			selected_loadout = air_loadout
-			selected_combo = air_basic_combo
+	var selected_loadout := MatchSettings.element_loadout(index)
 	if selected_loadout == null:
 		return
 	ability_controller.loadout = selected_loadout
 	if basic_attack_combo != null:
-		basic_attack_combo.set_combo_definition(selected_combo)
+		basic_attack_combo.set_combo_definition(MatchSettings.element_combo(index))
 	var element := selected_loadout.element
 	if element != null:
 		print("Selected element: %s" % element.display_name)

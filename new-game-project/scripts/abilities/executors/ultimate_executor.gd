@@ -87,7 +87,7 @@ func _release_ultimate() -> void:
 	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 6.0, 9.0, 0.5)
 	Vfx.burst(user.global_position + Vector3.UP, _ult.ult_color, 36, 7.0, 0.09, 0.6, 0.0, Vector3.UP, 180.0)
 	# The release move (Sunfall's cast animation already covers its whole wind-up).
-	var release_clips := {UltimateDefinition.Style.TIDAL_WAVE: &"bend/double_push",
+	var release_clips := {UltimateDefinition.Style.THUNDERSTORM: &"bend/thunder_clap", UltimateDefinition.Style.TIDAL_WAVE: &"bend/double_push",
 		UltimateDefinition.Style.FAULT_LINE: &"bend/earth_stomp", UltimateDefinition.Style.STORM: &"bend/spin_sweep"}
 	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController
 	if rig != null and release_clips.has(_ult.style):
@@ -101,6 +101,8 @@ func _release_ultimate() -> void:
 			_start_fault_line(_forward)
 		UltimateDefinition.Style.STORM:
 			_start_storm(_aim, _forward)
+		UltimateDefinition.Style.THUNDERSTORM:
+			_start_thunderstorm(_aim, _forward)
 	finish()
 
 func cancel() -> void:
@@ -177,6 +179,30 @@ func _start_storm(aim: AimContext, forward: Vector3) -> void:
 	storm.global_position = spot
 	storm.add_child(StormFunnel.new(_ult.ult_radius, _ult.ult_color))
 	Sound.play(&"wind_gust", spot + Vector3.UP * 2.0, 6.0)
+
+
+# --- Lightning: Thunderstorm ------------------------------------------------------------
+
+func _start_thunderstorm(aim: AimContext, forward: Vector3) -> void:
+	var spot := _aim_ground(aim, forward, 12.0)
+	# Follow whichever enemy is nearest the aimed spot.
+	var target: Node3D = null
+	var best := INF
+	for fighter in get_tree().get_nodes_in_group(&"fighters"):
+		var body := fighter as Node3D
+		if body == null or body == user:
+			continue
+		var health := HealthComponent.find_on(body)
+		if health == null or not DamageService.can_damage(user, health):
+			continue
+		var distance := body.global_position.distance_to(spot)
+		if distance < best:
+			best = distance
+			target = body
+	var storm := ThunderstormEffect.new()
+	storm.setup(user, _ult, target, spot)
+	Vfx.scene_root().add_child(storm)
+	Sound.play(&"thunder", spot, 4.0)
 
 
 ## -------------------------------------------------------------------------------------
@@ -579,3 +605,126 @@ void fragment() {
 		if _flash_left <= 0.0:
 			_flash_left = randf_range(0.35, 0.8)
 			Vfx.flash_light(global_position + Vector3(randf_range(-3, 3), randf_range(6, 11), randf_range(-3, 3)), Color(0.85, 0.9, 1.0), 9.0, 22.0, 0.12)
+
+
+class ThunderstormEffect extends Node3D:
+	const HEIGHT: float = 9.0
+	const FOLLOW_SPEED: float = 4.5
+	const STRIKE_EVERY: float = 0.75
+	const WARNING: float = 0.45
+	var _source: Node3D
+	var _ult: UltimateDefinition
+	var _target: Node3D
+	var _age: float = 0.0
+	var _next_strike: float = 0.35
+	var _pending: Array = []  # [time_left, position, marker]
+	var _cloud: Node3D
+
+	func setup(source: Node3D, ult: UltimateDefinition, target: Node3D, spot: Vector3) -> void:
+		_source = source
+		_ult = ult
+		_target = target
+		global_position = spot
+
+	func _ready() -> void:
+		add_to_group(&"danger_zone")
+		_cloud = Node3D.new()
+		add_child(_cloud)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.16, 0.16, 0.22, 0.92)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.roughness = 1.0
+		material.emission_enabled = true
+		material.emission = Color(0.25, 0.2, 0.45)
+		material.emission_energy_multiplier = 0.25
+		for index in range(7):
+			var puff := MeshInstance3D.new()
+			var mesh := SphereMesh.new()
+			mesh.radius = randf_range(1.2, 2.0)
+			mesh.height = mesh.radius * 1.3
+			mesh.material = material
+			puff.mesh = mesh
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			puff.position = Vector3(randf_range(-2.4, 2.4), randf_range(-0.3, 0.4), randf_range(-2.0, 2.0))
+			_cloud.add_child(puff)
+		var rain := CPUParticles3D.new()
+		rain.amount = 120
+		rain.lifetime = 0.7
+		rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		rain.emission_box_extents = Vector3(3.0, 0.2, 2.5)
+		rain.direction = Vector3.DOWN
+		rain.spread = 3.0
+		rain.initial_velocity_min = 14.0
+		rain.initial_velocity_max = 18.0
+		rain.gravity = Vector3.ZERO
+		var drop := BoxMesh.new()
+		drop.size = Vector3(0.02, 0.45, 0.02)
+		drop.material = Vfx.glow_material(Color(0.7, 0.75, 0.95, 0.5), 0.6)
+		rain.mesh = drop
+		_cloud.add_child(rain)
+		rain.position.y = -0.8
+		rain.emitting = true
+		_cloud.position.y = HEIGHT
+		_cloud.scale = Vector3(0.2, 0.2, 0.2)
+		create_tween().tween_property(_cloud, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	var danger_center: Vector3
+	var danger_radius: float = 0.0
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		if is_instance_valid(_target):
+			var goal := _target.global_position
+			var offset := goal - global_position
+			offset.y = 0.0
+			global_position += offset.limit_length(FOLLOW_SPEED * delta)
+			global_position.y = lerpf(global_position.y, goal.y, minf(delta * 3.0, 1.0))
+		_cloud.rotate_y(delta * 0.3)
+		danger_center = global_position
+		danger_radius = _ult.ult_radius
+		if _age < _ult.ult_duration:
+			_next_strike -= delta
+			if _next_strike <= 0.0:
+				_next_strike = STRIKE_EVERY
+				_mark_strike()
+		for index in range(_pending.size() - 1, -1, -1):
+			var entry: Array = _pending[index]
+			entry[0] -= delta
+			if entry[0] <= 0.0:
+				_strike(entry[1])
+				if is_instance_valid(entry[2]):
+					(entry[2] as Node).queue_free()
+				_pending.remove_at(index)
+		if _age >= _ult.ult_duration + WARNING + 0.4 and _pending.is_empty():
+			var tween := create_tween()
+			tween.tween_property(_cloud, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
+			tween.tween_callback(queue_free)
+			set_physics_process(false)
+
+	func _mark_strike() -> void:
+		# Aim a little ahead of where they're heading, so standing still or running both get tested.
+		var spot := global_position
+		if is_instance_valid(_target):
+			var body := _target as CharacterBody3D
+			var lead := Vector3(body.velocity.x, 0.0, body.velocity.z) * 0.25 if body != null else Vector3.ZERO
+			spot = _target.global_position + lead
+		var ground := CombatQuery.ground_below(self, spot + Vector3.UP * 3.0, null, 6.0, 20.0, 0.2)
+		if not ground.is_empty():
+			spot = ground.position
+		var marker := Vfx.telegraph(spot, _ult.ult_radius, _ult.ult_color)
+		_pending.append([WARNING, spot, marker])
+
+	func _strike(spot: Vector3) -> void:
+		var top := spot + Vector3.UP * HEIGHT
+		LightningArc.strike(top, spot, _ult.ult_color, 0.3, 0.16)
+		LightningArc.strike(top, spot, Color.WHITE, 0.2, 0.06)
+		Vfx.ring(spot, _ult.ult_radius * 1.4, _ult.ult_color, 0.3, 0.35)
+		Vfx.burst(spot + Vector3.UP * 0.3, _ult.ult_color.lightened(0.3), 30, 8.0, 0.06, 0.35, -6.0, Vector3.UP, 70.0)
+		Vfx.flash_light(spot + Vector3.UP * 2.0, _ult.ult_color, 9.0, 14.0, 0.2)
+		Sound.play(&"thunder", spot, 2.0)
+		var source := _source if is_instance_valid(_source) else null
+		for target in CombatQuery.targets_in_sphere(self, spot + Vector3.UP, _ult.ult_radius, source):
+			DamageService.apply_ability_hit(target, _ult.ult_damage, source, target.global_position - spot, _ult, _ult.ult_color, 1.2)
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.3, spot)

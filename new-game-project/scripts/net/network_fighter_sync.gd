@@ -10,7 +10,7 @@ extends Node
 const SEND_INTERVAL: float = 1.0 / 30.0
 ## Puppets snap instead of smoothing when they fall this far behind (teleports, respawns).
 const SNAP_DISTANCE: float = 6.0
-const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air"]
+const ELEMENT_IDS: Array[StringName] = MatchSettings.ELEMENT_IDS
 
 var fighter: CharacterMovement
 var abilities: AbilityController
@@ -46,6 +46,8 @@ func _ready() -> void:
 			abilities.ability_released.connect(_on_local_release)
 		if player_input != null:
 			player_input.element_changed.connect(_on_local_element_changed)
+		fighter.dodged.connect(func(style: StringName) -> void: _move_event.rpc(&"dodge", style))
+		fighter.skidded.connect(func(direction: Vector3) -> void: _move_event.rpc(&"skid", &"", direction))
 	else:
 		fighter.net_puppet = true
 		fighter.set_physics_process(false)
@@ -113,6 +115,16 @@ func _cast(ability_id: StringName, origin: Vector3, direction: Vector3, target: 
 func _release(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
 	if abilities != null:
 		abilities.release_ability(ability_id, _aim(origin, direction, target, has_target))
+
+## Owner -> others: one-off movement moments the puppet animates (rolls, air dodges, skids).
+@rpc("authority", "call_remote", "reliable")
+func _move_event(kind: StringName, style: StringName, direction: Vector3 = Vector3.ZERO) -> void:
+	match kind:
+		&"dodge":
+			var duration := fighter.roll_duration if style == &"roll" else fighter.dash_duration
+			fighter.play_puppet_dash(style, duration)
+		&"skid":
+			fighter.skidded.emit(direction)
 
 @rpc("authority", "call_remote", "reliable")
 func _element(index: int) -> void:

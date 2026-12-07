@@ -13,6 +13,7 @@ func _run() -> void:
 	await _test_sinkhole_and_placement()
 	await _test_vortex()
 	await _test_tuning()
+	await _test_right_click()
 	if _failures == 0:
 		print("New moves tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -116,6 +117,104 @@ func _test_tuning() -> void:
 	_check(position.distance_to(player.global_position) < 1.0, "the second dodge didn't fire")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
+
+func _test_right_click() -> void:
+	# Every element has a right-click ability.
+	for element in range(4):
+		var definition := load("res://resources/elements/%s.tres" % ["fire", "water", "earth", "air"][element]) as ElementDefinition
+		var found := false
+		for ability in definition.abilities:
+			found = found or ability.ability_id == &"rmb"
+		_check(found, "%s has a right-click ability" % definition.display_name)
+	# Fire: a tap is a small shot, a full charge hits much harder.
+	var parts := await _arena(0)
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	player.get_node("PlayerInput").set_process(false)
+	var abilities := player.get_node("AbilityController") as AbilityController
+	var rival_health := HealthComponent.find_on(rival)
+	var aim := _aim_at(player, rival)
+	_check(abilities.begin_ability(&"rmb", aim), "Blazing Orb starts charging")
+	await get_tree().create_timer(0.05).timeout
+	abilities.release_ability(&"rmb", aim)
+	await get_tree().create_timer(0.6).timeout
+	var tap_damage := rival_health.maximum_health - rival_health.current_health
+	rival_health.reset_to_full()
+	abilities.reset_cooldowns()
+	await get_tree().create_timer(0.8).timeout
+	abilities.begin_ability(&"rmb", _aim_at(player, rival))
+	await get_tree().create_timer(1.3).timeout
+	abilities.release_ability(&"rmb", _aim_at(player, rival))
+	await get_tree().create_timer(0.7).timeout
+	var full_damage := rival_health.maximum_health - rival_health.current_health
+	_check(tap_damage > 0.0 and full_damage > tap_damage * 2.0, "a full charge hits far harder than a tap (%.0f vs %.0f)" % [full_damage, tap_damage])
+	(parts[0] as Node).queue_free()
+	await get_tree().process_frame
+	# Water: Tide Guard blunts a hit from the front and eats projectiles.
+	parts = await _arena(1)
+	player = parts[1]
+	rival = parts[2]
+	player.get_node("PlayerInput").set_process(false)
+	abilities = player.get_node("AbilityController") as AbilityController
+	var my_health := HealthComponent.find_on(player)
+	player.rotation.y = 0.0
+	_check(abilities.begin_ability(&"rmb", AimContext.new(player.global_position, Vector3.FORWARD)), "Tide Guard goes up")
+	await get_tree().physics_frame
+	DamageService.apply_hit(player, 20.0, rival, Vector3.BACK, 8.0, 0.0, 0.2)
+	_check(my_health.maximum_health - my_health.current_health < 8.0, "a hit from the front is blunted (%.0f taken)" % (my_health.maximum_health - my_health.current_health))
+	abilities.release_ability(&"rmb", AimContext.new(player.global_position, Vector3.FORWARD))
+	await get_tree().physics_frame
+	var before := my_health.current_health
+	DamageService.apply_hit(player, 20.0, rival, Vector3.BACK, 0.0, 0.0, 0.0)
+	_check(is_equal_approx(before - my_health.current_health, 20.0), "with the guard down hits land in full")
+	(parts[0] as Node).queue_free()
+	await get_tree().process_frame
+	# Earth: Boulder Shield is thrown on release and shoves.
+	parts = await _arena(2)
+	player = parts[1]
+	rival = parts[2]
+	player.get_node("PlayerInput").set_process(false)
+	abilities = player.get_node("AbilityController") as AbilityController
+	rival_health = HealthComponent.find_on(rival)
+	abilities.begin_ability(&"rmb", _aim_at(player, rival))
+	await get_tree().create_timer(0.5).timeout
+	abilities.release_ability(&"rmb", _aim_at(player, rival))
+	var shoved := false
+	for frame in range(60):
+		await get_tree().physics_frame
+		shoved = shoved or rival.is_shoved()
+	_check(rival_health.current_health < rival_health.maximum_health - 15.0, "the thrown boulder hits hard")
+	_check(shoved, "and shoves them back")
+	(parts[0] as Node).queue_free()
+	await get_tree().process_frame
+	# Air: Vacuum drags them in and the pop launches them.
+	parts = await _arena(3)
+	player = parts[1]
+	rival = parts[2]
+	player.get_node("PlayerInput").set_process(false)
+	abilities = player.get_node("AbilityController") as AbilityController
+	var spot := rival.global_position + Vector3(2.5, 0.0, 0.0)
+	var vacuum_aim := AimContext.new(player.global_position + Vector3.UP, (spot - player.global_position).normalized())
+	vacuum_aim.target_position = spot
+	vacuum_aim.has_target_position = true
+	var start := rival.global_position
+	_check(abilities.begin_ability(&"rmb", vacuum_aim), "Vacuum is placed")
+	await get_tree().create_timer(0.9).timeout
+	_check(rival.global_position.distance_to(spot) < start.distance_to(spot) - 0.8, "it drags them in")
+	var launched := false
+	for frame in range(90):
+		await get_tree().physics_frame
+		launched = launched or rival.is_launched()
+	_check(launched, "the pop launches them")
+	(parts[0] as Node).queue_free()
+	await get_tree().process_frame
+
+func _aim_at(player: Node3D, target: Node3D) -> AimContext:
+	var origin := player.global_position + Vector3.UP * 1.2
+	var aim := AimContext.new(origin, (target.global_position + Vector3.UP - origin).normalized())
+	aim.target_position = target.global_position + Vector3.UP
+	aim.has_target_position = true
+	return aim
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

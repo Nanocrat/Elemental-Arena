@@ -38,10 +38,15 @@ const BENDING_LIBRARY: StringName = &"bend"
 const STATE_GETUP: StringName = &"GetUp"
 const STATE_LAUNCHED: StringName = &"Launched"
 ## Bending clips that loop when played as a locomotion state.
-const LOOPED_BENDING_CLIPS: Array[String] = ["launch_tumble"]
+const LOOPED_BENDING_CLIPS: Array[String] = ["launch_tumble", "shove_slide"]
 const DODGE_CLIPS: Dictionary = {&"backstep": &"bend/backstep", &"sidestep_l": &"bend/sidestep_l", &"sidestep_r": &"bend/sidestep_r"}
 ## Each element's air dodge animation (Earth uses the generic one for now).
-const AIR_DODGE_CLIPS: Dictionary = {&"fire": &"bend/air_dodge_fire", &"water": &"bend/air_dodge_water", &"air": &"bend/air_dodge_spin"}
+const AIR_DODGE_CLIPS: Dictionary = {&"fire": &"bend/air_dodge_fire", &"water": &"bend/air_dodge_water", &"air": &"bend/air_dodge_spin", &"earth": &"bend/air_dodge_earth"}
+const STATE_SHOVED: StringName = &"Shoved"
+## Directional flinches, picked by where the hit came from.
+const HIT_CLIPS: Dictionary = {&"front": &"bend/hit_front", &"back": &"bend/hit_back", &"left": &"bend/hit_left", &"right": &"bend/hit_right"}
+## Damage at or above this plays the full-body reaction (lighter hits only flinch the upper body).
+const HEAVY_HIT_DAMAGE: float = 18.0
 const SCREW_SECONDS: float = 0.32
 ## How much of the Roll clip a dodge roll plays before handing over to the run.
 const ROLL_USED_FRACTION: float = 0.7
@@ -128,6 +133,9 @@ func _ready() -> void:
 			play_action(DODGE_CLIPS[style], 1.15, true)
 			Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -10.0))
 	_movement.dash_finished.connect(_on_dash_finished)
+	_movement.knocked_back.connect(func(impulse: Vector3) -> void:
+		_last_knock_impulse = impulse
+		_last_knock_time = Time.get_ticks_msec())
 	_movement.ground_bounced.connect(func(fall_speed: float) -> void:
 		Sound.play(&"land", _movement.global_position, clampf(-6.0 + fall_speed * 0.3, -6.0, 3.0))
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 18, 5.0, 0.1, 0.5, -10.0, Vector3.UP, 80.0, true)
@@ -484,10 +492,37 @@ func _air_dodge() -> void:
 			for pulse in range(4):
 				Vfx.burst(_movement.global_position + Vector3.UP * 0.7 - travel * 0.4, Color(0.3, 0.75, 1.0), 9, 6.0, 0.07, 0.4, -9.0, -travel + Vector3.DOWN * 0.3, 30.0)
 				await get_tree().create_timer(0.05).timeout
+		&"earth":
+			_stone_step(travel)
 		_:
 			Sound.play(&"rock_crack", center, -8.0)
 			Vfx.burst(center, Color(0.55, 0.47, 0.38), 12, 4.0, 0.09, 0.45, -12.0, -travel, 70.0, true)
 			Vfx.ring(center, 1.3, Color(0.8, 0.72, 0.6), 0.25, 0.3)
+
+## Earth's air dodge: a stone slab juts out of thin air behind the feet; they kick off it and
+## it crumbles away.
+func _stone_step(travel: Vector3) -> void:
+	var root := get_tree().current_scene
+	if root == null:
+		return
+	var slab := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(1.3, 0.28, 1.0)
+	mesh.material = Vfx.rock_material(Color(0.45, 0.37, 0.28))
+	slab.mesh = mesh
+	root.add_child(slab)
+	var basis := Basis.looking_at(travel if not travel.is_zero_approx() else Vector3.FORWARD, Vector3.UP)
+	slab.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, -0.35), _movement.global_position - travel * 0.55 + Vector3.UP * 0.1)
+	slab.scale = Vector3(0.2, 0.2, 0.2)
+	Sound.play(&"rock_crack", slab.global_position, -2.0)
+	Vfx.burst(slab.global_position, Color(0.6, 0.52, 0.42), 12, 4.0, 0.08, 0.4, -10.0, -travel, 60.0, true)
+	var tween := slab.create_tween()
+	tween.tween_property(slab, "scale", Vector3.ONE, 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.35)
+	tween.tween_callback(func() -> void:
+		Vfx.burst(slab.global_position, Color(0.55, 0.47, 0.38), 18, 4.0, 0.12, 0.6, -14.0, Vector3.DOWN, 90.0, true))
+	tween.tween_property(slab, "scale", Vector3(0.05, 0.05, 0.05), 0.15).set_ease(Tween.EASE_IN)
+	tween.tween_callback(slab.queue_free)
 
 ## Air's screwdriver spin: rolls the model around its waist along the direction of travel.
 func _update_screw(delta: float) -> void:
@@ -776,6 +811,9 @@ func _on_ability_started(ability: AbilityDefinition) -> void:
 	play_action(clip, speed, ability.cast_full_body)
 
 var _was_launched: bool = false
+var _dust_left: float = 0.0
+var _last_knock_impulse: Vector3 = Vector3.ZERO
+var _last_knock_time: int = -100000
 var _was_wall_splatted: bool = false
 
 ## Launch tumbles, air recoveries and wall splats override everything else while they last.
@@ -797,18 +835,65 @@ func _update_hit_states() -> bool:
 			_playback.travel(STATE_LAUNCHED)
 		_was_airborne = true
 		return true
-	return splatted
+	if splatted:
+		return true
+	if _movement.is_shoved():
+		# Dig in and skid back on the heels, kicking up a trail of dust.
+		if _playback.get_current_node() != STATE_SHOVED:
+			_abort_actions()
+			_playback.travel(STATE_SHOVED)
+		_dust_left -= get_physics_process_delta_time()
+		if _dust_left <= 0.0:
+			_dust_left = 0.05
+			var feet := _movement.global_position + Vector3.UP * 0.08
+			Vfx.burst(feet, Color(0.58, 0.52, 0.44), 5, 2.2, 0.09, 0.55, -2.0, Vector3.UP, 70.0, true)
+		return true
+	return false
 
-func _on_damaged(_amount: float, _source: Node) -> void:
+## Async: waits a physics frame so the hit's knockback (and so its direction) is known.
+func _on_damaged(amount: float, source: Node) -> void:
 	if _animation_tree == null:
 		return
 	_flash_hit()
 	if _movement != null and (_movement.is_knocked_down() or _movement.is_launched() or _movement.is_wall_splatted()):
 		return
-	# Don't let every chip of damage cancel the fighter's own attack animation.
-	if bool(_animation_tree.get("parameters/Action/active")) and _action_clip.animation != HIT_ANIMATION:
+	# The knockback for this hit arrives right after the damage: decide once it has.
+	var source_position := Vector3.INF
+	var source_3d := source as Node3D
+	if source_3d != null and is_instance_valid(source_3d):
+		source_position = source_3d.global_position
+	await get_tree().physics_frame
+	if not is_inside_tree() or _dead or _movement.is_shoved() or _movement.is_launched() or _movement.is_knocked_down():
 		return
-	play_action(HIT_ANIMATION, hit_reaction_speed)
+	var side := _hit_side(source_position)
+	var clip: StringName = HIT_CLIPS[side] if _source_player.has_animation(HIT_CLIPS[side]) else HIT_ANIMATION
+	if amount >= HEAVY_HIT_DAMAGE:
+		play_action(clip, 1.1, true)
+		return
+	# Don't let every chip of damage cancel the fighter's own attack animation.
+	if bool(_animation_tree.get("parameters/Action/active")) and not (_action_clip.animation in HIT_CLIPS.values() or _action_clip.animation == HIT_ANIMATION):
+		return
+	play_action(clip, hit_reaction_speed)
+
+## Which way a hit came from relative to where the fighter faces: front, back, left or right.
+func _hit_side(source_position: Vector3) -> StringName:
+	var from := Vector3.ZERO
+	if source_position != Vector3.INF:
+		from = source_position - _movement.global_position
+	elif Time.get_ticks_msec() - _last_knock_time < 200 and not _last_knock_impulse.is_zero_approx():
+		from = -_last_knock_impulse
+	from.y = 0.0
+	if from.length_squared() < 0.01:
+		return &"front"
+	from = from.normalized()
+	var forward := -_movement.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var along := from.dot(forward)
+	var across := from.dot(forward.cross(Vector3.UP))
+	if absf(along) >= absf(across):
+		return &"front" if along > 0.0 else &"back"
+	return &"right" if across > 0.0 else &"left"
 
 ## Fall over while knocked (even mid-air), lie still, then the get-up clip.
 func _animate_knockdown() -> void:
@@ -886,8 +971,10 @@ func _setup_animation_tree() -> void:
 	state_machine.add_node(STATE_GETUP, _scaled_node(getup_clip, "GetUpScale"))
 	var tumble_clip := &"bend/launch_tumble" if _source_player.has_animation(&"bend/launch_tumble") else &"Jump"
 	state_machine.add_node(STATE_LAUNCHED, _animation_node(tumble_clip))
+	var shove_clip := &"bend/shove_slide" if _source_player.has_animation(&"bend/shove_slide") else &"Idle"
+	state_machine.add_node(STATE_SHOVED, _animation_node(shove_clip))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP, STATE_LAUNCHED]
+	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP, STATE_LAUNCHED, STATE_SHOVED]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:

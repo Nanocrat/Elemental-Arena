@@ -15,6 +15,10 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 	var element := _element_of(health.get_parent())
 	if element != null:
 		amount *= element.damage_taken
+	# Overcharge and similar trade-offs: take extra damage while active.
+	var owner_node := health.get_parent()
+	if owner_node != null and owner_node.has_meta(&"damage_taken_bonus"):
+		amount *= float(owner_node.get_meta(&"damage_taken_bonus"))
 	var was_alive := health.is_alive()
 	health.apply_damage(amount, source)
 	if was_alive:
@@ -42,6 +46,8 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		return resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale, 0.0, direct_freeze)
 	var landed := resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
 		definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
+	if landed and definition.extra_static_stacks > 0:
+		_apply_static(target, source, definition.extra_static_stacks, true)
 	if landed and definition.heat_on_hit != 0.0:
 		var fighter := find_movement(source)
 		var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
@@ -69,6 +75,25 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	# A raised guard (Tide Guard, Boulder Shield) softens hits from the front.
+	var guarded_fighter := find_movement(target)
+	if guarded_fighter != null and guarded_fighter.has_meta(&"guard"):
+		var source_3d := find_movement(source) as Node3D
+		if source_3d == null:
+			source_3d = source as Node3D
+		if source_3d != null and is_instance_valid(source_3d):
+			var guard: Dictionary = guarded_fighter.get_meta(&"guard")
+			var to_source := source_3d.global_position - guarded_fighter.global_position
+			to_source.y = 0.0
+			if to_source.length_squared() > 0.01 and to_source.normalized().dot(guard["forward"]) >= float(guard["cos"]):
+				var keep := 1.0 - float(guard["reduction"])
+				amount *= keep
+				knockback *= keep
+				knockup *= keep
+				stun *= keep
+				knockdown = 0.0
+				freeze = 0.0
+				Vfx.burst(guarded_fighter.global_position + Vector3.UP * 1.1 + to_source.normalized() * 0.9, Color(0.85, 0.9, 1.0), 10, 4.0, 0.06, 0.3, -6.0, to_source.normalized(), 60.0)
 	# Hitting a frozen fighter shatters the ice: bonus damage and a knockdown, once per freeze.
 	# (A hit the host is replaying already includes the bonus; it just breaks the ice there.)
 	var replaying := network != null and bool(network.get("applying_remote_hit"))
@@ -99,6 +124,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	knockup *= keep
 	stun *= keep
 	_apply_burn(target, source)
+	_apply_static(target, source, 0)
 	if body != null and (knockback > 0.0 or knockup > 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
@@ -127,6 +153,20 @@ static func _apply_burn(target: Node, source: Node) -> void:
 	if health == null or not health.is_alive():
 		return
 	StatusEffects.for_target(health.get_parent()).apply_burn(source, element.burn_seconds, element.burn_tick_damage, element.burn_tick_interval)
+
+## Lightning's Static: hits stack charge on the target until it discharges.
+static func _apply_static(target: Node, source: Node, extra: int, extra_only: bool = false) -> void:
+	if source == null:
+		return
+	var element := _element_of(source)
+	if element == null or element.static_per_hit <= 0:
+		return
+	var health := HealthComponent.find_on(target)
+	if health == null or not health.is_alive():
+		return
+	var stacks := extra + (0 if extra_only else element.static_per_hit)
+	if stacks > 0:
+		StatusEffects.for_target(health.get_parent()).add_static(source, stacks, element)
 
 static func _element_of(node: Node) -> ElementDefinition:
 	if node == null:

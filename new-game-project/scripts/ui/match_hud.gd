@@ -4,8 +4,8 @@ extends CanvasLayer
 ## player's abilities along the bottom with the ultimate dial, element resource bars,
 ## centre messages ("ROUND 1", "K.O.") and the ultimate banner.
 
-const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
-const ABILITY_KEYS: Array[String] = ["Q", "E", "R", "F", "C"]
+const ABILITY_IDS: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c"]
+const ABILITY_KEYS: Array[String] = ["RMB", "Q", "E", "R", "F", "C"]
 
 var message: Label
 var sub_message: Label
@@ -168,7 +168,7 @@ func _build_bottom() -> void:
 			_ultimate = UltimateDial.new()
 			bar.add_child(_ultimate)
 
-	_help = UiKit.label("LMB combo · Q/RMB E R F C abilities · X ultimate · Space jump · Shift sprint · Ctrl dodge · Esc pause", 13, UiKit.TEXT_DIM, 4)
+	_help = UiKit.label("LMB combo · RMB special · Q E R F C abilities · X ultimate · Space jump · Shift sprint · Ctrl dodge · Esc pause", 13, UiKit.TEXT_DIM, 4)
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
 	_help.offset_left = 24
@@ -448,7 +448,7 @@ class AbilitySlot extends Control:
 		var border := _color if not cooling else Color(1, 1, 1, 0.15)
 		draw_rect(box, border.lerp(Color.WHITE, _ready_pop), false, 2.0 + _ready_pop * 3.0)
 		# Key cap in the corner.
-		var cap := Rect2(Vector2(-4.0, -4.0), Vector2(22.0, 20.0))
+		var cap := Rect2(Vector2(-4.0, -4.0), Vector2(maxf(22.0, 10.0 * _key.length() + 4.0), 20.0))
 		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
 		draw_rect(cap, Color(UiKit.ACCENT, 0.7), false, 1.0)
 		draw_string(UiKit.display_font(), cap.position + Vector2(0, 15.0), _key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 15, UiKit.ACCENT)

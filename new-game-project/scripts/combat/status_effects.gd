@@ -11,6 +11,11 @@ var _burn_interval: float = 0.25
 var _burn_source: Node
 var _flames: CPUParticles3D
 var frozen_left: float = 0.0
+## Lightning's Static: stacks build per hit and fade if not refreshed.
+var static_stacks: int = 0
+var _static_left: float = 0.0
+var _static_sparks: CPUParticles3D
+const STATIC_FADE_SECONDS: float = 4.0
 var _ice_block: MeshInstance3D
 ## True while replaying a status the host sent us (bypasses the client-side block).
 var _from_network: bool = false
@@ -86,6 +91,66 @@ func apply_slow(factor: float, seconds: float) -> void:
 	if body != null:
 		body.apply_slow(factor, seconds)
 
+func add_static(source: Node, stacks: int, element: ElementDefinition) -> void:
+	if stacks <= 0 or not _may_apply():
+		return
+	static_stacks += stacks
+	_static_left = STATIC_FADE_SECONDS
+	if element != null and static_stacks >= element.static_threshold:
+		static_stacks = 0
+		_discharge(source, element)
+	else:
+		_broadcast(&"static", float(static_stacks))
+	_show_static()
+
+## Static overload: a burst of arcs, bonus damage and a short stun.
+func _discharge(source: Node, element: ElementDefinition) -> void:
+	_broadcast(&"static_discharge", element.static_stun_seconds)
+	var body := get_parent() as Node3D
+	if body == null:
+		return
+	DamageService.apply_damage(body, element.static_discharge_damage, source if is_instance_valid(source) else null)
+	var movement := DamageService.find_movement(body)
+	if movement != null:
+		movement.apply_knockback(Vector3.ZERO, element.static_stun_seconds)
+	_discharge_effects()
+
+func _discharge_effects() -> void:
+	var body := get_parent() as Node3D
+	if body == null:
+		return
+	var center := body.global_position + Vector3.UP * 1.0
+	for index in range(6):
+		var direction := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
+		LightningArc.strike(center, center + direction * randf_range(1.2, 2.2), Color(0.72, 0.65, 1.0), 0.22, 0.04)
+	Vfx.flash_light(center, Color(0.7, 0.65, 1.0), 5.0, 6.0, 0.2)
+	Vfx.burst(center, Color(0.8, 0.78, 1.0), 26, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
+	Sound.play(&"zap", center, 4.0)
+	static_stacks = 0
+	_show_static()
+
+## Crackling sparks on the target, denser with more stacks.
+func _show_static() -> void:
+	var body := get_parent() as Node3D
+	if body == null:
+		return
+	if _static_sparks == null:
+		_static_sparks = CPUParticles3D.new()
+		_static_sparks.amount = 16
+		_static_sparks.lifetime = 0.25
+		_static_sparks.local_coords = false
+		_static_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_static_sparks.emission_box_extents = Vector3(0.3, 0.8, 0.3)
+		_static_sparks.spread = 180.0
+		_static_sparks.initial_velocity_min = 1.5
+		_static_sparks.initial_velocity_max = 3.0
+		_static_sparks.gravity = Vector3.ZERO
+		Vfx.style_glow_particles(_static_sparks, Color(0.75, 0.7, 1.0), 0.03)
+		body.add_child(_static_sparks)
+		_static_sparks.position = Vector3.UP * 0.9
+	_static_sparks.emitting = static_stacks > 0
+	_static_sparks.amount = clampi(4 + static_stacks * 5, 4, 32)
+
 ## The first hit on a frozen fighter breaks the ice (Frostbind's payoff): returns true once.
 func try_shatter() -> bool:
 	if frozen_left <= 0.0:
@@ -117,6 +182,12 @@ func apply_networked(kind: StringName, seconds: float) -> void:
 			apply_slow(0.35, seconds)
 		&"shatter":
 			shatter()
+		&"static":
+			static_stacks = int(seconds)
+			_static_left = STATIC_FADE_SECONDS
+			_show_static()
+		&"static_discharge":
+			_discharge_effects()
 	_from_network = false
 
 ## Clients never start statuses themselves; they wait for the host's word.
@@ -132,6 +203,11 @@ func _broadcast(kind: StringName, seconds: float) -> void:
 
 func _process(delta: float) -> void:
 	frozen_left = maxf(frozen_left - delta, 0.0)
+	if static_stacks > 0:
+		_static_left -= delta
+		if _static_left <= 0.0:
+			static_stacks = 0
+			_show_static()
 	if not burning:
 		return
 	_burn_left -= delta

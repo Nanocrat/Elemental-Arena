@@ -207,7 +207,9 @@ func _test_earth_stone_skin() -> void:
 	DamageService.apply_hit(fire, 20.0, source, Vector3.RIGHT, 10.0, 0.0, 0.2)
 	await get_tree().physics_frame
 	_check(is_equal_approx(earth_health.maximum_health - earth_health.current_health, 17.0), "Stone Skin takes 15% less damage")
-	_check(earth.velocity.length() < fire.velocity.length() * 0.6, "Stone Skin halves knockback")
+	var earth_push := Vector2(earth.velocity.x, earth.velocity.z).length()
+	var fire_push := Vector2(fire.velocity.x, fire.velocity.z).length()
+	_check(earth_push < fire_push * 0.6, "Stone Skin halves knockback (%.1f vs %.1f)" % [earth_push, fire_push])
 	await _cleanup()
 
 func _test_fire_burn() -> void:

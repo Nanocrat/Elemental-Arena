@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="LightningDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/lightning_definitions.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/chain_lightning_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+bolt_color = Color(0.7, 0.62, 1, 1)
+ability_id = &"q"
+display_name = "Chain Lightning"
+description = "An instant bolt to the enemy nearest your aim that jumps on to others and fries projectiles in its path."
+behavior_type = 0
+cooldown_seconds = 4.0
+cast_animation = &"bend/bolt_throw"
+cast_animation_speed = 1.4
+cast_full_body = false
+cast_sound = &"zap"
+cast_sound_volume_db = 0.0
+bolt_range = 16.0
+jumps = 2
+jump_range = 7.0
+jump_damage_scale = 0.6
+first_damage = 16.0
+knockback_force = 3.0
+hitstun_seconds = 0.2
+extra_static_stacks = 2
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.4
+hit_color = Color(0.7, 0.62, 1, 1)
+ai_max_health_fraction = 1.0

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=12 format=3 uid="uid://2ixkupbcsrb6"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3 uid="uid://2ixkupbcsrb6"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
@@ -12,11 +12,12 @@
 [ext_resource type="Resource" uid="uid://b7381uo6cf0km" path="res://resources/abilities/water_tidal_mend.tres" id="10_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/water_tidal_wave.tres" id="ult_water"]
 
+[ext_resource type="Resource" path="res://resources/abilities/water_tide_guard.tres" id="rmb_water"]
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"water"
 display_name = "Water"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_water")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_water"), ExtResource("rmb_water")])
 air_jumps = 0
 can_levitate = false
 can_ice_skate = true

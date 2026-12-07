@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="UltimateDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ultimate_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/ultimate_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"x"
+display_name = "Thunderstorm"
+description = "A thundercloud chases your enemy for 4 seconds, calling down lightning. Each strike is marked first, so they can dodge."
+behavior_type = 0
+cooldown_seconds = 0.0
+style = 4
+cast_seconds = 0.7
+cast_full_body = true
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.0
+cast_sound = &"thunder"
+cast_sound_volume_db = 2.0
+ult_range = 22.0
+ult_radius = 2.3
+ult_damage = 13.0
+ult_color = Color(0.7, 0.62, 1, 1)
+ult_windup = 0.0
+ult_duration = 4.0
+knockback_force = 3.0
+knockup_force = 2.0
+hitstun_seconds = 0.35
+extra_static_stacks = 1
+hit_feel = 1.3
+placement_range = 22.0
+placement_radius = 3.0
+placement_shape = 0
+ai_min_range = 3.0
+ai_max_range = 20.0
+ai_use_chance = 0.6
+hit_color = Color(0.7, 0.62, 1, 1)
+ai_max_health_fraction = 1.0

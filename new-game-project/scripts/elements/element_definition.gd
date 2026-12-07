@@ -39,6 +39,14 @@ extends Resource
 @export var burn_tick_damage: float = 2.0
 @export var burn_tick_interval: float = 0.25
 
+@export_group("Static")
+## Lightning's passive: each hit adds this many Static stacks to the target (0 = none).
+@export var static_per_hit: int = 0
+## Stacks needed to discharge: a short stun plus bonus damage.
+@export var static_threshold: int = 5
+@export var static_stun_seconds: float = 0.7
+@export var static_discharge_damage: float = 14.0
+
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
 @export var uses_heat: bool = false

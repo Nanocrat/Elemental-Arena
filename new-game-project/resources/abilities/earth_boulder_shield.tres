@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="GuardDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/guard_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/guard_executor.tscn" id="2_executor"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/rock_throw.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"rmb"
+projectile_scene = ExtResource("3_projectile")
+display_name = "Boulder Shield"
+description = "Hold to rip up a boulder and shield yourself with it. Let go to hurl it: a heavy shot that shoves."
+behavior_type = 0
+cooldown_seconds = 6.0
+cast_animation = &"bend/guard_earth"
+cast_animation_speed = 1.0
+cast_full_body = false
+cast_sound = &"rock_crack"
+cast_sound_volume_db = -4.0
+look = 1
+max_hold_seconds = 3.0
+damage_reduction = 0.5
+guard_half_angle_degrees = 60.0
+guard_radius = 2.2
+move_speed_multiplier = 0.55
+guard_color = Color(0.45, 0.37, 0.28, 1)
+throw_on_release = true
+throw_damage = 24.0
+throw_speed = 24.0
+throw_lift = 2.5
+knockback_force = 13.0
+knockup_force = 2.0
+hitstun_seconds = 0.45
+hit_feel = 1.4
+hit_color = Color(0.62, 0.48, 0.28, 1)
+projectile_lifetime = 3.0
+projectile_gravity = Vector3(0, -6, 0)
+projectile_scale = 1.8
+impact_color = Color(0.55, 0.45, 0.32, 1)
+ai_min_range = 5.0
+ai_max_range = 18.0
+ai_use_chance = 0.25
+ai_max_health_fraction = 1.0

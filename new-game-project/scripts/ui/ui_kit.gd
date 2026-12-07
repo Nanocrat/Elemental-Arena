@@ -9,8 +9,8 @@ const PANEL_EDGE: Color = Color(0.95, 0.75, 0.42, 0.35)
 const ACCENT: Color = Color(1.0, 0.78, 0.4)
 const TEXT: Color = Color(0.94, 0.94, 0.96)
 const TEXT_DIM: Color = Color(0.66, 0.69, 0.76)
-const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air"]
-const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.45, 0.15), Color(0.25, 0.7, 1.0), Color(0.72, 0.56, 0.34), Color(0.78, 0.93, 0.98)]
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.45, 0.15), Color(0.25, 0.7, 1.0), Color(0.72, 0.56, 0.34), Color(0.78, 0.93, 0.98), Color(0.68, 0.6, 1.0)]
 
 static var _display: Font
 static var _body: Font
@@ -235,6 +235,12 @@ static func draw_emblem(canvas: CanvasItem, element_id: StringName, center: Vect
 			drop.append(center + Vector2(0, -radius * 0.9))
 			canvas.draw_colored_polygon(drop, color)
 			canvas.draw_arc(center + Vector2(radius * 0.05, radius * 0.3), radius * 0.3, PI * 0.1, PI * 0.75, 10, color.lightened(0.6), radius * 0.09, true)
+		&"lightning":
+			var bolt := PackedVector2Array([center + Vector2(radius * 0.15, -radius * 0.95), center + Vector2(-radius * 0.5, radius * 0.08),
+				center + Vector2(-radius * 0.05, radius * 0.08), center + Vector2(-radius * 0.25, radius * 0.95),
+				center + Vector2(radius * 0.55, -radius * 0.15), center + Vector2(radius * 0.08, -radius * 0.15), center + Vector2(radius * 0.35, -radius * 0.95)])
+			canvas.draw_colored_polygon(bolt, color)
+			canvas.draw_polyline(PackedVector2Array([bolt[0], bolt[1], bolt[2], bolt[3]]), color.lightened(0.6), radius * 0.06, true)
 		&"earth":
 			canvas.draw_colored_polygon(PackedVector2Array([
 				center + Vector2(-radius * 0.85, radius * 0.6), center + Vector2(-radius * 0.25, -radius * 0.55),
@@ -279,10 +285,25 @@ static func glyph_for(ability: AbilityDefinition) -> StringName:
 		return &"swirl"
 	if ability is SinkholeDefinition:
 		return &"sinkhole"
+	if ability is LightningDefinition and ability.executor_scene != null:
+		var exe := ability.executor_scene.resource_path.get_file()
+		if exe.begins_with("rail"):
+			return &"rail"
+		if exe.begins_with("chain"):
+			return &"chain"
+		if exe.begins_with("blink"):
+			return &"blink"
+		return &"power"
+	if ability is ChargeShotDefinition:
+		return &"charge"
+	if ability is GuardDefinition:
+		return &"rock" if (ability as GuardDefinition).look == GuardDefinition.Look.BOULDER else &"shield"
+	if ability is VacuumDefinition:
+		return &"vacuum"
 	if ability is DashStrikeDefinition:
 		return &"dash"
 	if ability is AreaBurstDefinition:
-		return &"burst"
+		return &"launch" if (ability as AreaBurstDefinition).leap_up > 0.0 else &"burst"
 	if ability is LaunchDefinition:
 		return &"launch"
 	if ability is StoneWallDefinition:
@@ -384,6 +405,35 @@ static func draw_glyph(canvas: CanvasItem, glyph: StringName, center: Vector2, r
 				var r := radius * (0.85 - index * 0.25)
 				canvas.draw_arc(center, r, PI * (0.2 + index * 0.4), PI * (1.6 + index * 0.4), 16, Color(color, 1.0 - index * 0.2), width, true)
 			canvas.draw_circle(center, radius * 0.14, light)
+		&"rail":
+			canvas.draw_line(center + Vector2(-radius * 0.85, radius * 0.1), center + Vector2(radius * 0.9, -radius * 0.1), color, width * 1.6, true)
+			canvas.draw_line(center + Vector2(-radius * 0.85, radius * 0.1), center + Vector2(radius * 0.9, -radius * 0.1), light, width * 0.6, true)
+			canvas.draw_circle(center + Vector2(-radius * 0.8, radius * 0.1), radius * 0.2, light)
+		&"chain":
+			var pts := PackedVector2Array([center + Vector2(-radius * 0.85, -radius * 0.5), center + Vector2(-radius * 0.2, radius * 0.1),
+				center + Vector2(-radius * 0.35, -radius * 0.25), center + Vector2(radius * 0.35, radius * 0.45), center + Vector2(radius * 0.2, radius * 0.05), center + Vector2(radius * 0.85, radius * 0.6)])
+			canvas.draw_polyline(pts, color, width * 1.2, true)
+			for index in [0, 3, 5]:
+				canvas.draw_circle(pts[index], radius * 0.14, light)
+		&"blink":
+			canvas.draw_arc(center + Vector2(-radius * 0.35, 0), radius * 0.35, 0.0, TAU, 16, Color(color, 0.45), width * 0.8, true)
+			canvas.draw_circle(center + Vector2(radius * 0.4, 0), radius * 0.35, color)
+			for index in range(3):
+				canvas.draw_line(center + Vector2(-radius * 0.1 + index * 0.0, -radius * 0.3 + index * radius * 0.3), center + Vector2(radius * 0.05, -radius * 0.3 + index * radius * 0.3), light, width * 0.6, true)
+		&"power":
+			draw_emblem(canvas, &"lightning", center, radius * 0.8, color)
+			canvas.draw_arc(center, radius * 0.9, 0.0, TAU, 24, Color(light, 0.7), width * 0.6, true)
+		&"charge":
+			canvas.draw_circle(center, radius * 0.45, color)
+			canvas.draw_circle(center, radius * 0.22, light)
+			for index in range(6):
+				var direction := Vector2.from_angle(TAU * index / 6.0)
+				canvas.draw_line(center + direction * radius * 0.6, center + direction * radius * 0.85, color, width * 0.8, true)
+		&"vacuum":
+			for index in range(3):
+				canvas.draw_arc(center, radius * (0.85 - index * 0.22), PI * index * 0.5, PI * index * 0.5 + PI * 1.4, 18, Color(color, 1.0 - index * 0.2), width * 0.8, true)
+			canvas.draw_circle(center, radius * 0.16, Color(0.1, 0.12, 0.18))
+			canvas.draw_arc(center, radius * 0.16, 0.0, TAU, 12, light, width * 0.5, true)
 		&"ultimate":
 			var star := PackedVector2Array()
 			for index in range(10):

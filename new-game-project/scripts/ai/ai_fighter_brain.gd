@@ -8,11 +8,11 @@ extends Node
 ## (4) spaces, strafes and attacks. Difficulty scales reaction speed, accuracy, aggression and how
 ## often the smarter behaviours kick in.
 
-enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR }
+enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR, LIGHTNING }
 enum Difficulty { EASY, NORMAL, HARD }
 
 const FIGHTER_GROUP: StringName = &"fighters"
-const ABILITY_IDS: Array[StringName] = [&"x", &"q", &"e", &"r", &"f", &"c"]
+const ABILITY_IDS: Array[StringName] = [&"x", &"rmb", &"q", &"e", &"r", &"f", &"c"]
 const PROJECTILE_ATTACK_RANGE: float = 18.0
 
 @export var element_choice: ElementChoice = ElementChoice.RANDOM
@@ -95,14 +95,12 @@ func _ready() -> void:
 
 func select_element(choice: ElementChoice) -> void:
 	if choice == ElementChoice.RANDOM:
-		choice = (randi() % 4 + 1) as ElementChoice
-	var loadouts := [null, fire_loadout, water_loadout, earth_loadout, air_loadout]
-	var combos := [null, fire_basic_combo, water_basic_combo, earth_basic_combo, air_basic_combo]
-	var loadout := loadouts[choice] as AbilityLoadout
+		choice = (randi() % MatchSettings.ELEMENT_IDS.size() + 1) as ElementChoice
+	var loadout := MatchSettings.element_loadout(int(choice) - 1)
 	if loadout == null:
 		return
 	ability_controller.loadout = loadout
-	combo.set_combo_definition(combos[choice] as BasicAttackComboDefinition)
+	combo.set_combo_definition(MatchSettings.element_combo(int(choice) - 1))
 
 ## Tunes reaction speed, accuracy, aggression and smart behaviours.
 func apply_difficulty(level: int) -> void:
