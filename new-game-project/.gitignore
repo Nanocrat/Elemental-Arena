@@ -5,3 +5,9 @@
 *.tmp
 # Local game builds
 /build/
+# Obsidian per-user state (the vault notes and graph settings are tracked)
+Documentation/.obsidian/workspace*.json
+Documentation/.obsidian/cache
+Documentation/.trash/
+# Local-only Claude settings (project skills, agents and CLAUDE.md are tracked)
+.claude/settings.local.json

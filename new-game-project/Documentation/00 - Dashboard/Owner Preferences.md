@@ -1,0 +1,11 @@
+# Owner Preferences
+
+Stated by the owner; follow unless told otherwise.
+- Commit **only** when the owner says "commit". Never push or merge unasked.
+- When the owner says the game is closed → [[Rebuild the Exe]].
+- Visual work: show screenshots; show new art previews **before** integrating.
+- Animation quality is a top priority.
+- Designs must be original (Avatar-*styled*, never copies of existing games' assets).
+- Keep the established [[Art Direction]].
+- HUD layout: health bars on top (player left, opponent right); abilities 3 / ultimate / 3 at bottom centre.
+- Don't download or run unverified third-party tools; make content with our own scripts.

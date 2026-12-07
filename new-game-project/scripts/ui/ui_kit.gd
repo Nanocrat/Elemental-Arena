@@ -274,6 +274,18 @@ static func _teardrop(base: Vector2, width: float, height: float, lean: float) -
 	return rotated
 
 ## Picks a glyph for an ability from what it does (its definition type).
+static var _icons: Dictionary = {}
+
+## The painted icon for an ability (assets/ui/icons/<resource name>.png), or null if it has none.
+static func icon_for(ability: AbilityDefinition) -> Texture2D:
+	if ability == null or ability.resource_path.is_empty():
+		return null
+	var key := ability.resource_path.get_file().get_basename()
+	if not _icons.has(key):
+		var path := "res://assets/ui/icons/%s.png" % key
+		_icons[key] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _icons[key]
+
 static func glyph_for(ability: AbilityDefinition) -> StringName:
 	if ability == null:
 		return &"none"

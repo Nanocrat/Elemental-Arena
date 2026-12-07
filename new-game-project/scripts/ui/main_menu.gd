@@ -345,7 +345,7 @@ func _select_element(index: int, celebrate: bool) -> void:
 func _kit_row(key: String, ability: AbilityDefinition, color: Color, ultimate: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.add_child(GlyphIcon.new(UiKit.glyph_for(ability), color, key, ultimate))
+	row.add_child(GlyphIcon.new(ability, color, key, ultimate))
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", -2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -500,12 +500,14 @@ class EmblemIcon extends Control:
 ## Ability glyph in a small square with its key, for the kit list.
 class GlyphIcon extends Control:
 	var _glyph: StringName
+	var _icon: Texture2D
 	var _color: Color
 	var _key: String
 	var _ultimate: bool
 
-	func _init(glyph: StringName, color: Color, key: String, ultimate: bool) -> void:
-		_glyph = glyph
+	func _init(ability: AbilityDefinition, color: Color, key: String, ultimate: bool) -> void:
+		_glyph = UiKit.glyph_for(ability)
+		_icon = UiKit.icon_for(ability)
 		_color = color
 		_key = key
 		_ultimate = ultimate
@@ -521,7 +523,10 @@ class GlyphIcon extends Control:
 		else:
 			draw_rect(box, Color(0.04, 0.05, 0.07, 0.95))
 			draw_rect(box, Color(_color, 0.7), false, 1.5)
-		UiKit.draw_glyph(self, _glyph, box.get_center(), 15.0, _color)
+		if _icon != null:
+			draw_texture_rect(_icon, box.grow(-1.0), false)
+		else:
+			UiKit.draw_glyph(self, _glyph, box.get_center(), 15.0, _color)
 		var cap := Rect2(Vector2(-5, -5), Vector2(maxf(18.0, 8.0 * _key.length() + 4.0), 16))
 		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
 		draw_string(UiKit.display_font(), cap.position + Vector2(0, 12.5), _key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 13, UiKit.ACCENT)

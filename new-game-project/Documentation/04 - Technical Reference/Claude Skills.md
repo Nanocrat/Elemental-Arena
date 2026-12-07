@@ -1,0 +1,27 @@
+# Claude Skills
+
+Reusable procedures Claude loads when a task matches (all in `.claude/skills/`, loaded at session start). Routing table lives in `CLAUDE.md`.
+
+## Project skills (ours)
+| Skill | Use for | Edits code? |
+|---|---|---|
+| `investigate` | understanding a system, answering technical questions | no |
+| `implement` | features and content end to end (plan → change → tests → docs) | yes |
+| `debug` | reproducing and fixing bugs | yes |
+| `document` | keeping this vault current, session logs | docs only |
+| `review` | reviewing changes by severity — **manual only** (`/review`) | no |
+
+## Third-party skills
+From `arjun988/blender-skills` (MIT), copied in 2026-12-08: `lowpoly-style`, `godot-export`, shared `references/`. Plain Markdown (no scripts). Read and checked before use.
+
+| Skill | Useful for us | Ignore / override |
+|---|---|---|
+| `lowpoly-style` | triangle budgets (props 50–500, environment modules 100–800, trees 200–800), no subdivision / micro-bevels, merge coplanar faces, silhouette test at gameplay distance | character budget (500–3,000 tris) — **don't simplify the heroes** ([[Hero Models]]); PS1/horror mood and fog — keep [[Art Direction]] |
+| `godot-export` | GLB, +Y up, apply modifiers, `COL_`/`UCX_` collision names, `AN_` clip names, verify-in-Godot checklist | PBR material advice (`ToonStyle` replaces materials at load) — but **keep vertex colours** in the export |
+
+Both assume Blender MCP; we drive Blender with headless scripts instead ([[Development Environment]]). `references/mcp-*.md` don't apply.
+
+## Agents
+`codebase-researcher` (read-only research) and `test-runner` (runs the suites in [[Testing Strategy]]) in `.claude/agents/`.
+
+Related: [[Add an Arena]], [[Hero Models]], [[Decision Log]].
