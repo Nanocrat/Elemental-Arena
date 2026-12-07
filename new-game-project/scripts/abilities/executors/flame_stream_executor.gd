@@ -11,6 +11,8 @@ var _tick_left: float = 0.0
 var _emitter: CPUParticles3D
 var _light: OmniLight3D
 var _released: bool = false
+var danger_center: Vector3
+var danger_radius: float = 0.0
 var _scorch_points: Array[Vector3] = []
 const SCORCH_SPACING: float = 1.2
 var _loop: AudioStreamPlayer3D
@@ -25,6 +27,7 @@ func activate(aim: AimContext) -> bool:
 	if _movement != null:
 		_movement.speed_multiplier = _stream.move_speed_multiplier
 	_build_effects()
+	add_to_group(&"danger_zone")
 	_loop = Sound.loop(&"fire_loop", user, 0.0)
 	return true
 
@@ -44,6 +47,8 @@ func _physics_process(delta: float) -> void:
 	if _movement != null:
 		_movement.face_direction(Vector3(_direction.x, 0.0, _direction.z), 0.15)
 	_orient_effects()
+	danger_center = _mouth() + _direction * _stream.stream_range * 0.5
+	danger_radius = _stream.stream_range * 0.55
 	add_heat(_stream.heat_per_second * delta)
 	_tick_left -= delta
 	if _tick_left > 0.0:

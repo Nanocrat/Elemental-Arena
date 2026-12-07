@@ -1,5 +1,7 @@
 class_name StoneWall
-extends AnimatableBody3D
+extends StaticBody3D
+# A plain static body: an AnimatableBody would hand anyone standing where it rises its (tween-driven,
+# effectively huge) platform velocity and fling them into the sky. The rise launch is applied explicitly.
 ## Solid stone wall that bursts out of the ground, launches anyone standing on its footprint, then crumbles.
 
 var _source: Node3D
@@ -19,7 +21,6 @@ func is_crumbling() -> bool:
 	return _crumbling
 
 func _ready() -> void:
-	sync_to_physics = false
 	collision_layer = 1
 	collision_mask = 0
 	var width := _definition.wall_width

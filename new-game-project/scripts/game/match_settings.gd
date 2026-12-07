@@ -16,6 +16,9 @@ var player_element: int = 0
 ## -1 = random each match.
 var rival_element: int = RANDOM_ELEMENT
 var rounds_to_win: int = 2
+## 0 = Easy, 1 = Normal, 2 = Hard.
+var ai_difficulty: int = 1
+const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
 var free_element_switching: bool = true
 var map_index: int = 0
 

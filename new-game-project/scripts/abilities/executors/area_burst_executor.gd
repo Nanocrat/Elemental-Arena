@@ -9,6 +9,9 @@ var _elapsed: float = 0.0
 var _leaping: bool = false
 var _slamming: bool = false
 var _telegraph: Node3D
+## Read by the AI: where this burst will land and how big it is (group "danger_zone").
+var danger_center: Vector3
+var danger_radius: float = 0.0
 
 func activate(aim: AimContext) -> bool:
 	_burst = definition as AreaBurstDefinition
@@ -27,6 +30,9 @@ func activate(aim: AimContext) -> bool:
 		_center = ground.position
 	else:
 		_center = user.global_position
+	danger_center = _center
+	danger_radius = _burst.radius
+	add_to_group(&"danger_zone")
 	if _burst.leap_up > 0.0 and _movement != null:
 		var forward := aim.direction
 		forward.y = 0.0
@@ -50,6 +56,10 @@ func _physics_process(delta: float) -> void:
 	if _burst == null:
 		return
 	_elapsed += delta
+	if _leaping:
+		danger_center = user.global_position
+	elif _burst.center_mode == AreaBurstDefinition.CenterMode.SELF:
+		danger_center = user.global_position
 	if _leaping:
 		if not _slamming and _movement.velocity.y <= 0.0 and _elapsed > 0.1:
 			_slamming = true

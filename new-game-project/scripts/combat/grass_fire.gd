@@ -66,6 +66,13 @@ func _ready() -> void:
 	_terrain = get_tree().get_first_node_in_group(&"flammable_terrain")
 	_rng.randomize()
 
+## Centres of burning patches (the AI steers around them).
+func burning_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	for key in _burning:
+		positions.append((_burning[key] as Cell).position)
+	return positions
+
 func burning_count() -> int:
 	return _burning.size()
 

@@ -94,6 +94,7 @@ func _apply_rival_element() -> void:
 	if brain == null or _settings == null:
 		return
 	brain.select_element((int(_settings.call("get_rival_element")) + 1) as AIFighterBrain.ElementChoice)
+	brain.apply_difficulty(int(_settings.get("ai_difficulty")))
 
 # --- Round flow -------------------------------------------------------------------------
 

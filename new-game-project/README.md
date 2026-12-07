@@ -59,6 +59,18 @@ F and C are on L3 and R3 on a controller. Passive tuning lives on each `ElementD
 
 New abilities are data: create a resource from one of `DashStrikeDefinition`, `AreaBurstDefinition`, `CycloneDefinition`, `StoneWallDefinition`, `RockThrowDefinition`, `MeleeAttackDefinition`, `EarthAttackDefinition` or a projectile `AbilityDefinition`, then add it to an element. Its `Hit Reaction` group sets knockback, knockup, hitstun and hit feel, and its `AI` group sets the range band where the AI will use it.
 
+## AI rival
+
+The title screen has a **Rival AI** difficulty (Easy, Normal, Hard). `AIFighterBrain.apply_difficulty` sets:
+- reaction speed and aim error
+- attack rate and ability use
+- how often the AI dodges incoming projectiles and leaves telegraphed zones (a Geyser warning, a Nova windup, a Seismic Slam about to land, the front of a flamethrower)
+- whether it steers around burning ground
+- whether it punishes a knocked-down or frozen opponent with its biggest moves
+- how often it uses element tactics: Air floats and Updrafts away when pressured, Water rides the ice rail to close distance, Earth raises cover walls when hurt, and Fire keeps its heat under a limit (Easy sometimes overheats)
+
+Telegraphed abilities join the `danger_zone` group with `danger_center`/`danger_radius`; ground hazards join `hazards`.
+
 ## Characters
 
 Each element has its own original fighter, built from scratch. The player uses `<element>_hero.glb`, and the rival uses `<element>_rival.glb`, a contrasting colour variant. They live in `assets/characters/heroes/`. There is no body under the clothes, so nothing clips through. `PlayerAnimationController.element_models` swaps the whole model when a fighter's element changes; all models share the game's skeleton, so every animation works on them.

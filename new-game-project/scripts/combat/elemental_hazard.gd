@@ -23,6 +23,7 @@ func configure(source: Node3D, radius: float, tick_damage: float, tick_interval:
 	_color = color
 
 func _ready() -> void:
+	add_to_group(&"hazards")
 	_particles = CPUParticles3D.new()
 	_particles.amount = 14
 	_particles.lifetime = 0.55

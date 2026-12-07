@@ -122,6 +122,8 @@ func _build_ui() -> void:
 		func(index: int) -> void: _settings.set("rival_element", index - 1)))
 	column.add_child(_option_row("Map", MatchSettings.MAP_NAMES, int(_settings.get("map_index")),
 		func(index: int) -> void: _settings.set("map_index", index)))
+	column.add_child(_option_row("Rival AI", MatchSettings.DIFFICULTY_NAMES, int(_settings.get("ai_difficulty")),
+		func(index: int) -> void: _settings.set("ai_difficulty", index)))
 	var rounds_index := clampi(int(_settings.get("rounds_to_win")) - 1, 0, 2)
 	column.add_child(_option_row("Match", ["Single round", "Best of 3", "Best of 5"], rounds_index,
 		func(index: int) -> void: _settings.set("rounds_to_win", index + 1)))

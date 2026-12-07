@@ -2,8 +2,14 @@ class_name AIFighterBrain
 extends Node
 ## Drives an AI fighter through the same APIs the player uses:
 ## CharacterMovement, BasicAttackComboController and AbilityController.
+##
+## Each think tick it (1) reacts to threats: incoming projectiles, telegraphed blasts, flame cones
+## and burning ground, (2) punishes a downed or frozen target, (3) plays its element's tactics, then
+## (4) spaces, strafes and attacks. Difficulty scales reaction speed, accuracy, aggression and how
+## often the smarter behaviours kick in.
 
 enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR }
+enum Difficulty { EASY, NORMAL, HARD }
 
 const FIGHTER_GROUP: StringName = &"fighters"
 const ABILITY_IDS: Array[StringName] = [&"q", &"e", &"r", &"f", &"c"]
@@ -24,10 +30,20 @@ const PROJECTILE_ATTACK_RANGE: float = 18.0
 @export_range(0.05, 1.0, 0.01) var think_interval: float = 0.15
 @export_range(0.1, 3.0, 0.05) var min_attack_delay: float = 0.7
 @export_range(0.1, 3.0, 0.05) var max_attack_delay: float = 1.4
-## Multiplies every ability's ai_use_chance. Higher = uses Q/E/R more often.
+## Multiplies every ability's ai_use_chance. Higher = uses abilities more often.
 @export_range(0.0, 5.0, 0.05) var ability_aggression: float = 1.0
 ## Chance to dodge sideways after taking a hit.
 @export_range(0.0, 1.0, 0.01) var dodge_on_hit_chance: float = 0.3
+## Chance to react to a specific incoming projectile or telegraphed blast.
+@export_range(0.0, 1.0, 0.01) var threat_reaction_chance: float = 0.45
+## Steer around burning ground and hazards.
+@export var avoid_hazards: bool = true
+## Rush in and use big moves on a knocked-down or frozen target (chance per opening).
+@export_range(0.0, 1.0, 0.01) var punish_chance: float = 0.6
+## Chance per think to use element-specific tactics (floating, ice rail, cover walls...).
+@export_range(0.0, 1.0, 0.01) var tactic_chance: float = 0.08
+## Heat level (0-1) above which a Fire AI stops casting abilities.
+@export_range(0.0, 1.0, 0.01) var heat_limit: float = 0.65
 @export_range(0.5, 5.0, 0.1) var strafe_switch_min: float = 1.0
 @export_range(0.5, 5.0, 0.1) var strafe_switch_max: float = 2.6
 
@@ -46,6 +62,7 @@ const PROJECTILE_ATTACK_RANGE: float = 18.0
 
 var active: bool = true
 var target: Node3D
+var difficulty: Difficulty = Difficulty.NORMAL
 var _think_left: float = 0.0
 var _attack_delay_left: float = 1.5
 var _strafe_sign: float = 1.0
@@ -53,6 +70,11 @@ var _strafe_switch_left: float = 1.5
 var _agent: NavigationAgent3D
 var _stuck_time: float = 0.0
 var _last_position: Vector3
+var _reacted: Dictionary = {}        # instance id -> true (each threat considered once)
+var _evade_until: int = 0            # msec: keep evading direction until then
+var _evade_direction: Vector3 = Vector3.ZERO
+var _jump_release_at: int = 0        # msec: when to let go of a held jump (float / rail)
+var _punishing: Object = null        # the target we decided to punish this opening
 
 func _ready() -> void:
 	if movement == null or ability_controller == null or combo == null or aim_provider == null:
@@ -80,6 +102,50 @@ func select_element(choice: ElementChoice) -> void:
 	ability_controller.loadout = loadout
 	combo.set_combo_definition(combos[choice] as BasicAttackComboDefinition)
 
+## Tunes reaction speed, accuracy, aggression and smart behaviours.
+func apply_difficulty(level: int) -> void:
+	difficulty = clampi(level, 0, 2) as Difficulty
+	var aim := 6.0
+	match difficulty:
+		Difficulty.EASY:
+			think_interval = 0.3
+			min_attack_delay = 1.2
+			max_attack_delay = 2.2
+			ability_aggression = 0.55
+			dodge_on_hit_chance = 0.08
+			threat_reaction_chance = 0.12
+			avoid_hazards = false
+			punish_chance = 0.15
+			tactic_chance = 0.02
+			heat_limit = 0.95
+			aim = 11.0
+		Difficulty.NORMAL:
+			think_interval = 0.15
+			min_attack_delay = 0.7
+			max_attack_delay = 1.4
+			ability_aggression = 1.0
+			dodge_on_hit_chance = 0.3
+			threat_reaction_chance = 0.45
+			avoid_hazards = true
+			punish_chance = 0.6
+			tactic_chance = 0.08
+			heat_limit = 0.65
+			aim = 6.0
+		Difficulty.HARD:
+			think_interval = 0.08
+			min_attack_delay = 0.4
+			max_attack_delay = 0.9
+			ability_aggression = 1.6
+			dodge_on_hit_chance = 0.55
+			threat_reaction_chance = 0.85
+			avoid_hazards = true
+			punish_chance = 1.0
+			tactic_chance = 0.16
+			heat_limit = 0.8
+			aim = 3.0
+	if aim_provider != null:
+		aim_provider.inaccuracy_degrees = aim
+
 func get_element() -> ElementDefinition:
 	return ability_controller.get_element() if ability_controller != null else null
 
@@ -89,6 +155,9 @@ func _physics_process(delta: float) -> void:
 	_attack_delay_left -= delta
 	_strafe_switch_left -= delta
 	_think_left -= delta
+	if _jump_release_at > 0 and Time.get_ticks_msec() >= _jump_release_at:
+		_jump_release_at = 0
+		movement.release_jump()
 	if _think_left > 0.0:
 		return
 	_think_left = think_interval
@@ -97,7 +166,7 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	target = _find_target()
 	aim_provider.target = target
-	if target == null:
+	if target == null or movement.is_knocked_down():
 		movement.set_move_direction(Vector3.ZERO)
 		movement.set_sprint_active(false)
 		return
@@ -107,13 +176,29 @@ func _think() -> void:
 	to_target.y = 0.0
 	var distance := to_target.length()
 	var toward := to_target / distance if distance > 0.01 else -me.global_transform.basis.z
-	var preferred := _preferred_range()
 
+	# 1. Threats first: dodge projectiles, leave telegraphed zones and fire.
+	if _react_to_threats(me):
+		return
+	if Time.get_ticks_msec() < _evade_until:
+		movement.set_move_direction(_evade_direction)
+		movement.set_sprint_active(true)
+		return
+
+	# 2. Punish a downed / frozen target.
+	var opening := _target_opening()
+	if opening and _punish(distance, toward):
+		return
+
+	# 3. Element tactics.
+	_element_tactics(distance, toward)
+
+	# 4. Spacing, strafing, pathing.
+	var preferred := _preferred_range()
 	if _strafe_switch_left <= 0.0:
 		_strafe_switch_left = randf_range(strafe_switch_min, strafe_switch_max)
 		_strafe_sign = -_strafe_sign if randf() < 0.7 else _strafe_sign
 	var strafe := toward.cross(Vector3.UP) * _strafe_sign
-
 	var move := Vector3.ZERO
 	if distance > preferred + 1.5:
 		move = toward + strafe * 0.25
@@ -122,7 +207,6 @@ func _think() -> void:
 	else:
 		move = strafe + toward * 0.15
 	var sprint := distance > preferred + 8.0
-	# Obstacles in the way: follow the navigation mesh instead of walking into them.
 	if _navigation_available() and not _direct_path_clear(target):
 		var next := _agent.get_next_path_position()
 		var to_next := next - me.global_position
@@ -130,6 +214,8 @@ func _think() -> void:
 		if to_next.length() > 0.2:
 			move = to_next.normalized()
 			sprint = distance > 6.0
+	if avoid_hazards:
+		move = _steer_around_hazards(me.global_position, move)
 	movement.set_move_direction(move)
 	movement.set_sprint_active(sprint)
 	_check_stuck(move)
@@ -141,16 +227,214 @@ func _think() -> void:
 	if can_see and _attack_delay_left <= 0.0:
 		_try_ability(distance)
 
+# --- Threats ----------------------------------------------------------------------------
+
+## Returns true if it committed to an evasive action this tick.
+func _react_to_threats(me: Node3D) -> bool:
+	var here := me.global_position
+	# Incoming projectiles: will it pass close in the next ~0.7 s?
+	for node in get_tree().get_nodes_in_group(ElementalProjectile.GROUP):
+		var projectile := node as ElementalProjectile
+		if projectile == null or projectile.get_owner_node() == movement or projectile.velocity.length_squared() < 1.0:
+			continue
+		var id := projectile.get_instance_id()
+		if _reacted.has(id):
+			continue
+		var relative := here + Vector3.UP - projectile.global_position
+		var velocity := projectile.velocity
+		var t := relative.dot(velocity) / velocity.length_squared()
+		if t < 0.0 or t > 0.7:
+			continue
+		var closest := (relative - velocity * t).length()
+		if closest > 1.4:
+			continue
+		_reacted[id] = true
+		if randf() < threat_reaction_chance:
+			var side := velocity.cross(Vector3.UP).normalized()
+			if side.dot(relative) < 0.0:
+				side = -side
+			_evade(side, 0.35, true)
+			return true
+	# Telegraphed blasts and flame cones.
+	for node in get_tree().get_nodes_in_group(&"danger_zone"):
+		var radius: float = node.get("danger_radius")
+		if radius <= 0.0 or node.get("user") == movement:
+			continue
+		var centre: Vector3 = node.get("danger_center")
+		var offset := Vector3(here.x - centre.x, 0.0, here.z - centre.z)
+		if offset.length() > radius + 0.8:
+			continue
+		var id := node.get_instance_id()
+		if not _reacted.has(id):
+			_reacted[id] = randf() < threat_reaction_chance
+		if _reacted[id]:
+			var away := offset.normalized() if offset.length() > 0.1 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+			_evade(away, 0.45, offset.length() < radius * 0.7)
+			return true
+	# Standing in fire.
+	if avoid_hazards:
+		var burn := _nearest_burning(here, 1.6)
+		if burn != Vector3.INF:
+			var away := Vector3(here.x - burn.x, 0.0, here.z - burn.z)
+			_evade(away.normalized() if away.length() > 0.1 else -movement.global_transform.basis.z, 0.4, false)
+			return true
+	if _reacted.size() > 64:
+		_reacted.clear()
+	return false
+
+func _evade(direction: Vector3, seconds: float, dash: bool) -> void:
+	direction.y = 0.0
+	if direction.is_zero_approx():
+		return
+	_evade_direction = direction.normalized()
+	_evade_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	movement.set_move_direction(_evade_direction)
+	movement.set_sprint_active(true)
+	if dash:
+		# Air hops out of trouble; everyone else dodge-rolls.
+		if movement.max_air_jumps > 0 and movement.is_on_floor() and randf() < 0.5:
+			_hold_jump(0.3)
+		else:
+			movement.dodge()
+
+func _nearest_burning(position: Vector3, within: float) -> Vector3:
+	var best := Vector3.INF
+	var best_distance := within
+	var fire := get_tree().get_first_node_in_group(&"grass_fire") as GrassFire
+	if fire != null:
+		for point in fire.burning_positions():
+			var d := Vector2(point.x - position.x, point.z - position.z).length()
+			if d < best_distance:
+				best_distance = d
+				best = point
+	for node in get_tree().get_nodes_in_group(&"hazards"):
+		var hazard := node as Node3D
+		if hazard == null or hazard.get("_source") == movement:
+			continue
+		var d := Vector2(hazard.global_position.x - position.x, hazard.global_position.z - position.z).length()
+		if d < best_distance:
+			best_distance = d
+			best = hazard.global_position
+	return best
+
+## Bends a desired move direction away from burning patches ahead.
+func _steer_around_hazards(position: Vector3, move: Vector3) -> Vector3:
+	if move.is_zero_approx():
+		return move
+	var ahead := position + move.normalized() * 1.8
+	var burn := _nearest_burning(ahead, 1.8)
+	if burn == Vector3.INF:
+		return move
+	var push := Vector3(ahead.x - burn.x, 0.0, ahead.z - burn.z).normalized()
+	return (move.normalized() + push * 1.2).normalized()
+
+# --- Punishing --------------------------------------------------------------------------
+
+func _target_opening() -> bool:
+	var body := target as CharacterMovement
+	if body == null:
+		return false
+	var open := body.is_knocked_down() or (body.is_staggered() and _target_frozen())
+	if not open:
+		_punishing = null
+	return open
+
+func _target_frozen() -> bool:
+	for child in target.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh is BoxMesh:
+			return true  # the Frostbind ice block
+	return false
+
+func _punish(distance: float, toward: Vector3) -> bool:
+	if _punishing != target:
+		_punishing = target if randf() < punish_chance else null
+	if _punishing == null:
+		return false
+	movement.set_move_direction(toward if distance > 2.0 else Vector3.ZERO)
+	movement.set_sprint_active(distance > 4.0)
+	# Biggest hitter in range, ignoring the usual dice roll.
+	var best_id := StringName()
+	var best_damage := 0.0
+	for ability_id in ABILITY_IDS:
+		var ability := ability_controller.get_ability(ability_id)
+		if ability == null or ability.ai_max_range <= 0.0 or ability_controller.get_cooldown_remaining(ability_id) > 0.0:
+			continue
+		if distance < ability.ai_min_range or distance > ability.ai_max_range or ability.ai_max_health_fraction < 1.0:
+			continue
+		var damage := _estimated_damage(ability)
+		if damage > best_damage:
+			best_damage = damage
+			best_id = ability_id
+	if _attack_delay_left > 0.0:
+		return true
+	if not best_id.is_empty() and _heat_ok() and ability_controller.begin_ability(best_id, aim_provider.get_aim_context()):
+		_attack_delay_left = min_attack_delay * 0.6
+		return true
+	if distance <= _next_attack_range() and _attack_delay_left <= 0.0 and combo.request_attack():
+		_attack_delay_left = min_attack_delay * 0.5
+	return true
+
+func _estimated_damage(ability: AbilityDefinition) -> float:
+	for property in ["burst_damage", "roll_damage", "strike_damage", "takeoff_damage", "eruption_damage", "lash_damage", "final_damage"]:
+		var value = ability.get(property)
+		if value != null and float(value) > 0.0:
+			return float(value)
+	return ability.projectile_damage + ability.explosion_damage
+
+# --- Element tactics --------------------------------------------------------------------
+
+func _element_tactics(distance: float, toward: Vector3) -> void:
+	if randf() >= tactic_chance:
+		return
+	var element := get_element()
+	if element == null:
+		return
+	var hurt := health != null and health.current_health < health.maximum_health * 0.5
+	match element.element_id:
+		&"air":
+			# Hop up and float when pressured up close; Updraft out when hurt.
+			if distance < 4.0 and movement.is_on_floor():
+				if hurt and _ability_ready(&"f"):
+					ability_controller.begin_ability(&"f", aim_provider.get_aim_context())
+				else:
+					_hold_jump(1.6)
+		&"water":
+			# Ride an ice rail to close long gaps.
+			if distance > 12.0 and movement.is_on_floor() and movement.get_rail_fraction() > 0.6:
+				movement.set_move_direction(toward)
+				movement.set_sprint_active(true)
+				_hold_jump(0.6)
+		&"earth":
+			# Throw up cover against ranged opponents when hurt.
+			if hurt and distance > 8.0 and _ability_ready(&"q"):
+				var me := movement as Node3D
+				var aim := AimContext.new(me.global_position + Vector3.UP, toward)
+				aim.target_position = me.global_position + toward * 4.0
+				aim.has_target_position = true
+				ability_controller.begin_ability(&"q", aim)
+
+func _hold_jump(seconds: float) -> void:
+	movement.jump()
+	_jump_release_at = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+func _ability_ready(ability_id: StringName) -> bool:
+	return ability_controller.get_ability(ability_id) != null and ability_controller.get_cooldown_remaining(ability_id) <= 0.0
+
+func _heat_ok() -> bool:
+	return not ability_controller.uses_heat() or ability_controller.get_heat_fraction() <= heat_limit
+
+# --- Abilities --------------------------------------------------------------------------
+
 ## Each ability declares the range band where the AI should use it (AbilityDefinition.ai_*).
 func _try_ability(distance: float) -> void:
-	# Heat elements back off before overheating.
-	if ability_controller.uses_heat() and ability_controller.get_heat_fraction() > 0.65:
+	if not _heat_ok():
 		return
 	for ability_id in ABILITY_IDS:
 		var ability := ability_controller.get_ability(ability_id)
 		if ability == null or ability.ai_max_range <= 0.0:
 			continue
-		if ability.ai_max_health_fraction < 1.0 and health != null 				and health.current_health / health.maximum_health > ability.ai_max_health_fraction:
+		if ability.ai_max_health_fraction < 1.0 and health != null \
+				and health.current_health / health.maximum_health > ability.ai_max_health_fraction:
 			continue
 		if distance < ability.ai_min_range or distance > ability.ai_max_range:
 			continue
@@ -161,6 +445,8 @@ func _try_ability(distance: float) -> void:
 		if ability_controller.begin_ability(ability_id, aim_provider.get_aim_context()):
 			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
 			return
+
+# --- Navigation helpers -----------------------------------------------------------------
 
 func _navigation_available() -> bool:
 	if _agent == null or not _agent.is_inside_tree():
@@ -195,8 +481,7 @@ func _check_stuck(move: Vector3) -> void:
 	else:
 		_stuck_time = 0.0
 	if _stuck_time > 0.6 and movement.is_on_floor():
-		movement.jump()
-		get_tree().create_timer(0.35, false).timeout.connect(movement.release_jump)
+		_hold_jump(0.35)
 		_stuck_time = 0.0
 		_strafe_sign = -_strafe_sign
 
