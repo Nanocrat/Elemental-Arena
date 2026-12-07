@@ -85,11 +85,57 @@ func _run() -> void:
 	print("  After running at the rim: radius %.1fm" % radius)
 	_check(radius < valley.bowl_radius + 6.0, "the valley boundary keeps fighters in")
 
+	await _test_castle(valley, player, ai)
 	await _test_grass_fire(valley, player, ai)
 
 	if _failures == 0:
 		print("Valley tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
+
+func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: CharacterMovement) -> void:
+	_check(valley.find_child("Castle", true, false) != null, "the castle is built")
+	var hall := Vector3.ZERO
+	var map := ai.get_world_3d().navigation_map
+	var from := NavigationServer3D.map_get_closest_point(map, Vector3(0.0, 0.0, 0.0))
+	var to := NavigationServer3D.map_get_closest_point(map, Vector3(0.0, 1.0, -58.0))
+	var path := NavigationServer3D.map_get_path(map, from, to, true)
+	_check(path.size() >= 2 and path[path.size() - 1].distance_to(to) < 1.0 and to.z < -55.0,
+		"a walkable path leads from the meadow into the great hall (%d points)" % path.size())
+	# Fighters stand on the hall floor.
+	player.set_sprint_active(false)
+	player.set_move_direction(Vector3.ZERO)
+	player.global_position = Vector3(0.0, 2.0, -58.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(1.0).timeout
+	hall = player.global_position
+	print("  In the great hall: y %.2f" % hall.y)
+	_check(absf(player.velocity.y) < 0.5 and hall.y > 0.4 and hall.y < 1.2, "fighters stand on the great hall floor")
+	# A hard knockback into the hall wall splats.
+	var splats := [0]
+	var on_splat := func(_normal: Vector3) -> void: splats[0] += 1
+	player.wall_splatted.connect(on_splat)
+	player.global_position = Vector3(CastleBuilder.HALL_HALF - 3.0, hall.y + 0.2, -54.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.3).timeout
+	player.apply_knockback(Vector3(18.0, 2.0, 0.0), 0.3)
+	await get_tree().create_timer(0.8).timeout
+	player.wall_splatted.disconnect(on_splat)
+	_check(splats[0] >= 1, "knockback into the hall wall causes a wall splat")
+	# Running north beside the castle stays inside the valley.
+	player.global_position = Vector3(20.0, valley.ground_height(20.0, -44.0) + 1.0, -44.0)
+	player.velocity = Vector3.ZERO
+	player.set_move_direction(Vector3.FORWARD)
+	player.set_sprint_active(true)
+	for _i in range(5):
+		player.jump()
+		await get_tree().create_timer(0.5).timeout
+	player.set_move_direction(Vector3.ZERO)
+	player.set_sprint_active(false)
+	print("  Beside the castle after running north: z %.1f" % player.global_position.z)
+	_check(player.global_position.z > -57.0, "the boundary beside the castle keeps fighters in")
+	player.global_position = valley.spawn_position(0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.3).timeout
 
 func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: CharacterMovement) -> void:
 	var meadow := Vector3(6.0, valley.ground_height(6.0, 8.0), 8.0)

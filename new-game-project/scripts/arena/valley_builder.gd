@@ -7,6 +7,8 @@ extends Node3D
 signal navigation_ready
 
 const WATER_SURFACE_LAYER: int = 2
+## Terrain height of the shelf the castle stands on.
+const CASTLE_GROUND: float = 0.2
 
 @export var world_seed: int = 7
 ## Half-size of the generated square (metres). The playable bowl is smaller; cliffs fill the rest.
@@ -29,7 +31,7 @@ const WATER_SURFACE_LAYER: int = 2
 ## (x, z, radius, height) rocky hills inside the bowl.
 var hills: Array[Vector4] = [
 	Vector4(30.0, 4.0, 11.0, 6.5),
-	Vector4(14.0, -32.0, 8.0, 4.0),
+	Vector4(24.0, -14.0, 6.0, 3.0),
 	Vector4(-12.0, 34.0, 7.0, 3.5),
 	Vector4(36.0, -26.0, 7.0, 5.0),
 	Vector4(-36.0, -30.0, 8.0, 4.5),
@@ -70,6 +72,7 @@ func _ready() -> void:
 	if grass_enabled:
 		_build_grass()
 	_build_shrines()
+	CastleBuilder.new().build(_static_root, CASTLE_GROUND, _detail_texture())
 	_build_boundary()
 	if bake_navigation:
 		_bake_navigation.call_deferred()
@@ -99,6 +102,10 @@ func height_at(x: float, z: float) -> float:
 		var bed := water_level - lake_depth * (1.0 - clampf(lake, 0.0, 1.0) ** 2) - 0.15
 		var shore := smoothstep(1.0, 1.35, lake)
 		h = lerpf(minf(h, bed), h, shore)
+	# The castle sits on a level shelf cut into the north cliff.
+	var outside := Vector2(maxf(absf(x) - CastleBuilder.FOOTPRINT.end.x, 0.0),
+		maxf(z - CastleBuilder.FOOTPRINT.end.y, 0.0) + maxf(CastleBuilder.FOOTPRINT.position.y - z, 0.0)).length()
+	h = lerpf(h, CASTLE_GROUND, 1.0 - smoothstep(0.0, 5.0, outside))
 	return h
 
 ## Grass that can catch fire: inside the bowl, away from the lake shore, not rock or steep slopes.
@@ -107,7 +114,7 @@ func is_flammable(position: Vector3) -> bool:
 		return false
 	var x := position.x
 	var z := position.z
-	if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 3.5):
+	if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 3.5) or CastleBuilder.covers(x, z, 1.0):
 		return false
 	return slope_at(x, z) < 0.38 and ground_height(x, z) < 4.5
 
@@ -326,7 +333,7 @@ func _build_rocks() -> void:
 		var radius := sqrt(_rng.randf()) * (bowl_radius - 4.0)
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0):
+		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0) or CastleBuilder.covers(x, z, 3.0):
 			continue
 		var size := _rng.randf_range(0.7, 2.2)
 		var body := StaticBody3D.new()
@@ -417,7 +424,7 @@ func _build_trees() -> void:
 		var radius := lerpf(12.0, bowl_radius - 3.0, sqrt(_rng.randf()))
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45:
+		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45 or CastleBuilder.covers(x, z, 4.0):
 			continue
 		var y := ground_height(x, z) - 0.1
 		var conifer := _rng.randf() < 0.5
@@ -444,7 +451,7 @@ func _build_trees() -> void:
 		var radius := lerpf(8.0, bowl_radius - 2.0, sqrt(_rng.randf()))
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5:
+		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5 or CastleBuilder.covers(x, z, 1.0):
 			continue
 		var scale := _rng.randf_range(0.8, 1.7)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * 0.8, scale))
@@ -542,6 +549,10 @@ func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: Fa
 			var angle := TAU * float(segment) / float(segments)
 			var x := cos(angle) * radius
 			var z := sin(angle) * radius
+			# Peaks rise behind the castle, never through it.
+			while CastleBuilder.covers(x, z, 6.0):
+				x *= 1.05
+				z *= 1.05
 			var ridge := ridges.get_noise_2d(x / scale, z / scale) * 0.5 + 0.5
 			var rise := smoothstep(74.0, 150.0, radius) if haze <= 0.0 else 1.0
 			var peak := (16.0 + 46.0 * pow(ridge, 1.5)) * scale
@@ -655,7 +666,7 @@ void fragment() {
 		attempts += 1
 		var x := _rng.randf_range(-bowl_radius, bowl_radius)
 		var z := _rng.randf_range(-bowl_radius, bowl_radius)
-		if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 0.5) or slope_at(x, z) > 0.35:
+		if Vector2(x, z).length() > bowl_radius - 4.0 or is_in_lake(x, z, 0.5) or slope_at(x, z) > 0.35 or CastleBuilder.covers(x, z, 0.5):
 			continue
 		var y := ground_height(x, z)
 		if y > 4.5:
@@ -728,12 +739,26 @@ func _build_boundary() -> void:
 	var radius := bowl_radius + 6.0
 	for i in range(segments):
 		var angle := TAU * (i + 0.5) / segments
+		# The castle's own walls close the valley where it cuts into the north cliff.
+		if sin(angle) < 0.0 and absf(cos(angle) * radius) < CastleBuilder.FOOTPRINT.end.x - 2.0:
+			continue
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(TAU * radius / segments + 1.0, 60.0, 1.0)
 		shape.shape = box
 		shape.position = Vector3(cos(angle) * radius, 20.0, sin(angle) * radius)
 		shape.rotation.y = -angle + PI * 0.5
+		body.add_child(shape)
+	# Short walls joining the ring's open ends to the castle's side walls.
+	var open_angle := TAU * 6.0 / segments + PI
+	var end := Vector2(absf(cos(open_angle)) * radius, sin(open_angle) * radius)
+	var inner := CastleBuilder.HALL_HALF + CastleBuilder.WALL
+	for side: float in [-1.0, 1.0]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(end.x - inner + 1.0, 60.0, 1.0)
+		shape.shape = box
+		shape.position = Vector3(side * (inner + end.x) * 0.5, 20.0, end.y)
 		body.add_child(shape)
 
 func _near_spawn(x: float, z: float, distance: float) -> bool:
@@ -767,7 +792,9 @@ func _bake_navigation() -> void:
 	nav_mesh.agent_height = 2.0
 	nav_mesh.agent_max_climb = 0.5
 	nav_mesh.agent_max_slope = 40.0
-	nav_mesh.filter_baking_aabb = AABB(Vector3(-bowl_radius - 4.0, -5.0, -bowl_radius - 4.0), Vector3((bowl_radius + 4.0) * 2.0, 30.0, (bowl_radius + 4.0) * 2.0))
+	# Reaches back far enough to cover the castle hall.
+	var back := -CastleBuilder.BACK_Z + 2.0
+	nav_mesh.filter_baking_aabb = AABB(Vector3(-bowl_radius - 4.0, -5.0, -back), Vector3((bowl_radius + 4.0) * 2.0, 30.0, back + bowl_radius + 4.0))
 	_nav_region.navigation_mesh = nav_mesh
 	_nav_region.bake_finished.connect(func() -> void:
 		add_to_group(&"navigation_ready")
