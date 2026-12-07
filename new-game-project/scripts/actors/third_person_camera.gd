@@ -74,9 +74,9 @@ func _apply_settings() -> void:
 func add_trauma(amount: float) -> void:
 	_trauma = clampf(_trauma + amount, 0.0, 1.0)
 
-func _process(delta: float) -> void:
-	# Real-time delta so hitstop doesn't freeze camera response.
-	var real_delta := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale < 1.0 else delta
+## Follow runs on the physics tick, the same tick the character moves on. Following every
+## rendered frame instead made the character shake on screens faster than 60 Hz.
+func _physics_process(delta: float) -> void:
 	if _target != null and is_instance_valid(_target):
 		var goal := _target.global_position + _offset
 		var horizontal := 1.0 - exp(-follow_sharpness * delta)
@@ -85,6 +85,10 @@ func _process(delta: float) -> void:
 			lerpf(global_position.x, goal.x, horizontal),
 			lerpf(global_position.y, goal.y, vertical),
 			lerpf(global_position.z, goal.z, horizontal))
+
+func _process(delta: float) -> void:
+	# Real-time delta so hitstop doesn't freeze camera response.
+	var real_delta := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale < 1.0 else delta
 	# Keep camera yaw world-relative while the character turns toward movement.
 	global_rotation = Vector3(0.0, _yaw, 0.0)
 	_update_controller_look(real_delta)

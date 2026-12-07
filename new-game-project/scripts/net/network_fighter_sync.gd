@@ -22,6 +22,9 @@ var _target_position: Vector3
 var _target_yaw: float = 0.0
 var _target_velocity: Vector3
 var _has_state: bool = false
+## Seconds since the last state packet; puppets extrapolate only a short way past it.
+var _state_age: float = 0.0
+const MAX_EXTRAPOLATION: float = 0.1
 ## Counts for tests and debugging.
 var states_received: int = 0
 var casts_received: int = 0
@@ -56,13 +59,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _has_state:
 		return
-	# Extrapolate a little along the last velocity, then ease toward it.
-	_target_position += _target_velocity * delta
-	var gap := fighter.global_position.distance_to(_target_position)
+	# Predict a little past the last packet (capped, so the target never runs ahead and then
+	# snaps back when the next packet lands, which made remote fighters shake), then ease toward it.
+	_state_age += delta
+	var predicted := _target_position + _target_velocity * minf(_state_age, MAX_EXTRAPOLATION)
+	var gap := fighter.global_position.distance_to(predicted)
 	if gap > SNAP_DISTANCE:
-		fighter.global_position = _target_position
+		fighter.global_position = predicted
 	else:
-		fighter.global_position = fighter.global_position.lerp(_target_position, minf(delta * 14.0, 1.0))
+		fighter.global_position = fighter.global_position.lerp(predicted, minf(delta * 20.0, 1.0))
 	fighter.rotation.y = lerp_angle(fighter.rotation.y, _target_yaw, minf(delta * 16.0, 1.0))
 	fighter.velocity = _target_velocity
 
@@ -75,6 +80,7 @@ func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int) -> voi
 	_target_velocity = velocity
 	fighter.net_flags = flags
 	_has_state = true
+	_state_age = 0.0
 	states_received += 1
 
 func _on_local_cast(ability_id: StringName, aim: AimContext) -> void:
