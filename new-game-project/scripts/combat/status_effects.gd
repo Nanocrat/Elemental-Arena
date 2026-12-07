@@ -13,6 +13,7 @@ var _flames: CPUParticles3D
 var frozen_left: float = 0.0
 ## Lightning's Static: stacks build per hit and fade if not refreshed.
 var static_stacks: int = 0
+var _static_threshold: int = 5
 var _static_left: float = 0.0
 var _static_sparks: CPUParticles3D
 const STATIC_FADE_SECONDS: float = 4.0
@@ -96,6 +97,8 @@ func add_static(source: Node, stacks: int, element: ElementDefinition) -> void:
 		return
 	static_stacks += stacks
 	_static_left = STATIC_FADE_SECONDS
+	if element != null:
+		_static_threshold = element.static_threshold
 	if element != null and static_stacks >= element.static_threshold:
 		static_stacks = 0
 		_discharge(source, element)
@@ -126,6 +129,7 @@ func _discharge_effects() -> void:
 	Vfx.flash_light(center, Color(0.7, 0.65, 1.0), 5.0, 6.0, 0.2)
 	Vfx.burst(center, Color(0.8, 0.78, 1.0), 26, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
 	Sound.play(&"zap", center, 4.0)
+	FighterStatusIndicator.for_fighter(body).pop_static()
 	static_stacks = 0
 	_show_static()
 
@@ -150,6 +154,7 @@ func _show_static() -> void:
 		_static_sparks.position = Vector3.UP * 0.9
 	_static_sparks.emitting = static_stacks > 0
 	_static_sparks.amount = clampi(4 + static_stacks * 5, 4, 32)
+	FighterStatusIndicator.for_fighter(body).set_static(static_stacks, _static_threshold)
 
 ## The first hit on a frozen fighter breaks the ice (Frostbind's payoff): returns true once.
 func try_shatter() -> bool:
@@ -227,6 +232,7 @@ func _set_flames(on: bool) -> void:
 	var owner_body := get_parent() as Node3D
 	if owner_body == null:
 		return
+	FighterStatusIndicator.for_fighter(owner_body).set_burning(on)
 	if _flames == null:
 		_flames = CPUParticles3D.new()
 		_flames.amount = 26

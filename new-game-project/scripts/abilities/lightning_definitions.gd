@@ -29,3 +29,14 @@ extends AbilityDefinition
 @export var buff_move_speed: float = 1.3
 @export var buff_cooldown_rate: float = 1.6
 @export var buff_damage_taken: float = 1.15
+## Ball Lightning: a drifting orb that zaps nearby enemies; recast (press again) to detonate.
+@export var orb_speed: float = 7.0
+@export var orb_lifetime: float = 3.5
+@export var zap_radius: float = 3.2
+@export var zap_interval: float = 0.45
+@export var zap_damage: float = 5.0
+@export var burst_radius: float = 4.2
+@export var burst_damage: float = 18.0
+## Counter Surge: a short guard; get hit in it and you blink behind the attacker and zap them.
+@export var counter_window: float = 0.6
+@export var counter_damage: float = 16.0

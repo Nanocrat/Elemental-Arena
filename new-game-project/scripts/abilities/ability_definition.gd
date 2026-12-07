@@ -80,6 +80,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_range(0, 2, 1) var placement_shape: int = 0
 @export var placement_bar_size: Vector2 = Vector2(6.5, 1.0)
 @export_group("")
+## Charges: cast this many times back to back; each recharges over cooldown_seconds.
+@export_range(1, 5, 1) var max_charges: int = 1
 ## Extra Static stacks this adds on a hit (on top of the element's per-hit stacks).
 @export var extra_static_stacks: int = 0
 ## Projectiles: after a direct hit, jump to this many more nearby enemies.

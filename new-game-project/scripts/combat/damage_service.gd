@@ -75,6 +75,14 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	# Counter Surge: a fighter attacking someone mid-counter gets countered instead.
+	var countering := find_movement(target)
+	var attacker := find_movement(source)
+	if countering != null and attacker != null and attacker != countering and countering.has_meta(&"counter"):
+		var counter: Object = countering.get_meta(&"counter")
+		if is_instance_valid(counter):
+			counter.call("trigger", attacker)
+			return false
 	# A raised guard (Tide Guard, Boulder Shield) softens hits from the front.
 	var guarded_fighter := find_movement(target)
 	if guarded_fighter != null and guarded_fighter.has_meta(&"guard"):

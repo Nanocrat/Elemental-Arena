@@ -402,6 +402,8 @@ class AbilitySlot extends Control:
 	var _fraction: float = 0.0
 	var _ready_pop: float = 0.0
 	var _was_cooling: bool = false
+	var _charges: int = 0
+	var _max_charges: int = 1
 
 	func _init(key: String) -> void:
 		_key = key
@@ -412,6 +414,8 @@ class AbilitySlot extends Control:
 	func refresh(abilities: AbilityController, ability_id: StringName, color: Color) -> void:
 		var ability := abilities.get_ability(ability_id)
 		_glyph = UiKit.glyph_for(ability)
+		_max_charges = ability.max_charges if ability != null else 1
+		_charges = abilities.get_charges(ability_id)
 		_name = ability.display_name if ability != null else ""
 		_color = color
 		_cooldown = abilities.get_cooldown_remaining(ability_id)
@@ -447,6 +451,12 @@ class AbilitySlot extends Control:
 			draw_string(font, center + Vector2(-SIZE * 0.5, 9.0), seconds, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 24, Color.WHITE)
 		var border := _color if not cooling else Color(1, 1, 1, 0.15)
 		draw_rect(box, border.lerp(Color.WHITE, _ready_pop), false, 2.0 + _ready_pop * 3.0)
+		# Charge pips for multi-charge abilities (Blink).
+		if _max_charges > 1:
+			for index in range(_max_charges):
+				var pip := Rect2(Vector2(SIZE - 10.0 - index * 10.0, SIZE - 9.0), Vector2(7.0, 5.0))
+				draw_rect(pip, _color.lightened(0.3) if index < _charges else Color(0, 0, 0, 0.6))
+				draw_rect(pip, Color(1, 1, 1, 0.4), false, 1.0)
 		# Key cap in the corner.
 		var cap := Rect2(Vector2(-4.0, -4.0), Vector2(maxf(22.0, 10.0 * _key.length() + 4.0), 20.0))
 		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))

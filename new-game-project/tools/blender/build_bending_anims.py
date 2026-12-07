@@ -965,6 +965,21 @@ def storm_dive():
     return [(0.0, tuck), (0.3, tuck), (0.45, hang), (0.78, hang), (0.9, kick), (1.15, kick), (1.3, land), (1.55, lambda: (guard(1), guard(-1)))]
 
 
+def counter_stance():
+    """Counter Surge: forearms crossed in an X before the face, knees bent, braced to snap back."""
+    def brace(tense):
+        def pose():
+            lean(6 + tense)
+            legs_squat(0.16)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(F * 0.65, D * 0.35, side_vec(s) * 0.35))
+                point(f"lowerarm_{sfx}", n(U * 0.8, -side_vec(s) * 0.55, F * 0.15))
+                point(f"hand_{sfx}", n(U, -side_vec(s) * 0.3))
+        return pose
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.08, brace(0)), (0.4, brace(3)), (0.62, brace(0)), (0.8, lambda: (guard(1), guard(-1)))]
+
+
 MOVES = {
     "palm_strike_r": palm_strike(1),
     "palm_strike_l": palm_strike(-1),
@@ -1012,6 +1027,7 @@ MOVES = {
     "blink_land": blink_land(),
     "power_up": power_up(),
     "storm_dive": storm_dive(),
+    "counter_stance": counter_stance(),
 }
 PEAKS = {"palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
          "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4,
@@ -1022,7 +1038,7 @@ PEAKS = {"palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whi
          "air_dodge_fire": 0.15, "air_dodge_spin": 0.15, "air_dodge_water": 0.15, "air_dodge": 0.22,
          "hit_front": 0.12, "hit_back": 0.12, "hit_left": 0.12, "hit_right": 0.12, "shove_slide": 0.15, "air_dodge_earth": 0.14,
          "orb_charge": 1.1, "guard_water": 0.6, "guard_earth": 0.8, "vacuum_cast": 0.2,
-         "thunder_clap": 0.18, "rail_charge": 0.9, "bolt_throw": 0.16, "blink_land": 0.1, "power_up": 0.45, "storm_dive": 0.95}
+         "thunder_clap": 0.18, "rail_charge": 0.9, "bolt_throw": 0.16, "blink_land": 0.1, "power_up": 0.45, "storm_dive": 0.95, "counter_stance": 0.3}
 
 
 def build(name, keys):

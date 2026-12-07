@@ -133,6 +133,12 @@ func _ready() -> void:
 			play_action(DODGE_CLIPS[style], 1.15, true)
 			Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -10.0))
 	_movement.dash_finished.connect(_on_dash_finished)
+	# Fire's heat shows on the body (hand flames, embers, flares) — see HeatAura.
+	var heat_aura := HeatAura.new()
+	heat_aura.name = "HeatAura"
+	heat_aura.abilities = get_node_or_null(ability_controller_path) as AbilityController
+	heat_aura.rig = self
+	_movement.add_child.call_deferred(heat_aura)
 	_movement.knocked_back.connect(func(impulse: Vector3) -> void:
 		_last_knock_impulse = impulse
 		_last_knock_time = Time.get_ticks_msec())

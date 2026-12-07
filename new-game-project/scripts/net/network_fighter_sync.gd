@@ -44,6 +44,8 @@ func _ready() -> void:
 		if abilities != null:
 			abilities.ability_cast.connect(_on_local_cast)
 			abilities.ability_released.connect(_on_local_release)
+			abilities.ability_recast.connect(func(ability_id: StringName, aim: AimContext) -> void:
+				_recast.rpc(ability_id, aim.origin, aim.direction, aim.target_position, aim.has_target_position))
 		if player_input != null:
 			player_input.element_changed.connect(_on_local_element_changed)
 		fighter.dodged.connect(func(style: StringName) -> void: _move_event.rpc(&"dodge", style))
@@ -67,7 +69,11 @@ func _physics_process(delta: float) -> void:
 		_send_left -= delta
 		if _send_left <= 0.0:
 			_send_left = SEND_INTERVAL
-			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, fighter.get_net_flags())
+			# Heat rides along so the other player sees Fire's heat aura (-1 = overheated).
+			var heat := 0.0
+			if abilities != null and abilities.uses_heat():
+				heat = -1.0 if abilities.is_overheated() else abilities.get_heat_fraction()
+			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, fighter.get_net_flags(), heat)
 		return
 	if not _has_state:
 		return
@@ -86,7 +92,9 @@ func _physics_process(delta: float) -> void:
 # --- Owner -> everyone ------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int) -> void:
+func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int, heat: float = 0.0) -> void:
+	if abilities != null and abilities.uses_heat():
+		abilities.set_remote_heat(heat)
 	_target_position = position
 	_target_yaw = yaw
 	_target_velocity = velocity
@@ -110,6 +118,11 @@ func _cast(ability_id: StringName, origin: Vector3, direction: Vector3, target: 
 	casts_received += 1
 	if abilities != null:
 		abilities.begin_remote_ability(ability_id, _aim(origin, direction, target, has_target))
+
+@rpc("authority", "call_remote", "reliable")
+func _recast(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
+	if abilities != null:
+		abilities.recast_remote(ability_id, _aim(origin, direction, target, has_target))
 
 @rpc("authority", "call_remote", "reliable")
 func _release(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
@@ -175,6 +188,20 @@ func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback:
 	network.set("applying_remote_hit", true)
 	DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
 	network.set("applying_remote_hit", false)
+
+## Someone hit this (puppet) fighter during Counter Surge: its owner performs the counter.
+func request_counter(attacker: Node3D) -> void:
+	_counter.rpc_id(get_multiplayer_authority(), attacker.get_path())
+
+@rpc("any_peer", "call_remote", "reliable")
+func _counter(attacker_path: NodePath) -> void:
+	if not is_multiplayer_authority():
+		return
+	var attacker := get_node_or_null(attacker_path) as Node3D
+	if attacker != null and fighter.has_meta(&"counter"):
+		var counter: Object = fighter.get_meta(&"counter")
+		if is_instance_valid(counter):
+			counter.call("perform", attacker)
 
 ## Host: tell everyone a status (burn, freeze) landed on this fighter.
 func broadcast_status(kind: StringName, seconds: float) -> void:

@@ -12,6 +12,8 @@ signal loadout_changed(element: ElementDefinition)
 signal ability_cast(ability_id: StringName, aim: AimContext)
 signal ability_released(ability_id: StringName, aim: AimContext)
 signal ultimate_charge_changed(charge: float, maximum: float)
+## Pressed again while still active (e.g. detonating Ball Lightning); mirrored online.
+signal ability_recast(ability_id: StringName, aim: AimContext)
 signal ultimate_cast(ability: AbilityDefinition)
 
 const ULTIMATE_ID: StringName = &"x"
@@ -23,6 +25,8 @@ const ULTIMATE_MAX: float = 100.0
 var ultimate_charge: float = 0.0
 ## Temporary buffs (Overcharge) multiply how fast cooldowns recover.
 var cooldown_rate_bonus: float = 1.0
+## Charges left for multi-charge abilities (missing = full).
+var _charges: Dictionary = {}
 
 @export var loadout: AbilityLoadout:
 	set(value):
@@ -66,6 +70,7 @@ func _process(delta: float) -> void:
 		var left: float = _cooldown_left[ability_id] - delta * rate
 		if left <= 0.0:
 			_cooldown_left.erase(ability_id)
+			_recharge(ability_id)
 		else:
 			_cooldown_left[ability_id] = left
 	_update_heat(delta)
@@ -99,6 +104,18 @@ func add_heat(amount: float) -> void:
 	if heat >= element.heat_max:
 		_trigger_overheat()
 	heat_changed.emit(heat, element.heat_max, is_overheated())
+
+## Online: mirror another player's heat on their puppet (negative = overheated).
+func set_remote_heat(fraction: float) -> void:
+	if not uses_heat():
+		return
+	var element := get_element()
+	if fraction < 0.0:
+		heat = element.heat_max
+		_overheat_left = maxf(_overheat_left, 0.2)
+	else:
+		heat = clampf(fraction, 0.0, 1.0) * element.heat_max
+		_overheat_left = 0.0
 
 ## Vents heat (Fire's autos cool you a little each time they land).
 func cool_heat(amount: float) -> void:
@@ -176,12 +193,22 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		ability_rejected.emit(definition, &"staggered")
 		return false
 	if _active_executors.has(ability_id):
+		# Some abilities do something when pressed again while active (detonate, etc.).
+		var active := _active_executors[ability_id] as AbilityExecutor
+		if active != null and active.has_method("recast") and bool(active.call("can_recast")):
+			active.call("recast", aim)
+			ability_recast.emit(ability_id, aim)
+			return true
 		ability_rejected.emit(definition, &"already_active")
 		return false
 	if _overheat_left > 0.0 and uses_heat():
 		ability_rejected.emit(definition, &"overheated")
 		return false
-	if float(_cooldown_left.get(ability_id, 0.0)) > 0.0:
+	if definition.max_charges > 1:
+		if get_charges(ability_id) <= 0:
+			ability_rejected.emit(definition, &"cooldown")
+			return false
+	elif float(_cooldown_left.get(ability_id, 0.0)) > 0.0:
 		ability_rejected.emit(definition, &"cooldown")
 		return false
 	if ability_id == ULTIMATE_ID and not _remote_cast and not is_ultimate_ready():
@@ -214,7 +241,11 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		executor.cancel()
 		ability_rejected.emit(definition, &"activation_failed")
 		return false
-	if definition.cooldown_seconds > 0.0:
+	if definition.max_charges > 1:
+		_charges[ability_id] = get_charges(ability_id) - 1
+		if not _cooldown_left.has(ability_id) and definition.cooldown_seconds > 0.0:
+			_cooldown_left[ability_id] = definition.cooldown_seconds
+	elif definition.cooldown_seconds > 0.0:
 		_cooldown_left[ability_id] = definition.cooldown_seconds
 	_face_aim(aim)
 	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
@@ -229,12 +260,44 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		ability_finished.emit(definition)
 	return true
 
+## Charges ready to use (for single-charge abilities: 1 when ready, else 0).
+func get_charges(ability_id: StringName) -> int:
+	var definition := _find_ability(ability_id)
+	if definition == null:
+		return 0
+	if definition.max_charges <= 1:
+		return 0 if _cooldown_left.has(ability_id) else 1
+	return int(_charges.get(ability_id, definition.max_charges))
+
+## Seconds until the next charge is back (multi-charge abilities), else the cooldown.
+func get_recharge_remaining(ability_id: StringName) -> float:
+	return float(_cooldown_left.get(ability_id, 0.0)) / get_cooldown_rate()
+
+func _recharge(ability_id: StringName) -> void:
+	var definition := _find_ability(ability_id)
+	if definition == null or definition.max_charges <= 1:
+		return
+	var charges := mini(get_charges(ability_id) + 1, definition.max_charges)
+	_charges[ability_id] = charges
+	if charges < definition.max_charges:
+		_cooldown_left[ability_id] = definition.cooldown_seconds
+
+## Online: replay a recast another peer already did.
+func recast_remote(ability_id: StringName, aim: AimContext) -> void:
+	var active := _active_executors.get(ability_id) as AbilityExecutor
+	if active != null and active.has_method("recast"):
+		active.call("recast", aim)
+
 ## Seconds until the ability can be used again (0 when ready or unknown).
 func get_cooldown_remaining(ability_id: StringName) -> float:
+	var definition := _find_ability(ability_id)
+	if definition != null and definition.max_charges > 1 and get_charges(ability_id) > 0:
+		return 0.0
 	return float(_cooldown_left.get(ability_id, 0.0)) / get_cooldown_rate()
 
 func reset_cooldowns() -> void:
 	_cooldown_left.clear()
+	_charges.clear()
 
 func get_ability(ability_id: StringName) -> AbilityDefinition:
 	return _find_ability(ability_id)
@@ -250,6 +313,7 @@ func release_ability(ability_id: StringName, aim: AimContext) -> void:
 ## round locks on this copy of their fighter can't drop it.
 func begin_remote_ability(ability_id: StringName, aim: AimContext) -> bool:
 	_cooldown_left.erase(ability_id)
+	_charges.erase(ability_id)
 	_overheat_left = 0.0
 	if _active_executors.has(ability_id):
 		cancel_ability(ability_id)

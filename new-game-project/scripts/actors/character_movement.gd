@@ -190,6 +190,9 @@ var _coyote_time_left: float = 0.0
 var _dash_velocity: Vector3 = Vector3.ZERO
 var _dash_time_left: float = 0.0
 var _dash_cooldown_left: float = 0.0
+## Dodges stored up (element trait); one comes back every dash_cooldown.
+var dodge_charges_max: int = 1
+var _dodge_charges: int = 1
 var _skate_time_left: float = 0.0
 var _wall_normal: Vector3 = Vector3.ZERO
 var _wall_run_time_left: float = 0.0
@@ -201,6 +204,10 @@ var _facing_time_left: float = 0.0
 func apply_element_traits(element: ElementDefinition) -> void:
 	max_air_jumps = element.air_jumps if element != null else 0
 	air_jump_scale = element.air_jump_scale if element != null else 1.0
+	dodge_charges_max = element.dodge_charges if element != null else 1
+	_dodge_charges = clampi(_dodge_charges, 0, dodge_charges_max)
+	if _dodge_charges < dodge_charges_max and _dash_cooldown_left <= 0.0:
+		_dash_cooldown_left = dash_cooldown
 	can_levitate = element.can_levitate if element != null else false
 	can_ice_skate = element.can_ice_skate if element != null else false
 	can_ice_rail = element.can_ice_rail if element != null else false
@@ -379,6 +386,9 @@ func play_puppet_dash(style: StringName, duration: float) -> void:
 		movement_mode = MovementMode.NORMAL
 		dash_finished.emit(style)
 
+func get_dodge_charges() -> int:
+	return _dodge_charges
+
 func is_slowed() -> bool:
 	return _slow_left > 0.0
 
@@ -534,7 +544,7 @@ func dodge() -> void:
 	if _launched:
 		try_air_recover()
 		return
-	if _input_locked or _dash_cooldown_left > 0.0 or _wall_splat_left > 0.0:
+	if _input_locked or _dodge_charges <= 0 or _wall_splat_left > 0.0:
 		return
 	var forward := dodge_reference
 	forward.y = 0.0
@@ -568,7 +578,9 @@ func dodge() -> void:
 		request_dash(direction, dash_speed * 0.8, dash_duration * 0.9, 0.0)
 	if movement_mode == MovementMode.DASH:
 		dash_style = style
-		_dash_cooldown_left = dash_cooldown
+		_dodge_charges -= 1
+		if _dash_cooldown_left <= 0.0:
+			_dash_cooldown_left = dash_cooldown
 		dodged.emit(style)
 
 ## exit_speed: planar speed kept when the dash ends (-1 = keep base speed); stops the
@@ -607,7 +619,13 @@ func end_movement_ability() -> void:
 	_wall_normal = Vector3.ZERO
 
 func _physics_process(delta: float) -> void:
-	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	if _dash_cooldown_left > 0.0:
+		_dash_cooldown_left -= delta
+		if _dash_cooldown_left <= 0.0:
+			_dash_cooldown_left = 0.0
+			_dodge_charges = mini(_dodge_charges + 1, dodge_charges_max)
+			if _dodge_charges < dodge_charges_max:
+				_dash_cooldown_left = dash_cooldown
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)

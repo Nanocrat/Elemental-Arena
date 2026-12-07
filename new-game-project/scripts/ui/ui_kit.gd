@@ -293,6 +293,10 @@ static func glyph_for(ability: AbilityDefinition) -> StringName:
 			return &"chain"
 		if exe.begins_with("blink"):
 			return &"blink"
+		if exe.begins_with("ball"):
+			return &"ball"
+		if exe.begins_with("counter"):
+			return &"counter"
 		return &"power"
 	if ability is ChargeShotDefinition:
 		return &"charge"
@@ -420,6 +424,21 @@ static func draw_glyph(canvas: CanvasItem, glyph: StringName, center: Vector2, r
 			canvas.draw_circle(center + Vector2(radius * 0.4, 0), radius * 0.35, color)
 			for index in range(3):
 				canvas.draw_line(center + Vector2(-radius * 0.1 + index * 0.0, -radius * 0.3 + index * radius * 0.3), center + Vector2(radius * 0.05, -radius * 0.3 + index * radius * 0.3), light, width * 0.6, true)
+		&"ball":
+			canvas.draw_circle(center, radius * 0.4, color)
+			canvas.draw_circle(center, radius * 0.2, light)
+			for index in range(5):
+				var direction := Vector2.from_angle(TAU * index / 5.0 + 0.3)
+				var mid := center + direction * radius * 0.65 + direction.orthogonal() * radius * 0.12
+				canvas.draw_polyline(PackedVector2Array([center + direction * radius * 0.42, mid, center + direction * radius * 0.9]), color, width * 0.6, true)
+		&"counter":
+			var shield := PackedVector2Array()
+			for index in range(13):
+				var angle := lerpf(PI * 1.1, PI * 1.9, float(index) / 12.0)
+				shield.append(center + Vector2(cos(angle), sin(angle)) * radius * 0.85 + Vector2(0, radius * 0.2))
+			shield.append(center + Vector2(0, radius * 0.9))
+			canvas.draw_polyline(shield + PackedVector2Array([shield[0]]), color, width, true)
+			draw_emblem(canvas, &"lightning", center + Vector2(0, radius * 0.05), radius * 0.5, light)
 		&"power":
 			draw_emblem(canvas, &"lightning", center, radius * 0.8, color)
 			canvas.draw_arc(center, radius * 0.9, 0.0, TAU, 24, Color(light, 0.7), width * 0.6, true)

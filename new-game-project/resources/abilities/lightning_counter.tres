@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LightningDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/lightning_definitions.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/counter_surge_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+bolt_color = Color(0.7, 0.62, 1, 1)
+hit_color = Color(0.7, 0.62, 1, 1)
+ai_max_health_fraction = 1.0
+ability_id = &"f"
+display_name = "Counter Surge"
+description = "A split-second crackling guard. Get hit during it and you cancel the hit, blink behind the attacker and zap them."
+behavior_type = 0
+cooldown_seconds = 8.0
+cast_animation = &"bend/counter_stance"
+cast_animation_speed = 1.0
+cast_full_body = true
+cast_sound = &"zap"
+cast_sound_volume_db = -4.0
+counter_window = 0.6
+counter_damage = 16.0
+knockback_force = 6.0
+knockup_force = 2.0
+hitstun_seconds = 0.7
+extra_static_stacks = 2
+hit_feel = 1.5
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0
