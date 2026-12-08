@@ -142,6 +142,9 @@ func _test_outfits() -> void:
 	await get_tree().process_frame
 	var names := _skinned_mesh_names(rig)
 	_check(rig.get_model_element() == &"earth" and names.has("EarthHero") and not names.has("FireHero"), "switching element swaps the whole model")
+	(player.get_node("PlayerInput") as PlayerInput)._select_element(1)
+	await get_tree().process_frame
+	_check(rig.get_model_element() == &"water" and _skinned_mesh_names(rig).has("WF_Body"), "the player's Water is the Water fighter model")
 	arena.queue_free()
 	await get_tree().process_frame
 
