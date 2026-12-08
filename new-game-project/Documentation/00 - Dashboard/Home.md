@@ -13,7 +13,7 @@ Original Avatar-styled 1v1 elemental arena fighter, **Godot 4.4 (Forward+)**, GD
 [[System Architecture]] · [[Scene Architecture]] · [[Player Architecture]] · [[Combat Architecture]] · [[Ability Architecture]] · [[Animation Architecture]] · [[Networking Architecture]] · [[Arena Architecture]]
 
 ## Gameplay systems
-[[Elements]] · [[Match Flow]] · [[AI Opponent]] · [[Maps]] · [[HUD and Menus]] · [[Art Direction]] · [[Audio]]
+[[Elements]] · [[Match Flow]] · [[AI Opponent]] · [[Maps]] · [[HUD and Menus]] · [[Art Direction]] · [[Character Art Direction]] · [[Audio]]
 
 ## Technical reference
 [[Coding Standards]] · [[Godot Conventions]] · [[Testing Strategy]] · [[Development Environment]] · [[Claude Skills]]

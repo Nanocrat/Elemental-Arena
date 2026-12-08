@@ -147,6 +147,7 @@ The final authority is how it looks and performs in Godot. Previews go to the ow
 | Content | Status |
 |---|---|
 | Heroes (`build_heroes.py`) | Blender ✔ · vertex colour / no UVs |
+| Fire fighter (`source/fire_fighter.blend` → `export_fire_proto.py`) | Blender ✔ · flat material colours / no UVs |
 | Valley trees, rocks, outcrops, props (`build_props.py`) | Blender ✔ · vertex colour / no UVs |
 | Valley castle (`build_castle_kit.py` → `castle_kit.glb`) | Blender ✔ · UV-mapped, painted textures ✔ |
 | Valley ruins (kit `Ruin_*` pieces) | Blender ✔ · textured ✔ |

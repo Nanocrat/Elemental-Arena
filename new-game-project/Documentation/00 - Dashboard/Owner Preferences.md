@@ -10,3 +10,6 @@ Stated by the owner; follow unless told otherwise.
 - Visible 3D art: create in Blender, export to Godot, validate in Godot — [[Blender Workflow]].
 - HUD layout: health bars on top (player left, opponent right); abilities 3 / ultimate / 3 at bottom centre.
 - Don't download or run unverified third-party tools; make content with our own scripts.
+- Fighters follow [[Character Art Direction]]: faceted angular anatomy, anime faces, a unique hairstyle per fighter. Build them **one at a time**, each saved as a separate prototype; integrate only after the owner approves.
+- Never overwrite existing characters or production files without permission; don't modify the original Lightning fighter.
+- Fire keeps its single left pauldron (layered plates, flame points, gem).

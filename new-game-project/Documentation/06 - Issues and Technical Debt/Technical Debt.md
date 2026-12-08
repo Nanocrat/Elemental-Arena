@@ -14,3 +14,4 @@
 - Blender models (heroes, `autumn_set.glb`) use vertex colours without UVs or painted textures (D12); `castle_kit.glb` is textured.
 - Castle kit textures are procedural imitations of the owner's reference pack, not artist-painted.
 - `build_castle_kit.py` keeps its own mesh `Builder`, separate from the one in `build_props.py`.
+- New Fire fighter (D14): no UVs (flat material colours); the AI's Fire still uses the old `fire_rival.glb`; coat tails can clip the legs in extreme poses (no cloth sim); `fire_hero.glb` is unused but kept for revert; `fire_fighter.blend` is an ~11 MB binary in git.

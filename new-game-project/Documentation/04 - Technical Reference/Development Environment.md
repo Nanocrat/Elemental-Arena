@@ -10,4 +10,4 @@
 - Git root is `E:\Godot`, one level above the Godot project.
 - Import: `$GV --headless --path . --import`. Run a scene: `$GV --path . res://<scene>.tscn` (windowed for screenshots).
 - Export templates are not installed → [[Rebuild the Exe]].
-- Generators in `tools/`: `blender/build_heroes.py`, `blender/build_bending_anims.py`, `blender/build_props.py`, `blender/build_castle_kit.py`, `blender/painted_textures.py`, `blender/preview_lineup.py`, `generate_ability_icons.py`, `generate_fire_flipbook.py`, `generate_placeholder_sfx.py`, `build_windows.sh`, `run_online_test.sh`.
+- Generators in `tools/`: `blender/build_heroes.py`, `blender/build_bending_anims.py`, `blender/build_props.py`, `blender/build_castle_kit.py`, `blender/painted_textures.py`, `blender/preview_lineup.py`, `blender/export_fire_proto.py` (exports `blender/source/fire_fighter.blend`), `generate_ability_icons.py`, `generate_fire_flipbook.py`, `generate_placeholder_sfx.py`, `build_windows.sh`, `run_online_test.sh`.

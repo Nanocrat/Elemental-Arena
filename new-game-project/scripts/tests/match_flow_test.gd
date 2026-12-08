@@ -136,7 +136,7 @@ func _test_outfits() -> void:
 	var player := arena.get_node("Player")
 	var rig := player.get_node("VisualRig") as PlayerAnimationController
 	var rival_rig := arena.get_node("AIFighter/VisualRig") as PlayerAnimationController
-	_check(rig.get_model_element() == &"fire" and _skinned_mesh_names(rig).has("FireHero"), "the player is the Fire hero model")
+	_check(rig.get_model_element() == &"fire" and _skinned_mesh_names(rig).has("FF_Body"), "the player is the Fire hero model")
 	_check(rival_rig.get_model_element() == &"air" and _skinned_mesh_names(rival_rig).has("AirRival"), "the rival uses the Air rival model")
 	(player.get_node("PlayerInput") as PlayerInput)._select_element(2)
 	await get_tree().process_frame
