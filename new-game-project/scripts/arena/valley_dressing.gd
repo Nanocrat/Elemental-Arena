@@ -27,6 +27,7 @@ const SCENES: Array = [
 	[27.0, 25.5, 3.0],    # oil barrels left as offerings at the Fire shrine
 	[13.0, 27.0, 3.5],    # a waystation on the south road into the valley
 	[-30.0, 23.0, 3.0],   # fishermen's barrels on the south-west shore
+	[0.0, 44.0, 7.0],     # the giant guardian statue at the south end, watching the castle
 ]
 ## The bridge runs east-west across the lake at this z, between these x values.
 const BRIDGE_Z: float = 8.0
@@ -96,6 +97,18 @@ func _build_ruin(static_root: Node3D, spot: Vector2, yaw: float, kind: StringNam
 ## A cobbled round platform ringed by pillars of different heights, two of them toppled beside it.
 func _ruin_circle(root: Node3D, spot: Vector2) -> void:
 	CastleBuilder.place("Ruin_Dais", root, Vector3.ZERO)
+	# Two solid cylinders, one per tier (0.3 m each), so fighters step up them and never sink in.
+	var dais := StaticBody3D.new()
+	dais.name = "DaisCollision"
+	root.add_child(dais)
+	for tier: Vector2 in [Vector2(5.3, 0.15), Vector2(5.0, 0.45)]:
+		var shape := CylinderShape3D.new()
+		shape.radius = tier.x
+		shape.height = 0.3
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position.y = tier.y
+		dais.add_child(collider)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(spot.x * 13.0 + spot.y * 7.0)
 	var standing: Array[String] = ["Ruin_Pillar_Tall", "Ruin_Pillar_Broken", "Ruin_Pillar_Short"]
@@ -113,6 +126,11 @@ func _ruin_circle(root: Node3D, spot: Vector2) -> void:
 ## Places one autumn-set model on the ground (solid unless `collide` is false); `tilt` tips it over.
 func _prop(parent: Node3D, kind: String, x: float, z: float, yaw: float, scale: float = 1.0, collide: bool = true,
 		tilt: Vector3 = Vector3.ZERO, lift: float = 0.0) -> Node3D:
+	var at := Vector3(x, _valley.ground_height(x, z) - 0.05 + lift, z)
+	if _valley.model(kind) == null:  # textured pieces (rocks, reeds, statue) live in the castle kit
+		var piece := CastleBuilder.place(kind, parent, at, yaw, scale)
+		piece.rotation = Vector3(tilt.x, yaw, tilt.z)
+		return piece
 	var node: Node3D = StaticBody3D.new() if collide else Node3D.new()
 	if collide:
 		var shape := CollisionShape3D.new()
@@ -123,7 +141,7 @@ func _prop(parent: Node3D, kind: String, x: float, z: float, yaw: float, scale: 
 	node.add_child(visual)
 	node.name = kind
 	parent.add_child(node)
-	node.position = Vector3(x, _valley.ground_height(x, z) - 0.05 + lift, z)
+	node.position = at
 	node.rotation = Vector3(tilt.x, yaw, tilt.z)
 	node.scale = Vector3.ONE * scale
 	return node
@@ -192,6 +210,31 @@ func _build_scenes(static_root: Node3D) -> void:
 			continue
 		_prop(root, "Standing_Stone", spot.x, spot.y, -angle + PI * 0.5, 1.0 + 0.08 * (i % 3))
 	_build_supplies(root)
+	_build_statue(root)
+	_build_reeds(root)
+
+## A 17 m hooded guardian at the south end of the valley, sword planted, facing the castle across
+## the meadow, so the main road runs from its feet to the castle gate.
+func _build_statue(root: Node3D) -> void:
+	var spot := Vector2(float(SCENES[8][0]), float(SCENES[8][1]))
+	var low := INF
+	for offset: Vector2 in [Vector2(-4, -4), Vector2(4, -4), Vector2(-4, 4), Vector2(4, 4), Vector2.ZERO]:
+		low = minf(low, _valley.ground_height(spot.x + offset.x, spot.y + offset.y))
+	CastleBuilder.place("Giant_Statue", root, Vector3(spot.x, low - 0.3, spot.y), PI)
+
+## Clumps of reeds around the lake shore, left out where the bridge and landing meet the water.
+func _build_reeds(root: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	for i in range(26):
+		var angle := TAU * i / 26.0 + rng.randf_range(-0.08, 0.08)
+		var reach := rng.randf_range(1.02, 1.12)
+		var x := _valley.lake_center.x + cos(angle) * _valley.lake_radii.x * reach
+		var z := _valley.lake_center.y + sin(angle) * _valley.lake_radii.y * reach
+		if covers(x, z, 1.5) or rng.randf() < 0.25:
+			continue
+		for k in range(rng.randi_range(1, 3)):
+			_prop(root, "Reeds", x + rng.randf_range(-1.2, 1.2), z + rng.randf_range(-1.2, 1.2), rng.randf() * TAU, rng.randf_range(0.8, 1.2), false)
 
 ## Crates and barrels, each pile placed where someone had a reason to leave it.
 func _build_supplies(root: Node3D) -> void:

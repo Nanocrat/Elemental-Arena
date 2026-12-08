@@ -155,13 +155,6 @@ func _compute_heights() -> void:
 func _build_terrain() -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var grass_a := Color(0.27, 0.45, 0.17)
-	var grass_b := Color(0.36, 0.52, 0.2)
-	var dry := Color(0.5, 0.5, 0.26)
-	# Terrain colours are linear (not sRGB), so rock is darker here than it looks on screen.
-	var rock := Color(0.15, 0.135, 0.115)
-	var sand := Color(0.55, 0.49, 0.36)
-	var mud := Color(0.3, 0.27, 0.2)
 	for iz in range(_size):
 		for ix in range(_size):
 			var x := float(ix - half_size)
@@ -169,13 +162,15 @@ func _build_terrain() -> void:
 			var h := _heights[iz * _size + ix]
 			var slope := slope_at(x, z)
 			var variation := _detail.get_noise_2d(x * 0.6, z * 0.6) * 0.5 + 0.5
-			var color := grass_a.lerp(grass_b, variation)
-			color = color.lerp(dry, smoothstep(0.55, 0.9, _noise.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5) * 0.6)
+			# Weights for the painted terrain shader: r grass, g dirt, b rock, a darkening.
+			var dirt := clampf(_path_weight(x, z) + smoothstep(0.62, 0.95, _noise.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5) * 0.35, 0.0, 1.0)
+			var shade := 0.12 * variation
 			if is_in_lake(x, z, 3.5) and h < water_level + 0.6:
-				color = sand.lerp(mud, smoothstep(water_level + 0.3, water_level - 0.6, h))
+				dirt = 1.0
+				shade = smoothstep(water_level + 0.3, water_level - 0.6, h) * 0.6
 			# Steep faces are rock; the rim tops stay partly grassy so the cliffs blend into the peaks.
-			var rockiness := smoothstep(0.42, 0.85, slope) + smoothstep(10.0, 18.0, h) * 0.45
-			color = color.lerp(rock.lerp(rock.darkened(0.25), 1.0 - variation), clampf(rockiness, 0.0, 1.0))
+			var rock := clampf(smoothstep(0.42, 0.85, slope) + smoothstep(10.0, 18.0, h) * 0.45, 0.0, 1.0)
+			var color := Color((1.0 - dirt) * (1.0 - rock), dirt * (1.0 - rock), rock, shade)
 			tool.set_color(color)
 			tool.set_uv(Vector2(x, z) * 0.25)
 			tool.add_vertex(Vector3(x, h, z))
@@ -194,8 +189,7 @@ func _build_terrain() -> void:
 	tool.generate_normals()
 	var mesh := tool.commit()
 	# Cel-shaded ground: soft two-tone light with the noise detail on top.
-	var material := ToonStyle.world(true, false, 0.14, _detail_texture(), false, Color(0.55, 0.6, 0.72))
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, _painted_ground(false, 0.0))
 
 	var body := StaticBody3D.new()
 	body.name = "Terrain"
@@ -227,6 +221,38 @@ func _detail_texture() -> NoiseTexture2D:
 	texture.color_ramp = gradient
 	return texture
 
+const TERRAIN_SHADER: Shader = preload("res://shaders/terrain_paint.gdshader")
+const TERRAIN_TEXTURES: String = "res://assets/environments/terrain/%s.png"
+
+## Worn dirt roads: from the south pass through the meadow to the castle gate, and from the meadow
+## down to the lake bridge. Polylines in x/z.
+const PATHS: Array = [
+	[Vector2(9.0, 54.0), Vector2(6.5, 38.0), Vector2(-1.5, 22.0), Vector2(0.5, 4.0), Vector2(0.0, -12.0), Vector2(0.0, -25.0)],
+	[Vector2(-1.0, 10.0), Vector2(-7.0, 9.0), Vector2(-13.0, 8.0)],
+]
+
+## How much a point is on a road (1 on the centre line, fading out at its edges).
+func _path_weight(x: float, z: float) -> float:
+	var point := Vector2(x, z)
+	var best := INF
+	for path: Array in PATHS:
+		for i in range(path.size() - 1):
+			best = minf(best, Geometry2D.get_closest_point_to_segment(point, path[i], path[i + 1]).distance_to(point))
+	var width := 1.8 + _detail.get_noise_2d(x * 1.3, z * 1.3) * 0.9
+	return 1.0 - smoothstep(width - 0.8, width + 0.8, best)
+
+## The painted grass/dirt/rock (or forest/snow/rock) terrain material.
+func _painted_ground(mountains: bool, haze: float, rock_scale: float = 0.16) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TERRAIN_SHADER
+	for kind: String in ["grass", "dirt", "rock"]:
+		material.set_shader_parameter(kind + "_texture", load(TERRAIN_TEXTURES % kind))
+	material.set_shader_parameter("snow_instead_of_dirt", mountains)
+	material.set_shader_parameter("rock_scale", rock_scale)
+	material.set_shader_parameter("ground_scale", 0.06 if mountains else 0.22)
+	material.set_shader_parameter("haze", haze)
+	return material
+
 # --- Lake -------------------------------------------------------------------------------
 
 func _build_lake() -> void:
@@ -236,12 +262,16 @@ func _build_lake() -> void:
 	plane.subdivide_width = 24
 	plane.subdivide_depth = 24
 	var shader := Shader.new()
+	# Painted toon water: stepped depth bands, slow ripple streaks, and a foam line wherever the
+	# water meets the shore (found from the scene depth, so it follows the real shoreline).
 	shader.code = """
 shader_type spatial;
-render_mode cull_disabled;
-uniform vec4 shallow : source_color = vec4(0.25, 0.6, 0.62, 0.55);
-uniform vec4 deep : source_color = vec4(0.06, 0.22, 0.32, 0.85);
-uniform sampler2D ripple : hint_normal, filter_linear_mipmap, repeat_enable;
+render_mode cull_disabled, unshaded;
+uniform vec4 shallow : source_color = vec4(0.36, 0.66, 0.68, 0.55);
+uniform vec4 deep : source_color = vec4(0.12, 0.25, 0.42, 0.9);
+uniform vec4 foam : source_color = vec4(0.9, 0.95, 1.0, 1.0);
+uniform sampler2D ripple : filter_linear_mipmap, repeat_enable;
+uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 uniform vec2 center;
 uniform vec2 radii;
 varying vec3 world_pos;
@@ -251,28 +281,27 @@ void vertex() {
 }
 void fragment() {
 	float d = length((world_pos.xz - center) / radii);
-	if (d > 1.28) { discard; }
-	float edge = smoothstep(1.28, 0.9, d);
-	vec4 col = mix(shallow, deep, smoothstep(1.0, 0.2, d));
-	vec2 uv = world_pos.xz * 0.08;
-	vec3 n1 = texture(ripple, uv + vec2(TIME * 0.02, TIME * 0.013)).rgb;
-	vec3 n2 = texture(ripple, uv * 1.7 - vec2(TIME * 0.017, -TIME * 0.021)).rgb;
-	NORMAL_MAP = normalize(mix(n1, n2, 0.5));
-	NORMAL_MAP_DEPTH = 0.6;
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(col.rgb, vec3(0.75, 0.85, 0.95), fresnel * 0.5);
-	ROUGHNESS = 0.06;
-	METALLIC = 0.15;
-	SPECULAR = 0.7;
-	ALPHA = col.a * edge + fresnel * 0.2;
+	if (d > 1.32) { discard; }
+	float scene = texture(depth_texture, SCREEN_UV).r;
+	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene, 1.0);
+	float water_depth = -view.z / view.w + VERTEX.z;
+	float n1 = texture(ripple, world_pos.xz * 0.045 + vec2(TIME * 0.012, TIME * 0.008)).r;
+	float n2 = texture(ripple, world_pos.xz * 0.08 - vec2(TIME * 0.016, -TIME * 0.01)).r;
+	float band = floor(clamp(water_depth / 1.1, 0.0, 1.0) * 3.0 + 0.5) / 3.0;
+	vec4 col = mix(shallow, deep, band);
+	float streak = step(0.68, n1 * 0.55 + n2 * 0.45);
+	col.rgb = mix(col.rgb, vec3(0.72, 0.88, 0.94), streak * 0.4);
+	float wobble = (n2 - 0.5) * 0.25;
+	float shore = 1.0 - smoothstep(0.05, 0.11, water_depth + wobble * 0.4);
+	col = mix(col, foam, shore * 0.85);
+	ALBEDO = col.rgb;
+	ALPHA = col.a;
 }
 """
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	var ripple := NoiseTexture2D.new()
 	ripple.seamless = true
-	ripple.as_normal_map = true
-	ripple.bump_strength = 4.0
 	var ripple_noise := FastNoiseLite.new()
 	ripple_noise.frequency = 0.05
 	ripple.noise = ripple_noise
@@ -336,20 +365,10 @@ func _build_rocks() -> void:
 		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0) or CastleBuilder.covers(x, z, 3.0) or ValleyDressing.covers(x, z, 2.0):
 			continue
 		var near_cliff := radius > bowl_radius - 14.0
-		var kind := "Boulder_Cluster" if near_cliff and _rng.randf() < 0.6 else ("Rock_Medium" if _rng.randf() < 0.6 else "Rock_Small")
+		var kind := "Rock_Boulder_Large" if near_cliff and _rng.randf() < 0.6 else ("Rock_Boulder" if _rng.randf() < 0.6 else "Rock_Small")
 		var size := _rng.randf_range(0.8, 1.5) * (1.0 if kind != "Rock_Small" else 1.6)
-		var body := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		shape.shape = model_shape(kind)
-		body.add_child(shape)
-		var visual := MeshInstance3D.new()
-		visual.mesh = model(kind)
-		body.add_child(visual)
-		_static_root.add_child(body)
-		body.position = Vector3(x, ground_height(x, z) - 0.15 * size, z)
-		body.rotation.y = _rng.randf() * TAU
-		body.scale = Vector3.ONE * size
-		_rock_spots.append(Vector3(x, z, size * (2.0 if kind == "Boulder_Cluster" else 0.7)))
+		CastleBuilder.place(kind, _static_root, Vector3(x, ground_height(x, z) - 0.15 * size, z), _rng.randf() * TAU, size)
+		_rock_spots.append(Vector3(x, z, size * (2.2 if kind == "Rock_Boulder_Large" else 1.0)))
 		placed += 1
 	# Slab outcrops on hilltops: tall flat faces to wall-run along (not where a dressing scene stands).
 	for hill in hills:
@@ -369,7 +388,7 @@ func _build_rocks() -> void:
 			shape.shape = box
 			body.add_child(shape)
 			var visual := MeshInstance3D.new()
-			visual.mesh = model("Rock_Outcrop")  # unit block, stretched to the collision box
+			visual.mesh = CastleBuilder.kit_mesh("Rock_Outcrop")  # unit block, stretched to the collision box
 			visual.scale = extents
 			body.add_child(visual)
 			_static_root.add_child(body)
@@ -593,11 +612,6 @@ func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: Fa
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_smooth_group(0xFFFFFFFF)
-	var forest := Color(0.15, 0.25, 0.13)
-	var rock_low := Color(0.25, 0.23, 0.21)
-	var rock_high := Color(0.4, 0.38, 0.36)
-	var snow := Color(0.9, 0.93, 0.97)
-	var distant := Color(0.42, 0.5, 0.62)
 	for ring in range(radii.size() - 1):
 		for segment in range(segments):
 			var next := (segment + 1) % segments
@@ -614,16 +628,12 @@ func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: Fa
 					normal = -normal
 				var height := (p0.y + p1.y + p2.y) / 3.0
 				var center := (p0 + p1 + p2) / 3.0
-				var color := rock_low.lerp(rock_high, clampf((height - 12.0 * scale) / (45.0 * scale), 0.0, 1.0))
-				# Faint strata bands.
-				color = color.darkened(0.06 * (0.5 + 0.5 * sin(height * 0.45)))
-				# Forested lower slopes, thinning out with height.
-				var trees := 1.0 - clampf((height - 10.0 * scale) / (14.0 * scale), 0.0, 1.0)
-				color = color.lerp(forest, trees * clampf(normal.y * 1.4, 0.0, 1.0))
+				# Weights for the painted shader: r forest (darkened grass), g snow, b rock, a darkening.
+				var trees := (1.0 - clampf((height - 10.0 * scale) / (14.0 * scale), 0.0, 1.0)) * clampf(normal.y * 1.4, 0.0, 1.0)
 				var snow_line := (40.0 + snow_noise.get_noise_2d(center.x, center.z) * 8.0) * scale
-				if height > snow_line and normal.y > 0.35:
-					color = snow.darkened(0.08 * (1.0 - normal.y))
-				color = color.lerp(distant, haze)
+				var snow := 1.0 if height > snow_line and normal.y > 0.35 else 0.0
+				var strata := 0.12 * (0.5 + 0.5 * sin(height * 0.45))
+				var color := Color(trees * (1.0 - snow), snow, (1.0 - trees) * (1.0 - snow), trees * 0.6 + strata * (1.0 - snow))
 				tool.set_color(color)
 				tool.add_vertex(p0)
 				tool.set_color(color)
@@ -632,8 +642,7 @@ func _add_mountain_ring(node_name: String, ridges: FastNoiseLite, snow_noise: Fa
 				tool.add_vertex(p2)
 	tool.generate_normals()
 	var mesh := tool.commit()
-	var material := ToonStyle.world(true, true, 0.05, null, true, Color(0.55, 0.58, 0.74))
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, _painted_ground(true, haze, 0.035 / scale))
 	var instance := MeshInstance3D.new()
 	instance.name = node_name
 	instance.mesh = mesh

@@ -43,3 +43,13 @@ Added `Stone_Moss`, `Cobble`, `Rock` to `painted_textures.py` and 10 `Ruin_*` pi
 
 ## Follow-up: supplies
 Five more crate/barrel story scenes in `ValleyDressing.SCENES` / `_build_supplies`: garrison stockpile by the castle's east wall, looted cache by the ruined wall, oil offerings at the Fire shrine, a south-road waystation with a lamp, fishermen's barrels on the south-west shore. `valley_test` passes.
+
+## Follow-up: valley remodel
+- Old untextured rocks removed (autumn set); textured kit rocks (`Rock_Boulder_Large`, `Rock_Boulder`, `Rock_Small`, `Rock_Outcrop`, `Standing_Stone`, `Stone_Slab`) with mossy tops.
+- Terrain and mountains: `shaders/terrain_paint.gdshader` blends painted grass/dirt/rock (forest/snow/rock on mountains) by vertex weights; dirt roads (`ValleyBuilder.PATHS`) from the south pass to the castle gate and to the bridge.
+- Lake: painted toon water (depth bands, ripple streaks, depth-based shore foam) and reed clumps.
+- `Giant_Statue` (17 m guardian) at the south end facing the castle; `valley_test` boundary run now starts beside it (it started on the statue and left the player levitating).
+
+## Follow-up: stuck-in-stone and step-up
+- Stuck in stone: hollow trimesh collision on free-standing stonework let knocked-back fighters end up inside. `CastleBuilder` now has `Collide.PARTS` (convex decomposition via `MeshInstance3D.create_multiple_convex_collisions`, cached; one hull as fallback) for `Ruin_Arch`, `Ruin_Wall`, `Ruin_Column_Fallen`, `Giant_Statue`; the pillar-circle dais uses two solid cylinders. Thick castle walls stay trimesh.
+- Step-up: `CharacterMovement._step_up` lifts a walking fighter onto ledges up to `step_height` (0.5 m) when blocked by an unwalkable face, there is headroom, and level ground just past the edge. Off during knockback/stagger/shove so wall splats still happen; skipped on network puppets. `valley_test` walks onto the pillar-circle platform without jumping.

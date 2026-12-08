@@ -168,6 +168,8 @@ var _slow_left: float = 0.0
 var water_surface_y: float = -INF
 @export_group("Water")
 @export_range(0.1, 1.0, 0.05) var wading_speed_multiplier: float = 0.6
+## Ledges up to this high (kerbs, plinths, platform edges) are walked onto without jumping.
+@export_range(0.0, 1.0, 0.05) var step_height: float = 0.5
 const WATER_SURFACE_LAYER: int = 2
 var _wading: bool = false
 ## How DASH mode should look: &"roll" plays the roll animation, &"run" keeps locomotion.
@@ -782,11 +784,41 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
 	_last_vertical_speed = velocity.y
 	var planar_before := Vector2(velocity.x, velocity.z)
+	_step_up(delta)
 	move_and_slide()
 	_check_wall_splat(planar_before)
 	_slide_off_heads()
 	if _railing:
 		_lay_track()
+
+## Walking into a low ledge lifts the fighter onto it: blocked straight ahead by a face too steep to walk, free
+## when raised by up to `step_height`, and there is level ground to stand on just past the edge.
+func _step_up(delta: float) -> void:
+	# Only while walking under control: knocked-back fighters must still slam into walls (wall splat).
+	if step_height <= 0.0 or net_puppet or not is_on_floor() or velocity.y > 0.1 or _launched or _stagger_left > 0.0 or _shove_left > 0.0:
+		return
+	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if motion.length_squared() < 0.000001:
+		return
+	var blocked := KinematicCollision3D.new()
+	if not test_move(global_transform, motion, blocked) or blocked.get_normal().y > cos(floor_max_angle):  # walkable slopes need no help
+		return
+	var lift := Vector3.UP * step_height
+	if test_move(global_transform, lift):
+		return
+	var raised := global_transform.translated(lift)
+	if test_move(raised, motion):
+		return
+	# Probe a little past the edge: the capsule's round bottom on the very corner reads as a slope.
+	var reach := motion.normalized() * maxf(motion.length(), 0.35)
+	if test_move(raised, reach):
+		return
+	var landing := KinematicCollision3D.new()
+	if not test_move(raised.translated(reach), -lift, landing) or landing.get_normal().y < 0.7:
+		return
+	var rise := step_height - landing.get_travel().length()
+	if rise > 0.02:
+		global_position.y += rise + 0.01
 
 ## A launched fighter lands: a hard landing bounces and knocks down, a soft one lands on its feet.
 func _land_from_launch(fall_speed: float) -> void:

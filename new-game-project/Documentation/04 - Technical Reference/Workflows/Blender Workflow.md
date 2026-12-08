@@ -120,6 +120,9 @@ The final authority is how it looks and performs in Godot. Previews go to the ow
 | Valley lake bridge (kit `Lake_Bridge`) | Blender ✔ · textured ✔ |
 | Valley shrines, waterfall | Godot primitives ✘ |
 | Cinder Caldera, Frostbound Harbour, Stone Arena structures | Godot primitives ✘ |
-| Valley terrain, mountains, clouds | Procedural meshes in Godot — terrain is gameplay geometry; open question whether this counts as "visible asset" |
+| Valley rocks, reeds, giant statue (kit) | Blender ✔ · textured ✔ |
+| Valley terrain, mountains | Shape procedural in Godot (gameplay heightmap); surface painted with script-made textures via `shaders/terrain_paint.gdshader` |
+| Valley lake | Godot shader (painted toon water with depth foam) |
+| Clouds | Procedural meshes in Godot |
 
 Related: [[Hero Models]], [[Claude Skills]], [[Art Direction]], [[Add an Arena]].

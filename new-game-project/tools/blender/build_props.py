@@ -290,47 +290,6 @@ def tall_golden(name, seed):
     return b.object(name)
 
 
-# ---------------------------------------------------------------- rocks
-
-def boulder_cluster(name, seed):
-    b = Builder(seed)
-    b.hull(Vector((0, 0, 0.8)), Vector((2.6, 2.1, 1.9)), STONE, boxy=True, moss=0.6, rotation=rot(0.3, "Z"))
-    b.hull(Vector((1.5, -0.6, 0.35)), Vector((1.2, 1.0, 0.8)), STONE * 0.95, boxy=True, moss=0.4, rotation=rot(-0.4, "Z"))
-    b.hull(Vector((-1.4, -0.4, 0.25)), Vector((0.9, 0.8, 0.55)), STONE, count=12)
-    return b.object(name)
-
-
-def standing_stone(name, seed):
-    b = Builder(seed)
-    b.hull(Vector((0, 0, 1.3)), Vector((1.25, 0.85, 2.8)), STONE, moss=0.3, rotation=rot(0.06, "Y") @ rot(0.4, "Z"),
-           layers=((0.0, 1.0), (0.35, 1.0), (0.75, 0.8), (1.0, 0.45)))
-    return b.object(name)
-
-
-def slab(name, seed):
-    b = Builder(seed)
-    b.hull(Vector((0, 0, 0.2)), Vector((2.9, 1.5, 0.5)), STONE * 1.05, moss=0.35, rotation=rot(0.03, "X"),
-           layers=((0.0, 0.95), (0.6, 1.0), (1.0, 0.85)))
-    b.hull(Vector((1.7, 0.5, 0.12)), Vector((0.7, 0.5, 0.28)), STONE, count=10)  # broken-off corner
-    return b.object(name)
-
-
-def outcrop(name, seed):
-    """A unit-sized, roughly box-shaped chiselled block centred on its origin.
-
-    The valley scales it to each hill outcrop's collision box, so it stays close to a box (small jitter).
-    """
-    b = Builder(seed)
-    b.hull(Vector((0, 0, 0)), Vector((1, 1, 1)), STONE, boxy=True, moss=0.5, rough=0.06)
-    return b.object(name)
-
-
-def rock(name, seed, size):
-    b = Builder(seed)
-    b.hull(Vector((0, 0, size.z * 0.4)), size, STONE, count=14, moss=0.35, rotation=rot(seed, "Z"))
-    return b.object(name)
-
-
 # ---------------------------------------------------------------- props
 
 def crate(b, origin, s=1.0, yaw=0.0, broken=False):
@@ -493,14 +452,6 @@ TREES = [
     broadleaf("Broadleaf_Red_Small", 9, 0.6, C(0.62, 0.08, 0.14), C(0.9, 0.26, 0.3), C(0.22, 0.03, 0.06)),
     tall_golden("Tall_Golden", 13),
 ]
-ROCKS = [
-    boulder_cluster("Boulder_Cluster", 21),
-    standing_stone("Standing_Stone", 22),
-    slab("Stone_Slab", 23),
-    rock("Rock_Medium", 24, Vector((1.3, 1.1, 0.85))),
-    rock("Rock_Small", 25, Vector((0.6, 0.5, 0.4))),
-    outcrop("Rock_Outcrop", 26),
-]
 PROPS = [
     crate_stack("Crate_Stack", 31),
     crate_object("Crate", 32),
@@ -510,7 +461,7 @@ PROPS = [
     lantern_post("Lantern_Post", 36),
     broken_pillar("Broken_Pillar", 37),
 ]
-ALL = TREES + ROCKS + PROPS
+ALL = TREES + PROPS  # rocks moved to the textured castle kit (build_castle_kit.py)
 
 
 def render_row(objs, filename, spacing, focus_z, distance, height, resolution=(1600, 700)):
@@ -556,7 +507,6 @@ if PREVIEW_DIR:
     scene.camera = cam
     cam.data.lens = 40
     render_row(TREES, "env_trees.png", 7.0, 4.5, 30, 8)
-    render_row(ROCKS, "env_rocks.png", 3.6, 0.7, 21, 5)
     render_row(PROPS, "env_props.png", 3.0, 1.4, 24, 5)
     bpy.data.objects.remove(ground)
 

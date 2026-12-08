@@ -77,7 +77,8 @@ func _run() -> void:
 
 	# Boundary: running at the edge never leaves the valley.
 	player_input._select_element(3)
-	player.global_position = Vector3(0.0, valley.ground_height(0.0, 44.0) + 1.0, 44.0)
+	# Start beside the giant statue (which stands at x 0), not on it.
+	player.global_position = Vector3(14.0, valley.ground_height(14.0, 44.0) + 1.0, 44.0)
 	player.set_move_direction(Vector3.BACK)
 	player.set_sprint_active(true)
 	for _i in range(6):
@@ -157,7 +158,7 @@ func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: Characte
 	await get_tree().create_timer(0.3).timeout
 
 func _test_dressing(valley: ValleyBuilder, player: CharacterMovement) -> void:
-	for node_name in ["LakeBridge", "Waterfall", "Birds", "FallingLeaves", "Pollen"]:
+	for node_name in ["LakeBridge", "Giant_Statue", "Waterfall", "Birds", "FallingLeaves", "Pollen"]:
 		_check(valley.find_child(node_name, true, false) != null, "the valley has its %s" % node_name)
 	_check(valley.find_children("RuinSite_*", "", true, false).size() == ValleyDressing.RUINS.size(), "all ruins are built")
 	# A Fire bender walks over the lake on the bridge instead of wading.
@@ -181,6 +182,21 @@ func _test_dressing(valley: ValleyBuilder, player: CharacterMovement) -> void:
 	player.velocity = Vector3.ZERO
 	await get_tree().create_timer(1.2).timeout
 	_check(player.global_position.y > valley.ground_height(ruin_spot.x, ruin_spot.z) + 0.2, "ruins have solid collision (landed at y %.2f)" % player.global_position.y)
+	# Low ledges are walked onto without jumping: up the pillar circle's two steps to its platform.
+	var circle: Array = ValleyDressing.RUINS[2]
+	var centre := Vector2(float(circle[0]), float(circle[1]))
+	var approach := Vector2(cos(0.45), sin(0.45))  # between two pillars
+	var start := centre + approach * 9.0
+	player.global_position = Vector3(start.x, valley.ground_height(start.x, start.y) + 0.3, start.y)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.4).timeout
+	player.set_move_direction(Vector3(-approach.x, 0.0, -approach.y))
+	await get_tree().create_timer(2.0).timeout
+	player.set_move_direction(Vector3.ZERO)
+	var reached := Vector2(player.global_position.x, player.global_position.z).distance_to(centre)
+	var above := player.global_position.y - valley.ground_height(player.global_position.x, player.global_position.z)
+	_check(reached < 4.0 and above > 0.3 and player.is_on_floor(),
+		"fighters step up onto low platforms without jumping (%.1f m from the centre, %.2f m above the ground)" % [reached, above])
 	player.global_position = valley.spawn_position(0)
 	player.velocity = Vector3.ZERO
 	await get_tree().create_timer(0.3).timeout

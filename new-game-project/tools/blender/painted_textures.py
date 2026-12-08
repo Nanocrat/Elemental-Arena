@@ -372,6 +372,66 @@ def rock(n, colours, rng):
     return np.clip(out, 0, 1)
 
 
+def _stamp(img, mask_fn, cx, cy, half, colour_fn):
+    """Paints a small shape centred at (cx, cy) with wrap-around, so stamps tile seamlessly."""
+    n = img.shape[0]
+    ys, xs = np.mgrid[-half:half + 1, -half:half + 1].astype(float)
+    mask = mask_fn(xs, ys)
+    if not mask.any():
+        return
+    rows, cols = (np.round(cy).astype(int) + ys.astype(int)) % n, (np.round(cx).astype(int) + xs.astype(int)) % n
+    img[rows[mask], cols[mask]] = colour_fn(xs, ys)[mask]
+
+
+def _triangle(xs, ys, a, b, c):
+    def edge(p, q):
+        return (q[0] - p[0]) * (ys - p[1]) - (q[1] - p[1]) * (xs - p[0])
+    e0, e1, e2 = edge(a, b), edge(b, c), edge(c, a)
+    return ((e0 >= 0) & (e1 >= 0) & (e2 >= 0)) | ((e0 <= 0) & (e1 <= 0) & (e2 <= 0))
+
+
+def grass(n, colours, rng, tufts=230):
+    """Muted meadow grass: broad painted patches plus scattered tufts of pointed blades."""
+    patches, _ = voronoi(n, 4, 4, rng)
+    out = faces(colours[0], n, rng, (7, 7), 0.04, patches * 0.05)
+    for _ in range(tufts):
+        cx, cy, size = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(n * 0.028, n * 0.05)
+        for k in range(rng.integers(3, 6)):
+            off = (k - 2) * size * 0.28 + rng.uniform(-2, 2)
+            lean = rng.uniform(-0.45, 0.45) * size
+            height = size * rng.uniform(0.75, 1.25)
+            base_l, base_r, tip = (off - size * 0.14, -size * 0.3), (off + size * 0.14, -size * 0.3), (off + lean, height - size * 0.3)
+            lit = rng.random() < 0.55
+            shade = colours[1] if lit else colours[2]
+            _stamp(out, lambda x, y, a=base_l, b=base_r, c=tip: _triangle(x, y, a, b, c), cx, cy, int(size * 1.6),
+                   lambda x, y, sh=shade: _mix(np.broadcast_to(np.asarray(colours[0]), x.shape + (3,)).copy(), sh,
+                                                np.clip((y + size * 0.3) / (size * 1.3), 0.2, 1.0) * 0.85))
+    return np.clip(out, 0, 1)
+
+
+def dirt(n, colours, rng, pebbles=55):
+    """Packed earth with faceted patches, a few cracks and small lit pebbles (paths, shores)."""
+    patches, edge = voronoi(n, 6, 6, rng)
+    out = faces(colours[0], n, rng, (12, 12), 0.08, patches * 0.08)
+    out[edge < 1.2] = _mix(out[edge < 1.2], colours[3], np.full((edge < 1.2).sum(), 0.35))
+    for _ in range(pebbles):
+        cx, cy = rng.uniform(0, n), rng.uniform(0, n)
+        hw, hh = rng.uniform(8, 20), rng.uniform(6, 13)
+        tone = rng.uniform(0.85, 1.15)
+
+        def pebble_mask(x, y, hw=hw, hh=hh):
+            return bevel_field(x, y, hw, hh, min(hw, hh) * 0.6)[0] > 0
+
+        def pebble_colour(x, y, hw=hw, hh=hh, tone=tone):
+            d, nx, ny = bevel_field(x, y, hw, hh, min(hw, hh) * 0.6)
+            lit = nx * LIGHT[0] + ny * LIGHT[1]
+            col = np.broadcast_to(np.asarray(ROCK[0]) * tone, x.shape + (3,)).copy()
+            col = _mix(col, ROCK[1], np.clip(lit, 0, 1) * (d < 3) * 0.8)
+            return _mix(col, ROCK[2], np.clip(-lit, 0, 1) * (d < 3) * 0.8)
+        _stamp(out, pebble_mask, cx, cy, int(max(hw, hh)) + 2, pebble_colour)
+    return np.clip(out, 0, 1)
+
+
 # ------------------------------------------------------------------ palettes (base, light rim, shadow rim, mortar)
 
 STONE = ((0.29, 0.23, 0.30), (0.62, 0.47, 0.54), (0.16, 0.11, 0.17), (0.11, 0.08, 0.12))
@@ -384,6 +444,8 @@ RUIN = ((0.36, 0.31, 0.37), (0.66, 0.55, 0.6), (0.2, 0.15, 0.21), (0.12, 0.09, 0
 MOSS = ((0.27, 0.34, 0.15), (0.44, 0.52, 0.22), (0.15, 0.2, 0.08), (0.1, 0.13, 0.05))
 COBBLE = ((0.33, 0.29, 0.35), (0.62, 0.52, 0.58), (0.18, 0.14, 0.2), (0.12, 0.09, 0.12))
 ROCK = ((0.33, 0.3, 0.37), (0.56, 0.5, 0.6), (0.2, 0.17, 0.23), (0.11, 0.09, 0.12))
+GRASS = ((0.31, 0.43, 0.17), (0.48, 0.6, 0.23), (0.19, 0.29, 0.1), (0.13, 0.19, 0.07))
+DIRT = ((0.37, 0.27, 0.2), (0.55, 0.42, 0.3), (0.24, 0.17, 0.12), (0.16, 0.11, 0.08))
 
 
 def make_all(seed=7):
@@ -401,6 +463,8 @@ def make_all(seed=7):
         "Stone_Moss": mossy(blocks(1024, 6, (230, 380), RUIN, rng, chamfer=18, rim=7, mortar=10, cracks=0.5), rng),
         "Cobble": cobbles(1024, COBBLE, rng),
         "Rock": rock(1024, ROCK, rng),
+        "Grass": grass(1024, GRASS, rng),
+        "Dirt": dirt(1024, DIRT, rng),
     }
 
 
@@ -430,8 +494,8 @@ if __name__ == "__main__":
     textures = make_all()
     for name, arr in textures.items():
         save(name, arr)
-    tiles = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Stone_Moss", "Cobble", "Rock"]
-    rows = [np.concatenate([tiled(textures[k]) for k in tiles[:5]], 1),
-            np.concatenate([tiled(textures[k]) for k in tiles[5:]], 1)]
+    tiles = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Stone_Moss", "Cobble", "Rock", "Grass", "Dirt"]
+    rows = [np.concatenate([tiled(textures[k]) for k in tiles[:6]], 1),
+            np.concatenate([tiled(textures[k]) for k in tiles[6:]], 1)]
     save("tiling_3x3", np.concatenate(rows[::-1], 0))
     print("TEXTURES", out_dir)

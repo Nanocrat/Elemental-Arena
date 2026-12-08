@@ -73,7 +73,7 @@ IMAGES, TEXTURES = make_textures()
 
 # World-space size of one texture repeat for box-projected materials (metres).
 TILE = {"Stone": 4.0, "Stone_Light": 4.0, "Floor": 4.0, "Roof": 2.0, "Wood": 1.2, "Iron": 1.0, "Fabric": 1.5,
-        "Stone_Moss": 4.0, "Cobble": 4.0, "Rock": 6.0}
+        "Stone_Moss": 4.0, "Cobble": 4.0, "Rock": 6.0, "Grass": 4.0}
 
 
 def material(name):
@@ -99,7 +99,7 @@ def material(name):
 
 
 MAT_NAMES = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Banner", "Glass", "Palette", "Glow",
-             "Stone_Moss", "Cobble", "Rock"]
+             "Stone_Moss", "Cobble", "Rock", "Grass"]
 MATS = {n: material(n) for n in MAT_NAMES}
 
 
@@ -1021,7 +1021,119 @@ RUINS = [
     lake_bridge("Lake_Bridge", 71),
 ]
 
-ALL = EXTERIOR + EXTERIOR_2 + INTERIOR + DECOR + HALL + RUINS
+# ============================================================ valley nature (textured rocks, reeds) and the giant statue
+
+def rock_hull(b, center, size, moss=0.6, rotation=IDENT, boxy=False, layers=None, count=16):
+    """A chiselled rock: convex hull of jittered points (ellipsoid, chamfered box or stacked outlines).
+    Faces looking up get mossy grass, the rest painted rock."""
+    tmp = bmesh.new()
+    h = Vector(size) / 2
+    if layers:
+        for z, width in layers:
+            for i in range(6):
+                a = math.tau * (i + b.jitter(0.3)) / 6
+                r = width * b.rng.uniform(0.75, 1.0)
+                tmp.verts.new(Vector((math.cos(a) * r * h.x, math.sin(a) * r * h.y, (z - 0.5 + b.jitter(0.06)) * size[2])))
+    elif boxy:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    for axis in range(3):
+                        q = Vector((sx, sy, sz))
+                        q[axis] *= b.rng.uniform(0.4, 0.85)
+                        q += Vector((b.jitter(0.12), b.jitter(0.12), b.jitter(0.12)))
+                        tmp.verts.new(Vector((q.x * h.x, q.y * h.y, q.z * h.z)))
+    else:
+        for _ in range(count):
+            d = Vector((b.rng.gauss(0, 1), b.rng.gauss(0, 1), b.rng.gauss(0, 1))).normalized() * b.rng.uniform(0.8, 1.0)
+            tmp.verts.new(Vector((d.x * h.x, d.y * h.y, d.z * h.z)))
+    bmesh.ops.convex_hull(tmp, input=list(tmp.verts))
+    tmp.normal_update()
+    for f in tmp.faces:
+        mat = "Grass" if (rotation @ f.normal).z > 0.62 and b.rng.random() < moss else "Rock"
+        b.face([Vector(center) + rotation @ v.co for v in f.verts], mat)
+    tmp.free()
+
+
+def rock_piece(name, seed, kind):
+    b = Builder(seed)
+    if kind == "large":
+        rock_hull(b, (0, 0, 1.0), (3.4, 2.8, 2.4), 0.7, rot(0.3), boxy=True)
+        rock_hull(b, (1.9, -0.9, 0.45), (1.5, 1.3, 1.0), 0.5, rot(-0.5), boxy=True)
+        rock_hull(b, (-1.8, -0.6, 0.3), (1.1, 1.0, 0.7), 0.4)
+    elif kind == "boulder":
+        rock_hull(b, (0, 0, 0.55), (1.8, 1.5, 1.3), 0.6, rot(0.2), boxy=True)
+    elif kind == "small":
+        rock_hull(b, (0, 0, 0.22), (0.8, 0.65, 0.5), 0.4, count=12)
+    elif kind == "outcrop":  # unit block centred on its origin; the valley stretches it to each collision box
+        rock_hull(b, (0, 0, 0), (1, 1, 1), 0.6, boxy=True)
+    elif kind == "standing":
+        rock_hull(b, (0, 0, 1.3), (1.25, 0.85, 2.8), 0.3, rot(0.06, "Y") @ rot(0.4), layers=((0.0, 1.0), (0.35, 1.0), (0.75, 0.8), (1.0, 0.45)))
+    else:  # slab
+        rock_hull(b, (0, 0, 0.2), (2.9, 1.5, 0.5), 0.5, rot(0.03, "X"), layers=((0.0, 0.95), (0.6, 1.0), (1.0, 0.85)))
+    return b.object(name)
+
+
+def reeds(name, seed):
+    """A clump of reeds and bulrushes for the lake shore (decoration, no collision)."""
+    b = Builder(seed)
+    for _ in range(12):
+        x, y = b.jitter(0.5), b.jitter(0.5)
+        b.cone((x, y, 0), 0.05, b.rng.uniform(1.0, 1.8), 4, "Grass", tip=(b.jitter(0.35), b.jitter(0.35)))
+    for _ in range(4):
+        x, y = b.jitter(0.35), b.jitter(0.35)
+        top = b.rng.uniform(1.4, 1.9)
+        b.bar((x, y, 0), (x, y, top), 0.03, 0.03, "Grass")
+        b.prism((x, y, top - 0.35), 0.06, 0.3, 6, "Palette", pal=LEATHER[1])
+    return b.object(name)
+
+
+def giant_statue(name, seed):
+    """A 17 m hooded guardian, hands resting on a greatsword planted before it, on a stepped plinth.
+    Origin at the plinth's base; it faces -y (+z in Godot)."""
+    b = Builder(seed)
+    b.box((0, 0, 0.5), (8.4, 8.4, 1.0), "Stone_Light")
+    b.box((0, 0, 2.0), (6.6, 6.6, 2.0), "Stone_Moss")
+    b.box((0, 0, 2.9), (7.0, 7.0, 0.35), "Stone_Light")
+    b.box((0, 0, 3.3), (5.6, 5.6, 0.5), "Stone_Light")
+    base = 3.55
+    robe = [(0.0, 2.5), (1.5, 2.3), (4.0, 1.9), (6.5, 1.75)]
+    upper = [(6.5, 1.75), (8.3, 1.95), (9.0, 2.05), (9.6, 1.35), (10.4, 1.3), (11.4, 1.38), (12.4, 1.1), (13.1, 0.6), (13.5, 0.04)]
+    for part, mat in ((robe, "Rock"), (upper, "Rock")):  # carved from one block, not masonry
+        b.loft([b.ring_pts((0, 0.03 * z, base + z), r, 10, math.pi / 10) for z, r in part], mat,
+               cap_top=part is upper, cap_bottom=part is robe)
+    # Shadowed face inside the hood, with two ember eyes.
+    b.box((0, -1.08, base + 10.9), (1.3, 0.5, 1.3), "Palette", pal=SHADOW)
+    for sx in (-1, 1):
+        b.box((sx * 0.28, -1.34, base + 11.05), (0.22, 0.06, 0.1), "Glow")
+    # A crimson tabard down the front.
+    b.extrude([(-0.9, base + 9.0), (0.9, base + 9.0), (0.75, base + 1.2), (0.0, base + 0.6), (-0.75, base + 1.2)], -2.05, -1.9, "Fabric")
+    # Arms reaching down to hands crossed on the sword's pommel.
+    for sx in (-1, 1):
+        shoulder, elbow, hand = (sx * 1.75, -0.2, base + 8.9), (sx * 1.55, -1.2, base + 6.6), (sx * 0.32, -2.1, base + 6.15)
+        b.bar(shoulder, elbow, 0.85, 0.85, "Rock")
+        b.bar(elbow, hand, 0.65, 0.65, "Rock")
+        b.prism(Vector(elbow) - Vector((0, 0, 0.1)), 0.55, 0.5, 8, "Rock", top_radius=0.42)
+        rock_hull(b, hand, (0.55, 0.5, 0.45), 0.0, count=10)
+    # The greatsword: pommel, grip, crossguard and a blade planted in the plinth.
+    sword_y = -2.15
+    b.prism((0, sword_y, base + 6.45), 0.2, 0.3, 6, "Rock")
+    b.bar((0, sword_y, base + 6.45), (0, sword_y, base + 5.3), 0.18, 0.18, "Rock")
+    b.box((0, sword_y, base + 5.2), (2.6, 0.32, 0.3), "Rock")
+    b.extrude([(-0.4, base + 5.05), (0.4, base + 5.05), (0.32, base + 1.0), (0.0, base - 0.1), (-0.32, base + 1.0)], sword_y - 0.1, sword_y + 0.1, "Rock")
+    # Weathering: moss-topped rubble fallen at the plinth's foot.
+    rock_hull(b, (3.6, -3.4, 0.4), (1.4, 1.2, 0.9), 0.7, boxy=True)
+    rock_hull(b, (-3.8, -2.6, 0.3), (1.0, 0.9, 0.6), 0.6)
+    return b.object(name)
+
+
+NATURE = [
+    rock_piece("Rock_Boulder_Large", 81, "large"), rock_piece("Rock_Boulder", 82, "boulder"), rock_piece("Rock_Small", 83, "small"),
+    rock_piece("Rock_Outcrop", 84, "outcrop"), rock_piece("Standing_Stone", 85, "standing"), rock_piece("Stone_Slab", 86, "slab"),
+    reeds("Reeds", 87), giant_statue("Giant_Statue", 88),
+]
+
+ALL = EXTERIOR + EXTERIOR_2 + INTERIOR + DECOR + HALL + RUINS + NATURE
 
 # ============================================================ preview sheets
 
@@ -1098,6 +1210,7 @@ if PREVIEW_DIR:
     render_row(DECOR, "castle_decor.png", 0.6)
     render_row(HALL, "castle_hall_pieces.png", 2.0)
     render_row(RUINS, "ruins_pillars.png", 1.5)
+    render_row(NATURE, "valley_nature.png", 1.5)
     bpy.data.objects.remove(ground)
     # Texture swatches.
     names = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Fabric", "Banner", "Glass"]

@@ -32,7 +32,10 @@ const GALLERY_INNER: float = 8.0
 ## Walls sink this far below the floor so they meet the terrain outside without a gap.
 const SINK: float = 0.5
 
-enum Collide { NONE, BOX, CONVEX, TRIMESH }
+## TRIMESH is exact but hollow (a fighter knocked through a face ends up stuck inside), so it is kept
+## for big architecture whose walls are thick; free-standing stonework uses PARTS instead: a solid
+## convex decomposition that always pushes fighters back out.
+enum Collide { NONE, BOX, CONVEX, TRIMESH, PARTS }
 
 ## How each kit piece collides; pieces not listed are decoration only.
 const COLLISION: Dictionary = {
@@ -44,10 +47,12 @@ const COLLISION: Dictionary = {
 	"Spire": Collide.CONVEX, "Statue": Collide.CONVEX, "Gargoyle": Collide.CONVEX, "Pedestal": Collide.CONVEX,
 	"Throne": Collide.CONVEX, "Hall_Pillar": Collide.CONVEX, "Barrel": Collide.CONVEX, "Brazier": Collide.CONVEX,
 	"Rubble": Collide.CONVEX,
-	"Ruin_Arch": Collide.TRIMESH, "Ruin_Wall": Collide.TRIMESH, "Ruin_Column_Fallen": Collide.TRIMESH,
-	"Ruin_Dais": Collide.CONVEX, "Ruin_Column": Collide.CONVEX, "Ruin_Column_Broken": Collide.CONVEX, "Ruin_Column_Stump": Collide.CONVEX,
+	"Ruin_Arch": Collide.PARTS, "Ruin_Wall": Collide.PARTS, "Ruin_Column_Fallen": Collide.PARTS,
+"Ruin_Column": Collide.CONVEX, "Ruin_Column_Broken": Collide.CONVEX, "Ruin_Column_Stump": Collide.CONVEX,
 	"Ruin_Pillar_Tall": Collide.CONVEX, "Ruin_Pillar_Broken": Collide.CONVEX, "Ruin_Pillar_Short": Collide.CONVEX,
-	"Lake_Bridge": Collide.TRIMESH,
+	"Lake_Bridge": Collide.TRIMESH, "Giant_Statue": Collide.PARTS,
+	"Rock_Boulder_Large": Collide.CONVEX, "Rock_Boulder": Collide.CONVEX, "Rock_Small": Collide.CONVEX,
+	"Standing_Stone": Collide.CONVEX, "Stone_Slab": Collide.CONVEX,
 }
 
 static var _meshes: Dictionary = {}
@@ -116,6 +121,26 @@ static func _game_material(source: BaseMaterial3D) -> Material:
 	var toon := ToonStyle.to_toon(source, 0.0016, ToonStyle.INK, false)
 	return toon if toon != null else source
 
+## Solid convex pieces approximating a concave mesh (cached per kind).
+static func _parts(kind: String) -> Array:
+	var key := kind + ":parts"
+	if not _shapes.has(key):
+		var settings := MeshConvexDecompositionSettings.new()
+		settings.max_convex_hulls = 24
+		settings.resolution = 50000
+		# Only MeshInstance3D can decompose: build one, let it add its collision body, keep the shapes.
+		var probe := MeshInstance3D.new()
+		probe.mesh = _meshes[kind]
+		probe.create_multiple_convex_collisions(settings)
+		var parts: Array = []
+		for shape_node in probe.find_children("*", "CollisionShape3D", true, false):
+			parts.append((shape_node as CollisionShape3D).shape)
+		probe.free()
+		if parts.is_empty():  # decomposition unavailable: fall back to one hull rather than none
+			parts.append(_shape(kind, Collide.CONVEX))
+		_shapes[key] = parts
+	return _shapes[key]
+
 static func _shape(kind: String, mode: int) -> Shape3D:
 	var key := "%s:%d" % [kind, mode]
 	if not _shapes.has(key):
@@ -136,6 +161,12 @@ static func _shape(kind: String, mode: int) -> Shape3D:
 func _piece(kind: String, at: Vector3, yaw: float = 0.0, scale: float = 1.0) -> Node3D:
 	return place(kind, _root, at + Vector3(0.0, _floor, 0.0), yaw, scale)
 
+## A kit mesh by name, for visuals the caller sizes itself (e.g. outcrops stretched to a collision box).
+static func kit_mesh(kind: String) -> Mesh:
+	if _meshes.is_empty():
+		_load_kit()
+	return _meshes.get(kind)
+
 ## Places a kit piece under any parent (used by the valley ruins too), with its collision.
 static func place(kind: String, parent: Node3D, position: Vector3, yaw: float = 0.0, scale: float = 1.0) -> Node3D:
 	if _meshes.is_empty():
@@ -149,11 +180,12 @@ static func place(kind: String, parent: Node3D, position: Vector3, yaw: float = 
 	var mode: int = COLLISION.get(kind, Collide.NONE)
 	if mode != Collide.NONE:
 		var body := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		shape.shape = _shape(kind, mode)
-		if mode == Collide.BOX:
-			shape.position = (_meshes[kind] as Mesh).get_aabb().get_center()
-		body.add_child(shape)
+		for part in (_parts(kind) if mode == Collide.PARTS else [_shape(kind, mode)]):
+			var shape := CollisionShape3D.new()
+			shape.shape = part
+			if mode == Collide.BOX:
+				shape.position = (_meshes[kind] as Mesh).get_aabb().get_center()
+			body.add_child(shape)
 		body.add_child(visual)
 		node = body
 	node.name = kind
