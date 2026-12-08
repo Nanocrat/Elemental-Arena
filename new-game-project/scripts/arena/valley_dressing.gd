@@ -17,6 +17,12 @@ const RUINS: Array = [
 	[-20.0, 30.0, 0.8, &"arch"],
 ]
 const RUIN_RADIUS: float = 6.0
+## Story scenes built from the autumn set: (x, z, clear radius). Trees and rocks keep clear of these.
+const SCENES: Array = [
+	[-16.0, -19.0, 6.5],  # the besiegers' abandoned supply camp before the castle
+	[-17.5, 15.0, 4.5],   # a lakeside landing by the bridge
+	[30.0, 4.0, 7.5],     # an ancient standing-stone circle around the Earth shrine
+]
 ## The bridge runs east-west across the lake at this z, between these x values.
 const BRIDGE_Z: float = 8.0
 const BRIDGE_X: Vector2 = Vector2(-47.0, -13.0)
@@ -38,6 +44,9 @@ static func covers(x: float, z: float, margin: float = 0.0) -> bool:
 	for ruin in RUINS:
 		if Vector2(x - float(ruin[0]), z - float(ruin[1])).length() < RUIN_RADIUS + margin:
 			return true
+	for scene in SCENES:
+		if Vector2(x - float(scene[0]), z - float(scene[1])).length() < float(scene[2]) + margin:
+			return true
 	return absf(z - BRIDGE_Z) < BRIDGE_WIDTH * 0.5 + margin and x > BRIDGE_X.x - margin and x < BRIDGE_X.y + margin
 
 func build(valley: ValleyBuilder, static_root: Node3D, detail: Texture2D, leaf_spots: PackedVector3Array) -> void:
@@ -49,6 +58,7 @@ func build(valley: ValleyBuilder, static_root: Node3D, detail: Texture2D, leaf_s
 	for ruin in RUINS:
 		_build_ruin(static_root, Vector2(float(ruin[0]), float(ruin[1])), float(ruin[2]), ruin[3])
 	_build_bridge(static_root)
+	_build_scenes(static_root)
 	_build_waterfall()
 	_build_birds()
 	_build_leaves(leaf_spots)
@@ -194,6 +204,89 @@ func _ruin_circle(root: Node3D, rng: RandomNumberGenerator) -> void:
 		var height := rng.randf_range(2.0, 5.0)
 		_block(root, spot + Vector3(0, 0.6 + height * 0.5, 0), Vector3(1.0, height, 1.0), _stone, Vector3(0, -angle, 0))
 		_block(root, spot + Vector3(0, 0.75, 0), Vector3(1.4, 0.3, 1.4), _trim, Vector3(0, -angle, 0), false)
+
+# --- Story scenes -----------------------------------------------------------------------
+
+## Places one autumn-set model on the ground (solid unless `collide` is false); `tilt` tips it over.
+func _prop(parent: Node3D, kind: String, x: float, z: float, yaw: float, scale: float = 1.0, collide: bool = true,
+		tilt: Vector3 = Vector3.ZERO, lift: float = 0.0) -> Node3D:
+	var node: Node3D = StaticBody3D.new() if collide else Node3D.new()
+	if collide:
+		var shape := CollisionShape3D.new()
+		shape.shape = _valley.model_shape(kind)
+		node.add_child(shape)
+	var visual := MeshInstance3D.new()
+	visual.mesh = _valley.model(kind)
+	node.add_child(visual)
+	node.name = kind
+	parent.add_child(node)
+	node.position = Vector3(x, _valley.ground_height(x, z) - 0.05 + lift, z)
+	node.rotation = Vector3(tilt.x, yaw, tilt.z)
+	node.scale = Vector3.ONE * scale
+	return node
+
+## A lantern post; lit ones get a warm light at the lantern. Posts don't collide (players pass under the arm).
+func _lantern(parent: Node3D, x: float, z: float, yaw: float, lit: bool = true) -> void:
+	var post := _prop(parent, "Lantern_Post", x, z, yaw, 1.0, false)
+	if lit:
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.62, 0.3)
+		light.light_energy = 1.6
+		light.omni_range = 7.0
+		light.position = Vector3(1.0, 2.55, 0.0)
+		post.add_child(light)
+
+## World position `distance` along a ruin's long (local x) axis from its centre.
+static func _along(ruin: Array, distance: float, side: float = 0.0) -> Vector2:
+	var yaw := float(ruin[2])
+	return Vector2(float(ruin[0]), float(ruin[1])) + Vector2(cos(yaw), -sin(yaw)) * distance + Vector2(sin(yaw), cos(yaw)) * side
+
+## Small scenes that hint at the valley's history instead of scattering props at random:
+## an army once laid siege to the castle and left its camp behind, a ferry landing served the lake,
+## the ruined outer works were a colonnade, and Earth benders raised a stone circle on the hill.
+func _build_scenes(static_root: Node3D) -> void:
+	var root := Node3D.new()
+	root.name = "Scenes"
+	static_root.add_child(root)
+	# Abandoned siege camp: a cart left mid-unload, stacked supplies, a barrel rolled away downhill.
+	_prop(root, "Cart", -13.8, -17.2, 0.6, 1.0, true, Vector3(0, 0, 0.06))
+	_prop(root, "Crate_Stack", -18.6, -20.6, 0.3)
+	_prop(root, "Crate", -16.6, -22.8, 1.1)
+	_prop(root, "Barrel", -15.4, -21.4, 0.0)
+	_prop(root, "Barrel", -16.3, -21.0, 0.7, 0.95)
+	_prop(root, "Barrel", -11.6, -20.6, 0.4, 1.0, true, Vector3(PI * 0.5, 0, 0), 0.45)
+	_prop(root, "Crate_Broken", -19.4, -16.6, 2.0)
+	_lantern(root, -20.6, -22.4, 0.5)
+	# The castle road: gate lamps either side of the approach, one knocked flat.
+	_lantern(root, -6.5, -24.5, PI)
+	_prop(root, "Lantern_Post", 6.8, -23.2, 0.3, 1.0, false, Vector3(0, 0, -PI * 0.5), 0.12)
+	# Lakeside landing: cargo waiting by the water, a broken crate washed up on the shore,
+	# and lamps lighting the bridge for night crossings.
+	_prop(root, "Crate", -16.6, 14.0, 0.2)
+	_prop(root, "Barrel", -15.9, 15.9, 0.0)
+	_prop(root, "Barrel", -17.0, 16.6, 1.3, 0.9)
+	_prop(root, "Crate_Broken", -20.6, 15.6, 0.8, 1.0, true, Vector3(0.22, 0, 0.1), -0.15)
+	_lantern(root, -11.8, BRIDGE_Z + 3.0, PI * 0.5)
+	_lantern(root, -11.8, BRIDGE_Z - 3.0, PI * 0.5, false)
+	# The ruined arches were once a colonnade: more snapped pillars continue their line,
+	# with paving slabs between.
+	for ruin in RUINS:
+		if ruin[3] != &"arch":
+			continue
+		for distance: float in [-6.4, 6.6]:
+			var spot := _along(ruin, distance)
+			_prop(root, "Broken_Pillar", spot.x, spot.y, float(ruin[2]) + distance)
+		var paving := _along(ruin, 0.5, 3.4)
+		_prop(root, "Stone_Slab", paving.x, paving.y, float(ruin[2]) + 0.15, 0.9)
+	# Stone circle around the Earth shrine: seven stones facing in, one fallen.
+	var circle := Vector2(float(SCENES[2][0]), float(SCENES[2][1]))
+	for i in range(7):
+		var angle := TAU * i / 7.0 + 0.3
+		var spot := circle + Vector2(cos(angle), sin(angle)) * 5.6
+		if i == 4:
+			_prop(root, "Standing_Stone", spot.x, spot.y, -angle, 1.1, true, Vector3(PI * 0.5, 0, 0), 0.35)
+			continue
+		_prop(root, "Standing_Stone", spot.x, spot.y, -angle + PI * 0.5, 1.0 + 0.08 * (i % 3))
 
 # --- Bridge -----------------------------------------------------------------------------
 
@@ -452,8 +545,8 @@ func _build_leaves(spots: PackedVector3Array) -> void:
 	process.turbulence_influence_min = 0.05
 	process.turbulence_influence_max = 0.15
 	var tints := Gradient.new()
-	tints.set_color(0, Color(0.45, 0.68, 0.22))
-	tints.set_color(1, Color(0.88, 0.7, 0.2))
+	tints.set_color(0, Color(0.72, 0.12, 0.12))
+	tints.set_color(1, Color(0.92, 0.66, 0.22))
 	var tint_ramp := GradientTexture1D.new()
 	tint_ramp.gradient = tints
 	process.color_initial_ramp = tint_ramp

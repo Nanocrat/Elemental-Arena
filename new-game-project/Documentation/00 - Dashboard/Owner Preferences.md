@@ -7,5 +7,6 @@ Stated by the owner; follow unless told otherwise.
 - Animation quality is a top priority.
 - Designs must be original (Avatar-*styled*, never copies of existing games' assets).
 - Keep the established [[Art Direction]].
+- Visible 3D art: create in Blender, export to Godot, validate in Godot — [[Blender Workflow]].
 - HUD layout: health bars on top (player left, opponent right); abilities 3 / ultimate / 3 at bottom centre.
 - Don't download or run unverified third-party tools; make content with our own scripts.

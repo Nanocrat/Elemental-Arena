@@ -27,7 +27,9 @@ func _run() -> void:
 	for fighter in [player, ai]:
 		var ground := valley.ground_height(fighter.global_position.x, fighter.global_position.z)
 		_check(fighter.is_on_floor() and absf(fighter.global_position.y - ground) < 0.6, "%s stands on the terrain (y %.2f, ground %.2f)" % [fighter.name, fighter.global_position.y, ground])
-	_check(valley.find_child("Pine_As", true, false) != null and valley.find_child("Broadleaf_As", true, false) != null, "trees are built from the Blender models")
+	_check(valley.find_child("Pine_Darks", true, false) != null and valley.find_child("Broadleaf_Reds", true, false) != null and valley.find_child("Tall_Goldens", true, false) != null, "trees are built from the autumn set")
+	var scenes := valley.find_child("Scenes", true, false)
+	_check(scenes != null and scenes.find_child("Cart", false, false) != null and scenes.find_child("Standing_Stone", false, false) != null, "story scenes are placed")
 	_check(valley.find_child("Mountains", true, false) != null, "the mountain range is built")
 	_check(valley.find_child("Grass", true, false) == null, "grass blades are disabled")
 
@@ -113,6 +115,20 @@ func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: Characte
 	var settled := absf(player.global_position.y - hall.y)
 	print("  In the great hall: y %.2f (moved %.3f)" % [hall.y, settled])
 	_check(settled < 0.05 and hall.y > 0.4 and hall.y < 1.2, "fighters stand on the great hall floor")
+	# The upper floors are reachable on foot and stand-on-able.
+	for level: Array in [["throne terrace", Vector3(0.0, hall.y + CastleBuilder.TERRACE_HEIGHT, -70.0)],
+			["east gallery", Vector3(10.0, hall.y + CastleBuilder.GALLERY_HEIGHT, -50.0)],
+			["west gallery", Vector3(-10.0, hall.y + CastleBuilder.GALLERY_HEIGHT, -52.0)]]:
+		var target: Vector3 = level[1]
+		var goal := NavigationServer3D.map_get_closest_point(map, target)
+		var route := NavigationServer3D.map_get_path(map, hall, goal, true)
+		_check(goal.distance_to(target) < 1.0 and route.size() >= 2 and route[route.size() - 1].distance_to(goal) < 1.0,
+			"a walkable path leads up to the %s (%d points)" % [level[0], route.size()])
+		player.global_position = target + Vector3.UP * 1.5
+		player.velocity = Vector3.ZERO
+		await get_tree().create_timer(1.0).timeout
+		_check(player.is_on_floor() and absf(player.global_position.y - target.y) < 0.3,
+			"fighters stand on the %s (y %.2f)" % [level[0], player.global_position.y])
 	# A hard knockback into the hall wall splats.
 	var splats := [0]
 	var on_splat := func(_normal: Vector3) -> void: splats[0] += 1
@@ -206,6 +222,11 @@ func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: Char
 		peak = maxi(peak, fire.burning_count())
 	print("  Grass fire peaked at %d burning cells" % peak)
 	_check(peak > first or fire.burnt_count() + fire.burning_count() > first + 1, "grass fire spreads to neighbouring grass")
+	# Where the fire spreads is a dice roll, so step onto a burning cell rather than hoping it reaches us.
+	if fire.burning_count() > 0 and ai_health.current_health >= ai_health.maximum_health:
+		ai.global_position = fire.burning_positions()[0] + Vector3.UP * 0.3
+		ai.velocity = Vector3.ZERO
+		await get_tree().create_timer(1.0).timeout
 	_check(ai_health.current_health < ai_health.maximum_health, "standing in the grass fire hurts")
 	var waited := 0.0
 	while fire.burning_count() > 0 and waited < 30.0:

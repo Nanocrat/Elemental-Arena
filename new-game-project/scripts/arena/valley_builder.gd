@@ -21,7 +21,6 @@ const CASTLE_GROUND: float = 0.2
 @export var lake_depth: float = 1.3
 @export var tree_count: int = 70
 @export var boulder_count: int = 28
-@export var bush_count: int = 60
 @export var mountains_enabled: bool = true
 ## Grass blades are off for now; flip this to bring them back.
 @export var grass_enabled: bool = false
@@ -315,50 +314,47 @@ void fragment() {
 
 # --- Rocks and trees --------------------------------------------------------------------
 
+## Placed boulders and outcrops as (x, z, radius), so trees don't grow through them.
+var _rock_spots: Array[Vector3] = []
+
+func _on_rock(x: float, z: float, margin: float) -> bool:
+	for rock in _rock_spots:
+		if Vector2(x - rock.x, z - rock.y).length() < rock.z + margin:
+			return true
+	return false
+
 func _build_rocks() -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.46, 0.43, 0.4)
-	material.albedo_texture = _detail_texture()
-	material.uv1_triplanar = true
-	material.uv1_scale = Vector3(0.6, 0.6, 0.6)
-	material.roughness = 0.92
-	# Rocks get the toon look and a thin ink outline like the fighters.
-	var toon_rock := ToonStyle.to_toon(material, 0.0018, ToonStyle.INK, false)
-	var boulder := SphereMesh.new()
-	boulder.radius = 1.0
-	boulder.height = 2.0
-	boulder.radial_segments = 7
-	boulder.rings = 4
-	boulder.material = toon_rock
 	var placed := 0
 	var attempts := 0
 	while placed < boulder_count and attempts < boulder_count * 20:
 		attempts += 1
 		var angle := _rng.randf() * TAU
-		var radius := sqrt(_rng.randf()) * (bowl_radius - 4.0)
+		# Rockfall: most boulders lie at the foot of the cliffs they broke from.
+		var radius := sqrt(sqrt(_rng.randf())) * (bowl_radius - 4.0)
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
 		if is_in_lake(x, z, 2.0) or _near_spawn(x, z, 7.0) or CastleBuilder.covers(x, z, 3.0) or ValleyDressing.covers(x, z, 2.0):
 			continue
-		var size := _rng.randf_range(0.7, 2.2)
+		var near_cliff := radius > bowl_radius - 14.0
+		var kind := "Boulder_Cluster" if near_cliff and _rng.randf() < 0.6 else ("Rock_Medium" if _rng.randf() < 0.6 else "Rock_Small")
+		var size := _rng.randf_range(0.8, 1.5) * (1.0 if kind != "Rock_Small" else 1.6)
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
-		var sphere := SphereShape3D.new()
-		sphere.radius = size * 0.85
-		shape.shape = sphere
+		shape.shape = model_shape(kind)
 		body.add_child(shape)
 		var visual := MeshInstance3D.new()
-		visual.mesh = boulder
-		visual.scale = Vector3(size * _rng.randf_range(1.0, 1.4), size * _rng.randf_range(0.6, 0.9), size * _rng.randf_range(0.9, 1.3))
-		visual.rotation.y = _rng.randf() * TAU
+		visual.mesh = model(kind)
 		body.add_child(visual)
 		_static_root.add_child(body)
-		body.position = Vector3(x, ground_height(x, z) + size * 0.25, z)
+		body.position = Vector3(x, ground_height(x, z) - 0.15 * size, z)
+		body.rotation.y = _rng.randf() * TAU
+		body.scale = Vector3.ONE * size
+		_rock_spots.append(Vector3(x, z, size * (2.0 if kind == "Boulder_Cluster" else 0.7)))
 		placed += 1
-	# Slab outcrops on hilltops: tall flat faces to wall-run along.
-	var slab := BoxMesh.new()
-	slab.material = toon_rock
+	# Slab outcrops on hilltops: tall flat faces to wall-run along (not where a dressing scene stands).
 	for hill in hills:
+		if ValleyDressing.covers(hill.x, hill.y):
+			continue
 		var count := 2 + _rng.randi() % 3
 		for i in range(count):
 			var angle := _rng.randf() * TAU
@@ -373,14 +369,16 @@ func _build_rocks() -> void:
 			shape.shape = box
 			body.add_child(shape)
 			var visual := MeshInstance3D.new()
-			visual.mesh = slab
+			visual.mesh = model("Rock_Outcrop")  # unit block, stretched to the collision box
 			visual.scale = extents
 			body.add_child(visual)
 			_static_root.add_child(body)
 			body.position = Vector3(x, ground_height(x, z) + extents.y * 0.35, z)
+			_rock_spots.append(Vector3(x, z, extents.x * 0.5))
 			body.rotation = Vector3(_rng.randf_range(-0.08, 0.08), _rng.randf() * TAU, _rng.randf_range(-0.08, 0.08))
 
-const TREE_MODELS: String = "res://assets/environments/trees.glb"
+## Autumn set from the concept sheet: built by `tools/blender/build_props.py`.
+const SET_MODELS: String = "res://assets/environments/autumn_set.glb"
 const LEAF_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
@@ -412,15 +410,18 @@ void light() {
 }
 """
 
+## Crown height of each leafy tree model (falling leaves start there).
+const CROWN_HEIGHTS: Dictionary = {"Broadleaf_Red": 4.8, "Broadleaf_Red_Small": 3.0, "Tall_Golden": 6.0}
+
 func _build_trees() -> void:
-	var meshes := _tree_meshes()
-	var pines: Array[String] = ["Pine_A", "Pine_B"]
-	var broadleaves: Array[String] = ["Broadleaf_A", "Broadleaf_B"]
 	var transforms: Dictionary = {}
 	var colors: Dictionary = {}
-	for key in meshes.keys():
+	for key: String in ["Pine_Dark", "Broadleaf_Red", "Broadleaf_Red_Small", "Tall_Golden"]:
 		transforms[key] = [] as Array[Transform3D]
 		colors[key] = [] as Array[Color]
+	var groves := FastNoiseLite.new()
+	groves.seed = world_seed + 41
+	groves.frequency = 0.045
 	var placed := 0
 	var attempts := 0
 	while placed < tree_count and attempts < tree_count * 30:
@@ -429,19 +430,33 @@ func _build_trees() -> void:
 		var radius := lerpf(12.0, bowl_radius - 3.0, sqrt(_rng.randf()))
 		var x := cos(angle) * radius
 		var z := sin(angle) * radius
-		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45 or CastleBuilder.covers(x, z, 4.0) or ValleyDressing.covers(x, z, 2.5):
+		if is_in_lake(x, z, 3.0) or _near_spawn(x, z, 9.0) or slope_at(x, z) > 0.45 or CastleBuilder.covers(x, z, 4.0) or ValleyDressing.covers(x, z, 2.5) or _on_rock(x, z, 2.0):
 			continue
 		var y := ground_height(x, z) - 0.1
-		var conifer := _rng.randf() < 0.5
-		var model: String = (pines if conifer else broadleaves)[_rng.randi() % 2]
+		# Where a tree grows tells the story: the castle's corruption has turned the woods around it
+		# blood red, fading with distance into dark pines on the cliffs and golden trees by the lake.
+		var redness := 1.0 - smoothstep(18.0, 70.0, Vector2(x, z).distance_to(Vector2(0.0, CastleBuilder.FRONT_Z)))
+		var grove := groves.get_noise_2d(x, z)
+		var kind := ""
+		if _rng.randf() < redness:
+			kind = "Broadleaf_Red" if grove > -0.1 else "Broadleaf_Red_Small"
+		elif radius > bowl_radius - 13.0 or y > 3.0:
+			kind = "Pine_Dark"
+		elif is_in_lake(x, z, 10.0):
+			kind = "Tall_Golden"
+		else:
+			if grove < 0.0:
+				continue
+			kind = "Tall_Golden" if _rng.randf() < 0.6 else "Broadleaf_Red_Small"
+		var conifer := kind == "Pine_Dark"
 		var scale := _rng.randf_range(0.75, 1.2)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * _rng.randf_range(0.9, 1.1), scale))
-		(transforms[model] as Array[Transform3D]).append(Transform3D(basis, Vector3(x, y, z)))
-		var shade := _rng.randf_range(0.85, 1.12)
-		(colors[model] as Array[Color]).append(Color(shade, shade * _rng.randf_range(0.97, 1.05), shade * 0.95))
-		var trunk_height := (4.0 if conifer else 4.2) * scale
+		(transforms[kind] as Array[Transform3D]).append(Transform3D(basis, Vector3(x, y, z)))
+		var shade := _rng.randf_range(0.85, 1.12) * (0.42 if kind.begins_with("Broadleaf") else 1.0)  # deep crimson, not toy red (linear colour)
+		(colors[kind] as Array[Color]).append(Color(shade, shade * _rng.randf_range(0.97, 1.05), shade * 0.95))
+		var trunk_height := (4.0 if conifer else 3.4) * scale
 		if not conifer:
-			_leaf_spots.append(Vector3(x, y + 4.6 * scale, z))
+			_leaf_spots.append(Vector3(x, y + float(CROWN_HEIGHTS[kind]) * scale, z))
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
@@ -452,44 +467,52 @@ func _build_trees() -> void:
 		_static_root.add_child(body)
 		body.position = Vector3(x, y + trunk_height * 0.5, z)
 		placed += 1
-	# Bushes: no collision, just to break up the open grass.
-	for index in range(bush_count):
-		var angle := _rng.randf() * TAU
-		var radius := lerpf(8.0, bowl_radius - 2.0, sqrt(_rng.randf()))
-		var x := cos(angle) * radius
-		var z := sin(angle) * radius
-		if is_in_lake(x, z, 1.5) or _near_spawn(x, z, 6.0) or slope_at(x, z) > 0.5 or CastleBuilder.covers(x, z, 1.0) or ValleyDressing.covers(x, z, 0.5):
-			continue
-		var scale := _rng.randf_range(0.8, 1.7)
-		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(scale, scale * 0.8, scale))
-		(transforms["Bush_A"] as Array[Transform3D]).append(Transform3D(basis, Vector3(x, ground_height(x, z) - 0.15, z)))
-		var shade := _rng.randf_range(0.85, 1.15)
-		(colors["Bush_A"] as Array[Color]).append(Color(shade, shade, shade * 0.9))
-	for key in meshes.keys():
-		_add_multimesh(meshes[key], transforms[key], colors[key], String(key) + "s")
+	for key: String in transforms.keys():
+		if model(key) != null:
+			_add_multimesh(model(key), transforms[key], colors[key], key + "s")
 
-## Loads the Blender-built tree models and gives them the bark and swaying-leaf materials.
-func _tree_meshes() -> Dictionary:
-	var result: Dictionary = {}
-	var scene := load(TREE_MODELS) as PackedScene
-	if scene == null:
-		push_error("Missing tree models at %s" % TREE_MODELS)
-		return result
-	var root := scene.instantiate()
+## The Blender-built environment models (trees, rocks, props) by object name, with game materials.
+var _models: Dictionary = {}
+var _shapes: Dictionary = {}
+
+## A model from `SET_MODELS` by its Blender object name (null if missing).
+func model(model_name: String) -> Mesh:
+	if _models.is_empty():
+		_load_models()
+	return _models.get(model_name)
+
+## A cached convex collision shape for a model.
+func model_shape(model_name: String) -> Shape3D:
+	if not _shapes.has(model_name):
+		_shapes[model_name] = model(model_name).create_convex_shape()
+	return _shapes[model_name]
+
+func _load_models() -> void:
 	var bark := ToonStyle.world(true, false, 0.06)
 	var leaf_shader := Shader.new()
 	leaf_shader.code = LEAF_SHADER
 	var leaves := ShaderMaterial.new()
 	leaves.shader = leaf_shader
+	var solid := ToonStyle.world(true, false, 0.08)
+	solid.next_pass = ToonStyle.outline(0.0016)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(1.0, 0.66, 0.3)
+	var by_surface := {"Bark": bark, "Leaves": leaves, "Glow": glow}
+	var scene := load(SET_MODELS) as PackedScene
+	if scene == null:
+		push_error("Missing environment models at %s" % SET_MODELS)
+		return
+	var root := scene.instantiate()
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
 		var mesh := instance.mesh.duplicate() as Mesh
 		for surface in range(mesh.get_surface_count()):
-			var name := String(mesh.surface_get_material(surface).resource_name) if mesh.surface_get_material(surface) != null else ""
-			mesh.surface_set_material(surface, bark if name == "Bark" else leaves)
-		result[String(instance.name)] = mesh
+			var source := mesh.surface_get_material(surface)
+			var surface_name := String(source.resource_name) if source != null else ""
+			mesh.surface_set_material(surface, by_surface.get(surface_name, solid))
+		_models[String(instance.name)] = mesh
 	root.free()
-	return result
 
 # --- Sky ------------------------------------------------------------------------------
 

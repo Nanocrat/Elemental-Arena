@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b136pnv3kfmft"
-path="res://.godot/imported/trees.glb-dfd19886ed5cca2c335c7b9c462c6121.scn"
+uid="uid://1c5idq60004e"
+path="res://.godot/imported/autumn_set.glb-47b85af2f973b4ed155e2373df9242a8.scn"
 
 [deps]
 
-source_file="res://assets/environments/trees.glb"
-dest_files=["res://.godot/imported/trees.glb-dfd19886ed5cca2c335c7b9c462c6121.scn"]
+source_file="res://assets/environments/autumn_set.glb"
+dest_files=["res://.godot/imported/autumn_set.glb-47b85af2f973b4ed155e2373df9242a8.scn"]
 
 [params]
 

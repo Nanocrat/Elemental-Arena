@@ -19,6 +19,7 @@ If docs and code disagree, inspect the code, report the discrepancy, and fix the
 - Follow `Documentation/04 - Technical Reference/Coding Standards.md`: static typing, `##` doc comments, data in `.tres`, behaviour in executors; input and AI use the same `CharacterMovement` / `AbilityController` APIs.
 - Smallest change that does the job; preserve behaviour; no speculative abstractions.
 - New art/visuals must fit the toon art direction (`ToonStyle`).
+- All visible 3D art follows `Documentation/04 - Technical Reference/Workflows/Blender Workflow.md`: create in Blender, export GLB, validate in Godot. No new visible geometry from Godot primitives.
 
 ## Testing
 Godot console: `C:/Users/celci/Desktop/Godot_v4.4-stable_win64_console.exe` (call it `$GV`).
@@ -43,6 +44,6 @@ Lead with what changed and whether it was verified; list files touched; flag any
 | Exporting a Blender model to Godot | `godot-export` |
 | Reviewing changes before a commit | `/review` (owner runs it) |
 
-Caveats for the third-party skills (`lowpoly-style`, `godot-export`, shared `references/`): use their budgets for props/environment only, **never** to simplify the hero characters; ignore their horror/fog mood (keep our toon look); ignore PBR material advice (`ToonStyle` replaces materials) but keep vertex colours in exports; their "via MCP" steps become headless Blender scripts (we don't use Blender MCP). Details: `Documentation/04 - Technical Reference/Claude Skills.md`.
+Caveats for the third-party skills (`lowpoly-style`, `godot-export`, shared `references/`): use their budgets for props/environment only, **never** to simplify the hero characters; ignore their horror/fog mood (keep our toon look); for materials follow the Blender Workflow note (painted albedo first, `ToonStyle` shades it); their "via MCP" steps become headless Blender scripts (we don't use Blender MCP). Details: `Documentation/04 - Technical Reference/Claude Skills.md`.
 
 Subagents in `.claude/agents/`: `codebase-researcher` (read-only sweeps), `test-runner` (runs suites, reports). Use them only for genuinely independent work.

@@ -17,7 +17,7 @@ From `arjun988/blender-skills` (MIT), copied in 2026-12-08: `lowpoly-style`, `go
 | Skill | Useful for us | Ignore / override |
 |---|---|---|
 | `lowpoly-style` | triangle budgets (props 50–500, environment modules 100–800, trees 200–800), no subdivision / micro-bevels, merge coplanar faces, silhouette test at gameplay distance | character budget (500–3,000 tris) — **don't simplify the heroes** ([[Hero Models]]); PS1/horror mood and fog — keep [[Art Direction]] |
-| `godot-export` | GLB, +Y up, apply modifiers, `COL_`/`UCX_` collision names, `AN_` clip names, verify-in-Godot checklist | PBR material advice (`ToonStyle` replaces materials at load) — but **keep vertex colours** in the export |
+| `godot-export` | GLB, +Y up, apply modifiers, `COL_`/`UCX_` collision names, `AN_` clip names, verify-in-Godot checklist | heavy PBR setups — follow [[Blender Workflow]] §4–5 (painted albedo first; `ToonStyle` shades it at load); keep vertex colours on models that still use them |
 
 Both assume Blender MCP; we drive Blender with headless scripts instead ([[Development Environment]]). `references/mcp-*.md` don't apply.
 
