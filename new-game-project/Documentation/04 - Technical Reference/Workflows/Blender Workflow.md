@@ -1,6 +1,6 @@
 # Blender Workflow
 
-_Adopted 2026-12-08 by the owner as the asset pipeline for all visible 3D art (D12 in [[Decision Log]]). Text is the owner's; "**Here:**" notes adapt it to this repo._
+_Adopted 2026-12-08 by the owner as the asset pipeline for all visible 3D art (D12 in [[Decision Log]]); extended the same day to use Blender's own tools and a live Blender connection for more complex models (D13). Text is the owner's; "**Here:**" notes adapt it to this repo._
 
 ## Core rule
 
@@ -15,9 +15,42 @@ Nothing visible is built from primitive placeholder geometry inside Godot, excep
 ## 1. Software & environment
 - **Blender** 5.3 · **Godot** 4.4+ (Forward+) · **export** glTF 2.0 / GLB.
 - Blender automation: Python scripts in background mode, `blender.exe -b --factory-startup --python <script> -- <args>`, using Blender's bundled Python.
+- Live Blender: the Blender MCP connection (BlenderMCP addon) for inspecting and editing an open scene — see §1a.
 - Godot automation: GDScript and editor tooling where appropriate.
 
 > **Here:** Blender is installed at `E:/SteamLibrary/steamapps/common/Blender/blender.exe` (the `C:\Program Files (x86)\Steam\…` path in the original text doesn't exist on this machine). See [[Development Environment]].
+
+## 1a. Using Blender's tools
+Models are getting more complex than hand-placed faces can carry. Build them with Blender's own modelling, UV and baking tools, driven by script or interactively, not by writing raw vertices for everything.
+
+**Two ways to drive Blender**
+| Mode | Use for | Requirements |
+|---|---|---|
+| **Headless script** (`tools/blender/*.py`, `blender -b`) | Anything that must be repeatable: generating kits and variants, batch export, texture generation, validation | Blender install only |
+| **Live Blender (MCP)** | Inspecting a scene, viewport screenshots, iterating on shape/proportions, one-off fixes, checking UVs and materials by eye | Blender open, BlenderMCP addon connected, `blender` MCP server available to Claude Code |
+
+Rule: live changes are never the only record. Once a model is right, capture it either back into its generator script or as a saved `.blend` source (§7). Nothing in the game may depend on manual state that only existed in an open Blender session.
+
+**Modelling — prefer Blender's operators and modifiers**
+- Primitives + edit tools (`bmesh.ops` / `bpy.ops.mesh`): extrude, inset, bevel, loop cut, bridge edge loops, spin/screw — instead of building faces by hand.
+- Modifiers for non-destructive work, applied before export: **Mirror** (symmetry), **Array** + **Curve** (repeated trim, railings, chains), **Bevel** (catch-light edges, limited by angle), **Boolean** (exact; doors, windows, carved detail), **Solidify** (thin shells: cloth, armour), **Weighted Normal** where shading needs it.
+- Organic or detailed forms (statues, creatures, hero props): block out → **Subdivision Surface** / sculpt the high-poly → retopologise or **Decimate** to budget → bake detail down (below). Stay inside the `lowpoly-style` budgets for the in-game mesh.
+- Curves (bezier/path) for arches, tracery, banners, cables; convert to mesh before export.
+- Clean-up before export: merge by distance, recalculate normals, delete loose, limited dissolve, triangulate problem n-gons, apply transforms.
+
+**UVs**
+- Mark seams along natural breaks, then **Unwrap**; **Smart UV Project** for hard-surface pieces; **Pack Islands** with margin; keep texel density consistent (Texel Density checker or a script).
+- Tiling materials may keep projected UVs (as the current kits do); unique assets get proper unwraps.
+
+**Texturing and baking**
+- Painted look: tileable textures from `painted_textures.py`, Blender **Texture Paint** for unique touch-ups, or procedural node setups **baked** to images (glTF can't carry procedural nodes).
+- **Bake** high→low: normal (subtle), AO (mild, per §6), and colour/emit where useful, into the asset's UV layout. Bake via `bpy.ops.object.bake` (Cycles) in scripts so it's repeatable.
+
+**Rigging and animation** (characters, creatures, moving props): Armature + automatic/painted weights, actions as named clips (`godot-export` naming), checked in Godot. See [[Hero Models]], [[Bending Animations]].
+
+**Validation** stays scripted: polygon counts vs budget, non-manifold/loose geometry, missing UVs, material names, scale and origin — run before every export.
+
+> **Here:** live Blender is optional tooling, not a dependency — every asset must still rebuild from `tools/blender/` scripts or a committed `.blend` in `tools/blender/source/`. If the MCP tools aren't available in a session, use headless scripts. Existing generators build geometry largely by hand-placed faces (`Builder` in `build_castle_kit.py`); new or reworked complex models should move to operators/modifiers as above.
 
 ## 2. Coordinate system & scale
 - Godot: right-handed, **Y up**, X right, forward −Z. Blender: **Z up**. The glTF exporter converts (+Y up); validate orientation, scale, normals and animation transforms in Godot after import.
@@ -77,8 +110,8 @@ Separate GLBs for independently reusable assets; related architectural modules m
 > | Generator scripts | `tools/blender/` (e.g. `build_props.py`, `build_heroes.py`) |
 > | Exported GLBs | `assets/environments/` (environment, props), `assets/characters/` |
 > | Textures | `assets/materials/textures/` (when added) |
-> | `.blend` sources, if any are saved | `tools/blender/source/` — outside `assets/` so Godot doesn't import them |
-> Assets are currently generated entirely by scripts, so the script is the source of truth and no `.blend` is kept. Asset list: [[Asset Inventory]].
+> | `.blend` sources | `tools/blender/source/` — outside `assets/` so Godot doesn't import them |
+> Simple kits stay script-generated (the script is the source of truth). Complex models (sculpted, baked, rigged, or finished interactively) keep a committed `.blend` source next to any script that exports it. Asset list: [[Asset Inventory]].
 
 ## 8. Collision & gameplay integration
 Visible meshes and collision are separate concerns: Blender makes the visuals, Godot the collision and physics.
@@ -103,7 +136,7 @@ The final authority is how it looks and performs in Godot. Previews go to the ow
 
 ## 11. Who does what
 - **ChatGPT:** modelling breakdowns, visual direction, material/texture requirements, reviews of approach, troubleshooting, recommendations.
-- **Claude Code:** inspects the repo; writes Blender Python automation; creates and modifies assets; procedural geometry; UVs and materials; exports into the project; Godot materials; validation and integration fixes; documents assets and workflows.
+- **Claude Code:** inspects the repo; writes Blender Python automation; drives live Blender (MCP) when connected; models with Blender's operators and modifiers; UVs, baking and materials; exports into the project; Godot materials; validation and integration fixes; documents assets and workflows.
 - **Blender:** source of truth for visible geometry and texture authoring.
 - **Godot:** source of truth for gameplay, physics, scene assembly, rendering and runtime behaviour.
 

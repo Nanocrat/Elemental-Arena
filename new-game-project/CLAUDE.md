@@ -44,6 +44,6 @@ Lead with what changed and whether it was verified; list files touched; flag any
 | Exporting a Blender model to Godot | `godot-export` |
 | Reviewing changes before a commit | `/review` (owner runs it) |
 
-Caveats for the third-party skills (`lowpoly-style`, `godot-export`, shared `references/`): use their budgets for props/environment only, **never** to simplify the hero characters; ignore their horror/fog mood (keep our toon look); for materials follow the Blender Workflow note (painted albedo first, `ToonStyle` shades it); their "via MCP" steps become headless Blender scripts (we don't use Blender MCP). Details: `Documentation/04 - Technical Reference/Claude Skills.md`.
+Caveats for the third-party skills (`lowpoly-style`, `godot-export`, shared `references/`): use their budgets for props/environment only, **never** to simplify the hero characters; ignore their horror/fog mood (keep our toon look); for materials follow the Blender Workflow note (painted albedo first, `ToonStyle` shades it); their "via MCP" steps can run through live Blender (Blender MCP) when it is connected, otherwise as headless Blender scripts; either way the result must rebuild from a script or a committed `.blend` (Blender Workflow §1a). Details: `Documentation/04 - Technical Reference/Claude Skills.md`.
 
 Subagents in `.claude/agents/`: `codebase-researcher` (read-only sweeps), `test-runner` (runs suites, reports). Use them only for genuinely independent work.
