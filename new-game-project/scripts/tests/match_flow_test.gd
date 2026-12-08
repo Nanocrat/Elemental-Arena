@@ -141,10 +141,11 @@ func _test_outfits() -> void:
 	(player.get_node("PlayerInput") as PlayerInput)._select_element(2)
 	await get_tree().process_frame
 	var names := _skinned_mesh_names(rig)
-	_check(rig.get_model_element() == &"earth" and names.has("EarthHero") and not names.has("FireHero"), "switching element swaps the whole model")
-	(player.get_node("PlayerInput") as PlayerInput)._select_element(1)
-	await get_tree().process_frame
-	_check(rig.get_model_element() == &"water" and _skinned_mesh_names(rig).has("WF_Body"), "the player's Water is the Water fighter model")
+	_check(rig.get_model_element() == &"earth" and names.has("EF_Body") and not names.has("FF_Body"), "switching element swaps the whole model (Earth fighter)")
+	for remade: Array in [[1, &"water", "WF_Body"], [4, &"lightning", "LF_Body"]]:
+		(player.get_node("PlayerInput") as PlayerInput)._select_element(remade[0])
+		await get_tree().process_frame
+		_check(rig.get_model_element() == remade[1] and _skinned_mesh_names(rig).has(remade[2]), "the player's %s is the remade fighter model" % remade[1])
 	arena.queue_free()
 	await get_tree().process_frame
 

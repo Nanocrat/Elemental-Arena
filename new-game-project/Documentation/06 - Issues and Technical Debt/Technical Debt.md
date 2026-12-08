@@ -14,5 +14,6 @@
 - Blender models (heroes, `autumn_set.glb`) use vertex colours without UVs or painted textures (D12); `castle_kit.glb` is textured.
 - Castle kit textures are procedural imitations of the owner's reference pack, not artist-painted.
 - `build_castle_kit.py` keeps its own mesh `Builder`, separate from the one in `build_props.py`.
-- New Fire fighter (D14): no UVs (flat material colours); the AI's Fire still uses the old `fire_rival.glb`; coat tails can clip the legs in extreme poses (no cloth sim); `fire_hero.glb` is unused but kept for revert; `fire_fighter.blend` is an ~11 MB binary in git.
-- New Water fighter (D15): same gaps as Fire (no UVs, AI still `water_rival.glb`, `water_hero.glb` kept for revert, `.blend` binary in git); long hair and the long left skirt panel are rigid-weighted (no cloth sim), so they can clip in fast moves; `export_water_proto.py` duplicates `export_fire_proto.py` apart from names.
+- New Fire fighter (D14): flat material colours (Smart UVs exist, no painted textures); the AI's Fire still uses the old `fire_rival.glb`; coat tails can clip the legs in extreme poses (no cloth sim); `fire_hero.glb` is unused but kept for revert; `fire_fighter.blend` is an ~11 MB binary in git.
+- New Water fighter (D15): UVs now (Smart UV); AI still `water_rival.glb`, `water_hero.glb` kept for revert, `.blend` binary in git); long hair and the long left skirt panel are rigid-weighted (no cloth sim), so they can clip in fast moves.
+- Remade Earth/Lightning (D16): AI still `earth_rival.glb`/`lightning_rival.glb`; tassets/tabard/streamers are weight-gradient cloth (no sim) and can clip in extreme poses; `.blend` binaries in git.

@@ -27,3 +27,11 @@ Build the Water fighter as a girl with long hair, to the same [[Character Art Di
 
 ## Recommended Next Steps
 Owner hand-play → skin tone tune if needed → UVs → rival variants → Earth fighter.
+
+## Follow-up: open tasks, Earth and Lightning prototypes (same day)
+- Committed the Water fighter (`48714b2`) and rebuilt the `.pck`.
+- Water: skin (0.74,0.47,0.36) → (0.64,0.37,0.27) (read near-white under the toon light); long skirt panel thigh follow 0.35 → 0.22 (kicked out when running); new `WF_CapeDrape` half-cape from the right shoulder down the back (the capelet alone read as a puffed sleeve), weighted `spine_03` → `spine_02`; `wf_uv.py` Smart UV on every part. Re-exported.
+- Earth prototype `tools/blender/source/earth_fighter.blend` and Lightning prototype `lightning_fighter.blend`, both copied from the Fire file, built, rigged (no unweighted vertices), UV'd and pose-tested (idle, guard, stance) in Blender. Not exported; awaiting owner approval.
+- Owner approved the previews. Lightning got more character: right steel pauldron with gold bolt fins and an electric gem, violet/gold zigzag streamers at the left hip, a gold bicep band, glowing boot bands.
+- **Bug found and fixed in all four fighter files:** `bmesh.ops.solidify` on freshly built faces offset along zero normals, so cloth panels and armour plates had zero thickness; the outside and lining faces coincided and z-fought in Godot (Lightning's tabard and pauldron, Earth's tassets showed their lining colour). Fix: `bm.normal_update()` before every solidify; rebuilt clothing/armour, re-rigged, re-exported. Fire gained Smart UVs (`ff_uv.py`) at the same time.
+- One `tools/blender/export_fighter_proto.py` (prefix from the scene name) replaces `export_fire_proto.py` / `export_water_proto.py`. Earth and Lightning exported and swapped into `player.tscn` (D16); `match_flow_test` checks the Earth, Water and Lightning models. In-game captures of all four (idle front/three-quarter/back, combo, run, jump) look right.

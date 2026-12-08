@@ -21,10 +21,10 @@
 
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/fire_fighter_proto.glb" id="30_fire_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/water_fighter_proto.glb" id="31_water_model"]
-[ext_resource type="PackedScene" path="res://assets/characters/heroes/earth_hero.glb" id="32_earth_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/earth_fighter_proto.glb" id="32_earth_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/air_hero.glb" id="33_air_model"]
 
-[ext_resource type="PackedScene" path="res://assets/characters/heroes/lightning_hero.glb" id="34_lightning_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/lightning_fighter_proto.glb" id="34_lightning_model"]
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.42
 height = 1.8
