@@ -11,3 +11,4 @@ Documentation/.obsidian/cache
 Documentation/.trash/
 # Local-only Claude settings (project skills, agents and CLAUDE.md are tracked)
 .claude/settings.local.json
+__pycache__/
