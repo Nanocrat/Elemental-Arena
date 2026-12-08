@@ -34,3 +34,12 @@ In-game screenshots of approach, aerial, hall, terrace/throne and both galleries
 
 ## Recommended Next Steps
 Breakable/interactable castle props; migrate ruins, lake bridge, shrines and waterfall to Blender; dusk lighting to match the concept.
+
+## Follow-up: ruins
+Added `Stone_Moss`, `Cobble`, `Rock` to `painted_textures.py` and 10 `Ruin_*` pieces to the castle kit; `ValleyDressing` ruins (arch, wall, pillar circle) and colonnade columns now use them via `CastleBuilder.place()`. Ruin site roots renamed `RuinSite_*` (test updated). `valley_test` passes.
+
+## Follow-up: lake bridge
+`Lake_Bridge` kit piece (34 m humpback, five pointed arches, cutwaters, pinnacled parapets, cobbled deck) replaces the box bridge; `ValleyDressing` box helpers removed. `valley_test` passes (bridge walk-over at y 1.97). All 15 suites + online passed after the ruins swap.
+
+## Follow-up: supplies
+Five more crate/barrel story scenes in `ValleyDressing.SCENES` / `_build_supplies`: garrison stockpile by the castle's east wall, looted cache by the ruined wall, oil offerings at the Fire shrine, a south-road waystation with a lamp, fishermen's barrels on the south-west shore. `valley_test` passes.

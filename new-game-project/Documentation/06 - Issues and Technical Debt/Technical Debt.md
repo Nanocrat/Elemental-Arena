@@ -10,7 +10,7 @@
 - `character_movement.gd` and `player_animation_controller.gd` are ~1k lines each.
 - No automated HUD/menu tests; visual tests are manual.
 - Export templates not installed (D8).
-- Visible geometry still built from Godot primitives, against [[Blender Workflow]] (D12): Valley ruins, lake bridge, shrines, waterfall (`valley_dressing.gd`, `valley_builder.gd`), Cinder Caldera, Frostbound Harbour (`caldera_builder.gd`, `harbor_builder.gd`, `arena_builder.gd`), Stone Arena.
+- Visible geometry still built from Godot primitives, against [[Blender Workflow]] (D12): Valley shrines, waterfall (`valley_dressing.gd`, `valley_builder.gd`), Cinder Caldera, Frostbound Harbour (`caldera_builder.gd`, `harbor_builder.gd`, `arena_builder.gd`), Stone Arena.
 - Blender models (heroes, `autumn_set.glb`) use vertex colours without UVs or painted textures (D12); `castle_kit.glb` is textured.
 - Castle kit textures are procedural imitations of the owner's reference pack, not artist-painted.
 - `build_castle_kit.py` keeps its own mesh `Builder`, separate from the one in `build_props.py`.

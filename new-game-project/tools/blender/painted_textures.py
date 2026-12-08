@@ -320,6 +320,58 @@ def banner(n, rng):
     return np.clip(col, 0, 1)
 
 
+def _rolled_gradient(d):
+    """Tileable gradient of a scalar field (wraps at the edges)."""
+    gx = (np.roll(d, -1, 1) - np.roll(d, 1, 1)) * 0.5
+    gy = (np.roll(d, -1, 0) - np.roll(d, 1, 0)) * 0.5
+    length = np.hypot(gx, gy) + 1e-6
+    return gx / length, gy / length
+
+
+def mossy(img, rng, amount=0.14, moss=None):
+    """Paints faceted moss patches over a texture, gathering in its dark joints."""
+    moss = moss or MOSS
+    n = img.shape[0]
+    coarse, _ = voronoi(n, 8, 8, rng)
+    fine, fine_edge = voronoi(n, 26, 26, rng)
+    joints = img.mean(-1) < np.asarray(moss[3]).mean() * 2.2
+    mask = ((coarse > 1 - 2 * amount) & (fine > -0.3)) | (joints & (coarse > 0.3) & (fine > 0.1))
+    colour = np.asarray(moss[0])[None, None, :] * (1 + 0.07 * fine)[..., None]
+    rim = mask & ~np.roll(mask, -3, 0)  # upper edge of each patch catches the light
+    out = img.copy()
+    out[mask] = colour[mask]
+    out[rim] = _mix(out[rim], moss[1], np.full(rim.sum(), 0.5))
+    return np.clip(out, 0, 1)
+
+
+def cobbles(n, colours, rng, cells=7, gap=7, rim=8, fill=None):
+    """Rounded cobblestones (Voronoi cells) with dirt and moss in the gaps."""
+    val, edge = voronoi(n, cells, cells, rng)
+    d = edge * 0.5 - gap / 2
+    gx, gy = _rolled_gradient(d)
+    lit = -(gx * LIGHT[0] + gy * LIGHT[1])
+    out = shade(d, lit, faces(colours[0], n, rng, (cells * 3, cells * 3), 0.07, val * 0.07), colours, rim)
+    dirt, _ = voronoi(n, 16, 16, rng)
+    fill = fill or (0.17, 0.14, 0.13)
+    gaps = d < 0
+    out[gaps] = np.where((dirt[gaps] > 0.2)[:, None], np.asarray(MOSS[2]) * 1.2, np.asarray(fill) * (1 + 0.15 * dirt[gaps])[:, None])
+    return np.clip(out, 0, 1)
+
+
+def rock(n, colours, rng):
+    """Big flat-shaded rock facets split by thin cracks (cliffs, boulders)."""
+    val, edge = voronoi(n, 5, 5, rng)
+    small, small_edge = voronoi(n, 13, 13, rng)
+    out = np.asarray(colours[0])[None, None, :] * ((1 + 0.2 * val) * (1 + 0.03 * small))[..., None]
+    lit = val > 0.35
+    out[lit] = _mix(out[lit], colours[1], np.full(lit.sum(), 0.35))
+    crack = edge < 2.2
+    lip = (np.roll(edge, -2, 0) < 2.2) & ~crack & lit
+    out[lip] = _mix(out[lip], colours[1], np.full(lip.sum(), 0.5))
+    out[crack] = colours[3]
+    return np.clip(out, 0, 1)
+
+
 # ------------------------------------------------------------------ palettes (base, light rim, shadow rim, mortar)
 
 STONE = ((0.29, 0.23, 0.30), (0.62, 0.47, 0.54), (0.16, 0.11, 0.17), (0.11, 0.08, 0.12))
@@ -328,6 +380,10 @@ FLOOR = ((0.30, 0.24, 0.32), (0.6, 0.46, 0.54), (0.17, 0.12, 0.19), (0.1, 0.07, 
 ROOF = ((0.21, 0.18, 0.27), (0.44, 0.38, 0.52), (0.11, 0.09, 0.15), (0.07, 0.05, 0.09))
 WOOD = ((0.38, 0.21, 0.18), (0.68, 0.42, 0.31), (0.2, 0.1, 0.1), (0.12, 0.05, 0.06))
 IRON = ((0.22, 0.21, 0.25), (0.52, 0.5, 0.56), (0.11, 0.1, 0.13), (0.07, 0.06, 0.08))
+RUIN = ((0.36, 0.31, 0.37), (0.66, 0.55, 0.6), (0.2, 0.15, 0.21), (0.12, 0.09, 0.12))
+MOSS = ((0.27, 0.34, 0.15), (0.44, 0.52, 0.22), (0.15, 0.2, 0.08), (0.1, 0.13, 0.05))
+COBBLE = ((0.33, 0.29, 0.35), (0.62, 0.52, 0.58), (0.18, 0.14, 0.2), (0.12, 0.09, 0.12))
+ROCK = ((0.33, 0.3, 0.37), (0.56, 0.5, 0.6), (0.2, 0.17, 0.23), (0.11, 0.09, 0.12))
 
 
 def make_all(seed=7):
@@ -342,6 +398,9 @@ def make_all(seed=7):
         "Fabric": cloth(512, (0.5, 0.06, 0.09), rng),
         "Banner": banner(512, rng),
         "Glass": glass(512, rng),
+        "Stone_Moss": mossy(blocks(1024, 6, (230, 380), RUIN, rng, chamfer=18, rim=7, mortar=10, cracks=0.5), rng),
+        "Cobble": cobbles(1024, COBBLE, rng),
+        "Rock": rock(1024, ROCK, rng),
     }
 
 
@@ -371,8 +430,8 @@ if __name__ == "__main__":
     textures = make_all()
     for name, arr in textures.items():
         save(name, arr)
-    tiles = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric"]
-    rows = [np.concatenate([tiled(textures[k]) for k in tiles[:4]], 1),
-            np.concatenate([tiled(textures[k]) for k in tiles[4:]] + [np.zeros((768, 768, 3))], 1)]
+    tiles = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Stone_Moss", "Cobble", "Rock"]
+    rows = [np.concatenate([tiled(textures[k]) for k in tiles[:5]], 1),
+            np.concatenate([tiled(textures[k]) for k in tiles[5:]], 1)]
     save("tiling_3x3", np.concatenate(rows[::-1], 0))
     print("TEXTURES", out_dir)

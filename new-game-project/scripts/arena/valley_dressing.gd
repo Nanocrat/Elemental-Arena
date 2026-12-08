@@ -22,19 +22,19 @@ const SCENES: Array = [
 	[-16.0, -19.0, 6.5],  # the besiegers' abandoned supply camp before the castle
 	[-17.5, 15.0, 4.5],   # a lakeside landing by the bridge
 	[30.0, 4.0, 7.5],     # an ancient standing-stone circle around the Earth shrine
+	[19.5, -38.0, 4.0],   # the garrison's stockpile against the castle's east wall
+	[-6.5, -14.5, 3.0],   # a cache looted beside the ruined wall
+	[27.0, 25.5, 3.0],    # oil barrels left as offerings at the Fire shrine
+	[13.0, 27.0, 3.5],    # a waystation on the south road into the valley
+	[-30.0, 23.0, 3.0],   # fishermen's barrels on the south-west shore
 ]
 ## The bridge runs east-west across the lake at this z, between these x values.
 const BRIDGE_Z: float = 8.0
 const BRIDGE_X: Vector2 = Vector2(-47.0, -13.0)
 const BRIDGE_WIDTH: float = 4.2
-const BRIDGE_ARCH: float = 2.0
 const WATERFALL_Z: float = -6.0
 
 var _valley: ValleyBuilder
-var _boxes: Dictionary = {}
-var _stone: Material
-var _moss: Material
-var _trim: Material
 var _birds: MultiMesh
 var _bird_data: Array[Vector4] = []  # orbit radius, speed, height, phase
 var _time: float = 0.0
@@ -49,12 +49,9 @@ static func covers(x: float, z: float, margin: float = 0.0) -> bool:
 			return true
 	return absf(z - BRIDGE_Z) < BRIDGE_WIDTH * 0.5 + margin and x > BRIDGE_X.x - margin and x < BRIDGE_X.y + margin
 
-func build(valley: ValleyBuilder, static_root: Node3D, detail: Texture2D, leaf_spots: PackedVector3Array) -> void:
+func build(valley: ValleyBuilder, static_root: Node3D, _detail: Texture2D, leaf_spots: PackedVector3Array) -> void:
 	_valley = valley
 	name = "Dressing"
-	_stone = _toon(Color(0.5, 0.5, 0.55), detail, 0.3, 0.0016)
-	_moss = _toon(Color(0.38, 0.45, 0.33), detail, 0.3, 0.0016)
-	_trim = _toon(Color(0.64, 0.63, 0.66), detail, 0.35, 0.0016)
 	for ruin in RUINS:
 		_build_ruin(static_root, Vector2(float(ruin[0]), float(ruin[1])), float(ruin[2]), ruin[3])
 	_build_bridge(static_root)
@@ -76,51 +73,11 @@ func _process(delta: float) -> void:
 		var facing := Basis.looking_at(tangent, Vector3.UP).rotated(tangent.normalized(), -0.25 * signf(data.y))
 		_birds.set_instance_transform(i, Transform3D(facing, at))
 
-# --- Helpers ----------------------------------------------------------------------------
-
-func _toon(color: Color, detail: Texture2D, scale: float, outline_width: float) -> Material:
-	var material := ToonStyle.world(false, false, 0.08, detail, false, Color(0.5, 0.52, 0.7))
-	material.set_shader_parameter("albedo", color)
-	if detail != null:
-		material.set_shader_parameter("use_triplanar", true)
-		material.set_shader_parameter("triplanar_scale", Vector3.ONE * scale)
-	if outline_width > 0.0:
-		material.next_pass = ToonStyle.outline(outline_width)
-	return material
-
-func _box_mesh(material: Material) -> BoxMesh:
-	var key := material.get_instance_id()
-	if not _boxes.has(key):
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3.ONE
-		mesh.material = material
-		_boxes[key] = mesh
-	return _boxes[key]
-
-## A solid box under `parent` at a local position/rotation.
-func _block(parent: Node3D, center: Vector3, size: Vector3, material: Material, turn: Vector3 = Vector3.ZERO, collide: bool = true) -> void:
-	var visual := MeshInstance3D.new()
-	visual.mesh = _box_mesh(material)
-	visual.scale = size
-	var node: Node3D = visual
-	if collide:
-		var body := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = size
-		shape.shape = box
-		body.add_child(shape)
-		body.add_child(visual)
-		node = body
-	parent.add_child(node)
-	node.position = center
-	node.rotation = turn
-
 # --- Ruins ------------------------------------------------------------------------------
 
 func _build_ruin(static_root: Node3D, spot: Vector2, yaw: float, kind: StringName) -> void:
 	var root := Node3D.new()
-	root.name = "Ruin_%s_%d" % [kind, static_root.get_child_count()]
+	root.name = "RuinSite_%s_%d" % [kind, static_root.get_child_count()]
 	static_root.add_child(root)
 	# Sit on the lowest point under the site so nothing floats.
 	var low := INF
@@ -128,82 +85,28 @@ func _build_ruin(static_root: Node3D, spot: Vector2, yaw: float, kind: StringNam
 		low = minf(low, _valley.ground_height(spot.x + offset.x, spot.y + offset.y))
 	root.position = Vector3(spot.x, low - 0.15, spot.y)
 	root.rotation.y = yaw
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(kind) + int(spot.x * 13.0 + spot.y * 7.0)
 	match kind:
 		&"arch":
-			_ruin_arch(root, rng)
+			CastleBuilder.place("Ruin_Arch", root, Vector3.ZERO)
 		&"wall":
-			_ruin_wall(root, rng)
+			CastleBuilder.place("Ruin_Wall", root, Vector3.ZERO)
 		_:
-			_ruin_circle(root, rng)
+			_ruin_circle(root, spot)
 
-## Two pillars, one snapped off, with half a pointed arch still springing from the tall one.
-func _ruin_arch(root: Node3D, rng: RandomNumberGenerator) -> void:
-	_block(root, Vector3(0, 0.15, 0), Vector3(7.0, 0.3, 2.4), _trim)
-	_block(root, Vector3(-2.4, 2.9, 0), Vector3(1.2, 5.8, 1.2), _stone)
-	_block(root, Vector3(2.4, 1.5, 0), Vector3(1.2, 3.0, 1.2), _moss)
-	_block(root, Vector3(-2.4, 5.95, 0), Vector3(1.5, 0.3, 1.5), _trim, Vector3.ZERO, false)
-	# Arch stones from the tall pillar toward the middle.
-	var half := 2.4
-	for i in range(5):
-		var t0 := float(i) / 8.0
-		var t1 := float(i + 1) / 8.0
-		var a := Vector2(lerpf(-half, half, t0), 6.1 + CastleBuilder._arch_height(lerpf(-half, half, t0), half) * 0.7)
-		var b := Vector2(lerpf(-half, half, t1), 6.1 + CastleBuilder._arch_height(lerpf(-half, half, t1), half) * 0.7)
-		var mid := (a + b) * 0.5
-		_block(root, Vector3(mid.x, mid.y - 0.3, 0), Vector3(a.distance_to(b) + 0.1, 0.7, 1.0), _stone, Vector3(0, 0, atan2(b.y - a.y, b.x - a.x)))
-	# Fallen pieces.
-	_block(root, Vector3(3.8, 0.45, 1.6), Vector3(2.6, 0.9, 0.9), _moss, Vector3(0, rng.randf_range(-0.6, 0.6), 0.08))
-	_block(root, Vector3(1.0, 0.3, -1.9), Vector3(1.1, 0.6, 0.8), _stone, Vector3(0.2, rng.randf() * TAU, 0))
-
-## A broken wall stub with a ragged top and a doorway: good cover and a wall-run face.
-func _ruin_wall(root: Node3D, rng: RandomNumberGenerator) -> void:
-	_block(root, Vector3(0, 0.2, 0), Vector3(10.0, 0.4, 1.6), _trim)
-	var x := -4.5
-	while x < 4.6:
-		var width := 1.0
-		if absf(x) < 0.9:  # doorway
-			x += width
-			continue
-		var height := rng.randf_range(2.2, 4.2) * (1.0 - absf(x) / 12.0)
-		_block(root, Vector3(x, 0.4 + height * 0.5, 0), Vector3(width + 0.02, height, 1.0), _moss if rng.randf() < 0.3 else _stone)
-		x += width
-	_block(root, Vector3(0, 2.9, 0), Vector3(2.6, 0.5, 1.1), _trim)  # lintel over the doorway
-	_block(root, Vector3(-5.6, 1.6, 0), Vector3(1.2, 3.2, 1.6), _stone)
-	_block(root, Vector3(2.5, 0.35, 1.8), Vector3(1.6, 0.7, 1.0), _moss, Vector3(0, rng.randf() * TAU, 0))
-	_block(root, Vector3(-2.0, 0.3, -1.7), Vector3(1.0, 0.6, 1.0), _stone, Vector3(0, rng.randf() * TAU, 0.15))
-
-## A round platform ringed by pillars of different heights, two of them toppled.
-func _ruin_circle(root: Node3D, rng: RandomNumberGenerator) -> void:
-	var dais := CylinderMesh.new()
-	dais.top_radius = 5.0
-	dais.bottom_radius = 5.3
-	dais.height = 0.6
-	dais.radial_segments = 16
-	dais.material = _trim
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = 5.1
-	cylinder.height = 0.6
-	shape.shape = cylinder
-	body.add_child(shape)
-	var visual := MeshInstance3D.new()
-	visual.mesh = dais
-	body.add_child(visual)
-	root.add_child(body)
-	body.position = Vector3(0, 0.3, 0)
+## A cobbled round platform ringed by pillars of different heights, two of them toppled beside it.
+func _ruin_circle(root: Node3D, spot: Vector2) -> void:
+	CastleBuilder.place("Ruin_Dais", root, Vector3.ZERO)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(spot.x * 13.0 + spot.y * 7.0)
+	var standing: Array[String] = ["Ruin_Pillar_Tall", "Ruin_Pillar_Broken", "Ruin_Pillar_Short"]
 	for i in range(7):
 		var angle := TAU * i / 7.0
-		var spot := Vector3(cos(angle) * 4.2, 0.0, sin(angle) * 4.2)
-		if i == 2 or i == 5:  # toppled, lying outward
-			var out := Vector3(cos(angle), 0, sin(angle))
-			_block(root, spot + out * 1.6 + Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 3.4), _moss, Vector3(0, -angle + PI * 0.5, 0))
+		var at := Vector3(cos(angle) * 4.0, 0.6, sin(angle) * 4.0)
+		if i == 2 or i == 5:
+			# Lying along the platform's edge, inside the site's clear radius so trees keep off it.
+			CastleBuilder.place("Ruin_Column_Fallen", root, Vector3(cos(angle), 0.0, sin(angle)) * 5.9, angle + PI * 0.5)
 			continue
-		var height := rng.randf_range(2.0, 5.0)
-		_block(root, spot + Vector3(0, 0.6 + height * 0.5, 0), Vector3(1.0, height, 1.0), _stone, Vector3(0, -angle, 0))
-		_block(root, spot + Vector3(0, 0.75, 0), Vector3(1.4, 0.3, 1.4), _trim, Vector3(0, -angle, 0), false)
+		CastleBuilder.place(standing[rng.randi() % standing.size()], root, at, -angle)
 
 # --- Story scenes -----------------------------------------------------------------------
 
@@ -275,7 +178,8 @@ func _build_scenes(static_root: Node3D) -> void:
 			continue
 		for distance: float in [-6.4, 6.6]:
 			var spot := _along(ruin, distance)
-			_prop(root, "Broken_Pillar", spot.x, spot.y, float(ruin[2]) + distance)
+			var column := "Ruin_Column" if distance > 0.0 else "Ruin_Column_Broken"
+			CastleBuilder.place(column, root, Vector3(spot.x, _valley.ground_height(spot.x, spot.y) - 0.1, spot.y), float(ruin[2]) + distance)
 		var paving := _along(ruin, 0.5, 3.4)
 		_prop(root, "Stone_Slab", paving.x, paving.y, float(ruin[2]) + 0.15, 0.9)
 	# Stone circle around the Earth shrine: seven stones facing in, one fallen.
@@ -287,44 +191,48 @@ func _build_scenes(static_root: Node3D) -> void:
 			_prop(root, "Standing_Stone", spot.x, spot.y, -angle, 1.1, true, Vector3(PI * 0.5, 0, 0), 0.35)
 			continue
 		_prop(root, "Standing_Stone", spot.x, spot.y, -angle + PI * 0.5, 1.0 + 0.08 * (i % 3))
+	_build_supplies(root)
+
+## Crates and barrels, each pile placed where someone had a reason to leave it.
+func _build_supplies(root: Node3D) -> void:
+	# Garrison stockpile: neat stacks against the castle wall, a barrel rack.
+	_prop(root, "Crate_Stack", 18.8, -36.4, PI * 0.5)
+	_prop(root, "Crate_Stack", 18.8, -39.6, PI * 0.5 + 0.1)
+	_prop(root, "Crate", 20.6, -37.9, 0.3)
+	for z: float in [-35.2, -36.2, -40.8]:
+		_prop(root, "Barrel", 20.9, z, z)
+	# Looted cache: crates smashed open, a barrel kicked over and rolled away.
+	_prop(root, "Crate_Broken", -6.0, -13.6, 0.9)
+	_prop(root, "Crate_Broken", -7.6, -15.2, 2.6)
+	_prop(root, "Crate", -5.2, -15.6, 0.5, 1.0, true, Vector3(0.0, 0.0, 0.35), 0.1)
+	_prop(root, "Barrel", -4.4, -12.8, 1.1, 1.0, true, Vector3(PI * 0.5, 0.0, 0.0), 0.45)
+	# Fire shrine offerings: oil barrels in a neat row, one crate of tinder.
+	for x: float in [26.0, 27.0, 28.0]:
+		_prop(root, "Barrel", x, 26.4, x)
+	_prop(root, "Crate", 27.2, 24.6, 0.2, 0.8)
+	# Waystation on the south road: stacked goods under a lamp, a barrel to sit on.
+	_prop(root, "Crate_Stack", 12.4, 28.0, 0.4)
+	_prop(root, "Barrel", 14.2, 26.6, 0.0)
+	_prop(root, "Crate", 13.8, 28.9, 1.2, 0.85)
+	_lantern(root, 11.2, 25.6, -0.6)
+	# Fishermen's barrels on the shore, one rolled onto its side.
+	_prop(root, "Barrel", -30.6, 23.4, 0.0)
+	_prop(root, "Barrel", -29.6, 23.8, 0.8, 0.9)
+	_prop(root, "Crate", -29.9, 22.4, 0.6, 0.9)
+	_prop(root, "Barrel", -31.5, 21.0, 0.4, 0.9, false, Vector3(PI * 0.5, 0.0, 0.3), 0.1)
 
 # --- Bridge -----------------------------------------------------------------------------
 
-func _deck_height(t: float, ends: Vector2) -> float:
-	return lerpf(ends.x, ends.y, t) + sin(PI * t) * BRIDGE_ARCH
-
+## The gothic lake bridge from the castle kit (34 m, 2 m hump), set on the two shores and tilted
+## to match them if one bank is higher.
 func _build_bridge(static_root: Node3D) -> void:
 	var root := Node3D.new()
 	root.name = "LakeBridge"
 	static_root.add_child(root)
 	var ends := Vector2(_valley.ground_height(BRIDGE_X.x, BRIDGE_Z), _valley.ground_height(BRIDGE_X.y, BRIDGE_Z)) + Vector2(0.05, 0.05)
-	var segments := 16
 	var span := BRIDGE_X.y - BRIDGE_X.x
-	for i in range(segments):
-		var t0 := float(i) / segments
-		var t1 := float(i + 1) / segments
-		var a := Vector2(BRIDGE_X.x + span * t0, _deck_height(t0, ends))
-		var b := Vector2(BRIDGE_X.x + span * t1, _deck_height(t1, ends))
-		var mid := (a + b) * 0.5
-		var slope := atan2(b.y - a.y, b.x - a.x)
-		var length := a.distance_to(b) + 0.06
-		_block(root, Vector3(mid.x, mid.y - 0.3, BRIDGE_Z), Vector3(length, 0.6, BRIDGE_WIDTH), _stone, Vector3(0, 0, slope))
-		for side: float in [-1.0, 1.0]:
-			var z := BRIDGE_Z + side * (BRIDGE_WIDTH * 0.5 - 0.2)
-			_block(root, Vector3(mid.x, mid.y + 0.45, z), Vector3(length, 0.9, 0.4), _stone, Vector3(0, 0, slope))
-			_block(root, Vector3(mid.x, mid.y + 0.95, z), Vector3(length, 0.12, 0.55), _trim, Vector3(0, 0, slope), false)
-			if i % 4 == 0 or i == segments - 1:
-				var post := a if i % 4 == 0 else b
-				_block(root, Vector3(post.x, post.y + 0.7, z), Vector3(0.6, 1.4, 0.65), _trim)
-	# Piers down into the lake, with pointed cutwaters.
-	for t: float in [0.3, 0.5, 0.7]:
-		var x := BRIDGE_X.x + span * t
-		var top := _deck_height(t, ends) - 0.55
-		var bottom := _valley.ground_height(x, BRIDGE_Z) - 0.4
-		_block(root, Vector3(x, (top + bottom) * 0.5, BRIDGE_Z), Vector3(1.6, top - bottom, BRIDGE_WIDTH - 0.4), _moss)
-		for side: float in [-1.0, 1.0]:
-			_block(root, Vector3(x, (top + bottom) * 0.5 - 0.4, BRIDGE_Z + side * (BRIDGE_WIDTH * 0.5)), Vector3(1.1, top - bottom - 0.8, 1.1),
-				_stone, Vector3(0, PI * 0.25, 0))
+	var bridge := CastleBuilder.place("Lake_Bridge", root, Vector3((BRIDGE_X.x + BRIDGE_X.y) * 0.5, (ends.x + ends.y) * 0.5, BRIDGE_Z))
+	bridge.rotation.z = atan2(ends.y - ends.x, span)
 
 # --- Waterfall --------------------------------------------------------------------------
 

@@ -72,7 +72,8 @@ def make_textures():
 IMAGES, TEXTURES = make_textures()
 
 # World-space size of one texture repeat for box-projected materials (metres).
-TILE = {"Stone": 4.0, "Stone_Light": 4.0, "Floor": 4.0, "Roof": 2.0, "Wood": 1.2, "Iron": 1.0, "Fabric": 1.5}
+TILE = {"Stone": 4.0, "Stone_Light": 4.0, "Floor": 4.0, "Roof": 2.0, "Wood": 1.2, "Iron": 1.0, "Fabric": 1.5,
+        "Stone_Moss": 4.0, "Cobble": 4.0, "Rock": 6.0}
 
 
 def material(name):
@@ -97,7 +98,8 @@ def material(name):
     return mat
 
 
-MAT_NAMES = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Banner", "Glass", "Palette", "Glow"]
+MAT_NAMES = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Iron", "Fabric", "Banner", "Glass", "Palette", "Glow",
+             "Stone_Moss", "Cobble", "Rock"]
 MATS = {n: material(n) for n in MAT_NAMES}
 
 
@@ -857,7 +859,169 @@ HALL = [
     tower_square("Tower_Square_Large", 50, k=1.5), tower_round("Tower_Round_Large", 51, k=1.5),
 ]
 DECOR = [cage("Cage", 31), stained_window("Stained_Window", 32), gargoyle("Gargoyle", 33), pedestal("Pedestal", 34), rubble("Rubble", 35)]
-ALL = EXTERIOR + EXTERIOR_2 + INTERIOR + DECOR + HALL
+# ============================================================ ruins (the castle's old outer works)
+
+def jagged_ring(b, centre, radius, sides, phase, low, high):
+    """A ring of points whose heights vary between low and high: a snapped-off top."""
+    return [p + Vector((0, 0, b.rng.uniform(low, high))) for p in b.ring_pts(centre, radius, sides, phase)]
+
+
+def column(b, at, height, broken=False, capital=True):
+    """Plinth, moulded base and an eight-sided weathered shaft; optionally snapped off."""
+    at = Vector(at)
+    b.box(at + Vector((0, 0, 0.2)), (1.4, 1.4, 0.4), "Stone_Light")
+    b.prism(at + Vector((0, 0, 0.4)), 0.62, 0.3, 8, "Stone_Light", top_radius=0.5, phase=math.pi / 8)
+    bottom = b.ring_pts(at + Vector((0, 0, 0.7)), 0.46, 8, math.pi / 8)
+    if broken:
+        top = jagged_ring(b, at + Vector((0, 0, 0.7)), 0.43, 8, math.pi / 8, height * 0.7, height)
+        b.loft([bottom, top], "Stone_Moss")
+        return
+    top = b.ring_pts(at + Vector((0, 0, 0.7 + height)), 0.41, 8, math.pi / 8)
+    b.loft([bottom, top], "Stone_Moss", cap_top=not capital)
+    if capital:
+        b.prism(at + Vector((0, 0, 0.7 + height)), 0.41, 0.35, 8, "Stone_Light", top_radius=0.66, phase=math.pi / 8)
+        b.box(at + Vector((0, 0, 0.7 + height + 0.5)), (1.45, 1.45, 0.3), "Stone_Light")
+
+
+def ruin_column(name, seed, kind):
+    b = Builder(seed)
+    if kind == "full":
+        column(b, (0, 0, 0), 4.6)
+    elif kind == "broken":
+        column(b, (0, 0, 0), 2.8, broken=True)
+        b.hull((0.9, -0.6, 0.2), (0.7, 0.6, 0.45), "Stone_Moss", 12)
+        b.hull((-0.8, 0.8, 0.12), (0.4, 0.35, 0.28), "Stone_Moss", 10)
+    elif kind == "stump":
+        column(b, (0, 0, 0), 1.0, broken=True)
+    else:  # fallen: drums lying where they toppled, capital last
+        b.box((0, 0, 0.2), (1.4, 1.4, 0.4), "Stone_Light")
+        b.push((0.9, 0, 0.42), rot(math.pi / 2, "Y"))
+        for k, length in enumerate((1.5, 1.3, 1.4)):
+            b.push((0, b.jitter(0.12), 0.3 + k * 1.55), rot(b.jitter(0.15), "X"))
+            b.prism((0, 0, 0), 0.44, length, 8, "Stone_Moss", phase=math.pi / 8)
+            b.pop()
+        b.pop()
+        b.push((6.0, 0.3, 0.33), rot(0.4) @ rot(0.25, "X"))
+        b.box((0, 0, 0), (1.45, 1.45, 0.3), "Stone_Light")
+        b.pop()
+    return b.object(name)
+
+
+def ruin_pillar_square(name, seed, height, broken):
+    """Square pillar from the ruined ring: plinth, block shaft, cap or snapped top."""
+    b = Builder(seed)
+    b.box((0, 0, 0.15), (1.4, 1.4, 0.3), "Stone_Light")
+    if broken:
+        bottom = b.ring_pts((0, 0, 0.3), 0.5 * math.sqrt(2), 4, math.pi / 4)
+        top = jagged_ring(b, (0, 0, 0.3), 0.48 * math.sqrt(2), 4, math.pi / 4, height * 0.7, height)
+        b.loft([bottom, top], "Stone_Moss")
+    else:
+        b.box((0, 0, 0.3 + height / 2), (1.0, 1.0, height), "Stone_Moss")
+        b.box((0, 0, 0.3 + height + 0.15), (1.3, 1.3, 0.3), "Stone_Light")
+        b.cone((0, 0, 0.3 + height + 0.3), 0.55, 1.0, 4, "Stone_Light", phase=math.pi / 4)
+    return b.object(name)
+
+
+def ruin_arch(name, seed):
+    """Two pillars on a plinth; the tall one still springs half a pointed arch, the other snapped."""
+    b = Builder(seed)
+    b.box((0, 0, 0.15), (7.0, 2.4, 0.3), "Cobble")
+    b.box((-2.4, 0, 0.3 + 2.9), (1.2, 1.2, 5.8), "Stone_Moss")
+    b.box((-2.4, 0, 6.25), (1.5, 1.5, 0.3), "Stone_Light")
+    bottom = b.ring_pts((2.4, 0, 0.3), 0.6 * math.sqrt(2), 4, math.pi / 4)
+    b.loft([bottom, jagged_ring(b, (2.4, 0, 0.3), 0.58 * math.sqrt(2), 4, math.pi / 4, 2.2, 3.1)], "Stone_Moss")
+    outer = arch(0, 6.4, 2.4 + 0.5, 1.5, 12)
+    inner = arch(0, 6.4, 2.4 - 0.4, 1.5, 12)
+    keep = 7  # stones from the tall pillar up past the apex; the rest has fallen
+    profile = outer[:keep] + inner[:keep][::-1]
+    b.extrude(profile, -0.5, 0.5, "Stone_Moss")
+    b.box((3.6, 1.5, 0.45), (2.6, 0.9, 0.9), "Stone_Moss", rot(0.4) @ rot(0.08, "Y"))
+    b.hull((1.0, -1.8, 0.3), (1.1, 0.8, 0.6), "Stone_Moss", 12)
+    return b.object(name)
+
+
+def ruin_wall(name, seed):
+    """A 10 m broken wall with a doorway and a ragged top: cover and a wall-run face."""
+    b = Builder(seed)
+    b.box((0, 0, 0.2), (10.0, 1.6, 0.4), "Stone_Light")
+    profile = [(-5.0, 0.4), (-0.9, 0.4), (-0.9, 2.65), (0.9, 2.65), (0.9, 0.4), (5.0, 0.4)]
+    for x in np.linspace(5.0, -5.0, 11):
+        profile.append((x, 0.4 + b.rng.uniform(2.2, 4.2) * (1 - abs(x) / 12)))
+    b.extrude(profile, -0.5, 0.5, "Stone_Moss")
+    b.box((0, 0, 2.9), (2.6, 1.1, 0.5), "Stone_Light")
+    b.box((-5.6, 0, 1.6), (1.2, 1.6, 3.2), "Stone_Moss")
+    b.hull((2.5, 1.8, 0.35), (1.6, 1.0, 0.7), "Stone_Moss", 12)
+    b.hull((-2.0, -1.7, 0.3), (1.0, 1.0, 0.6), "Stone_Moss", 12)
+    return b.object(name)
+
+
+def ruin_dais(name, seed):
+    """Round cobbled platform with a stone step ring (centre of the pillar circle)."""
+    b = Builder(seed)
+    b.prism((0, 0, 0), 5.3, 0.3, 20, "Stone_Light")
+    b.prism((0, 0, 0.3), 5.0, 0.3, 20, "Stone_Light")
+    top = b.ring_pts((0, 0, 0.61), 4.8, 20)
+    b.face(top, "Cobble")
+    return b.object(name)
+
+
+def lake_bridge(name, seed, length=34.0, hump=2.0, deck=4.2):
+    """The Valley's lake crossing: a humpbacked deck on pointed arches rising out of the water,
+    cutwater piers, parapets with coping and pinnacle posts, and a cobbled walkway.
+    Runs along x; origin at the centre with both deck ends at height 0."""
+    b = Builder(seed)
+    half = length / 2
+
+    def top(x):
+        return hump * math.sin(math.pi * (x + half) / length)
+
+    xs = np.linspace(-half, half, 25)
+    openings = (-12.0, -6.0, 0.0, 6.0, 12.0)
+    bottom, span_half, rise_k = -3.0, 1.5, 1.3
+    rise = math.sqrt((span_half * rise_k) ** 2 - (span_half * rise_k - span_half) ** 2)
+    profile = [(-half, bottom)]
+    for cx in openings:
+        spring = top(cx) - 0.75 - rise
+        profile += [(cx - span_half, bottom)] + arch(cx, spring, span_half, rise_k, 10) + [(cx + span_half, bottom)]
+    profile += [(half, bottom)] + [(x, top(x)) for x in xs[::-1]]
+    body = deck / 2 + 0.4
+    b.extrude(profile, -body, body, "Stone_Moss")
+    for cx in openings:
+        spring = top(cx) - 0.75 - rise
+        for y in (-body - 0.1, body + 0.1):
+            b.path([(x, y, z) for x, z in arch(cx, spring, span_half + 0.15, rise_k, 10)], 0.2, 0.3, "Stone_Light")
+    # Cobbled walkway following the hump.
+    for x0, x1 in zip(xs, xs[1:]):
+        b.face([(x0, -deck / 2, top(x0) + 0.02), (x1, -deck / 2, top(x1) + 0.02), (x1, deck / 2, top(x1) + 0.02), (x0, deck / 2, top(x0) + 0.02)],
+               "Cobble", [(x0 / 4, -deck / 8), (x1 / 4, -deck / 8), (x1 / 4, deck / 8), (x0 / 4, deck / 8)], keep=True)
+    # Parapets with coping.
+    for side in (-1, 1):
+        y0, y1 = side * deck / 2, side * body
+        b.extrude([(x, top(x)) for x in xs] + [(x, top(x) + 1.0) for x in xs[::-1]], min(y0, y1), max(y0, y1), "Stone_Moss")
+        b.path([(x, side * (deck / 2 + 0.2), top(x) + 1.07) for x in xs], 0.14, 0.6, "Stone_Light", normal=(0, 0, 1))
+        # Pinnacle posts over each pier and taller gate posts at both ends.
+        for x in [-half + 0.4] + [c + 3.0 for c in openings[:-1]] + [half - 0.4]:
+            tall = abs(x) > half - 1
+            size = 0.75 if tall else 0.6
+            b.box((x, side * (deck / 2 + 0.2), top(x) + 0.9), (size, size, 1.8), "Stone_Light")
+            b.cone((x, side * (deck / 2 + 0.2), top(x) + 1.8), size * 0.62, 2.2 if tall else 1.4, 4, "Roof", phase=math.pi / 4)
+    # Pointed cutwaters breaking the water at every pier.
+    for x in [c + 3.0 for c in openings[:-1]]:
+        for side in (-1, 1):
+            b.cone((x, side * body, bottom), 1.0, top(x) - bottom - 0.9, 3, "Stone_Moss", phase=side * math.pi / 2)
+    return b.object(name)
+
+
+RUINS = [
+    ruin_column("Ruin_Column", 61, "full"), ruin_column("Ruin_Column_Broken", 62, "broken"),
+    ruin_column("Ruin_Column_Stump", 63, "stump"), ruin_column("Ruin_Column_Fallen", 64, "fallen"),
+    ruin_pillar_square("Ruin_Pillar_Tall", 65, 4.6, False), ruin_pillar_square("Ruin_Pillar_Broken", 66, 3.2, True),
+    ruin_pillar_square("Ruin_Pillar_Short", 67, 1.8, True),
+    ruin_arch("Ruin_Arch", 68), ruin_wall("Ruin_Wall", 69), ruin_dais("Ruin_Dais", 70),
+    lake_bridge("Lake_Bridge", 71),
+]
+
+ALL = EXTERIOR + EXTERIOR_2 + INTERIOR + DECOR + HALL + RUINS
 
 # ============================================================ preview sheets
 
@@ -933,6 +1097,7 @@ if PREVIEW_DIR:
     render_row(INTERIOR, "castle_interior_props.png", 0.5)
     render_row(DECOR, "castle_decor.png", 0.6)
     render_row(HALL, "castle_hall_pieces.png", 2.0)
+    render_row(RUINS, "ruins_pillars.png", 1.5)
     bpy.data.objects.remove(ground)
     # Texture swatches.
     names = ["Stone", "Stone_Light", "Floor", "Roof", "Wood", "Fabric", "Banner", "Glass"]

@@ -21,7 +21,7 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 | Chain Lightning | Deprecated (in no loadout) | grep |
 
 ## Open work (top)
-1. Castle: breakable/interactable props (owner: later); migrate ruins, lake bridge, shrines, waterfall to Blender ([[Blender Workflow]]).
+1. Castle: breakable/interactable props (owner: later); migrate shrines and waterfall to Blender (ruins and lake bridge done 2026-12-08) ([[Blender Workflow]]).
 2. Integrate fire flipbook (4 tinted emitters + flash/hitstop/shake) — awaiting owner go-ahead.
 3. UI flow: character-select overlap, map select, versus/results, pause/settings, remapping, training room.
 4. Final health bar design (medallion bar is a placeholder).

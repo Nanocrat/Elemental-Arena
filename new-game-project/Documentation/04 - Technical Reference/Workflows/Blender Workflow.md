@@ -116,7 +116,9 @@ The final authority is how it looks and performs in Godot. Previews go to the ow
 | Heroes (`build_heroes.py`) | Blender ✔ · vertex colour / no UVs |
 | Valley trees, rocks, outcrops, props (`build_props.py`) | Blender ✔ · vertex colour / no UVs |
 | Valley castle (`build_castle_kit.py` → `castle_kit.glb`) | Blender ✔ · UV-mapped, painted textures ✔ |
-| Valley ruins, lake bridge, shrines, waterfall | Godot primitives ✘ |
+| Valley ruins (kit `Ruin_*` pieces) | Blender ✔ · textured ✔ |
+| Valley lake bridge (kit `Lake_Bridge`) | Blender ✔ · textured ✔ |
+| Valley shrines, waterfall | Godot primitives ✘ |
 | Cinder Caldera, Frostbound Harbour, Stone Arena structures | Godot primitives ✘ |
 | Valley terrain, mountains, clouds | Procedural meshes in Godot — terrain is gameplay geometry; open question whether this counts as "visible asset" |
 

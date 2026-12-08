@@ -159,7 +159,7 @@ func _test_castle(valley: ValleyBuilder, player: CharacterMovement, ai: Characte
 func _test_dressing(valley: ValleyBuilder, player: CharacterMovement) -> void:
 	for node_name in ["LakeBridge", "Waterfall", "Birds", "FallingLeaves", "Pollen"]:
 		_check(valley.find_child(node_name, true, false) != null, "the valley has its %s" % node_name)
-	_check(valley.find_children("Ruin_*", "", true, false).size() == ValleyDressing.RUINS.size(), "all ruins are built")
+	_check(valley.find_children("RuinSite_*", "", true, false).size() == ValleyDressing.RUINS.size(), "all ruins are built")
 	# A Fire bender walks over the lake on the bridge instead of wading.
 	(player.get_node("PlayerInput") as PlayerInput)._select_element(0)
 	var middle := (ValleyDressing.BRIDGE_X.x + ValleyDressing.BRIDGE_X.y) * 0.5

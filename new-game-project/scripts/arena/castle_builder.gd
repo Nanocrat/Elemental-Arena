@@ -44,6 +44,10 @@ const COLLISION: Dictionary = {
 	"Spire": Collide.CONVEX, "Statue": Collide.CONVEX, "Gargoyle": Collide.CONVEX, "Pedestal": Collide.CONVEX,
 	"Throne": Collide.CONVEX, "Hall_Pillar": Collide.CONVEX, "Barrel": Collide.CONVEX, "Brazier": Collide.CONVEX,
 	"Rubble": Collide.CONVEX,
+	"Ruin_Arch": Collide.TRIMESH, "Ruin_Wall": Collide.TRIMESH, "Ruin_Column_Fallen": Collide.TRIMESH,
+	"Ruin_Dais": Collide.CONVEX, "Ruin_Column": Collide.CONVEX, "Ruin_Column_Broken": Collide.CONVEX, "Ruin_Column_Stump": Collide.CONVEX,
+	"Ruin_Pillar_Tall": Collide.CONVEX, "Ruin_Pillar_Broken": Collide.CONVEX, "Ruin_Pillar_Short": Collide.CONVEX,
+	"Lake_Bridge": Collide.TRIMESH,
 }
 
 static var _meshes: Dictionary = {}
@@ -71,12 +75,6 @@ func build(parent: Node3D, ground: float, _detail: Texture2D) -> Node3D:
 ## True when x/z is on or right around the castle (no trees, rocks or burning grass there).
 static func covers(x: float, z: float, margin: float = 0.0) -> bool:
 	return FOOTPRINT.grow(margin).has_point(Vector2(x, z))
-
-## Height of an equilateral pointed arch of half width `half` at horizontal offset `x` (used by the ruins).
-static func _arch_height(x: float, half: float) -> float:
-	var r := half * 2.0
-	var from := half + absf(x)
-	return sqrt(maxf(r * r - from * from, 0.0))
 
 # --- Kit --------------------------------------------------------------------------------
 
@@ -136,6 +134,12 @@ static func _shape(kind: String, mode: int) -> Shape3D:
 ## Places a kit piece; `at.y` is measured from the castle floor. At yaw 0 a piece's front faces +z
 ## (toward the valley). Colliding pieces may only be scaled uniformly.
 func _piece(kind: String, at: Vector3, yaw: float = 0.0, scale: float = 1.0) -> Node3D:
+	return place(kind, _root, at + Vector3(0.0, _floor, 0.0), yaw, scale)
+
+## Places a kit piece under any parent (used by the valley ruins too), with its collision.
+static func place(kind: String, parent: Node3D, position: Vector3, yaw: float = 0.0, scale: float = 1.0) -> Node3D:
+	if _meshes.is_empty():
+		_load_kit()
 	if not _meshes.has(kind):
 		push_error("Castle kit has no piece %s" % kind)
 		return null
@@ -153,8 +157,8 @@ func _piece(kind: String, at: Vector3, yaw: float = 0.0, scale: float = 1.0) -> 
 		body.add_child(visual)
 		node = body
 	node.name = kind
-	_root.add_child(node)
-	node.position = at + Vector3(0.0, _floor, 0.0)
+	parent.add_child(node)
+	node.position = position
 	node.rotation.y = yaw
 	node.scale = Vector3.ONE * scale
 	return node
