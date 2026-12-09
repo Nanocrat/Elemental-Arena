@@ -14,5 +14,5 @@ bash tools/run_online_test.sh $GV
 Rules: run the relevant suites after a change; run everything (plus online) before calling work done. Visual work → [[Preview Screenshots]]. No HUD/menu tests exist.
 
 ## Latest run
-2026-12-07 (audit, commit `61a144b` + uncommitted HUD changes): **all 15 suites passed** (exit 0, no script errors) and the **online test passed** (host and client exit 0).
-Earlier the same day `duel_ai_test` failed once in a full run, then passed on reruns (see [[Known Bugs]]).
+2026-12-09 (knowledge recovery, commit `7b819ae` run from the renamed `E:\Godot\ElementalaRENA` folder): **all 15 suites passed** (exit 0, no script errors) and the **online test passed**. Non-fatal noise: "resources still in use at exit", RID leaks in `movement_rework_test`, one `!is_inside_tree()` engine error in `lightning_test`.
+On 2026-12-07 `duel_ai_test` failed once in a full run, then passed on reruns (see [[Known Bugs]]).

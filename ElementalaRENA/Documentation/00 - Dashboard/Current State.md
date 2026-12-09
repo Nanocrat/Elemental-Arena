@@ -3,7 +3,7 @@
 _Last audited: 2026-12-08. The code is the source of truth; this is a map, not proof._
 
 ## Snapshot
-- Branch `online-foundation` @ `d612999`. `master` and `hero-models` are behind. A stale worktree (`C:/Users/celci/orca/workspaces/Godot/bristlemouth`, branch `Osama/trace-element-attack-combo`) exists — **not authoritative**.
+- Branch `online-foundation` @ `2e8b854` (project folder renamed `new-game-project` → `ElementalaRENA`). `master` and `hero-models` are behind. A stale worktree (`C:/Users/celci/orca/workspaces/Godot/bristlemouth`, branch `Osama/trace-element-attack-combo`) exists — **not authoritative**.
 - New Fire fighter committed (D14); new Water fighter (D15); Earth and Lightning remakes in game (D16). All four remade fighters share `tools/blender/export_fighter_proto.py`. Blender `.blend1` backups are gitignored.
 - 5 elements, each: 3-hit combo, 6 slotted abilities, ultimate → [[Elements]].
 - 4 maps: Verdant Valley, Stone Arena (legacy), Cinder Caldera, Frostbound Harbour → [[Maps]].
