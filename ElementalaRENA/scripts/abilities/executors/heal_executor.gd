@@ -34,7 +34,23 @@ func activate(_aim: AimContext) -> bool:
 	swirl.emitting = true
 	Vfx.ring(user.global_position, 1.6, _heal.heal_color, 0.4)
 	Sound.play(&"water_splash", user.global_position + Vector3.UP, 0.0)
+	# Any damage interrupts the heal (can't heal through a fight).
+	_health.damaged.connect(_on_damaged, CONNECT_ONE_SHOT)
 	return true
+
+func _on_damaged(_amount: float, _source: Node) -> void:
+	if _heal == null:
+		return
+	Vfx.burst(user.global_position + Vector3.UP, _heal.heal_color, 14, 4.0, 0.08, 0.35, -8.0, Vector3.UP, 120.0)
+	_stop()
+
+func _stop() -> void:
+	if is_instance_valid(_aura):
+		_aura.queue_free()
+	if _health != null and _health.damaged.is_connected(_on_damaged):
+		_health.damaged.disconnect(_on_damaged)
+	_heal = null
+	finish()
 
 func _process(delta: float) -> void:
 	if _heal == null:
@@ -49,7 +65,4 @@ func _process(delta: float) -> void:
 			_health.heal(_heal.heal_total / _heal.heal_ticks)
 			Vfx.damage_number(user.global_position + Vector3.UP * 2.0, _heal.heal_total / _heal.heal_ticks, Color(0.5, 1.0, 0.6))
 	if _ticks_done >= _heal.heal_ticks or not _health.is_alive():
-		if is_instance_valid(_aura):
-			_aura.queue_free()
-		_heal = null
-		finish()
+		_stop()

@@ -70,5 +70,21 @@ extends Resource
 @export var heat_cooldown_bonus: float = 1.5
 @export var overheat_seconds: float = 3.0
 @export var overheat_self_damage: float = 15.0
+## Overheating stuns the bender this long (they can't move or act).
+@export var overheat_stun_seconds: float = 0.6
 @export var overheat_blast_radius: float = 4.0
 @export var overheat_blast_damage: float = 14.0
+
+@export_group("Auto Energy")
+## Left-click resource (Earth Grit, Air Breath, Lightning Charge). Each basic attack costs
+## auto_energy_cost; running dry locks autos out until it refills to auto_energy_recover.
+## 0 cost = no energy (Fire uses Heat, Water its Ice gauge).
+@export var auto_energy_name: String = ""
+@export var auto_energy_cost: float = 0.0
+@export var auto_energy_max: float = 100.0
+@export var auto_energy_regen: float = 25.0
+## Regen while airborne (Air's Breath refills fast in the air; Earth's Grit not at all).
+@export var auto_energy_regen_airborne: float = 25.0
+## Regen while moving at speed (Lightning's Charge builds as you run).
+@export var auto_energy_regen_moving: float = 25.0
+@export_range(0.0, 1.0, 0.05) var auto_energy_recover: float = 0.6

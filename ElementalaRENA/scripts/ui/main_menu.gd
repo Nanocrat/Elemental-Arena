@@ -111,28 +111,9 @@ func _build_backdrop() -> void:
 	_aura.omni_range = 4.5
 	add_child(_aura)
 
-## Re-light the valley toward dusk for the menu (violet sky, low warm sun). Works on copies so the
-## match, which loads the same environment scene, keeps its daylight.
-func _dusk(environment: Node) -> void:
-	for node in environment.find_children("*", "WorldEnvironment", true, false):
-		var world := node as WorldEnvironment
-		var env := world.environment.duplicate(true) as Environment
-		var sky := env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
-		if sky != null:
-			sky.sky_top_color = Color(0.16, 0.14, 0.3)
-			sky.sky_horizon_color = Color(0.62, 0.46, 0.56)
-			sky.ground_horizon_color = Color(0.36, 0.3, 0.38)
-		env.ambient_light_color = Color(0.6, 0.55, 0.75)
-		env.ambient_light_energy = 0.7
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.42, 0.36, 0.5)
-		env.fog_density = 0.006
-		world.environment = env
-	for node in environment.find_children("*", "DirectionalLight3D", true, false):
-		var sun := node as DirectionalLight3D
-		sun.light_color = Color(1.0, 0.62, 0.5)
-		sun.light_energy *= 0.6
-		sun.rotation_degrees = Vector3(-14.0, 150.0, 0.0)
+## The valley scene itself is lit for dusk (violet sky, low warm sun), shared with the match;
+## the menu only adds the braziers' glow at the castle gate.
+func _dusk(_environment: Node) -> void:
 	# Braziers' glow at the castle gate (the light only; the castle kit supplies the stonework).
 	for side in [-1.0, 1.0]:
 		var glow := OmniLight3D.new()

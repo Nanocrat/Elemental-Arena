@@ -152,7 +152,9 @@ func _update_fov(delta: float) -> void:
 		return
 	var planar := Vector2(movement.velocity.x, movement.velocity.z).length()
 	var fraction := clampf((planar - movement.base_speed) / maxf(movement.dash_speed - movement.base_speed, 0.1), 0.0, 1.0)
-	_camera.fov = lerpf(_camera.fov, _base_fov + speed_fov_boost * fraction + _fov_kick, 1.0 - exp(-6.0 * delta))
+	# Charged shots (Ice Snipe) narrow the view like a scope while held.
+	var zoom := float(movement.get_meta(&"aim_zoom", 0.0))
+	_camera.fov = lerpf(_camera.fov, _base_fov + speed_fov_boost * fraction * (0.0 if zoom > 0.0 else 1.0) + _fov_kick - zoom, 1.0 - exp(-(14.0 if zoom > 0.0 else 6.0) * delta))
 
 func _on_fov_kick_requested(amount: float, duration: float) -> void:
 	_fov_kick = amount

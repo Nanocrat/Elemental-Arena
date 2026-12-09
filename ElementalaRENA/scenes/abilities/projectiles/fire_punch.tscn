@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/elemental_projectile.gd" id="1_projectile"]
+[ext_resource type="Script" path="res://scripts/vfx/fire_comet_visual.gd" id="2_visual"]
+
+[sub_resource type="SphereShape3D" id="Shape_fire_punch"]
+radius = 0.22
+
+[node name="FirePunch" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 4294967295
+motion_mode = 1
+script = ExtResource("1_projectile")
+impact_sound = &"fire_impact"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_fire_punch")
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("2_visual")

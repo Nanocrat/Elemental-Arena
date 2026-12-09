@@ -91,12 +91,16 @@ func _start_next_attack() -> bool:
 	if definition == null:
 		attack_rejected.emit(&"missing_attack")
 		return false
+	if ability_controller.is_winded():
+		attack_rejected.emit(&"winded")
+		return false
 	var aim := aim_provider.get_aim_context()
 	if not _execute_attack(definition, aim):
 		attack_rejected.emit(&"activation_failed")
 		return false
+	ability_controller.try_spend_auto_energy()
 	_active = true
-	_remaining = combo_definition.duration_for(index) / maxf(speed_scale, 0.1)
+	_remaining = combo_definition.duration_for(index) / maxf(speed_scale * _attack_slow_rate(), 0.1)
 	_time_since_last_attack = 0.0
 	_next_index = (index + 1) % combo_definition.attacks.size()
 	attack_started.emit(index + 1, definition)
@@ -104,6 +108,13 @@ func _start_next_attack() -> bool:
 
 func _execute_attack(definition: AbilityDefinition, aim: AimContext) -> bool:
 	return ability_controller.begin_ability(definition.ability_id, aim)
+
+## Lightning's Static discharge slows the victim's basic attacks for a few seconds.
+func _attack_slow_rate() -> float:
+	var fighter := get_parent()
+	if fighter != null and Time.get_ticks_msec() < int(fighter.get_meta(&"attack_slow_until", 0)):
+		return StatusEffects.DISCHARGE_ATTACK_SLOW_RATE
+	return 1.0
 
 func _combo_reset_time() -> float:
 	return combo_definition.combo_reset_seconds if combo_definition != null else 0.9

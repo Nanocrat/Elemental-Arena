@@ -5,13 +5,13 @@
 
 [resource]
 script = ExtResource("1_script")
-heal_total = 45.0
+heal_total = 30.0
 heal_duration = 3.0
 heal_ticks = 10
 heal_color = Color(0.3, 0.8, 1, 1)
 ability_id = &"c"
 display_name = "Tidal Mend"
-description = "Heal yourself with a rush of water."
+description = "Heal yourself with a rush of water. Taking damage stops it."
 behavior_type = 2
 cooldown_seconds = 14.0
 executor_scene = ExtResource("2_executor")

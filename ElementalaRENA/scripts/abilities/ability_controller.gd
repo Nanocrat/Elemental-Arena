@@ -41,6 +41,9 @@ var _user: Node3D
 ## Remaining cooldown per ability slot, in "base" seconds; heat makes it drain faster.
 var _cooldown_left: Dictionary = {}
 var heat: float = 0.0
+## Left-click energy (see ElementDefinition "Auto Energy"); winded = locked out until recovered.
+var auto_energy: float = 100.0
+var _winded: bool = false
 var _overheat_left: float = 0.0
 var _heat_idle: float = 0.0
 ## False during countdowns / after a knockout: every ability is rejected.
@@ -74,6 +77,46 @@ func _process(delta: float) -> void:
 		else:
 			_cooldown_left[ability_id] = left
 	_update_heat(delta)
+	_update_auto_energy(delta)
+
+# --- Auto energy (Grit / Breath / Charge) -------------------------------------------
+
+func uses_auto_energy() -> bool:
+	var element := get_element()
+	return element != null and element.auto_energy_cost > 0.0
+
+func get_auto_energy_fraction() -> float:
+	var element := get_element()
+	return clampf(auto_energy / maxf(element.auto_energy_max if element != null else 100.0, 1.0), 0.0, 1.0)
+
+func is_winded() -> bool:
+	return _winded
+
+## Basic attacks pay here after they start; dropping below one attack's cost winds you.
+func try_spend_auto_energy() -> bool:
+	if not uses_auto_energy():
+		return true
+	if _winded:
+		return false
+	var cost := get_element().auto_energy_cost
+	auto_energy = maxf(auto_energy - cost, 0.0)
+	if auto_energy < cost:
+		_winded = true
+	return true
+
+func _update_auto_energy(delta: float) -> void:
+	var element := get_element()
+	if element == null or element.auto_energy_cost <= 0.0:
+		return
+	var movement := _user as CharacterMovement
+	var rate := element.auto_energy_regen
+	if movement != null and not movement.is_on_floor():
+		rate = element.auto_energy_regen_airborne
+	elif movement != null and Vector2(movement.velocity.x, movement.velocity.z).length() > 3.0:
+		rate = element.auto_energy_regen_moving
+	auto_energy = minf(auto_energy + rate * delta, element.auto_energy_max)
+	if _winded and auto_energy >= element.auto_energy_max * element.auto_energy_recover:
+		_winded = false
 
 # --- Heat (elements with uses_heat) -------------------------------------------------
 
@@ -160,7 +203,7 @@ func _trigger_overheat() -> void:
 		own_health.apply_damage(element.overheat_self_damage, _user)
 	var movement := _user as CharacterMovement
 	if movement != null:
-		movement.apply_knockback(Vector3.UP * 4.0, 0.6)
+		movement.apply_knockback(Vector3.UP * 4.0, element.overheat_stun_seconds)
 	for target in CombatQuery.targets_in_sphere(_user, center + Vector3.UP, element.overheat_blast_radius, _user):
 		DamageService.apply_hit(target, element.overheat_blast_damage, _user, target.global_position - center, 12.0, 5.0, 0.4, color, 1.2)
 	Vfx.ring(center, element.overheat_blast_radius * 1.3, color, 0.4, 0.4)
@@ -189,10 +232,12 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		ability_rejected.emit(definition, &"dead")
 		return false
 	var user_movement := _user as CharacterMovement
-	if user_movement != null and user_movement.is_staggered() and not user_movement.net_puppet:
+	if user_movement != null and (user_movement.is_staggered() or user_movement.is_frozen()) and not user_movement.net_puppet:
 		ability_rejected.emit(definition, &"staggered")
 		return false
 	if _active_executors.has(ability_id):
+		if user_movement != null and user_movement.is_frozen():
+			return false
 		# Some abilities do something when pressed again while active (detonate, etc.).
 		var active := _active_executors[ability_id] as AbilityExecutor
 		if active != null and active.has_method("recast") and bool(active.call("can_recast")):

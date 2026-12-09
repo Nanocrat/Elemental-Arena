@@ -1,6 +1,7 @@
 class_name BallLightningExecutor
 extends AbilityExecutor
-## Ball Lightning: a crackling orb drifts toward the aim, arcing into any enemy close to it.
+## Ball Lightning: a crackling orb drifts toward the aim, passing through walls and slowly
+## homing on the nearest enemy, arcing into anyone close to it (each zap adds Static).
 ## Press the key again (recast) to detonate it early; it bursts on its own when it fades.
 
 var _bolt: LightningDefinition
@@ -10,7 +11,8 @@ var _direction: Vector3
 var _age: float = 0.0
 var _zap_left: float = 0.2
 var _loop: AudioStreamPlayer3D
-var _exclusions: Array[RID] = []
+var _prey: Node3D
+var _retarget_left: float = 0.0
 var danger_center: Vector3
 var danger_radius: float = 0.0
 
@@ -24,7 +26,6 @@ func activate(aim: AimContext) -> bool:
 		_direction = aim.target_position - origin
 	_direction.y = clampf(_direction.normalized().y, -0.25, 0.25)
 	_direction = _direction.normalized()
-	_exclusions = CombatQuery.collect_rids(user)
 	_build_orb(origin)
 	add_to_group(&"danger_zone")
 	danger_radius = _bolt.zap_radius
@@ -42,12 +43,15 @@ func _physics_process(delta: float) -> void:
 	if _bolt == null:
 		return
 	_age += delta
-	# Drift, but stop against walls and terrain.
-	var step := _direction * _bolt.orb_speed * delta
-	var hit := user.get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(_orb.global_position, _orb.global_position + step * 3.0, 1, _exclusions))
-	if hit.is_empty() or HealthComponent.find_on(hit.get("collider") as Node) != null:
-		_orb.global_position += step
+	# Drifts straight through walls and terrain, slowly curving toward the nearest enemy.
+	_retarget_left -= delta
+	if _retarget_left <= 0.0:
+		_retarget_left = 0.25
+		_prey = _nearest_enemy()
+	if is_instance_valid(_prey):
+		var wanted := (_prey.global_position + Vector3.UP * 1.0 - _orb.global_position).normalized()
+		_direction = _direction.slerp(wanted, clampf(HOMING_RATE * delta, 0.0, 1.0)).normalized()
+	_orb.global_position += _direction * _bolt.orb_speed * delta
 	_core.scale = Vector3.ONE * (1.0 + randf_range(-0.12, 0.12))
 	if randf() < 0.5:
 		var center := _orb.global_position
@@ -59,6 +63,21 @@ func _physics_process(delta: float) -> void:
 		_zap()
 	if _age >= _bolt.orb_lifetime:
 		_detonate()
+
+## How quickly the orb turns toward its prey (fraction per second); low, so it can be outrun.
+const HOMING_RATE: float = 1.4
+const HOMING_RANGE: float = 30.0
+
+func _nearest_enemy() -> Node3D:
+	var source := user if is_instance_valid(user) else null
+	var best: Node3D
+	var best_distance := INF
+	for target in CombatQuery.targets_in_sphere(_orb, _orb.global_position, HOMING_RANGE, source):
+		var distance := _orb.global_position.distance_squared_to(target.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = target
+	return best
 
 func _zap() -> void:
 	var source := user if is_instance_valid(user) else null

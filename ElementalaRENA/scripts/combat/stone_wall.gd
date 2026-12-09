@@ -11,6 +11,35 @@ var _facing: Vector3
 var _age: float = 0.0
 var _crumbling: bool = false
 
+## Earth's walls and pillars: a fighter knocked hard into one smashes through it (see smash()).
+const BREAKABLE_GROUP: StringName = &"breakable_stone"
+## Extra damage for being slammed through stone (on top of the wall-splat stun).
+const SMASH_DAMAGE: float = 12.0
+
+## Breaks a wall or pillar that `victim` was slammed into: the stone shatters and the victim takes damage.
+## shortcut: resolved on the victim's own machine only; online the other peer keeps the stone
+## and client-side damage is dropped. Upgrade by routing through NetSync when online walls matter.
+static func smash(stone: Node3D, victim: Node3D) -> void:
+	if stone == null or not is_instance_valid(stone) or stone.is_queued_for_deletion():
+		return
+	stone.remove_from_group(BREAKABLE_GROUP)
+	var color: Color = stone.get_meta(&"stone_color", Color(0.42, 0.34, 0.26))
+	var center := stone.global_position + Vector3.UP * 1.4
+	var where := victim.global_position + Vector3.UP if victim != null else center
+	Vfx.burst(where, color, 50, 10.0, 0.2, 0.9, -16.0, Vector3.UP, 120.0, true)
+	Vfx.burst(center, color.darkened(0.2), 30, 6.0, 0.25, 0.9, -16.0, Vector3.UP, 90.0, true)
+	Vfx.ring(stone.global_position, 3.0, color.lightened(0.3), 0.35)
+	Sound.play(&"rock_crack", where, 6.0)
+	var feel := stone.get_tree().root.get_node_or_null(^"GameFeel")
+	if feel != null:
+		feel.call("shake", 0.45, where)
+	if victim != null:
+		var owner_source: Node3D = stone.get_meta(&"stone_source") if stone.has_meta(&"stone_source") else null
+		var source: Node = owner_source if is_instance_valid(owner_source) and owner_source != victim else null
+		if DamageService.apply_damage(victim, SMASH_DAMAGE, source):
+			Vfx.damage_number(where + Vector3.UP * 0.7, SMASH_DAMAGE, color.lightened(0.4))
+	stone.queue_free()
+
 func configure(source: Node3D, wall_definition: StoneWallDefinition, ground_position: Vector3, facing: Vector3) -> void:
 	_source = source
 	_definition = wall_definition
@@ -21,6 +50,9 @@ func is_crumbling() -> bool:
 	return _crumbling
 
 func _ready() -> void:
+	add_to_group(BREAKABLE_GROUP)
+	set_meta(&"stone_color", _definition.stone_color)
+	set_meta(&"stone_source", _source)
 	collision_layer = 1
 	collision_mask = 0
 	var width := _definition.wall_width
@@ -48,6 +80,7 @@ func crumble() -> void:
 	if _crumbling:
 		return
 	_crumbling = true
+	remove_from_group(BREAKABLE_GROUP)
 	Sound.play(&"rock_crack", global_position + Vector3.UP, -2.0)
 	Vfx.burst(global_position + Vector3.UP * 0.4, _definition.stone_color, 24, 5.0, 0.18, 0.8, -12.0, Vector3.UP, 70.0, true)
 	var tween := create_tween()

@@ -423,6 +423,9 @@ class TidalWaveEffect extends Node3D:
 			_crash()
 			return
 		var next := global_position + _direction * SPEED * delta
+		if _blocked_by_stone(next):
+			_crash()
+			return
 		var ground := CombatQuery.ground_below(self, next + Vector3.UP * 2.0, _source if is_instance_valid(_source) else null, 4.0, 10.0, 0.2)
 		if not ground.is_empty():
 			next.y = lerpf(global_position.y, (ground.position as Vector3).y, 0.4)
@@ -447,9 +450,25 @@ class TidalWaveEffect extends Node3D:
 					continue
 				var target := _carried[key] as Node3D
 				var body := DamageService.find_movement(target)
+				# Slammed into a wall: the splat stun takes over, so stop carrying them.
+				if body != null and body.is_wall_splatted():
+					_carried.erase(key)
+					continue
 				var ahead := (target.global_position - global_position).dot(_direction)
 				if body != null and ahead < 3.0:
 					body.apply_knockback(_direction * SPEED * 1.15 + Vector3.UP * 2.5, 0.25)
+
+	## Earth's walls and pillars stop the wave dead (centre or either flank lane).
+	func _blocked_by_stone(next: Vector3) -> bool:
+		var space := get_world_3d().direct_space_state
+		var right := _direction.cross(Vector3.UP).normalized()
+		for lane in [-0.5, 0.0, 0.5]:
+			var offset: Vector3 = right * (_ult.ult_radius * float(lane)) + Vector3.UP * 1.5
+			var query := PhysicsRayQueryParameters3D.create(global_position + offset, next + offset + _direction * 0.6)
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty() and (hit.collider as Node).is_in_group(StoneWall.BREAKABLE_GROUP):
+				return true
+		return false
 
 	func _crash() -> void:
 		set_physics_process(false)

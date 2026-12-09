@@ -95,6 +95,11 @@ func _raise_pillar(feet: Vector3) -> void:
 	body.global_position = feet - Vector3.UP * height
 	var tween := body.create_tween()
 	tween.tween_property(body, "global_position", feet - Vector3.UP * 0.05, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_interval(_launch.pillar_lifetime)
-	tween.tween_property(body, "global_position", feet - Vector3.UP * (height + 0.2), 0.6).set_ease(Tween.EASE_IN)
-	tween.tween_callback(body.queue_free)
+	# Breakable like Stone Wall: a fighter knocked into it smashes it (StoneWall.smash).
+	body.add_to_group(StoneWall.BREAKABLE_GROUP)
+	body.set_meta(&"stone_color", _launch.launch_color)
+	body.set_meta(&"stone_source", user)
+	if _launch.pillar_lifetime > 0.0:  # 0 = stands for the whole match, like the walls
+		tween.tween_interval(_launch.pillar_lifetime)
+		tween.tween_property(body, "global_position", feet - Vector3.UP * (height + 0.2), 0.6).set_ease(Tween.EASE_IN)
+		tween.tween_callback(body.queue_free)

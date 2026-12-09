@@ -38,7 +38,7 @@ func _run_tests() -> void:
 	_check(_health(center_target) == 100.0, "damage waits until the emergence window")
 	first._physics_process(EARTH_ATTACK_1.startup_seconds * 0.6)
 	first._physics_process(0.02)
-	_check(is_equal_approx(_health(center_target), 72.0), "Rock Eruption applies its configured 28 damage once")
+	_check(is_equal_approx(_health(center_target), 80.4), "Rock Eruption applies its configured 19.6 damage once")
 	_check(_health(wide_target) == 100.0, "Rock Eruption uses its narrow impact radius")
 	first._physics_process(EARTH_ATTACK_1.damage_window_seconds + 0.02)
 	_check(first.is_queued_for_deletion(), "Rock Eruption ends after its damage window")
@@ -46,7 +46,7 @@ func _run_tests() -> void:
 	var second := _start_attack(user, EARTH_ATTACK_2, Vector3(0.0, 1.0, -4.0))
 	_check(second._rocks.size() == 1, "Heavy Eruption creates one larger rock")
 	second._physics_process(EARTH_ATTACK_2.startup_seconds + 0.01)
-	_check(is_equal_approx(_health(wide_target), 66.0), "Heavy Eruption reaches the wider impact area and deals 34 damage")
+	_check(is_equal_approx(_health(wide_target), 76.2), "Heavy Eruption reaches the wider impact area and deals 23.8 damage")
 	_check(_health(large_target) == 100.0, "Heavy Eruption remains inside its configured radius")
 	wide_target.collision_layer = 0
 	second._physics_process(EARTH_ATTACK_2.damage_window_seconds + 0.02)
@@ -54,7 +54,7 @@ func _run_tests() -> void:
 	var third := _start_attack(user, EARTH_ATTACK_3, Vector3(0.0, 1.0, -4.0))
 	_check(third._rocks.size() == 5, "Ground Shatter creates five rocks")
 	third._physics_process(EARTH_ATTACK_3.startup_seconds + 0.01)
-	_check(is_equal_approx(_health(large_target), 52.0), "Ground Shatter reaches the largest impact area and deals 48 damage")
+	_check(is_equal_approx(_health(large_target), 66.4), "Ground Shatter reaches the largest impact area and deals 33.6 damage")
 	_check(_health(blocked_target) == 100.0, "Ground Shatter does not damage through the wall")
 	third._physics_process(EARTH_ATTACK_3.damage_window_seconds + 0.02)
 

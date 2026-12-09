@@ -28,12 +28,13 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform vec4 sand : source_color = vec4(0.55, 0.43, 0.27, 1.0);
 uniform float fade = 1.0;
+uniform float spin = 5.0;
 void fragment() {
 	// A spiral of darker grooves turning toward the middle reads as sand draining away.
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float swirl = sin(a * 3.0 + r * 14.0 + TIME * 5.0);
+	float swirl = sin(a * 3.0 + r * 14.0 + TIME * spin);
 	float grooves = smoothstep(0.2, 1.0, swirl);
 	vec3 colour = mix(sand.rgb, sand.rgb * 0.45, grooves * 0.6 + (1.0 - r) * 0.35);
 	ALBEDO = colour;
@@ -45,6 +46,8 @@ void fragment() {
 	var _age: float = 0.0
 	var _tick_left: float = 0.0
 	var _erupted: bool = false
+	## Frost Field: seconds each fighter has stood in it (instance id -> seconds); -1 once frozen.
+	var _chill: Dictionary = {}
 	var _sand: MeshInstance3D
 	var _sand_material: ShaderMaterial
 	var _dust: CPUParticles3D
@@ -63,6 +66,7 @@ void fragment() {
 		_sand_material = ShaderMaterial.new()
 		_sand_material.shader = shader
 		_sand_material.set_shader_parameter("sand", _sinkhole.sand_color)
+		_sand_material.set_shader_parameter("spin", _sinkhole.swirl_speed)
 		var disc := QuadMesh.new()
 		disc.size = Vector2.ONE * _sinkhole.radius * 2.0
 		disc.orientation = PlaneMesh.FACE_Y
@@ -114,17 +118,38 @@ void fragment() {
 			return
 		_tick_left = 0.2
 		var damage_tick := fmod(_age, _sinkhole.tick_interval) < 0.2
+		var present: Dictionary = {}
 		for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 0.6, _sinkhole.radius, source):
 			var health := HealthComponent.find_on(target)
 			if health == null or not DamageService.can_damage(source, health):
 				continue
 			StatusEffects.for_target(target).apply_slow(_sinkhole.slow_factor, 0.35)
-			if damage_tick:
+			if _sinkhole.freeze_after_seconds > 0.0:
+				var key := target.get_instance_id()
+				present[key] = true
+				var stood: float = _chill.get(key, 0.0)
+				if stood >= 0.0:
+					stood += 0.2
+					_chill[key] = stood
+					if stood >= _sinkhole.freeze_after_seconds:
+						_chill[key] = -1.0  # one freeze per field
+						DamageService.apply_ability_hit(target, maxf(_sinkhole.tick_damage * 3.0, 6.0), source, Vector3.ZERO, _sinkhole, _sinkhole.hit_color, 1.0, _sinkhole.freeze_seconds)
+						Vfx.burst(target.global_position + Vector3.UP, Color(0.8, 0.95, 1.0), 30, 6.0, 0.1, 0.5, -10.0, Vector3.UP, 120.0, true)
+			if damage_tick and _sinkhole.tick_damage > 0.0:
 				DamageService.apply_hit(target, _sinkhole.tick_damage, source, Vector3.ZERO, 0.0, 0.0, 0.0, _sinkhole.sand_color, 0.0)
+		for key in _chill.keys():
+			if not present.has(key) and float(_chill[key]) >= 0.0:
+				_chill.erase(key)  # stepped out: the chill resets
 
 	func _erupt(source: Node3D) -> void:
 		_erupted = true
 		_dust.emitting = false
+		if _sinkhole.eruption_damage <= 0.0:
+			# Frost Field: no eruption, the frost just thaws away.
+			var thaw := create_tween()
+			thaw.tween_method(func(value: float) -> void: _sand_material.set_shader_parameter("fade", value), 1.0, 0.0, 0.8)
+			thaw.tween_callback(queue_free)
+			return
 		for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 0.6, _sinkhole.radius * 1.1, source):
 			var push := target.global_position - global_position
 			DamageService.apply_ability_hit(target, _sinkhole.eruption_damage, source, push, _sinkhole, _sinkhole.hit_color, 1.3)

@@ -13,4 +13,5 @@ enum LaunchStyle { FIRE, EARTH, AIR }
 @export var launch_color: Color = Color(1.0, 0.45, 0.1)
 @export var trail_seconds: float = 0.8
 @export var pillar_height: float = 0.0
+## Seconds the pillar stands (0 = the whole match).
 @export var pillar_lifetime: float = 8.0

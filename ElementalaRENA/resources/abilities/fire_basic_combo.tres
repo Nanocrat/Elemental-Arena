@@ -9,7 +9,7 @@
 [resource]
 script = ExtResource("1_combo")
 attacks = Array[ExtResource("5_ability_script")]([ExtResource("2_attack_1"), ExtResource("3_attack_2"), ExtResource("4_attack_3")])
-attack_durations = Array[float]([0.32, 0.36, 0.48])
+attack_durations = Array[float]([0.42, 0.46, 0.62])
 combo_reset_seconds = 0.85
 input_buffer_seconds = 0.16
 element_id = &"fire"

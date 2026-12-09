@@ -74,6 +74,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_age += delta
 	if _age >= _lifetime:
+		# Out of range: puff out rather than blink away.
+		Vfx.burst(global_position, _impact_color, 10, 2.5, 0.09, 0.3, 1.0, Vector3.UP, 180.0)
 		queue_free()
 		return
 	velocity += _gravity * delta

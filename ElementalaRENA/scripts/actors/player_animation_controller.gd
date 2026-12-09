@@ -69,6 +69,20 @@ const STATE_JUMP: StringName = &"Jump"
 const STATE_JUMP_LAND: StringName = &"Jump_Land"
 const STATE_ROLL: StringName = &"Roll"
 const STATE_WALL_RUN: StringName = &"Wall_Run"
+## Body roll (radians) while wall running, only when the wall-run clips are missing.
+const WALL_RUN_LEAN: float = 0.45
+## Wall-run clips retargeted onto the UAL rig (tools/blender/retarget_wall_run.py): "wallrun/WallRun_L|R".
+const WALL_RUN_SOURCE: String = "res://assets/animations/wall_run/wall_run.glb"
+const WALL_RUN_LIBRARY: StringName = &"wallrun"
+## Mixamo clips retargeted onto the UAL rig (tools/blender/retarget_mixamo.py): "mixamo/<clip>"
+## (FrontFlip, RoundhouseKick, HurricaneKick, SpinBackKick, Jab, Cross, Hook, Uppercut).
+const MIXAMO_SOURCE: String = "res://assets/animations/mixamo/combat_moves.glb"
+const MIXAMO_LIBRARY: StringName = &"mixamo"
+const FRONT_FLIP: StringName = &"mixamo/FrontFlip"
+## Each element stands in its own idle ("mixamo/Idle_<element>"), else the shared UAL "Idle".
+var _idle_node: AnimationNodeAnimation
+var _wall_run_node: AnimationNodeAnimation
+var _has_wall_run_clips: bool = false
 const STATE_WALL_JUMP: StringName = &"Wall_Jump"
 
 var _movement: CharacterMovement
@@ -193,6 +207,8 @@ func _ready() -> void:
 	_source_player = source_player
 	_source_skeleton = source_skeleton
 	_register_bending_moves(source_player)
+	_has_wall_run_clips = _register_wall_run_clips(source_player)
+	_register_mixamo_clips(source_player)
 	if _register_ual2_clips(source_player):
 		_wall_jump_animation = UAL2_WALL_JUMP_PATH
 	else:
@@ -245,6 +261,16 @@ func _physics_process(_delta: float) -> void:
 
 	var current_state := _playback.get_current_node()
 	var grounded := _movement.is_grounded()
+	# Wall run: bank the body like a turn (until a dedicated wall-run clip lands).
+	var lean := 0.0
+	if _movement.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
+		var right := _movement.global_transform.basis.x
+		var wall_on_left := right.dot(_movement.get_wall_run_normal()) > 0.0
+		if _has_wall_run_clips:
+			_wall_run_node.animation = &"wallrun/WallRun_L" if wall_on_left else &"wallrun/WallRun_R"
+		else:
+			lean = (1.0 if not wall_on_left else -1.0) * -WALL_RUN_LEAN  # head away from the wall
+	rotation.z = lerpf(rotation.z, lean, minf(12.0 * _delta, 1.0))
 	if not _has_grounded_once:
 		if not grounded:
 			return
@@ -386,16 +412,21 @@ func _on_air_jump_started() -> void:
 	if element != null and element.element_id == &"fire":
 		_flame_boost()
 		return
-	_wall_jump_pending = true
+	if not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
+		_wall_jump_pending = true
 	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
 	Sound.play(&"double_jump", _movement.global_position, -3.0)
 	var feet := _movement.global_position
 	Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
 	Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
 
-## Fire's double jump: a frog-leg flip that blasts flame straight down.
+## Double jumps play the front flip this much faster than the clip (it's ~1.7 s long).
+const FRONT_FLIP_SPEED: float = 1.9
+
+## Fire's double jump: a front flip that blasts flame straight down.
 func _flame_boost() -> void:
-	play_action(&"bend/flame_flip", 1.0, true)
+	if not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
+		play_action(&"bend/flame_flip", 1.0, true)
 	_squash(Vector3(0.88, 1.15, 0.88), 0.2)
 	var feet := _movement.global_position
 	var flame := Color(1.0, 0.5, 0.12)
@@ -414,7 +445,7 @@ func _on_landed(fall_speed: float) -> void:
 		return
 	# Landing out of an air dodge / flame flip while already moving: go straight into the run.
 	if _animation_tree != null and bool(_animation_tree.get("parameters/FullAction/active")):
-		var airborne_clips := AIR_DODGE_CLIPS.values() + [&"bend/air_dodge", &"bend/flame_flip", &"bend/air_recover"]
+		var airborne_clips := AIR_DODGE_CLIPS.values() + [&"bend/air_dodge", &"bend/flame_flip", &"bend/air_recover", FRONT_FLIP]
 		if _full_clip.animation in airborne_clips and _movement.get_move_direction().length_squared() > 0.01:
 			_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	if fall_speed > 2.0:
@@ -639,6 +670,43 @@ func _setup_levitate_particles() -> void:
 	add_child(_levitate_particles)
 	_levitate_particles.position = Vector3(0.0, 0.05, 0.0)
 
+## Adds every clip in the retargeted Mixamo file as library "mixamo" (one-shots).
+func _register_mixamo_clips(source_player: AnimationPlayer) -> void:
+	if source_player.has_animation_library(MIXAMO_LIBRARY) or not ResourceLoader.exists(MIXAMO_SOURCE):
+		return
+	var instance := (load(MIXAMO_SOURCE) as PackedScene).instantiate()
+	var player := instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var library := AnimationLibrary.new()
+	if player != null:
+		for clip_name in player.get_animation_list():
+			var clip := player.get_animation(clip_name).duplicate() as Animation
+			clip.loop_mode = Animation.LOOP_LINEAR if String(clip_name).begins_with("Idle_") else Animation.LOOP_NONE
+			library.add_animation(clip_name, clip)
+	instance.free()
+	source_player.add_animation_library(MIXAMO_LIBRARY, library)
+
+## Adds the retargeted wall-run loops as library "wallrun" (false if the file is missing).
+func _register_wall_run_clips(source_player: AnimationPlayer) -> bool:
+	if source_player.has_animation_library(WALL_RUN_LIBRARY):
+		return true
+	var scene := load(WALL_RUN_SOURCE) as PackedScene if ResourceLoader.exists(WALL_RUN_SOURCE) else null
+	if scene == null:
+		return false
+	var instance := scene.instantiate()
+	var player := instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var library := AnimationLibrary.new()
+	if player != null:
+		for clip_name in [&"WallRun_L", &"WallRun_R"]:
+			if player.has_animation(clip_name):
+				var clip := player.get_animation(clip_name).duplicate() as Animation
+				clip.loop_mode = Animation.LOOP_LINEAR
+				library.add_animation(clip_name, clip)
+	instance.free()
+	if library.get_animation_list().size() < 2:
+		push_warning("Wall-run clips missing from %s; falling back to Jog_Fwd." % WALL_RUN_SOURCE)
+		return false
+	return source_player.add_animation_library(WALL_RUN_LIBRARY, library) == OK
+
 func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 	if source_player.has_animation(UAL2_WALL_JUMP_PATH):
 		return true
@@ -735,6 +803,10 @@ func play_death() -> void:
 func is_dead() -> bool:
 	return _dead
 
+func _idle_for(element_id: StringName) -> StringName:
+	var clip := StringName("mixamo/Idle_%s" % element_id)
+	return clip if _source_player != null and _source_player.has_animation(clip) else &"Idle"
+
 ## Swaps the whole character model for an element (models listed in element_models).
 func apply_element_model(element_id: StringName) -> void:
 	if _retarget_modifier == null or element_id == _model_element or not element_models.has(element_id):
@@ -804,7 +876,10 @@ func _connect_combat_signals() -> void:
 	if ability_controller != null:
 		ability_controller.ability_started.connect(_on_ability_started)
 		ability_controller.loadout_changed.connect(func(element: ElementDefinition) -> void:
-			apply_element_model(element.element_id if element != null else &""))
+			var element_id: StringName = element.element_id if element != null else &""
+			apply_element_model(element_id)
+			if _idle_node != null:
+				_idle_node.animation = _idle_for(element_id))
 	var health := get_node_or_null(health_path) as HealthComponent
 	if health != null:
 		health.damaged.connect(_on_damaged)
@@ -948,7 +1023,8 @@ func _make_matching_skeleton_profile(source_skeleton: Skeleton3D) -> SkeletonPro
 func _setup_animation_tree() -> void:
 	var state_machine := AnimationNodeStateMachine.new()
 	var ground_blend := AnimationNodeBlendSpace1D.new()
-	ground_blend.add_blend_point(_animation_node("Idle"), 0.0)
+	_idle_node = _animation_node(_idle_for(_model_element))
+	ground_blend.add_blend_point(_idle_node, 0.0)
 	ground_blend.add_blend_point(_animation_node("Walk"), 0.33)
 	ground_blend.add_blend_point(_animation_node("Jog_Fwd"), jog_speed_fraction)
 	ground_blend.add_blend_point(_animation_node("Sprint"), 1.0)
@@ -962,7 +1038,8 @@ func _setup_animation_tree() -> void:
 	state_machine.add_node(STATE_JUMP, _animation_node("Jump"))
 	state_machine.add_node(STATE_JUMP_LAND, _animation_node("Jump_Land"))
 	# No dedicated wall-run clip is present in UAL1_Standard.glb; use forward jog as a placeholder.
-	state_machine.add_node(STATE_WALL_RUN, _animation_node("Jog_Fwd"))
+	_wall_run_node = _animation_node(&"wallrun/WallRun_L" if _has_wall_run_clips else &"Jog_Fwd")
+	state_machine.add_node(STATE_WALL_RUN, _wall_run_node)
 	state_machine.add_node(STATE_WALL_JUMP, _animation_node(_wall_jump_animation))
 	var roll_tree := AnimationNodeBlendTree.new()
 	var roll_time_scale := AnimationNodeTimeScale.new()

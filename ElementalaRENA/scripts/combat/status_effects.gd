@@ -17,6 +17,9 @@ var _static_threshold: int = 5
 var _static_left: float = 0.0
 var _static_sparks: CPUParticles3D
 const STATIC_FADE_SECONDS: float = 4.0
+## A full Static discharge also slows the target's basic attacks (combo recovery runs at this rate).
+const DISCHARGE_ATTACK_SLOW_SECONDS: float = 3.0
+const DISCHARGE_ATTACK_SLOW_RATE: float = 0.6
 var _ice_block: MeshInstance3D
 ## True while replaying a status the host sent us (bypasses the client-side block).
 var _from_network: bool = false
@@ -129,6 +132,8 @@ func _discharge_effects() -> void:
 	Vfx.flash_light(center, Color(0.7, 0.65, 1.0), 5.0, 6.0, 0.2)
 	Vfx.burst(center, Color(0.8, 0.78, 1.0), 26, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
 	Sound.play(&"zap", center, 4.0)
+	# Runs on every peer (the host's discharge and its broadcast), so the owner's combo sees it.
+	body.set_meta(&"attack_slow_until", Time.get_ticks_msec() + int(DISCHARGE_ATTACK_SLOW_SECONDS * 1000.0))
 	FighterStatusIndicator.for_fighter(body).pop_static()
 	static_stacks = 0
 	_show_static()

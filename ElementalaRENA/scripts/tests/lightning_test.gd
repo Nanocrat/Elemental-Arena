@@ -174,7 +174,7 @@ func _test_chain_and_blink() -> void:
 	player.set_move_direction(Vector3.FORWARD)
 	_check(abilities.get_charges(&"e") == 2, "Blink starts with two charges")
 	_check(abilities.begin_ability(&"e", AimContext.new(start, Vector3.FORWARD)), "Blink")
-	await get_tree().physics_frame
+	await get_tree().create_timer(0.3).timeout  # Blink now travels as an orb for ~0.16 s
 	var moved := Vector2(player.global_position.x - start.x, player.global_position.z - start.z)
 	_check(moved.length() > 6.0, "Blink teleports about 8 m where you're moving (%.1f)" % moved.length())
 	player.set_move_direction(Vector3.BACK)

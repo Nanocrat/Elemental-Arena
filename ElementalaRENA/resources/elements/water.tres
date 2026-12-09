@@ -6,18 +6,17 @@
 [ext_resource type="Resource" uid="uid://6h836740utgq" path="res://resources/abilities/water_basic_attack_1.tres" id="4_ability"]
 [ext_resource type="Resource" uid="uid://d1cxxrc5sg3ch" path="res://resources/abilities/water_basic_attack_2.tres" id="5_ability"]
 [ext_resource type="Resource" uid="uid://bgvlhas6vt2uo" path="res://resources/abilities/water_basic_attack_3.tres" id="6_ability"]
-[ext_resource type="Resource" uid="uid://n4nvda4a1ftq" path="res://resources/abilities/water_tidal_surf.tres" id="7_ability"]
 [ext_resource type="Resource" uid="uid://sdiktlkjl68q" path="res://resources/abilities/water_geyser.tres" id="8_ability"]
-[ext_resource type="Resource" uid="uid://cje52mcw3ugn3" path="res://resources/abilities/water_frostbind.tres" id="9_ability"]
 [ext_resource type="Resource" uid="uid://b7381uo6cf0km" path="res://resources/abilities/water_tidal_mend.tres" id="10_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/water_tidal_wave.tres" id="ult_water"]
 
-[ext_resource type="Resource" path="res://resources/abilities/water_tide_guard.tres" id="rmb_water"]
+[ext_resource type="Resource" path="res://resources/abilities/water_frost_field.tres" id="e_water"]
+[ext_resource type="Resource" path="res://resources/abilities/water_ice_snipe.tres" id="rmb_water"]
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"water"
 display_name = "Water"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_water"), ExtResource("rmb_water")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("e_water"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_water"), ExtResource("rmb_water")])
 air_jumps = 0
 can_levitate = false
 can_ice_skate = true

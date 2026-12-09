@@ -3,11 +3,11 @@
 [ext_resource type="Script" path="res://scripts/arena/valley_builder.gd" id="1_builder"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
-sky_top_color = Color(0.24, 0.42, 0.72, 1)
-sky_horizon_color = Color(0.78, 0.74, 0.66, 1)
+sky_top_color = Color(0.16, 0.14, 0.3, 1)
+sky_horizon_color = Color(0.62, 0.46, 0.56, 1)
 sky_curve = 0.1
 ground_bottom_color = Color(0.12, 0.14, 0.1, 1)
-ground_horizon_color = Color(0.6, 0.6, 0.52, 1)
+ground_horizon_color = Color(0.36, 0.3, 0.38, 1)
 sun_angle_max = 25.0
 sun_curve = 0.1
 
@@ -18,9 +18,9 @@ sky_material = SubResource("Sky_material")
 background_mode = 2
 sky = SubResource("Sky_valley")
 ambient_light_source = 3
-ambient_light_color = Color(0.7, 0.75, 0.85, 1)
+ambient_light_color = Color(0.6, 0.55, 0.75, 1)
 ambient_light_sky_contribution = 0.7
-ambient_light_energy = 0.85
+ambient_light_energy = 0.7
 tonemap_mode = 3
 tonemap_exposure = 1.0
 tonemap_white = 6.0
@@ -38,9 +38,9 @@ glow_bloom = 0.03
 glow_blend_mode = 1
 glow_hdr_threshold = 1.0
 fog_enabled = true
-fog_light_color = Color(0.68, 0.72, 0.8, 1)
+fog_light_color = Color(0.42, 0.36, 0.5, 1)
 fog_light_energy = 0.9
-fog_density = 0.0035
+fog_density = 0.006
 fog_aerial_perspective = 0.4
 fog_sky_affect = 0.25
 volumetric_fog_enabled = true
@@ -61,18 +61,18 @@ adjustment_saturation = 1.18
 environment = SubResource("Environment_valley")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, -0.433013, 0.75, 0, 20, 0)
-light_color = Color(1, 0.93, 0.82, 1)
-light_energy = 1.35
+transform = Transform3D(-0.866025, -0.120961, 0.485148, 0, 0.970296, 0.241922, -0.5, 0.209511, -0.840301, 0, 20, 0)
+light_color = Color(1, 0.62, 0.5, 1)
+light_energy = 0.81
 light_volumetric_fog_energy = 1.6
 shadow_enabled = true
 shadow_blur = 1.6
 directional_shadow_max_distance = 90.0
 
 [node name="SkyFill" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, 0.433013, -0.75, 0, 20, 0)
-light_color = Color(0.55, 0.68, 1, 1)
-light_energy = 0.3
+transform = Transform3D(-0.866025, -0.120961, 0.485148, 0, 0.970296, 0.241922, -0.5, 0.209511, -0.840301, 0, 20, 0)
+light_color = Color(1, 0.62, 0.5, 1)
+light_energy = 0.18
 
 [node name="Valley" type="Node3D" parent="."]
 script = ExtResource("1_builder")

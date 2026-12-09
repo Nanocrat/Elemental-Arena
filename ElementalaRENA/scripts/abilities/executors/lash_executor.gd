@@ -23,11 +23,30 @@ func activate(aim: AimContext) -> bool:
 	var direction := (aim.target_position - origin) if aim.has_target_position else aim.direction
 	if direction.is_zero_approx():
 		direction = -user.global_transform.basis.z
+	# Aim assist: an enemy this close gets hooked even if the crosshair is a bit off.
+	var close := _nearest_enemy(origin)
+	if close != null:
+		direction = close.global_position + Vector3.UP * 1.0 - origin
+		var movement := user as CharacterMovement
+		if movement != null:
+			movement.face_direction(Vector3(direction.x, 0.0, direction.z), 0.3)
 	direction.y = clampf(direction.normalized().y, -0.3, 0.3)
 	_direction = direction.normalized()
 	_exclusions = CombatQuery.collect_rids(user)
 	_build_visual()
 	return true
+
+const AUTO_AIM_RANGE: float = 5.5
+
+func _nearest_enemy(origin: Vector3) -> Node3D:
+	var best: Node3D
+	var best_distance := INF
+	for target in CombatQuery.targets_in_sphere(user, origin, AUTO_AIM_RANGE, user):
+		var distance := origin.distance_squared_to(target.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = target
+	return best
 
 func _hand() -> Vector3:
 	var right := user.global_transform.basis.x.normalized()

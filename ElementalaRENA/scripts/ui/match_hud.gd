@@ -1,11 +1,11 @@
 class_name MatchHud
 extends CanvasLayer
 ## In-match HUD.
-## - Top corners: each fighter's medallion with a health bar wrapping around it and running
-##   toward the centre (mirrored for the opponent); the player's element resource sits under
-##   theirs. (The medallion look is a placeholder until a final health bar design.)
+## - Top corners: each fighter's diamond emblem badge and a pointed health bar running toward
+##   the centre (mirrored for the opponent), in the menu's plate style.
 ## - Top centre: the round and both scores as diamonds.
-## - Bottom centre: three slanted ability slots, the ultimate dial, three more slots.
+## - Bottom centre: the element gauge over three square ability slots, the ultimate dial,
+##   three more slots.
 ## Plus centre messages ("ROUND 1", "K.O.") and the ultimate banner.
 
 const ABILITY_IDS: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c"]
@@ -31,6 +31,9 @@ var _round_label: Label
 var _score_row: HBoxContainer
 var _slots: Array[AbilitySlot] = []
 var _ultimate: UltimateDial
+var _gauge: ResourceGauge
+## Dodge-while-down wake-up roll and its long cooldown.
+var _wakeup: AbilitySlot
 var _help: Label
 var _banner: Control
 var _banner_title: Label
@@ -85,6 +88,10 @@ func _process(delta: float) -> void:
 	for index in range(_slots.size()):
 		_slots[index].refresh(_player_abilities, ABILITY_IDS[index], color)
 	_ultimate.refresh(_player_abilities, element)
+	_gauge.refresh(_age)
+	var movement := _player as CharacterMovement
+	if movement != null:
+		_wakeup.refresh_wakeup(movement, color)
 	# The controls reminder fades out once the player has had time to read it.
 	_help.modulate.a = clampf(1.0 - (_age - 10.0) / 2.0, 0.0, 1.0) * 0.7
 
@@ -130,20 +137,38 @@ func _build_bottom() -> void:
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.offset_bottom = -10
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 2)
+	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bar)
+	# Left group: the element gauge sits right above the first three slots.
+	var left := VBoxContainer.new()
+	left.size_flags_vertical = Control.SIZE_SHRINK_END
+	left.add_theme_constant_override("separation", 8)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(left)
+	_gauge = ResourceGauge.new(_player)
+	left.add_child(_gauge)
+	var left_slots := HBoxContainer.new()
+	left_slots.add_theme_constant_override("separation", 6)
+	left_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(left_slots)
+	var right_slots := HBoxContainer.new()
+	right_slots.size_flags_vertical = Control.SIZE_SHRINK_END
+	right_slots.add_theme_constant_override("separation", 6)
+	right_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for index in range(ABILITY_IDS.size()):
 		var slot := AbilitySlot.new(ABILITY_KEYS[index])
-		bar.add_child(slot)
+		(left_slots if index < 3 else right_slots).add_child(slot)
 		_slots.append(slot)
-		if index == 2:
-			# The ultimate dial sits in the middle of the bar, bigger than the rest.
-			_ultimate = UltimateDial.new()
-			_ultimate.size_flags_vertical = Control.SIZE_SHRINK_END
-			bar.add_child(_ultimate)
+	# The ultimate dial sits in the middle of the bar, bigger than the rest.
+	_ultimate = UltimateDial.new()
+	_ultimate.size_flags_vertical = Control.SIZE_SHRINK_END
+	bar.add_child(_ultimate)
+	bar.add_child(right_slots)
+	_wakeup = AbilitySlot.new("CTRL")
+	right_slots.add_child(_wakeup)
 
-	_help = UiKit.label("LMB combo · RMB special · Q E R F C abilities · X ultimate\nSpace jump · Shift sprint · Ctrl dodge · Esc pause", 12, UiKit.TEXT_DIM, 4)
+	_help = UiKit.label("LMB combo · RMB special · Q E R F C abilities · X ultimate\nSpace jump · Shift sprint · Ctrl dodge (while down: wake-up roll) · Esc pause", 12, UiKit.TEXT_DIM, 4)
 	_help.offset_left = 18
 	_help.offset_top = PlayerPlate.HEIGHT + 8
 	_root.add_child(_help)
@@ -260,48 +285,33 @@ class HealthTrack extends RefCounted:
 		flash = maxf(flash - delta * 4.0, 0.0)
 
 
-## The player's corner: a gold-rimmed element medallion; the health bar curls around its top
-## and runs out to the right; the element resource (heat / float / ice) sits beneath it.
+## A fighter's corner, in the menu's plate language: the element emblem in a gold diamond badge
+## and a pointed (hex) health bar running toward the centre with a lagging damage trail and the
+## numbers inside. Mirrored for the opponent. (Element resources live by the ability bar.)
 class PlayerPlate extends Control:
-	const WIDTH: float = 500.0
-	const HEIGHT: float = 150.0
-	const MEDALLION: Vector2 = Vector2(76.0, 88.0)
-	const RADIUS: float = 50.0
-	const BAR_RADIUS: float = 64.0
-	const BAR_WIDTH: float = 15.0
+	const WIDTH: float = 470.0
+	const HEIGHT: float = 84.0
+	const BADGE: Vector2 = Vector2(42.0, 44.0)
+	const BADGE_HALF: float = 38.0
+	const BAR: Rect2 = Rect2(Vector2(76.0, 38.0), Vector2(384.0, 26.0))
+	const POINT: float = 13.0
 	var title: String
 	var _fighter: Node3D
 	var _abilities: AbilityController
 	var _track: HealthTrack
-	var _path := PackedVector2Array()
-	var _lengths := PackedFloat32Array()
 	var _element_id: StringName = &""
 	var _time: float = 0.0
-	## The opponent's plate is a mirror image: medallion on the right, bar running left.
 	var _mirrored: bool = false
-	var _medallion: Vector2
 
 	func _init(fighter: Node3D, fighter_title: String, mirrored: bool) -> void:
 		_fighter = fighter
 		title = fighter_title
 		_mirrored = mirrored
-		_medallion = _m(MEDALLION)
 		custom_minimum_size = Vector2(WIDTH, HEIGHT)
 		size = custom_minimum_size
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_abilities = fighter.get_node_or_null("AbilityController") as AbilityController
 		_track = HealthTrack.new(fighter)
-		# The bar's centre line: up around the medallion, then straight out to the right.
-		var steps := 22
-		for index in range(steps + 1):
-			var angle := lerpf(PI * 0.88, PI * 1.5, float(index) / steps)
-			_path.append(_m(MEDALLION + Vector2.from_angle(angle) * BAR_RADIUS))
-		_path.append(_m(Vector2(WIDTH - 18.0, MEDALLION.y - BAR_RADIUS)))
-		var total := 0.0
-		_lengths.append(0.0)
-		for index in range(1, _path.size()):
-			total += _path[index].distance_to(_path[index - 1])
-			_lengths.append(total)
 
 	func refresh(time: float) -> void:
 		_time = time
@@ -310,137 +320,127 @@ class PlayerPlate extends Control:
 		_track.step(get_process_delta_time())
 		queue_redraw()
 
-	## Mirrors a layout point for the opponent's plate.
-	func _m(point: Vector2) -> Vector2:
-		return Vector2(WIDTH - point.x, point.y) if _mirrored else point
+	## Mirrors a layout x for the opponent's plate.
+	func _mx(x: float) -> float:
+		return WIDTH - x if _mirrored else x
 
-	## The bar's centre line up to `fraction` of its length.
-	func _sub_path(fraction: float) -> PackedVector2Array:
-		var goal := _lengths[_lengths.size() - 1] * clampf(fraction, 0.0, 1.0)
-		var points := PackedVector2Array([_path[0]])
-		for index in range(1, _path.size()):
-			if _lengths[index] <= goal:
-				points.append(_path[index])
-				continue
-			var span := _lengths[index] - _lengths[index - 1]
-			var t := (goal - _lengths[index - 1]) / span if span > 0.0 else 0.0
-			points.append(_path[index - 1].lerp(_path[index], t))
-			break
-		return points
-
-	func _point_at(fraction: float) -> Vector2:
-		var points := _sub_path(fraction)
-		return points[points.size() - 1]
+	## The part of the bar holding `fraction` of it, anchored at the badge end.
+	func _bar_part(fraction: float) -> Rect2:
+		var width := BAR.size.x * clampf(fraction, 0.0, 1.0)
+		var x := BAR.position.x if not _mirrored else WIDTH - BAR.position.x - width
+		return Rect2(Vector2(x, BAR.position.y), Vector2(width, BAR.size.y))
 
 	func _draw() -> void:
 		var color := UiKit.element_color(_element_id)
 		var fraction := _track.shown
 		var low := fraction < 0.25 and fraction > 0.0
 		var pulse := 0.5 + 0.5 * sin(_time * 8.0)
-		# Bar frame: gold edge, dark channel.
-		draw_polyline(_path, GOLD_DARK, BAR_WIDTH + 10.0, true)
-		draw_polyline(_path, GOLD if not low else GOLD.lerp(RIVAL_RED, pulse), BAR_WIDTH + 6.0, true)
-		draw_polyline(_path, INK, BAR_WIDTH + 2.0, true)
-		# Damage trail, then health with a glossy core.
+		var bar := _bar_part(1.0)
+		# Channel: gold edge around an ink hex.
+		var frame := PlateButton._hex(bar.grow(3.0), POINT + 2.0)
+		draw_colored_polygon(frame, GOLD_DARK)
+		draw_colored_polygon(PlateButton._hex(bar, POINT), INK)
 		if _track.trail > fraction:
-			draw_polyline(_sub_path(_track.trail), Color(1.0, 0.78, 0.5, 0.85), BAR_WIDTH - 2.0, true)
+			draw_colored_polygon(PlateButton._hex(_bar_part(_track.trail).grow(-2.0), POINT - 1.0), Color(1.0, 0.78, 0.5, 0.8))
 		if fraction > 0.0:
-			var base := RIVAL_RED.lerp(Color(1.0, 0.55, 0.4), clampf(fraction, 0.0, 1.0) * 0.4) if _mirrored else MatchHud.health_color(fraction)
+			var base := RIVAL_RED.lerp(Color(1.0, 0.55, 0.4), fraction * 0.4) if _mirrored else MatchHud.health_color(fraction)
 			var fill := base.lerp(Color.WHITE, _track.flash * 0.7)
-			var part := _sub_path(fraction)
-			draw_polyline(part, fill.darkened(0.25), BAR_WIDTH - 2.0, true)
-			draw_polyline(part, fill, BAR_WIDTH - 6.0, true)
-			draw_polyline(part, Color(1, 1, 1, 0.35), 3.0, true)
-			var tip := part[part.size() - 1]
-			draw_circle(tip, 4.0, Color(1, 1, 1, 0.6 + 0.3 * pulse))
-		# Quarter notches.
+			var part := _bar_part(fraction).grow(-2.0)
+			draw_colored_polygon(PlateButton._hex(part, POINT - 1.0), fill.darkened(0.2))
+			var band := Rect2(part.position + Vector2(0, 3.0), Vector2(part.size.x, part.size.y * 0.38))
+			draw_colored_polygon(PlateButton._hex(band, POINT * 0.45), Color(fill.lightened(0.25), 0.9))
 		for quarter in range(1, 4):
-			var at := _point_at(quarter / 4.0)
-			draw_rect(Rect2(at - Vector2(1.5, BAR_WIDTH * 0.5), Vector2(3.0, BAR_WIDTH)), Color(0, 0, 0, 0.55))
-		# Gold finial at the bar's end.
-		var end := _path[_path.size() - 1] + Vector2(-10.0 if _mirrored else 10.0, 0.0)
-		draw_colored_polygon(MatchHud.diamond(end, Vector2(12, 14)), GOLD_DARK)
-		draw_colored_polygon(MatchHud.diamond(end, Vector2(9, 11)), GOLD)
-		draw_colored_polygon(MatchHud.diamond(end, Vector2(4, 5)), color)
+			var x := _mx(BAR.position.x + BAR.size.x * quarter / 4.0)
+			draw_line(Vector2(x, BAR.position.y + 3.0), Vector2(x, BAR.end.y - 3.0), Color(0, 0, 0, 0.45), 2.0)
+		frame.append(frame[0])
+		draw_polyline(frame, GOLD if not low else GOLD.lerp(RIVAL_RED, pulse), 1.5, true)
 
-		# The medallion: gold rim with studs, dark face lit by the element, the emblem on top.
-		draw_circle(_medallion, RADIUS + 9.0, GOLD_DARK)
-		draw_circle(_medallion, RADIUS + 6.0, GOLD)
-		draw_circle(_medallion, RADIUS + 1.0, GOLD_DARK)
-		for ring in range(6):
-			var t := float(ring) / 6.0
-			draw_circle(_medallion + Vector2(0, -RADIUS * 0.12 * t), RADIUS * (1.0 - t * 0.55), color.darkened(0.82 - t * 0.35).lerp(Color.WHITE, _track.flash * 0.3))
-		for stud in range(8):
-			var at := _medallion + Vector2.from_angle(TAU * stud / 8.0 + PI / 8.0) * (RADIUS + 3.5)
-			draw_colored_polygon(MatchHud.diamond(at, Vector2(4, 4)), Color(1.0, 0.92, 0.7))
-		UiKit.draw_emblem(self, _element_id, _medallion + Vector2(0, 2), RADIUS * 0.62, color.lightened(0.25))
-		draw_arc(_medallion, RADIUS - 3.0, (PI * -0.65 if _mirrored else PI * 1.1), (PI * -0.1 if _mirrored else PI * 1.65), 16, Color(1, 1, 1, 0.18), 3.0, true)
+		# Badge: gold diamond with the element emblem.
+		var badge := Vector2(_mx(BADGE.x), BADGE.y)
+		draw_colored_polygon(MatchHud.diamond(badge, Vector2(BADGE_HALF + 4.0, BADGE_HALF + 4.0)), GOLD_DARK)
+		draw_colored_polygon(MatchHud.diamond(badge, Vector2(BADGE_HALF + 2.0, BADGE_HALF + 2.0)), GOLD)
+		draw_colored_polygon(MatchHud.diamond(badge, Vector2(BADGE_HALF - 1.0, BADGE_HALF - 1.0)), Color(color.darkened(0.8), 0.97).lerp(Color.WHITE, _track.flash * 0.25))
+		draw_colored_polygon(MatchHud.diamond(badge, Vector2(BADGE_HALF - 9.0, BADGE_HALF - 9.0)), Color(color.darkened(0.55), 0.9))
+		UiKit.draw_emblem(self, _element_id, badge, BADGE_HALF * 0.55, color.lightened(0.25))
 
-		# Name, element and numbers along the straight run.
+		# Name and element above the bar; numbers inside it.
 		var font := UiKit.display_font()
-		var text_x := MEDALLION.x + BAR_RADIUS + 8.0
-		var line_y := MEDALLION.y - BAR_RADIUS
 		var element_name := String(_element_id).to_upper()
-		var name_width := font.get_string_size(title + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		var element_width := font.get_string_size(element_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var name_width := font.get_string_size(title + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		var element_width := font.get_string_size(element_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var text_y := BAR.position.y - 9.0
 		if _mirrored:
-			var right_edge := WIDTH - text_x
-			MatchHud.text(self, Vector2(right_edge - element_width, line_y + 30.0), element_name, 16, color.lightened(0.2))
-			MatchHud.text(self, Vector2(right_edge - element_width - name_width, line_y + 30.0), title, 20, UiKit.TEXT)
+			var right_edge := WIDTH - BAR.position.x - 6.0
+			MatchHud.text(self, Vector2(right_edge - element_width, text_y), element_name, 14, color.lightened(0.2))
+			MatchHud.text(self, Vector2(right_edge - element_width - name_width, text_y), title, 19, UiKit.TEXT)
 		else:
-			MatchHud.text(self, Vector2(text_x, line_y + 30.0), title, 20, UiKit.TEXT)
-			MatchHud.text(self, Vector2(text_x + name_width, line_y + 30.0), element_name, 16, color.lightened(0.2))
+			MatchHud.text(self, Vector2(BAR.position.x + 6.0, text_y), title, 19, UiKit.TEXT)
+			MatchHud.text(self, Vector2(BAR.position.x + 6.0 + name_width, text_y), element_name, 14, color.lightened(0.2))
 		if _track.health != null:
-			var numbers := "%d" % ceili(_track.health.current_health)
-			var cap := " / %d" % roundi(_track.health.maximum_health)
-			var cap_width := font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-			var number_width := font.get_string_size(numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			var numbers := "%d / %d" % [ceili(_track.health.current_health), roundi(_track.health.maximum_health)]
 			var number_color := Color.WHITE if not low else RIVAL_RED.lerp(Color.WHITE, pulse * 0.5)
-			var start := WIDTH - 32.0 - cap_width - number_width if not _mirrored else 32.0
-			MatchHud.text(self, Vector2(start, line_y + 30.0), numbers, 22, number_color)
-			MatchHud.text(self, Vector2(start + number_width, line_y + 30.0), cap, 15, UiKit.TEXT_DIM)
-		if not _mirrored:
-			_draw_resource(color, text_x, line_y + 40.0)
+			var align := HORIZONTAL_ALIGNMENT_RIGHT if not _mirrored else HORIZONTAL_ALIGNMENT_LEFT
+			MatchHud.text(self, Vector2(bar.position.x + POINT + 4.0, BAR.end.y - 7.0), numbers, 15, number_color, bar.size.x - POINT * 2.0 - 8.0, align)
 
-	## Element resource under the health bar: heat (Fire), float (Air), ice (Water).
-	func _draw_resource(color: Color, x: float, y: float) -> void:
+
+## The element resource (heat / float / ice) and the left-click energy (grit / breath /
+## charge) as pointed gauges stacked above the left ability slots, where the eye already is.
+class ResourceGauge extends Control:
+	const BAR_HEIGHT: float = 30.0
+	var _fighter: Node3D
+	var _abilities: AbilityController
+	var _time: float = 0.0
+
+	func _init(fighter: Node3D) -> void:
+		_fighter = fighter
+		_abilities = fighter.get_node_or_null("AbilityController") as AbilityController
+		custom_minimum_size = Vector2(0.0, BAR_HEIGHT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func refresh(time: float) -> void:
+		_time = time
+		queue_redraw()
+
+	func _draw() -> void:
 		var movement := _fighter as CharacterMovement
-		var fraction := -1.0
-		var label := ""
-		var fill := color
+		var element := _abilities.get_element() if _abilities != null else null
+		var color := UiKit.element_color(element.element_id if element != null else &"")
+		# Each bar: [label, fraction, fill colour]. Element resource first, then left-click energy.
+		var bars: Array = []
 		if _abilities != null and _abilities.uses_heat():
-			fraction = _abilities.get_heat_fraction()
+			var heat := _abilities.get_heat_fraction()
 			if _abilities.is_overheated():
 				var pulse := 0.5 + 0.5 * sin(_time * 20.0)
-				fill = Color(1.0, 0.15 + 0.2 * pulse, 0.05)
-				label = "OVERHEATED"
+				bars.append(["OVERHEATED", heat, Color(1.0, 0.15 + 0.2 * pulse, 0.05)])
 			else:
-				fill = Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.18, 0.05), fraction)
-				label = "HEAT  x%.1f" % _abilities.get_cooldown_rate()
+				bars.append(["HEAT  x%.1f" % _abilities.get_cooldown_rate(), heat, Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.18, 0.05), heat)])
 		elif movement != null and movement.can_levitate:
-			fraction = movement.get_levitate_fraction()
-			label = "FLOAT"
+			bars.append(["FLOAT", movement.get_levitate_fraction(), color])
 		elif movement != null and movement.can_ice_rail:
-			fraction = movement.get_rail_fraction()
-			label = "ICE"
-		var element := _abilities.get_element() if _abilities != null else null
-		if fraction < 0.0:
-			if element != null and not element.passive_name.is_empty():
-				MatchHud.text(self, Vector2(x, y + 8.0), element.passive_name.to_upper(), 14, UiKit.TEXT_DIM)
+			bars.append(["ICE", movement.get_rail_fraction(), color])
+		if _abilities != null and _abilities.uses_auto_energy():
+			var winded := _abilities.is_winded()
+			var pulse := 0.5 + 0.5 * sin(_time * 14.0)
+			var energy_name := element.auto_energy_name.to_upper()
+			bars.append([energy_name + ("  WINDED" if winded else ""), _abilities.get_auto_energy_fraction(),
+				Color(0.55, 0.55, 0.6).lerp(Color(1, 0.35, 0.3), pulse) if winded else color.lightened(0.15)])
+		custom_minimum_size.y = BAR_HEIGHT * maxi(bars.size(), 1)
+		if bars.is_empty():
+			var passive := element.passive_name.to_upper() if element != null else ""
+			MatchHud.text(self, Vector2(2.0, BAR_HEIGHT - 6.0), passive, 14, UiKit.TEXT_DIM)
 			return
-		var width := WIDTH - 40.0 - x
-		var bar := Rect2(Vector2(x, y), Vector2(width, 9.0))
-		var slant := PackedVector2Array([bar.position + Vector2(6, 0), Vector2(bar.end.x, bar.position.y), bar.end - Vector2(6, 0), Vector2(bar.position.x, bar.end.y)])
-		draw_colored_polygon(slant, INK)
-		var filled := Rect2(bar.position, Vector2(width * clampf(fraction, 0.0, 1.0), bar.size.y))
-		if filled.size.x > 0.0:
-			draw_colored_polygon(PackedVector2Array([filled.position + Vector2(minf(6.0, filled.size.x), 0), Vector2(filled.end.x, filled.position.y),
-				filled.end, Vector2(filled.position.x, filled.end.y)]), fill)
-			draw_line(filled.position + Vector2(6, 2), Vector2(filled.end.x, filled.position.y + 2), Color(1, 1, 1, 0.35), 2.0)
-		draw_polyline(PackedVector2Array([slant[0], slant[1], slant[2], slant[3], slant[0]]), Color(GOLD, 0.6), 1.5, true)
-		MatchHud.text(self, Vector2(x, y + 26.0), label, 14, fill.lightened(0.2))
-		if element != null and not element.uses_heat and not element.passive_name.is_empty():
-			MatchHud.text(self, Vector2(x, y + 26.0), element.passive_name.to_upper(), 14, UiKit.TEXT_DIM, width, HORIZONTAL_ALIGNMENT_RIGHT)
+		for index in range(bars.size()):
+			_draw_bar(index * BAR_HEIGHT, bars[index][0], bars[index][1], bars[index][2])
+
+	func _draw_bar(top: float, label: String, fraction: float, fill: Color) -> void:
+		MatchHud.text(self, Vector2(2.0, top + 12.0), label, 13, fill.lightened(0.2))
+		var bar := Rect2(Vector2(0.0, top + 16.0), Vector2(size.x, 11.0))
+		draw_colored_polygon(PlateButton._hex(bar.grow(2.0), 7.0), GOLD_DARK)
+		draw_colored_polygon(PlateButton._hex(bar, 6.0), INK)
+		var filled := Rect2(bar.position, Vector2(bar.size.x * clampf(fraction, 0.0, 1.0), bar.size.y)).grow(-1.5)
+		if filled.size.x > 2.0:
+			draw_colored_polygon(PlateButton._hex(filled, 5.0), fill)
+			draw_line(filled.position + Vector2(5, 2), Vector2(filled.end.x - 5.0, filled.position.y + 2), Color(1, 1, 1, 0.35), 2.0)
 
 
 ## Rounds won, as a row of diamonds.
@@ -468,12 +468,10 @@ class ScorePips extends Control:
 				draw_colored_polygon(MatchHud.diamond(center + Vector2(-1, -2), Vector2(2, 3)), Color(1, 1, 1, 0.7))
 
 
-## One ability: a slanted slot with the painted icon, a cooldown wash and countdown, a ready
-## flash, charge pips, and the key on a tag underneath.
+## One ability: a square, blocky slot with the painted icon, a clockwise cooldown sweep and
+## countdown, a ready flash, charge pips, and the key on a cap in the corner.
 class AbilitySlot extends Control:
-	const W: float = 76.0
-	const H: float = 66.0
-	const SKEW: float = 12.0
+	const SIZE: float = 64.0
 	var _key: String
 	var _icon: Texture2D
 	var _glyph: StringName = &"none"
@@ -487,12 +485,13 @@ class AbilitySlot extends Control:
 
 	func _init(key: String) -> void:
 		_key = key
-		custom_minimum_size = Vector2(W + SKEW, H + 22.0)
+		custom_minimum_size = Vector2(SIZE, SIZE)
 		size_flags_vertical = Control.SIZE_SHRINK_END
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func refresh(abilities: AbilityController, ability_id: StringName, color: Color) -> void:
 		var ability := abilities.get_ability(ability_id)
+		visible = ability != null  # fighters carry different numbers of abilities
 		_icon = UiKit.icon_for(ability)
 		_glyph = UiKit.glyph_for(ability)
 		_max_charges = ability.max_charges if ability != null else 1
@@ -505,56 +504,64 @@ class AbilitySlot extends Control:
 		if _was_cooling and not cooling:
 			_ready_pop = 1.0
 		_was_cooling = cooling
-		_ready_pop = maxf(_ready_pop - get_process_delta_time() * 2.5, 0.0)
+		_ready_pop = maxf(_ready_pop - get_process_delta_time() * 3.0, 0.0)
 		queue_redraw()
 
-	func _shape(inset: float) -> PackedVector2Array:
-		return PackedVector2Array([Vector2(SKEW + inset, inset), Vector2(W + SKEW - inset, inset), Vector2(W - inset, H - inset), Vector2(inset, H - inset)])
+	## The wake-up roll (dodge while knocked down): ready, or counting down its cooldown.
+	func refresh_wakeup(movement: CharacterMovement, color: Color) -> void:
+		_icon = null
+		_glyph = &"dash"
+		_max_charges = 1
+		_charges = 0
+		_color = color
+		_cooldown = movement.get_wakeup_cooldown()
+		_fraction = clampf(_cooldown / maxf(movement.wakeup_roll_cooldown, 0.1), 0.0, 1.0)
+		var cooling := _cooldown > 0.0
+		if _was_cooling and not cooling:
+			_ready_pop = 1.0
+		_was_cooling = cooling
+		_ready_pop = maxf(_ready_pop - get_process_delta_time() * 3.0, 0.0)
+		queue_redraw()
 
 	func _draw() -> void:
+		var box := Rect2(Vector2.ZERO, Vector2(SIZE, SIZE))
+		var center := box.get_center()
 		var cooling := _cooldown > 0.0 and _charges <= 0
-		var outer := _shape(0.0)
-		var inner := _shape(3.0)
-		# Frame and a dark face washed with the element colour from below.
-		draw_colored_polygon(outer, Color(0, 0, 0, 0.55))
-		var dark := Color(0.05, 0.06, 0.09, 0.92)
-		var tint := Color(_color.darkened(0.55), 0.95) if not cooling else Color(0.08, 0.08, 0.1, 0.95)
-		draw_polygon(inner, PackedColorArray([dark, dark, tint, tint]))
-		# Icon.
-		var icon_rect := Rect2(Vector2((W + SKEW) * 0.5 - 30.0, H * 0.5 - 30.0), Vector2(60, 60))
+		draw_rect(box, Color(0.05, 0.06, 0.085, 0.9))
+		draw_rect(box.grow(-3.0), Color(_color.darkened(0.75), 0.6))
+		var icon_rect := box.grow(-4.0)
 		var modulate_icon := Color.WHITE if not cooling else Color(0.45, 0.45, 0.5, 0.75)
 		if _icon != null:
 			draw_texture_rect(_icon, icon_rect, false, modulate_icon.lerp(Color(2, 2, 2), _ready_pop * 0.5))
 		else:
-			UiKit.draw_glyph(self, _glyph, icon_rect.get_center(), 20.0, _color if not cooling else Color(_color, 0.5))
+			UiKit.draw_glyph(self, _glyph, center, SIZE * 0.32, _color.lightened(0.1) if not cooling else Color(_color.darkened(0.3), 0.6))
 		if cooling:
-			# The part still cooling is a dark wash that drains downward; the countdown sits on top.
-			var drain := H * _fraction
-			draw_colored_polygon(PackedVector2Array([Vector2(SKEW + 3.0, 3.0), Vector2(W + SKEW - 3.0, 3.0),
-				Vector2(W + SKEW - 3.0 - SKEW * drain / H, drain), Vector2(SKEW + 3.0 - SKEW * drain / H, drain)]), Color(0, 0, 0, 0.45))
+			# Dark sweep for the part of the cooldown still to go.
+			var points := PackedVector2Array([center])
+			var steps := 32
+			for index in range(steps + 1):
+				var angle := -PI * 0.5 + TAU * _fraction * float(index) / float(steps)
+				points.append(center + Vector2.from_angle(angle) * SIZE)
+			var clipped := Geometry2D.intersect_polygons(points, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]))
+			for polygon in clipped:
+				draw_colored_polygon(polygon, Color(0, 0, 0, 0.55))
 			var seconds := ("%.1f" % _cooldown) if _cooldown < 1.0 else str(ceili(_cooldown))
-			MatchHud.text(self, Vector2(0, H * 0.5 + 11.0), seconds, 28, Color.WHITE, W + SKEW, HORIZONTAL_ALIGNMENT_CENTER)
-		else:
-			# Ready: a bright stripe along the bottom edge.
-			draw_line(Vector2(3.0, H - 2.5), Vector2(W - 3.0, H - 2.5), _color.lightened(0.3), 4.0)
-		var edge := Color(1, 1, 1, 0.22) if cooling else Color(_color.lightened(0.2), 0.9)
-		edge = edge.lerp(Color.WHITE, _ready_pop)
-		draw_polyline(PackedVector2Array([outer[0], outer[1], outer[2], outer[3], outer[0]]), edge, 1.5 + _ready_pop * 3.0, true)
+			MatchHud.text(self, center + Vector2(-SIZE * 0.5, 10.0), seconds, 26, Color.WHITE, SIZE, HORIZONTAL_ALIGNMENT_CENTER)
+		var border := _color if not cooling else Color(1, 1, 1, 0.15)
+		draw_rect(box, border.lerp(Color.WHITE, _ready_pop), false, 2.0 + _ready_pop * 3.0)
 		if _ready_pop > 0.0:
-			draw_colored_polygon(inner, Color(1, 1, 1, _ready_pop * 0.25))
-		# Charge pips.
+			draw_rect(box.grow(-2.0), Color(1, 1, 1, _ready_pop * 0.25))
+		# Charge pips for multi-charge abilities (Blink).
 		if _max_charges > 1:
 			for index in range(_max_charges):
-				var center := Vector2(W + SKEW - 12.0 - index * 13.0, 10.0)
-				draw_colored_polygon(MatchHud.diamond(center, Vector2(5, 6)), Color(0, 0, 0, 0.8))
-				draw_colored_polygon(MatchHud.diamond(center, Vector2(4, 5)), _color.lightened(0.35) if index < _charges else Color(0.2, 0.2, 0.25))
-		# Key tag under the slot.
-		var tag_width := maxf(26.0, 9.0 * _key.length() + 10.0)
-		var tag_x := (W + SKEW) * 0.5 - tag_width * 0.5 - 4.0
-		var tag := PackedVector2Array([Vector2(tag_x + 4, H + 4), Vector2(tag_x + tag_width + 4, H + 4), Vector2(tag_x + tag_width, H + 20), Vector2(tag_x, H + 20)])
-		draw_colored_polygon(tag, Color(0.03, 0.035, 0.05, 0.92))
-		draw_polyline(PackedVector2Array([tag[0], tag[1], tag[2], tag[3], tag[0]]), Color(GOLD, 0.55), 1.0, true)
-		MatchHud.text(self, Vector2(tag_x + 2, H + 17.0), _key, 13, GOLD, tag_width, HORIZONTAL_ALIGNMENT_CENTER)
+				var pip := Rect2(Vector2(SIZE - 10.0 - index * 10.0, SIZE - 9.0), Vector2(7.0, 5.0))
+				draw_rect(pip, _color.lightened(0.3) if index < _charges else Color(0, 0, 0, 0.6))
+				draw_rect(pip, Color(1, 1, 1, 0.4), false, 1.0)
+		# Key cap in the corner.
+		var cap := Rect2(Vector2(-4.0, -4.0), Vector2(maxf(22.0, 10.0 * _key.length() + 4.0), 20.0))
+		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
+		draw_rect(cap, Color(UiKit.ACCENT, 0.7), false, 1.0)
+		MatchHud.text(self, cap.position + Vector2(0, 15.0), _key, 14, UiKit.ACCENT, cap.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## The ultimate: a ring of ticks that fills with the meter around a big percentage; when it's

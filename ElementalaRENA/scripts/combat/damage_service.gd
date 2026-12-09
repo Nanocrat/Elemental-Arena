@@ -73,6 +73,9 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		knockdown: float, freeze: float) -> bool:
 	if target == null:
 		return false
+	var downed := find_movement(target)
+	if downed != null and downed.is_down_protected():
+		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
 	# Counter Surge: a fighter attacking someone mid-counter gets countered instead.
@@ -119,12 +122,17 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	if network != null:
 		var route := int(network.call("route_hit", target, amount, source, push_direction, knockback, knockup, stun, color, feel, knockdown, freeze))
 		if route == ROUTE_SENT:
+			var sent_body := find_movement(target)
+			if sent_body != null:
+				sent_body.register_down_hit()
 			return true
 		if route == ROUTE_DROP:
 			return false
 	if not apply_damage(target, amount, source):
 		return false
 	var body := find_movement(target)
+	if body != null:
+		body.register_down_hit()
 	var target_3d := target as Node3D
 	var target_element := _element_of(target)
 	var keep := 1.0 - (target_element.knockback_resistance if target_element != null else 0.0)

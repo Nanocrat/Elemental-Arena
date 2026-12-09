@@ -1,0 +1,164 @@
+"""Retarget Mixamo clips (front flip, kicks, punches) onto the UAL1 rig and export them as
+assets/animations/mixamo/combat_moves.glb (armature + one action per clip).
+
+Usage: blender -b --python tools/blender/retarget_mixamo.py -- <folder with the Mixamo FBXs>
+
+Same rest-delta retarget as retarget_wall_run.py: each UAL bone copies the matching Mixamo bone's
+world rotation relative to its rest pose. The pelvis copies its offset from rest scaled by leg
+length; horizontal travel is removed (the game moves the fighter) and vertical travel is kept only
+where the clip says so.
+Clips come from mixamo.com (free with an Adobe account; usable in games, not redistributable raw).
+"""
+import os
+import sys
+
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = "E:/Godot/ElementalaRENA"
+UAL = ROOT + "/assets/animations/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
+OUT = ROOT + "/assets/animations/mixamo/combat_moves.glb"
+SOURCE = sys.argv[sys.argv.index("--") + 1]
+# action name: (file, keep vertical pelvis travel, trim)
+# trim = None keeps the whole clip, or (frames before, frames after) the moment a foot is highest
+# (the kick's strike), cutting the long wind-up and recovery.
+CLIPS = {
+    "FrontFlip": ("front_flip.fbx", False, None),
+    "RoundhouseKick": ("roundhouse_kick.fbx", True, (14, 14)),
+    "HurricaneKick": ("hurricane_kick.fbx", False, None),
+    "SpinBackKick": ("spin_back_kick.fbx", True, None),
+    "MeiaLua": ("meia_lua.fbx", True, (20, 14)),
+    "MmaHighKick": ("mma_high_kick.fbx", True, (12, 12)),
+    "Jab": ("jab.fbx", True, None),
+    "Cross": ("cross.fbx", True, None),
+    "Hook": ("hook.fbx", True, None),
+    "Uppercut": ("uppercut.fbx", True, None),
+    # Per-element idles (looped in game).
+    "Idle_air": ("idle_air.fbx", True, None),
+    "Idle_fire": ("idle_fire.fbx", True, None),
+    "Idle_lightning": ("idle_lightning.fbx", True, None),
+    "Idle_earth": ("earth_cand_ready.fbx", True, None),  # "Idle" (Ready Pose To Adjusting Stance); owner's pick over the Orc idle
+    "Idle_water": ("idle_water.fbx", True, None),
+}
+SIDES = {"Left": "l", "Right": "r"}
+MAP = {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03", "Neck": "neck_01", "Head": "Head"}
+for side, s in SIDES.items():
+    MAP.update({
+        side + "Shoulder": "clavicle_" + s, side + "Arm": "upperarm_" + s, side + "ForeArm": "lowerarm_" + s,
+        side + "Hand": "hand_" + s, side + "UpLeg": "thigh_" + s, side + "Leg": "calf_" + s,
+        side + "Foot": "foot_" + s, side + "ToeBase": "ball_" + s,
+    })
+    for finger, ue in (("Thumb", "thumb"), ("Index", "index"), ("Middle", "middle"), ("Ring", "ring"), ("Pinky", "pinky")):
+        for joint in (1, 2, 3):
+            MAP["%sHand%s%d" % (side, finger, joint)] = "%s_0%d_%s" % (ue, joint, s)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=UAL)
+target = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+for obj in list(bpy.data.objects):
+    if obj != target:
+        bpy.data.objects.remove(obj, do_unlink=True)
+target.animation_data_create()
+target.animation_data.action = None
+for track in list(target.animation_data.nla_tracks):
+    target.animation_data.nla_tracks.remove(track)
+for action in list(bpy.data.actions):
+    bpy.data.actions.remove(action)
+for pose_bone in target.pose.bones:
+    pose_bone.rotation_mode = "QUATERNION"
+
+
+def rest_world(arm, name: str) -> Matrix:
+    return arm.matrix_world @ arm.data.bones[name].matrix_local
+
+
+def forward_of(arm, foot_l, foot_r, ball_l, ball_r) -> Vector:
+    foot = (rest_world(arm, foot_l).translation + rest_world(arm, foot_r).translation) / 2
+    ball = (rest_world(arm, ball_l).translation + rest_world(arm, ball_r).translation) / 2
+    direction = ball - foot
+    direction.z = 0.0
+    return direction.normalized()
+
+
+made = []
+def strike_frame(arm, names, start: int, end: int) -> int:
+    """Frame where either foot is highest (the kick lands)."""
+    best, best_height = start, -1e9
+    for frame in range(start, end + 1):
+        bpy.context.scene.frame_set(frame)
+        for foot in ("ball_l", "ball_r"):
+            height = (arm.matrix_world @ arm.pose.bones[names[foot]].matrix).translation.z
+            if height > best_height:
+                best, best_height = frame, height
+    return best
+
+
+for clip, (file_name, keep_vertical, trim) in CLIPS.items():
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(SOURCE, file_name))
+    imported = [o for o in bpy.data.objects if o not in before]
+    source = next(o for o in imported if o.type == "ARMATURE")
+    # "mixamorig:Hips" (or "mixamorig1:Hips") -> UAL name
+    names = {}
+    for bone in source.data.bones:
+        short = bone.name.split(":")[-1]
+        if short in MAP:
+            names[MAP[short]] = bone.name
+    source_action = source.animation_data.action
+    start, end = (int(v) for v in source_action.frame_range)
+    if trim is not None:
+        peak = strike_frame(source, names, start, end)
+        start, end = max(start, peak - trim[0]), min(end, peak + trim[1])
+        print("TRIM", clip, "strike at", peak, "->", start, end)
+    angle = forward_of(source, names["foot_l"], names["foot_r"], names["ball_l"], names["ball_r"]).to_2d().angle_signed(
+        forward_of(target, "foot_l", "foot_r", "ball_l", "ball_r").to_2d())
+    source.rotation_euler.z -= angle
+    bpy.context.view_layer.update()
+    leg_ratio = rest_world(target, "pelvis").translation.z / max(rest_world(source, names["pelvis"]).translation.z, 1e-4)
+    action = bpy.data.actions.new(clip)
+    action.use_fake_user = True
+    target.animation_data.action = action
+    order = [b.name for b in target.data.bones]  # parents before children
+    for frame in range(start, end + 1):
+        bpy.context.scene.frame_set(frame)
+        for name in order:
+            src_name = names.get(name)
+            if src_name is None:
+                continue
+            target_bone = target.pose.bones[name]
+            src_pose = source.matrix_world @ source.pose.bones[src_name].matrix
+            delta = src_pose.to_quaternion() @ rest_world(source, src_name).to_quaternion().inverted()
+            world_rot = delta @ rest_world(target, name).to_quaternion()
+            bpy.context.view_layer.update()
+            head = (target.matrix_world @ target_bone.matrix).translation
+            if name == "pelvis":
+                offset = (src_pose.translation - rest_world(source, src_name).translation) * leg_ratio
+                offset.x = 0.0
+                offset.y = 0.0
+                if not keep_vertical:
+                    offset.z = 0.0
+                head = rest_world(target, name).translation + offset
+            desired = Matrix.Translation(head) @ world_rot.to_matrix().to_4x4()
+            target_bone.matrix = target.matrix_world.inverted() @ desired
+            bpy.context.view_layer.update()
+            target_bone.keyframe_insert("rotation_quaternion", frame=frame - start)
+            if name == "pelvis":
+                target_bone.keyframe_insert("location", frame=frame - start)
+    made.append(action)
+    target.animation_data.action = None
+    for obj in imported:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for action_left in list(bpy.data.actions):
+        if action_left not in made:
+            bpy.data.actions.remove(action_left)
+    for pose_bone in target.pose.bones:
+        pose_bone.matrix_basis = Matrix.Identity(4)
+    print("BAKED", clip, end - start + 1, "frames", len(names), "bones")
+
+bpy.context.scene.render.fps = 30
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+bpy.ops.object.select_all(action="DESELECT")
+target.select_set(True)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_animations=True,
+    export_animation_mode="ACTIONS", export_force_sampling=True, export_skins=True)
+print("EXPORTED", OUT, [a.name for a in made])

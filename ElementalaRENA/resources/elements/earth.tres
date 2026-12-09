@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3 uid="uid://bltdr7unblrvm"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=12 format=3 uid="uid://bltdr7unblrvm"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
@@ -9,7 +9,6 @@
 [ext_resource type="Resource" uid="uid://bv38unlc728bj" path="res://resources/abilities/earth_ground_shatter.tres" id="7_ability"]
 [ext_resource type="Resource" uid="uid://b7wvm1mbsotkh" path="res://resources/abilities/earth_seismic_slam.tres" id="8_ability"]
 [ext_resource type="Resource" uid="uid://cigkw8764nvf6" path="res://resources/abilities/earth_pillar_leap.tres" id="9_ability"]
-[ext_resource type="Resource" uid="uid://s52vbxgw8kf5" path="res://resources/abilities/earth_landslide.tres" id="10_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/earth_fault_line.tres" id="ult_earth"]
 
 [ext_resource type="Resource" path="res://resources/abilities/earth_boulder_shield.tres" id="rmb_earth"]
@@ -17,7 +16,7 @@
 script = ExtResource("1_element_script")
 element_id = &"earth"
 display_name = "Earth"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_earth"), ExtResource("rmb_earth")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("ult_earth"), ExtResource("rmb_earth")])
 air_jumps = 0
 can_levitate = false
 can_ice_skate = false
@@ -48,3 +47,9 @@ overheat_seconds = 3.0
 overheat_self_damage = 15.0
 overheat_blast_radius = 4.0
 overheat_blast_damage = 14.0
+auto_energy_name = "Grit"
+auto_energy_cost = 30
+auto_energy_max = 100
+auto_energy_regen = 30
+auto_energy_regen_airborne = 0
+auto_energy_regen_moving = 30

@@ -84,6 +84,8 @@ func _run() -> void:
 	for _i in range(6):
 		player.jump()
 		await get_tree().create_timer(0.5).timeout
+	player.release_jump()  # held jump is Air's hover; let go before the castle checks
+	player.set_sprint_active(false)
 	var radius := Vector2(player.global_position.x, player.global_position.z).length()
 	print("  After running at the rim: radius %.1fm" % radius)
 	_check(radius < valley.bowl_radius + 6.0, "the valley boundary keeps fighters in")

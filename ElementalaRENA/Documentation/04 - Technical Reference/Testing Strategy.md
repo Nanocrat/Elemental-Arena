@@ -14,6 +14,8 @@ bash tools/run_online_test.sh $GV
 Rules: run the relevant suites after a change; run everything (plus online) before calling work done. Visual work → [[Preview Screenshots]]. `menu_flow_test` covers the front-end flow (focus, Esc back, settings written); no HUD test.
 
 ## Latest run
+2026-12-09 (balance batch two, uncommitted): **all 16 suites passed** (exit 0) and the **online test passed**.
+2026-12-09 (balance batch, uncommitted): **all 16 suites passed** (exit 0) and the **online test passed**.
 2026-12-09 (menu UI rebuild, uncommitted): **all 16 suites passed** (exit 0, incl. new `menu_flow_test`) and the **online test passed**.
 2026-12-09 (new Air fighter, commit `7d970d0`): **all 15 suites passed** (exit 0) and the **online test passed**. Non-fatal noise: "resources still in use at exit", RID leaks in `movement_rework_test`, one `!is_inside_tree()` engine error in `lightning_test`.
 On 2026-12-07 `duel_ai_test` failed once in a full run, then passed on reruns (see [[Known Bugs]]).

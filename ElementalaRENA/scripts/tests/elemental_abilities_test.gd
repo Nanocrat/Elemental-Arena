@@ -27,7 +27,7 @@ func _run() -> void:
 	await _test_air_featherweight()
 	await _test_earth_stone_skin()
 	await _test_fire_burn()
-	for ability_id in [&"earth_basic_3", &"c", &"f"]:
+	for ability_id in [&"earth_basic_3", &"f"]:  # Earth C (Landslide) was cut
 		await _test_knockdown(ability_id)
 	if _failures == 0:
 		print("Elemental ability tests passed.")
@@ -82,6 +82,11 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 	var player := _spawn_player(world, element_index)
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var ability := abilities.get_ability(ability_id)
+	if ability == null:
+		print("  %s has no %s ability (kits carry different numbers)" % [player.get_node("AbilityController").get_element().display_name, ability_id])
+		world.queue_free()
+		await get_tree().process_frame
+		return
 	if ability is AreaBurstDefinition and (ability as AreaBurstDefinition).leap_up > 0.0:
 		distance = 6.0
 	if ability is CycloneDefinition:
@@ -94,6 +99,9 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		distance = 9.0
 	if ability is HealDefinition:
 		await _test_heal(world, player, ability)
+		return
+	if ability is GuardDefinition:
+		world.queue_free()  # defensive, no damage to check
 		return
 	var target := _spawn_target(world, distance)
 	var health := target.get_node("HealthComponent") as HealthComponent
@@ -129,7 +137,7 @@ func _test_heal(world: Node3D, player: CharacterMovement, ability: AbilityDefini
 	_check(abilities.begin_ability(ability.ability_id, AimContext.new()), "%s activates" % ability.display_name)
 	await _wait(3.3)
 	print("  %s healed %.0f -> %.0f" % [ability.display_name, before, health.current_health])
-	_check(health.current_health >= before + 40.0, "%s heals over time" % ability.display_name)
+	_check(health.current_health >= before + (ability as HealDefinition).heal_total - 0.5, "%s heals over time" % ability.display_name)
 	await _cleanup()
 
 func _test_ice_rail() -> void:

@@ -6,9 +6,9 @@
 [resource]
 script = ExtResource("1_script")
 executor_scene = ExtResource("2_executor")
-ability_id = &"rmb"
+ability_id = &"e"
 display_name = "Tide Guard"
-description = "Hold to raise a shield of water: it destroys projectiles and blunts hits from the front."
+description = "Hold E to raise a shield of water: it destroys projectiles and blunts hits from the front."
 behavior_type = 0
 cooldown_seconds = 6.0
 cast_animation = &"bend/guard_water"

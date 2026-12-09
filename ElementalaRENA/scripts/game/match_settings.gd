@@ -39,6 +39,9 @@ func get_map_scene() -> String:
 var player_score: int = 0
 var rival_score: int = 0
 var round_number: int = 1
+## Ultimate charge carries over between rounds (rounds reload the scene, so it's kept here).
+var player_ultimate_charge: float = 0.0
+var rival_ultimate_charge: float = 0.0
 var _resolved_rival_element: int = -1
 
 # --- Player settings (saved) ---
@@ -60,6 +63,8 @@ func start_new_match() -> void:
 	player_score = 0
 	rival_score = 0
 	round_number = 1
+	player_ultimate_charge = 0.0
+	rival_ultimate_charge = 0.0
 	_resolved_rival_element = rival_element if rival_element >= 0 else randi() % ELEMENT_IDS.size()
 
 func get_rival_element() -> int:

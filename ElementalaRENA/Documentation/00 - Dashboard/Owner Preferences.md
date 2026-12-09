@@ -3,6 +3,7 @@
 Stated by the owner; follow unless told otherwise.
 - Commit **only** when the owner says "commit". Never push or merge unasked.
 - When the owner says the game is closed → [[Rebuild the Exe]].
+- After finishing any set of changes, always rebuild the exe (`tools/build_windows.sh`) so the owner can test (2026-12-09).
 - Visual work: show screenshots; show new art previews **before** integrating.
 - Animation quality is a top priority.
 - Designs must be original (Avatar-*styled*, never copies of existing games' assets).

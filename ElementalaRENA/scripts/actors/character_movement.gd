@@ -64,7 +64,7 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
 @export_range(0.3, 2.0, 0.05) var wall_detection_distance: float = 0.9
 @export_range(0.3, 2.0, 0.05) var wall_run_wall_distance: float = 0.52
 @export_range(1.0, 16.0, 0.1) var wall_run_speed: float = 8.0
-@export_range(1.0, 12.0, 0.1) var wall_run_minimum_momentum: float = 4.0
+@export_range(1.0, 12.0, 0.1) var wall_run_minimum_momentum: float = 3.0
 @export_range(0.2, 4.0, 0.05) var wall_run_max_duration: float = 1.4
 @export_range(0.0, 1.0, 0.01) var wall_run_gravity_multiplier: float = 0.15
 @export_range(0.1, 20.0, 0.1) var wall_run_wall_correction: float = 8.0
@@ -137,6 +137,11 @@ var buff_speed_multiplier: float = 1.0
 ## Landing faster than this from a launch bounces and knocks down; slower lands on your feet.
 @export var bounce_fall_speed: float = 11.0
 @export var knockdown_immunity_seconds: float = 2.0
+## Hits a downed fighter can take before the rest of the knockdown is invulnerable (anti-OTG spam,
+## like fighting games' limited ground hits).
+@export var knockdown_hit_limit: int = 3
+## Dodge while down: wake-up roll out of a knockdown, on its own long cooldown.
+@export var wakeup_roll_cooldown: float = 20.0
 @export_group("Wall Splat")
 ## Horizontal knockback speed needed to be stunned against a wall.
 @export var wall_splat_speed: float = 9.0
@@ -154,6 +159,8 @@ var _juggle_count: int = 0
 var _hang_left: float = 0.0
 var _hang_used: bool = false
 var _knockdown_immune_left: float = 0.0
+var _down_hits: int = 0
+var _wakeup_cooldown_left: float = 0.0
 var _wall_splat_left: float = 0.0
 var _skid_left: float = 0.0
 var _shove_left: float = 0.0
@@ -199,6 +206,8 @@ var _skate_time_left: float = 0.0
 var _wall_normal: Vector3 = Vector3.ZERO
 var _wall_run_time_left: float = 0.0
 var _wall_reattach_left: float = 0.0
+## Last wall kicked off (no climbing one wall by kicking it repeatedly); cleared on landing.
+var _last_kick_normal: Vector3 = Vector3.ZERO
 var _input_locked: bool = false
 var _facing_direction: Vector3 = Vector3.ZERO
 var _facing_time_left: float = 0.0
@@ -288,8 +297,13 @@ func is_skidding() -> bool:
 	return _skid_left > 0.0
 
 ## Flip upright out of a launch (Jump or Dodge, once the launch has settled a moment).
+## Encased in ice (Frostbind): no jumping, dodging or recovering until it shatters or thaws.
+func is_frozen() -> bool:
+	var status := get_node_or_null("StatusEffects") as StatusEffects
+	return status != null and status.frozen_left > 0.0
+
 func try_air_recover() -> bool:
-	if not _launched or is_on_floor() or _launch_time < air_recover_delay or _wall_splat_left > 0.0 or _input_locked:
+	if is_frozen() or not _launched or is_on_floor() or _launch_time < air_recover_delay or _wall_splat_left > 0.0 or _input_locked:
 		return false
 	_launched = false
 	_juggle_count = 0
@@ -318,6 +332,36 @@ func apply_knockdown(seconds: float) -> void:
 	_lying_left = 0.0
 	_getup_left = 0.0
 	_stagger_left = maxf(_stagger_left, 0.2)
+
+## Counted by DamageService for every hit that lands while down (on any peer's copy).
+func register_down_hit() -> void:
+	if is_knocked_down():
+		_down_hits += 1
+
+## Downed and already hit knockdown_hit_limit times: further hits whiff until they're up.
+func is_down_protected() -> bool:
+	if not is_knocked_down():
+		_down_hits = 0
+		return false
+	return _down_hits >= knockdown_hit_limit
+
+func get_wakeup_cooldown() -> float:
+	return _wakeup_cooldown_left
+
+## Dodge pressed while down: roll straight out of the knockdown (long cooldown).
+func _try_wakeup_roll() -> void:
+	if _wakeup_cooldown_left > 0.0 or is_frozen() or not (is_lying_down() or is_getting_up()):
+		return
+	_knockdown_pending = false
+	_lying_left = 0.0
+	_getup_left = 0.0
+	_knockdown_duration = 0.0
+	_knockdown_immune_left = knockdown_immunity_seconds
+	_stagger_left = 0.0
+	_wakeup_cooldown_left = wakeup_roll_cooldown
+	_dodge_charges = maxi(_dodge_charges, 1)
+	Vfx.burst(global_position + Vector3.UP * 0.4, Color(0.9, 0.9, 1.0), 14, 4.0, 0.08, 0.35, -4.0, Vector3.UP, 100.0)
+	dodge()
 
 ## True from the hit until the fighter is back on their feet.
 func is_knocked_down() -> bool:
@@ -521,7 +565,7 @@ func is_sprint_active() -> bool:
 	return net_flags & NET_SPRINT != 0 if net_puppet else _sprint_active
 
 func jump() -> void:
-	if _input_locked:
+	if _input_locked or is_frozen():
 		return
 	if _launched and try_air_recover():
 		return
@@ -540,6 +584,9 @@ func release_jump() -> void:
 ## (dodged emits "air_dodge"; the animation controller picks the element's version).
 func dodge() -> void:
 	if is_knocked_down():
+		_try_wakeup_roll()
+		return
+	if is_frozen():
 		return
 	if _railing:
 		return  # Ctrl dives instead while ice-railing.
@@ -632,6 +679,7 @@ func _physics_process(delta: float) -> void:
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	_knockdown_immune_left = maxf(_knockdown_immune_left - delta, 0.0)
+	_wakeup_cooldown_left = maxf(_wakeup_cooldown_left - delta, 0.0)
 	_skid_cooldown = maxf(_skid_cooldown - delta, 0.0)
 	_shove_left = maxf(_shove_left - delta, 0.0)
 	if _wall_splat_left > 0.0:
@@ -647,6 +695,7 @@ func _physics_process(delta: float) -> void:
 	water_surface_y = -INF
 	var grounded := is_on_floor()
 	if grounded:
+		_last_kick_normal = Vector3.ZERO
 		_coyote_time_left = coyote_time
 		_air_jumps_left = max_air_jumps
 		_levitating = false
@@ -691,6 +740,9 @@ func _physics_process(delta: float) -> void:
 		_coyote_time_left = 0.0
 		_jump_buffer_left = 0.0
 		jumped.emit()
+	elif _jump_fresh and not grounded and movement_mode == MovementMode.NORMAL and _stagger_left <= 0.0 \
+			and not _launched and _try_wall_kick():
+		wall_jumped = true
 	elif _jump_fresh and _air_jumps_left > 0 and _stagger_left <= 0.0 \
 			and (movement_mode == MovementMode.NORMAL or movement_mode == MovementMode.DASH):
 		_perform_air_jump()
@@ -879,6 +931,8 @@ func _check_wall_splat(planar_before: Vector2) -> void:
 		face_direction(Vector3(normal.x, 0.0, normal.z), wall_splat_stun)
 		rotation.y = atan2(-normal.x, -normal.z)
 		wall_splatted.emit(normal)
+		if collider != null and collider.is_in_group(StoneWall.BREAKABLE_GROUP):
+			StoneWall.smash(collider as Node3D, self)
 		return
 
 ## Reversing direction at speed plants the feet for a moment before running the other way.
@@ -995,13 +1049,38 @@ func _try_start_wall_run() -> void:
 
 func _find_side_wall() -> Dictionary:
 	var side := global_transform.basis.x.normalized()
-	var left_hit := _raycast_wall(-side, wall_detection_distance)
-	var right_hit := _raycast_wall(side, wall_detection_distance)
-	if left_hit.is_empty():
-		return right_hit
-	if right_hit.is_empty():
-		return left_hit
-	return left_hit if left_hit.distance <= right_hit.distance else right_hit
+	var forward := -global_transform.basis.z.normalized()
+	# Straight out to each side, plus 45 degrees ahead so a wall met at an angle still catches.
+	var best: Dictionary = {}
+	for direction in [-side, side, (forward - side).normalized(), (forward + side).normalized()]:
+		var hit := _raycast_wall(direction, wall_detection_distance)
+		if not hit.is_empty() and (best.is_empty() or float(hit.distance) < float(best.distance)):
+			best = hit
+	return best
+
+func get_wall_run_normal() -> Vector3:
+	return _wall_normal
+
+## Jump pressed in the air next to any wall (facing it included): kick off it, up and away.
+func _try_wall_kick() -> bool:
+	var forward := -global_transform.basis.z.normalized()
+	var reach := _requested_direction if _requested_direction.length_squared() > 0.01 else forward
+	var hit := _raycast_wall(reach.normalized(), wall_detection_distance + 0.2)
+	if hit.is_empty():
+		hit = _find_side_wall()
+	if hit.is_empty():
+		return false
+	var normal: Vector3 = hit.normal
+	normal.y = 0.0
+	normal = normal.normalized()
+	if _last_kick_normal != Vector3.ZERO and normal.dot(_last_kick_normal) > 0.7:
+		return false
+	_last_kick_normal = normal
+	_wall_normal = normal
+	_perform_wall_jump()
+	# Turn away from the wall so the next wall (or the fight) is ahead.
+	rotation.y = atan2(-normal.x, -normal.z)
+	return true
 
 func _raycast_wall(direction: Vector3, distance: float) -> Dictionary:
 	var world := get_world_3d()

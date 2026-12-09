@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="ChargeShotDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/charge_shot_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/charge_shot_executor.tscn" id="2_executor"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/water_projectile.tscn" id="3_projectile"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"rmb"
+projectile_scene = ExtResource("3_projectile")
+display_name = "Ice Snipe"
+description = "Hold to draw an icicle like a bow and zoom in; release to fire. A full draw hits for 35 and freezes. Slow while drawing: high risk, high reward."
+behavior_type = 0
+cooldown_seconds = 6.0
+cast_animation = &"bend/rail_charge"
+cast_animation_speed = 0.7
+cast_full_body = false
+cast_sound = &"water_splash"
+cast_sound_volume_db = -10.0
+hitstun_seconds = 0.3
+hit_feel = 1.4
+hit_color = Color(0.6, 0.88, 1, 1)
+projectile_lifetime = 2.0
+impact_color = Color(0.7, 0.92, 1, 1)
+ai_min_range = 10.0
+ai_max_range = 26.0
+ai_use_chance = 0.15
+ai_max_health_fraction = 1.0
+charge_seconds = 1.6
+max_hold_seconds = 3.5
+min_damage = 8.0
+max_damage = 35.0
+min_speed = 45.0
+max_speed = 85.0
+min_scale = 0.6
+max_scale = 1.0
+min_knockback = 1.5
+max_knockback = 4.0
+full_explosion_radius = 0.0
+full_explosion_damage = 0.0
+min_heat = 0.0
+max_heat = 0.0
+move_speed_multiplier = 0.3
+orb_color = Color(0.7, 0.93, 1, 1)
+icicle = true
+release_animation = &"bend/palm_strike_r"
+charge_sound = &"water_splash"
+release_sound = &"whip_crack"
+full_freeze_seconds = 1.4
+aim_zoom_degrees = 30.0

@@ -58,6 +58,11 @@ func _ready() -> void:
 	_player_abilities = player.get_node_or_null("AbilityController") as AbilityController
 	_opponent_abilities = opponent.get_node_or_null("AbilityController") as AbilityController
 	_apply_rival_element()
+	if _settings != null and int(_settings.get("round_number")) > 1:
+		if _player_abilities != null:
+			_player_abilities.set_ultimate_charge(float(_settings.get("player_ultimate_charge")))
+		if _opponent_abilities != null:
+			_opponent_abilities.set_ultimate_charge(float(_settings.get("rival_ultimate_charge")))
 	_build_hud()
 	_build_pause_menu()
 	_player_health.depleted.connect(_on_knockout.bind(false))
@@ -140,6 +145,9 @@ func _on_knockout(player_won: bool) -> void:
 	_flash_message("ROUND TO YOU" if player_won else "ROUND TO RIVAL", 1.8, Color(0.5, 1.0, 0.6) if player_won else Color(1.0, 0.45, 0.4), 64)
 	await _wait_real(1.9)
 	await _fade_out()
+	if _settings != null:
+		_settings.set("player_ultimate_charge", _player_abilities.ultimate_charge if _player_abilities != null else 0.0)
+		_settings.set("rival_ultimate_charge", _opponent_abilities.ultimate_charge if _opponent_abilities != null else 0.0)
 	_reload_arena()
 
 func _set_fighters_active(active: bool) -> void:
