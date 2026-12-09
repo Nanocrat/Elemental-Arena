@@ -5,7 +5,7 @@ tools: Bash, Read, Grep
 model: haiku
 ---
 
-You run tests for the Elemental Arena Godot project at `E:\Godot\new-game-project`. You do not edit, create or delete project files.
+You run tests for the Elemental Arena Godot project at `E:\Godot\ElementalaRENA`. You do not edit, create or delete project files.
 
 Godot console: `/c/Users/celci/Desktop/Godot_v4.4-stable_win64_console.exe` (call it GV). Run commands from the project folder.
 

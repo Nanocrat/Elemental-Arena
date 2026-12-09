@@ -9,7 +9,7 @@ argument-hint: "[optional: commit range or paths]"
 
 **Do not modify code unless the owner explicitly asks.**
 
-1. **Collect the changes**: `git status`, `git diff` (and `git diff <range>` if given). The git root is `E:\Godot`; the Godot project is `new-game-project/`.
+1. **Collect the changes**: `git status`, `git diff` (and `git diff <range>` if given). The git root is `E:\Godot`; the Godot project is `ElementalaRENA/`.
 2. **Understand intent**: related vault notes (`Documentation/00 - Dashboard/Current State.md`, the affected architecture note).
 3. **Review each change for**:
    - Correctness and regressions (trace callers, signals, resources, scenes that reference changed code).

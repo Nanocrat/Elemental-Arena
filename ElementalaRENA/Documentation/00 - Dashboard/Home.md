@@ -1,6 +1,6 @@
 # Elemental Arena — Home
 
-Original Avatar-styled 1v1 elemental arena fighter, **Godot 4.4 (Forward+)**, GDScript. Project root: `E:\Godot\new-game-project` (git root is `E:\Godot`, branch `online-foundation`).
+Original Avatar-styled 1v1 elemental arena fighter, **Godot 4.4 (Forward+)**, GDScript. Project root: `E:\Godot\ElementalaRENA` (git root is `E:\Godot`, branch `online-foundation`).
 
 **New session? Read [[Current State]] first, then only the docs your task needs.**
 
