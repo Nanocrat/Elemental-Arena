@@ -16,6 +16,8 @@ Remake Air, the last old player model, to the [[Character Art Direction]]: same 
 - `match_flow_test` checks the player's Air is the remade model (`AF_Body`).
 - [[Hero Models]], [[Decision Log]] D17, [[Current State]], [[Technical Debt]].
 
+- Follow-up: in game the thighs cut through the wide front robe panels when running (panels blended pelvis→thigh only gradually). Front panels now follow their thigh almost fully below the sash (`af_rig.py`); verified with running/sprinting captures.
+
 ## Tests Performed
 Blender review renders (idle, kick pose, head close-ups, side by side with Lightning); in-game screenshots from five angles; all 15 suites + online test (see [[Testing Strategy]]).
 
