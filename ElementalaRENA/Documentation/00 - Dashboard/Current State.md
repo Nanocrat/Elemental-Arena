@@ -3,8 +3,8 @@
 _Last audited: 2026-12-08. The code is the source of truth; this is a map, not proof._
 
 ## Snapshot
-- Branch `online-foundation` @ `2e8b854` (project folder renamed `new-game-project` → `ElementalaRENA`). `master` and `hero-models` are behind. A stale worktree (`C:/Users/celci/orca/workspaces/Godot/bristlemouth`, branch `Osama/trace-element-attack-combo`) exists — **not authoritative**.
-- New Fire fighter committed (D14); new Water fighter (D15); Earth and Lightning remakes in game (D16). All four remade fighters share `tools/blender/export_fighter_proto.py`. Blender `.blend1` backups are gitignored.
+- Branch `online-foundation` @ `383ac3b` (project folder renamed `new-game-project` → `ElementalaRENA`). `master` and `hero-models` are behind. A stale worktree (`C:/Users/celci/orca/workspaces/Godot/bristlemouth`, branch `Osama/trace-element-attack-combo`) exists — **not authoritative**.
+- New Fire fighter committed (D14); new Water fighter (D15); Earth and Lightning remakes in game (D16); Air remade (D17), so the player's whole roster is remade. All five remade fighters share `tools/blender/export_fighter_proto.py`. Blender `.blend1` backups are gitignored.
 - 5 elements, each: 3-hit combo, 6 slotted abilities, ultimate → [[Elements]].
 - 4 maps: Verdant Valley, Stone Arena (legacy), Cinder Caldera, Frostbound Harbour → [[Maps]].
 - Modes: vs AI (Easy/Normal/Hard) and online 1v1 over ENet → [[Match Flow]], [[Networking Architecture]].
@@ -20,13 +20,14 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 | New Fire fighter model (faceted anatomy, hair, clothing, pauldron, rigged) | **Player's Fire model** (`prototypes/fire_fighter_proto.glb`); real animations checked by preview captures; all suites pass; not hand-played; Smart UVs (flat colours); AI Fire still the old rival model | [[Session - 2026-12-08 - Fire Fighter Prototype]] |
 | New Water fighter model (female, long hair, faceted anatomy, asymmetric outfit, rigged) | **Player's Water model** (`prototypes/water_fighter_proto.glb`); real animations checked by preview captures; not hand-played; UVs (Smart UV, flat colours); AI Water still the old rival model |
 | New Earth (bulky armour) / Lightning (refined original outfit) fighter models | **Player's Earth and Lightning models** (`prototypes/earth_fighter_proto.glb`, `lightning_fighter_proto.glb`); real animations checked by preview captures; not hand-played; UVs (Smart UV); AI still the old rival models | [[Session - 2026-12-08 - Water Fighter]] |
+| New Air fighter model (white ponytail, robe, rigged) | **Player's Air model** (`prototypes/air_fighter_proto.glb`); `match_flow_test` checks `AF_Body`; in-game screenshots; not hand-played; AI Air still the old rival model | [[Session - 2026-12-09 - Air Fighter]] |
 | AI use of Counter Surge, Tide Guard, Blink | Not implemented (`ai_max_range = 0`) | their `.tres` files |
 | Chain Lightning | Deprecated (in no loadout) | grep |
 
 ## Open work (top)
 1. Castle: breakable/interactable props (owner: later); migrate shrines and waterfall to Blender (ruins and lake bridge done 2026-12-08) ([[Blender Workflow]]).
 2. Integrate fire flipbook (4 tinted emitters + flash/hitstop/shake) — awaiting owner go-ahead.
-2a. Remade Fire, Water, Earth, Lightning fighters are in game (D14-D16): hand-play them; rival variants for the AI (all rivals are still old models); Air is the last fighter to remake.
+2a. All five remade fighters are in game (D14-D17): hand-play them; rival variants for the AI (all rivals are still old models).
 3. UI flow: character-select overlap, map select, versus/results, pause/settings, remapping, training room.
 4. Final health bar design (medallion bar is a placeholder).
 5. Earth/Air/Lightning arenas; retire Stone Arena.
