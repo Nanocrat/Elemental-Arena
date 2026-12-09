@@ -15,7 +15,7 @@ var _start_button: Button
 var _leave_button: Button
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", UiKit.box_style(Color(0.05, 0.06, 0.09, 0.92), 12, Color(1, 1, 1, 0.12), 1))
+	add_theme_stylebox_override("panel", UiKit.facet_panel().get_theme_stylebox("panel"))
 	custom_minimum_size = Vector2(520, 0)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -24,7 +24,7 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
-	column.add_child(UiKit.label("PLAY ONLINE", 36, UiKit.ACCENT, 8))
+	column.add_child(UiKit.header("Play online"))
 	var hint := UiKit.label("Host a duel and share your IP, or join a friend's. Hosting needs UDP port forwarding (or a LAN / VPN like Tailscale) when playing over the internet.", 15, Color(1, 1, 1, 0.7), 4)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(460, 0)
@@ -66,8 +66,8 @@ func _init() -> void:
 	_players = UiKit.label("", 17, Color(1, 1, 1, 0.85), 4)
 	column.add_child(_players)
 
-	_start_button = UiKit.button("START DUEL", Color(1.0, 0.6, 0.25), 26)
-	_start_button.custom_minimum_size = Vector2(0, 56)
+	_start_button = PlateButton.new("START DUEL", UiKit.CRIMSON, 24, true)
+	_start_button.custom_minimum_size = Vector2(0, 54)
 	_start_button.pressed.connect(_on_start)
 	column.add_child(_start_button)
 	var bottom := HBoxContainer.new()

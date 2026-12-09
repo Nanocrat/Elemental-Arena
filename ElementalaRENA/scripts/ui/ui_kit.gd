@@ -59,31 +59,31 @@ static func theme() -> Theme:
 		result.set_color("font_disabled_color", type, Color(TEXT_DIM, 0.5))
 	for type in ["Button", "OptionButton", "MenuButton"]:
 		result.set_stylebox("normal", type, box_style(Color(0.11, 0.12, 0.17, 0.95), 4, Color(PANEL_EDGE, 0.25), 1))
-		result.set_stylebox("hover", type, box_style(Color(0.17, 0.18, 0.25, 0.97), 4, ACCENT, 1))
-		result.set_stylebox("pressed", type, box_style(Color(ACCENT.darkened(0.6), 0.97), 4, ACCENT, 1))
-		result.set_stylebox("focus", type, box_style(Color(0, 0, 0, 0), 4, ACCENT, 2))
+		result.set_stylebox("hover", type, box_style(Color(0.17, 0.18, 0.25, 0.97), 4, CRIMSON, 1))
+		result.set_stylebox("pressed", type, box_style(Color(CRIMSON.darkened(0.6), 0.97), 4, CRIMSON, 1))
+		result.set_stylebox("focus", type, box_style(Color(0, 0, 0, 0), 4, CRIMSON, 2))
 		result.set_stylebox("disabled", type, box_style(Color(0.08, 0.09, 0.12, 0.8), 4, Color(1, 1, 1, 0.05), 1))
 	result.set_stylebox("panel", "PanelContainer", panel_style())
 	result.set_stylebox("panel", "PopupMenu", box_style(Color(0.07, 0.08, 0.11, 0.98), 4, PANEL_EDGE, 1))
-	result.set_stylebox("hover", "PopupMenu", box_style(Color(ACCENT.darkened(0.55), 0.95), 3))
+	result.set_stylebox("hover", "PopupMenu", box_style(Color(CRIMSON.darkened(0.55), 0.95), 3))
 	result.set_color("font_color", "PopupMenu", TEXT)
 	result.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	result.set_font("font", "PopupMenu", body_font())
 	result.set_stylebox("normal", "LineEdit", box_style(Color(0.03, 0.035, 0.05, 0.95), 4, Color(1, 1, 1, 0.1), 1))
-	result.set_stylebox("focus", "LineEdit", box_style(Color(0, 0, 0, 0), 4, ACCENT, 2))
+	result.set_stylebox("focus", "LineEdit", box_style(Color(0, 0, 0, 0), 4, CRIMSON, 2))
 	result.set_color("font_color", "LineEdit", TEXT)
-	result.set_color("caret_color", "LineEdit", ACCENT)
+	result.set_color("caret_color", "LineEdit", CRIMSON)
 	var track := box_style(Color(0.03, 0.035, 0.05, 0.95), 3)
 	track.content_margin_top = 3
 	track.content_margin_bottom = 3
 	result.set_stylebox("slider", "HSlider", track)
-	var filled := box_style(Color(ACCENT, 0.85), 3)
+	var filled := box_style(Color(CRIMSON, 0.85), 3)
 	filled.content_margin_top = 3
 	filled.content_margin_bottom = 3
 	result.set_stylebox("grabber_area", "HSlider", filled)
 	result.set_stylebox("grabber_area_highlight", "HSlider", filled)
 	result.set_icon("grabber", "HSlider", _dot_texture(16, Color.WHITE))
-	result.set_icon("grabber_highlight", "HSlider", _dot_texture(18, ACCENT))
+	result.set_icon("grabber_highlight", "HSlider", _dot_texture(18, CRIMSON))
 	result.set_color("font_color", "CheckBox", TEXT)
 	_theme = result
 	return result
@@ -129,11 +129,11 @@ static func panel_style() -> StyleBoxFlat:
 	style.shadow_size = 18
 	return style
 
-static func button(text: String, accent: Color = ACCENT, size: int = 22) -> Button:
+static func button(text: String, accent: Color = CRIMSON, size: int = 22) -> Button:
 	var result := Button.new()
 	result.text = text
 	result.focus_mode = Control.FOCUS_ALL
-	result.add_theme_font_override("font", display_font())
+	result.add_theme_font_override("font", title_font())
 	result.add_theme_font_size_override("font_size", size)
 	result.add_theme_color_override("font_color", TEXT)
 	result.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -185,6 +185,102 @@ static func divider(width: float = 0.0) -> Control:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return line
 
+# --- Menu look (owner concept, 2026-12-09) -----------------------------------------------
+# Dark faceted slate, carved serif headings, diamond bullets, angled glowing plates.
+# Crimson outside element select; there the accent follows the chosen element.
+
+const CRIMSON: Color = Color(0.86, 0.16, 0.2)
+const SLATE: Color = Color(0.085, 0.08, 0.11, 0.94)
+const SLATE_EDGE: Color = Color(0.32, 0.3, 0.38, 0.9)
+## Menu accents in MatchSettings.ELEMENT_IDS order (deeper than ELEMENT_COLORS, which the HUD uses).
+const MENU_ACCENTS: Array[Color] = [Color(0.86, 0.16, 0.2), Color(0.2, 0.56, 0.9), Color(0.78, 0.55, 0.18), Color(0.76, 0.9, 0.95), Color(0.6, 0.52, 1.0)]
+
+static var _title: Font
+
+static func menu_accent(index: int) -> Color:
+	return MENU_ACCENTS[clampi(index, 0, MENU_ACCENTS.size() - 1)]
+
+## Fill behind text drawn on an accent plate; pale accents (Air) get a steel plate so white text reads.
+static func plate_fill(accent: Color) -> Color:
+	return Color(0.24, 0.33, 0.38) if accent.get_luminance() > 0.7 else accent.darkened(0.45)
+
+## Carved serif for titles and headings (Cinzel, SIL OFL); falls back to the display face.
+static func title_font() -> Font:
+	if _title == null:
+		var file := load("res://assets/ui/fonts/Cinzel.ttf") as FontFile
+		if file == null:
+			_title = display_font()
+		else:
+			var variation := FontVariation.new()
+			variation.base_font = file
+			variation.variation_opentype = {"wght": 600}
+			variation.spacing_glyph = 2
+			_title = variation
+	return _title
+
+## Dark slate panel with chamfered corners and a faint accent edge.
+static func facet_panel(accent: Color = CRIMSON) -> PanelContainer:
+	var style := box_style(SLATE, 14, Color(accent, 0.45), 1)
+	style.corner_detail = 1  # one segment per corner = a straight chamfer
+	style.content_margin_left = 26
+	style.content_margin_right = 26
+	style.content_margin_top = 22
+	style.content_margin_bottom = 22
+	var result := PanelContainer.new()
+	result.add_theme_stylebox_override("panel", style)
+	return result
+
+## Diamond bullet plus spaced serif caps ("◇ SELECT YOUR ELEMENT").
+static func header(text: String, accent: Color = CRIMSON, size: int = 20) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var diamond := Diamond.new(accent, 9.0)
+	diamond.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(diamond)
+	var title := label(text.to_upper(), size, TEXT, 4)
+	title.add_theme_font_override("font", title_font())
+	title.add_theme_constant_override("outline_size", 4)
+	row.add_child(title)
+	return row
+
+## Bottom-corner key hints: pairs of [key, action], e.g. [["E", "Select"], ["Esc", "Back"]].
+static func key_hints(pairs: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for pair in pairs:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 8)
+		var key := PanelContainer.new()
+		var key_style := box_style(Color(0, 0, 0, 0.35), 2, Color(TEXT_DIM, 0.7), 1)
+		key_style.content_margin_left = 6
+		key_style.content_margin_right = 6
+		key_style.content_margin_top = 1
+		key_style.content_margin_bottom = 1
+		key.add_theme_stylebox_override("panel", key_style)
+		key.add_child(label(String(pair[0]), 13, TEXT, 0))
+		item.add_child(key)
+		item.add_child(label(String(pair[1]), 15, TEXT_DIM, 0))
+		row.add_child(item)
+	return row
+
+## A small outlined diamond (rotated square).
+class Diamond extends Control:
+	var color: Color
+	var _radius: float
+
+	func _init(diamond_color: Color, radius: float) -> void:
+		color = diamond_color
+		_radius = radius
+		custom_minimum_size = Vector2(radius * 2.0 + 2.0, radius * 2.0 + 2.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := _radius
+		draw_polyline(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]), color, 1.5, true)
+
 static func slider_row(title: String, minimum: float, maximum: float, step: float, value: float, format: String) -> Array:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -200,7 +296,7 @@ static func slider_row(title: String, minimum: float, maximum: float, step: floa
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.focus_mode = Control.FOCUS_ALL
 	row.add_child(slider)
-	var value_label := label(format % value, 18, ACCENT)
+	var value_label := label(format % value, 18, TEXT)
 	value_label.custom_minimum_size.x = 70
 	row.add_child(value_label)
 	slider.value_changed.connect(func(new_value: float) -> void: value_label.text = format % new_value)

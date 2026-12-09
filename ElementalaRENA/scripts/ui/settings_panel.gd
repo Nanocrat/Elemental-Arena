@@ -7,17 +7,12 @@ signal closed
 var _first_focus: Control
 
 func _ready() -> void:
-	var style := UiKit.box_style(UiKit.PANEL_COLOR, 10, Color(1, 1, 1, 0.08), 1)
-	style.content_margin_left = 28
-	style.content_margin_right = 28
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", UiKit.facet_panel().get_theme_stylebox("panel"))
 	var settings := get_tree().root.get_node("MatchSettings")
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
-	column.add_child(UiKit.label("SETTINGS", 30, UiKit.ACCENT))
+	column.add_child(UiKit.header("Settings"))
 	# Shown as a friendly 1-20 scale; stored as radians per pixel.
 	var mouse := UiKit.slider_row("Mouse sensitivity", 1.0, 20.0, 0.5, settings.mouse_sensitivity * 4000.0, "%.1f")
 	column.add_child(mouse[0])
@@ -54,7 +49,8 @@ func _ready() -> void:
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.custom_minimum_size.x = 560
 	column.add_child(controls)
-	var back := UiKit.button("Back")
+	var back := PlateButton.new("BACK", UiKit.CRIMSON, 18)
+	back.custom_minimum_size = Vector2(200, 40)
 	back.pressed.connect(_close)
 	column.add_child(back)
 

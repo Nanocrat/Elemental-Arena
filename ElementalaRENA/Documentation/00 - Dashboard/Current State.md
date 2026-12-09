@@ -15,6 +15,7 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 | Kits, movement, combat, ultimates, Lightning, maps, match flow, online | Verified working (automated) | [[Testing Strategy]] → Latest run |
 | Valley autumn set, story scenes, 3-floor castle | Verified by `valley_test` (paths to and standing on hall, terrace, galleries) + in-game screenshots; not hand-played | [[Session - 2026-12-08 - Valley Assets and Castle]] |
 | HUD restyle + icons | Implemented, not verified automatically (screenshots only) | — |
+| Menu UI rebuild (main menu, element select with five fighters, match setup with map previews, credits, restyled settings/lobby/pause/results) | Flow verified by `menu_flow_test`; look by screenshots (`build/menu_ui/`); not hand-played | [[Session - 2026-12-09 - Menu UI Rebuild]] |
 | `*_visual_test` scenes | Implemented, not verified (manual viewing) | — |
 | Fire flipbook | Generated + previewed, **not integrated** | `tools/generate_fire_flipbook.py` |
 | New Fire fighter model (faceted anatomy, hair, clothing, pauldron, rigged) | **Player's Fire model** (`prototypes/fire_fighter_proto.glb`); real animations checked by preview captures; all suites pass; not hand-played; Smart UVs (flat colours); AI Fire still the old rival model | [[Session - 2026-12-08 - Fire Fighter Prototype]] |
@@ -28,7 +29,7 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 1. Castle: breakable/interactable props (owner: later); migrate shrines and waterfall to Blender (ruins and lake bridge done 2026-12-08) ([[Blender Workflow]]).
 2. Integrate fire flipbook (4 tinted emitters + flash/hitstop/shake) — awaiting owner go-ahead.
 2a. All five remade fighters are in game (D14-D17): hand-play them; rival variants for the AI (all rivals are still old models).
-3. UI flow: character-select overlap, map select, versus/results, pause/settings, remapping, training room.
+3. UI: front end rebuilt to the owner's concept (D18, [[Menu UI Design]]), not hand-played yet; still to do: HUD restyle to match, real credits, final stat values, versus screen, remapping, training room.
 4. Final health bar design (medallion bar is a placeholder).
 5. Earth/Air/Lightning arenas; retire Stone Arena.
 

@@ -213,29 +213,33 @@ func _show_match_end(player_won: bool) -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 18)
 	center.add_child(column)
-	var title := UiKit.label("VICTORY" if player_won else "DEFEAT", 110, Color(1.0, 0.85, 0.35) if player_won else Color(0.85, 0.3, 0.3), 16)
+	var title := UiKit.label("VICTORY" if player_won else "DEFEAT", 104, Color(0.95, 0.92, 0.97) if player_won else UiKit.CRIMSON.lightened(0.15), 14)
+	title.add_theme_font_override("font", UiKit.title_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var score := UiKit.label("%d  —  %d" % [_score(true), _score(false)], 40, Color.WHITE, 10)
+	score.add_theme_font_override("font", UiKit.title_font())
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(score)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
 	column.add_child(buttons)
-	var rematch := UiKit.button("Rematch")
-	rematch.custom_minimum_size = Vector2(200, 56)
+	var rematch := PlateButton.new("REMATCH", UiKit.CRIMSON, 22, true)
+	rematch.name = "Rematch"
+	rematch.custom_minimum_size = Vector2(260, 54)
 	_rematch_button = rematch
 	if online:
 		rematch.pressed.connect(func() -> void:
 			rematch.disabled = true
-			rematch.text = "Waiting…"
+			rematch.text = "WAITING…"
 			get_tree().root.get_node(^"Network").call("request_rematch"))
 	else:
 		rematch.pressed.connect(_rematch)
 	buttons.add_child(rematch)
-	var menu := UiKit.button("Main Menu")
-	menu.custom_minimum_size = Vector2(200, 56)
+	var menu := PlateButton.new("MAIN MENU", UiKit.CRIMSON, 22)
+	menu.centered = true
+	menu.custom_minimum_size = Vector2(260, 54)
 	menu.pressed.connect(_go_to_main_menu)
 	buttons.add_child(menu)
 	column.modulate.a = 0.0
@@ -247,7 +251,7 @@ func _show_match_end(player_won: bool) -> void:
 
 func _on_rematch_votes(votes: int, needed: int) -> void:
 	if _rematch_button != null and is_instance_valid(_rematch_button):
-		_rematch_button.text = "Rematch  %d/%d" % [votes, needed]
+		_rematch_button.text = "REMATCH  %d/%d" % [votes, needed]
 
 func _score(for_player: bool) -> int:
 	if _settings == null:
@@ -290,14 +294,13 @@ func _build_pause_menu() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.theme = UiKit.theme()
 	_pause_layer.add_child(center)
-	_pause_menu = UiKit.panel(380.0)
+	_pause_menu = UiKit.facet_panel()
+	_pause_menu.custom_minimum_size.x = 380.0
 	center.add_child(_pause_menu)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 6)
 	_pause_menu.add_child(column)
-	var title := UiKit.label("PAUSED", 40, UiKit.ACCENT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	column.add_child(UiKit.header("Paused", UiKit.CRIMSON, 26))
 	var entries := [["Resume", func() -> void: set_paused(false)],
 		["Settings", func() -> void:
 			_pause_menu.visible = false
@@ -311,7 +314,8 @@ func _build_pause_menu() -> void:
 	for entry in entries:
 		if online and entry[0] == "Restart Match":
 			continue
-		var button := UiKit.button(entry[0])
+		var button := PlateButton.new(String(entry[0]).to_upper(), UiKit.CRIMSON, 20)
+		button.custom_minimum_size = Vector2(330, 44)
 		button.name = String(entry[0]).replace(" ", "")
 		button.pressed.connect(entry[1])
 		column.add_child(button)

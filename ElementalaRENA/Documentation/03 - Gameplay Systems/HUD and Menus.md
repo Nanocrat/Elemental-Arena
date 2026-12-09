@@ -1,6 +1,10 @@
 # HUD and Menus
 
 - `scripts/ui/match_hud.gd` (`MatchHud`): top-left player plate and mirrored top-right opponent plate (medallion + wrapping health bar — **placeholder look**), round + score diamonds top centre, bottom centre 3 ability slots / ultimate dial / 3 slots with painted icons, ultimate banner, messages. API used by `ArenaMatch`: `setup`, `set_score`, `message`, `sub_message`, `fade`. **Uncommitted at audit time.**
-- `scripts/ui/ui_kit.gd`: theme, fonts, colours, emblems, glyphs, `icon_for()` (loads `assets/ui/icons/<ability>.png`).
-- `scripts/ui/main_menu.gd`: title, character select (kit list with icons), match options, online lobby, settings.
-- Status: verified by screenshots only (no automated UI test). Known layout bug → [[Known Bugs]].
+- `scripts/ui/ui_kit.gd`: theme, fonts, colours, emblems, glyphs, `icon_for()`; plus the menu look from [[Menu UI Design]] (D18): `CRIMSON`, `MENU_ACCENTS`/`menu_accent()`, `plate_fill()` (steel plate for pale Air), `title_font()` (Cinzel, `assets/ui/fonts/`, SIL OFL), `facet_panel()`, `header()`, `key_hints()`, `Diamond`. The theme's buttons/sliders are crimson; the HUD keeps gold `ACCENT`.
+- `scripts/ui/plate_button.gd` (`PlateButton`): diamond bullet + serif caps; angled glowing plate when focused/hovered or `always_lit`. Used for every menu, pause and results button.
+- `scripts/ui/main_menu.gd` (`MainMenu`): valley re-lit to dusk (copied environment), castle-framed main menu (Play / Play Online / Settings / Credits / Quit), five showcase fighters on the meadow (z −18) for select, screen switching (`Screen` MAIN/SELECT/SETUP/CREDITS), Esc steps back one screen. Credits are placeholder text.
+- `scripts/ui/element_select_screen.gd` (`ElementSelectScreen`): name plates under the live fighters, detail panel (motto, description, four stat bars, or the full kit), SELECT. Accent follows the element. Text and stats come from `ElementDefinition` (`motto`, `menu_description`, `stat_*`).
+- `scripts/ui/match_setup_screen.gd` (`MatchSetupScreen`): Rival/Difficulty (vs AI only), Length, element switching as left/right `Picker`s; map cards with previews `assets/ui/maps/map_<i>.png`; FIGHT, or CONTINUE → online lobby.
+- Settings, lobby, pause and results use the same facet panel, header and plate buttons.
+- Status: flow covered by `menu_flow_test`; the look verified by screenshots only.

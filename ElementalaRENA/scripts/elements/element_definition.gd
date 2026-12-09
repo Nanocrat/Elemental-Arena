@@ -6,6 +6,17 @@ extends Resource
 @export var display_name: String = ""
 @export var abilities: Array[AbilityDefinition] = []
 
+@export_group("Menu")
+## Three-beat motto under the name on element select ("Burn. Break. Overwhelm.").
+@export var motto: String = ""
+## One or two sentences on how the element plays, for the select screen.
+@export_multiline var menu_description: String = ""
+## Rough 1-10 ratings for the select screen's stat bars (presentation only, no gameplay effect).
+@export_range(1, 10, 1) var stat_offense: int = 5
+@export_range(1, 10, 1) var stat_defense: int = 5
+@export_range(1, 10, 1) var stat_range: int = 5
+@export_range(1, 10, 1) var stat_mobility: int = 5
+
 @export_group("Movement Traits")
 ## Extra jumps available in the air (Air benders get one).
 @export_range(0, 3, 1) var air_jumps: int = 0
