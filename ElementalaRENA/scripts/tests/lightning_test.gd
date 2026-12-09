@@ -182,13 +182,13 @@ func _test_chain_and_blink() -> void:
 	_check(not abilities.begin_ability(&"e", AimContext.new(player.global_position, Vector3.BACK)), "but not a third")
 	player.set_move_direction(Vector3.ZERO)
 	await get_tree().create_timer(0.1).timeout
-	# Lightning's dodge also has two charges.
+	# D22: Lightning has a single dodge charge (the 2-charge Blink stays).
 	player.dodge()
 	await get_tree().create_timer(0.45).timeout
 	var styles: Array[StringName] = []
 	player.dodged.connect(func(style: StringName) -> void: styles.append(style))
 	player.dodge()
-	_check(styles.size() == 1, "Lightning can dodge twice in a row")
+	_check(styles.is_empty(), "Lightning can't dodge twice in a row any more")
 	await _close(parts)
 
 func _test_clap_step_overcharge() -> void:

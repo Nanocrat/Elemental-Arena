@@ -8,7 +8,7 @@ extends Node
 ## (4) spaces, strafes and attacks. Difficulty scales reaction speed, accuracy, aggression and how
 ## often the smarter behaviours kick in.
 
-enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR, LIGHTNING }
+enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR, LIGHTNING, SHADOW }
 enum Difficulty { EASY, NORMAL, HARD }
 
 const FIGHTER_GROUP: StringName = &"fighters"
@@ -158,7 +158,7 @@ func _physics_process(delta: float) -> void:
 	_attack_delay_left -= delta
 	_strafe_switch_left -= delta
 	_think_left -= delta
-	if _jump_release_at > 0 and Time.get_ticks_msec() >= _jump_release_at:
+	if _jump_release_at > 0 and GameClock.now_msec() >= _jump_release_at:
 		_jump_release_at = 0
 		movement.release_jump()
 	if _think_left > 0.0:
@@ -177,6 +177,9 @@ func _think() -> void:
 		movement.set_move_direction(Vector3.ZERO)
 		movement.set_sprint_active(false)
 		return
+	if StatusEffects.is_blind(movement):
+		_blind_wander()
+		return
 
 	var me := movement as Node3D
 	var to_target := target.global_position - me.global_position
@@ -187,7 +190,7 @@ func _think() -> void:
 	# 1. Threats first: dodge projectiles, leave telegraphed zones and fire.
 	if _react_to_threats(me):
 		return
-	if Time.get_ticks_msec() < _evade_until:
+	if GameClock.now_msec() < _evade_until:
 		movement.set_move_direction(_evade_direction)
 		movement.set_sprint_active(true)
 		return
@@ -233,6 +236,18 @@ func _think() -> void:
 			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
 	if can_see and _attack_delay_left <= 0.0:
 		_try_ability(distance)
+
+## Blinded (Shadow's mist, Night-blind): it can't see, so it drifts in a random direction and
+## swings at the air now and then; no abilities, no aim.
+func _blind_wander() -> void:
+	aim_provider.target = null
+	if GameClock.now_msec() >= _evade_until:
+		_evade_direction = Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized()
+		_evade_until = GameClock.now_msec() + 700
+	movement.set_move_direction(_evade_direction)
+	movement.set_sprint_active(false)
+	if _attack_delay_left <= 0.0 and randf() < 0.2 and combo.request_attack():
+		_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
 
 # --- Threats ----------------------------------------------------------------------------
 
@@ -294,7 +309,7 @@ func _evade(direction: Vector3, seconds: float, dash: bool) -> void:
 	if direction.is_zero_approx():
 		return
 	_evade_direction = direction.normalized()
-	_evade_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_evade_until = GameClock.now_msec() + int(seconds * 1000.0)
 	movement.set_move_direction(_evade_direction)
 	movement.set_sprint_active(true)
 	if dash:
@@ -413,6 +428,10 @@ func _element_tactics(distance: float, toward: Vector3) -> void:
 				movement.set_move_direction(toward)
 				movement.set_sprint_active(true)
 				_hold_jump(0.6)
+		&"shadow":
+			# Hurt and pressed: swap into the Shadow Double (or drop one on the enemy to blind them).
+			if hurt and distance < 5.0 and ability_controller.get_ability(&"c") != null:
+				ability_controller.begin_ability(&"c", aim_provider.get_aim_context())
 		&"earth":
 			# Throw up cover against ranged opponents when hurt.
 			if hurt and distance > 8.0 and _ability_ready(&"q"):
@@ -424,7 +443,7 @@ func _element_tactics(distance: float, toward: Vector3) -> void:
 
 func _hold_jump(seconds: float) -> void:
 	movement.jump()
-	_jump_release_at = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_jump_release_at = GameClock.now_msec() + int(seconds * 1000.0)
 
 func _ability_ready(ability_id: StringName) -> bool:
 	return ability_controller.get_ability(ability_id) != null and ability_controller.get_cooldown_remaining(ability_id) <= 0.0
@@ -509,7 +528,7 @@ func _find_target() -> Node3D:
 		if fighter == null or fighter == movement:
 			continue
 		var fighter_health := HealthComponent.find_on(fighter)
-		if fighter_health == null or not fighter_health.is_alive():
+		if fighter_health == null or not fighter_health.is_alive() or DamageService.is_untargetable(fighter):
 			continue
 		if my_health != null and my_health.team_id != 0 and my_health.team_id == fighter_health.team_id:
 			continue

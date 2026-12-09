@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ShadowDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/shadow_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/dread_mark_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"f"
+display_name = "Dread Mark"
+description = "Brand the enemy in front. After 3 seconds the mark bursts, spending all their Dread: 6 damage plus 9 per stack."
+cooldown_seconds = 10.0
+cast_animation = &"bend/bolt_throw"
+cast_animation_speed = 1.3
+cast_sound = &"zap"
+cast_sound_volume_db = -8.0
+mark_range = 22.0
+mark_seconds = 3.0
+damage_per_stack = 9.0
+base_damage = 6.0
+knockback_force = 3.0
+hitstun_seconds = 0.3
+hit_feel = 1.2
+ai_min_range = 2.0
+ai_max_range = 20.0
+ai_use_chance = 0.25
+shadow_color = Color(0.55, 0.22, 0.9, 1)
+hit_color = Color(0.55, 0.22, 0.9, 1)
+ai_max_health_fraction = 1.0

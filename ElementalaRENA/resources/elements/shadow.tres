@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_1.tres" id="3_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_2.tres" id="4_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_3.tres" id="5_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_dusk_blades.tres" id="6_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_meld.tres" id="7_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_grasping_dark.tres" id="8_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_dread_mark.tres" id="9_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_double.tres" id="10_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_hungering_dark.tres" id="11_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow_nightfall.tres" id="12_ext"]
+
+[resource]
+script = ExtResource("1_script")
+element_id = &"shadow"
+display_name = "Shadow"
+abilities = Array[ExtResource("2_ext")]([ExtResource("3_ext"), ExtResource("4_ext"), ExtResource("5_ext"), ExtResource("6_ext"), ExtResource("7_ext"), ExtResource("8_ext"), ExtResource("9_ext"), ExtResource("10_ext"), ExtResource("11_ext"), ExtResource("12_ext")])
+motto = "Fade. Mark. Devour."
+menu_description = "Stack Dread with close palms and blades, blind with your Shadow Double, then cash it in. Slippery and relentless."
+stat_offense = 7
+stat_defense = 4
+stat_range = 6
+stat_mobility = 8
+passive_name = "Dread"
+passive_description = "Every hit adds a Dread stack. At 4 stacks the target is Night-blind for 1.5 s: their screen goes dark and their cooldowns stop. Dodging makes you Fade into a shadow for 2 s (hard to see, homing loses you); your dodge comes back after 5 s."
+damage_taken = 1.0
+dodge_cooldown = 5.0
+dread_per_hit = 1
+dread_threshold = 4
+dread_max = 6
+night_blind_seconds = 1.5
+fade_seconds = 2.0
+auto_energy_name = "Shade"
+auto_energy_cost = 0
+umbra_per_damage = 2.5
+auto_energy_max = 100
+auto_energy_regen = 20
+auto_energy_regen_airborne = 14
+auto_energy_regen_moving = 20

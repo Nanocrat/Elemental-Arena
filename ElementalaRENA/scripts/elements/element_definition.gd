@@ -24,6 +24,8 @@ extends Resource
 @export_range(0.3, 1.5, 0.05) var air_jump_scale: float = 1.0
 ## Dodges you can chain before waiting on the cooldown (Lightning gets two).
 @export_range(1, 3, 1) var dodge_charges: int = 1
+## Seconds for a dodge to come back (0 = the fighter's default `dash_cooldown`). Shadow: 5.
+@export var dodge_cooldown: float = 0.0
 ## Hold jump while falling to hover.
 @export var can_levitate: bool = false
 ## Hold sprint on the ground to ice skate (fast, carving, momentum-based).
@@ -59,6 +61,20 @@ extends Resource
 @export var static_threshold: int = 5
 @export var static_stun_seconds: float = 0.7
 @export var static_discharge_damage: float = 14.0
+
+@export_group("Dread")
+## Shadow's passive: each hit adds this many Dread stacks to the target (0 = none).
+@export var dread_per_hit: int = 0
+## Reaching this many stacks Night-blinds the target (blind + cooldowns paused). Stacks stay
+## (up to dread_max) for Dread Mark and Nightfall to cash in.
+@export var dread_threshold: int = 4
+@export var dread_max: int = 6
+@export var night_blind_seconds: float = 1.5
+## Shadow's Fade: after a dodge the fighter turns half-invisible this long; homing moves lose him.
+@export var fade_seconds: float = 0.0
+## Shadow's Umbra gauge (0-100): this much per point of damage he deals; Shadow Meld spends it.
+## 0 = the element has no Umbra.
+@export var umbra_per_damage: float = 0.0
 
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.

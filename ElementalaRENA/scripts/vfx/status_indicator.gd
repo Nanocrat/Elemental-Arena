@@ -15,6 +15,9 @@ var _static_count: int = 0
 var _static_max: int = 5
 var _time: float = 0.0
 var _arc_left: float = 0.0
+## Shadow's Dread reuses the stack orbs, dark violet and without arcs.
+const DREAD: Color = Color(0.5, 0.18, 0.85)
+var _dread_mode: bool = false
 
 static func for_fighter(fighter: Node3D) -> FighterStatusIndicator:
 	var existing := fighter.get_node_or_null("StatusIndicator") as FighterStatusIndicator
@@ -53,6 +56,11 @@ func set_static(count: int, maximum: int = 5) -> void:
 			orb.visible = false
 	_static_count = count
 
+## Shows Dread stacks: one orb per stack up to the Night-blind threshold.
+func set_dread(count: int, threshold: int = 4) -> void:
+	_dread_mode = true
+	set_static(count, threshold + 1)
+
 ## The stacks just discharged: burst every orb outward.
 func pop_static() -> void:
 	for orb in _static_orbs:
@@ -79,7 +87,7 @@ func _process(delta: float) -> void:
 		if orb.visible:
 			orb.position = _static_slot(index) + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * 0.015 * tension
 	_arc_left -= delta
-	if _static_count >= 2 and _arc_left <= 0.0:
+	if _static_count >= 2 and _arc_left <= 0.0 and not _dread_mode:
 		_arc_left = lerpf(0.5, 0.12, tension)
 		var a := randi() % _static_count
 		var b := mini(a + 1, _static_count - 1)
@@ -95,7 +103,8 @@ func _make_static_orb() -> MeshInstance3D:
 	mesh.height = 0.13
 	mesh.radial_segments = 10
 	mesh.rings = 5
-	var material := Vfx.glow_material(Color(STATIC, 1.0), 3.5, false)
+	var tint := DREAD if _dread_mode else STATIC
+	var material := Vfx.glow_material(Color(tint, 1.0), 3.5, false)
 	material.no_depth_test = true
 	material.render_priority = 3
 	mesh.material = material
@@ -109,7 +118,7 @@ func _make_static_orb() -> MeshInstance3D:
 	var halo_mesh := SphereMesh.new()
 	halo_mesh.radius = 0.11
 	halo_mesh.height = 0.22
-	var halo_material := Vfx.glow_material(Color(STATIC, 0.35), 2.0)
+	var halo_material := Vfx.glow_material(Color(tint, 0.35), 2.0)
 	halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	halo_material.no_depth_test = true
 	halo_mesh.material = halo_material

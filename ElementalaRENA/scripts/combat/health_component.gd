@@ -52,6 +52,11 @@ func reset_to_full() -> void:
 	current_health = maximum_health
 	health_changed.emit(current_health, maximum_health)
 
+## Training mode's dev panel: set health directly (no damage/knockout signals).
+func set_health(value: float) -> void:
+	current_health = clampf(value, 1.0, maximum_health)
+	health_changed.emit(current_health, maximum_health)
+
 ## Online: health arriving from the host. Emits the same signals a local hit would.
 func set_networked_health(value: float) -> void:
 	value = clampf(value, 0.0, maximum_health)

@@ -13,7 +13,7 @@ signal back
 const KIT_ORDER: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c", &"x"]
 const KIT_KEYS: Array[String] = ["RMB", "Q", "E", "R", "F", "C", "X"]
 const STAT_NAMES: Array[String] = ["OFFENSE", "DEFENSE", "RANGE", "MOBILITY"]
-const PLATE_SIZE: Vector2 = Vector2(150, 38)
+const PLATE_SIZE: Vector2 = Vector2(126, 38)   # six plates fit left of SELECT
 ## Centre of the stage area left of the detail panel (the camera frames the pick here too).
 const STAGE_CENTER_X: float = 440.0
 

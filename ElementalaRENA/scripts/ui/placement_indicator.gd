@@ -1,7 +1,8 @@
 class_name PlacementIndicator
 extends Node3D
 ## Ground marker shown while holding a placed ability (Stone Wall, Sinkhole, Sunfall...).
-## A flat marker drawn over the terrain (no depth test, so bumps never hide it). Circle, wall bar or line.
+## A decal projected onto the terrain, so it bends over slopes, steps and ledges instead of
+## floating or clipping (it never paints the fighters: see GroundDecal). Circle, wall bar or line.
 
 const SHAPE_CIRCLE: int = 0
 const SHAPE_BAR: int = 1
@@ -9,8 +10,7 @@ const SHAPE_LINE: int = 2
 
 static var _textures: Dictionary = {}
 
-var _marker: MeshInstance3D
-var _material: StandardMaterial3D
+var _marker: Decal
 var _size: Vector2 = Vector2.ONE
 var _shape: int = SHAPE_CIRCLE
 var _color: Color = Color.WHITE
@@ -27,23 +27,12 @@ func setup(ability: AbilityDefinition, color: Color) -> void:
 			_size = Vector2(ability.placement_radius * 2.0, ability.placement_range)
 		_:
 			_size = Vector2.ONE * ability.placement_radius * 2.0
-	# A flat marker drawn over the ground (never hidden by bumps in the terrain).
-	_material = StandardMaterial3D.new()
-	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_material.albedo_texture = _texture(_shape)
-	_material.albedo_color = Color(color.lightened(0.1), 1.0)
-	_material.no_depth_test = true
-	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_material.render_priority = 2
-	var quad := QuadMesh.new()
-	quad.size = _size
-	quad.orientation = PlaneMesh.FACE_Y
-	quad.material = _material
-	_marker = MeshInstance3D.new()
-	_marker.mesh = quad
-	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker = GroundDecal.make(_texture(_shape), _size, Color(color.lightened(0.1), 1.0))
 	add_child(_marker)
+
+## The projected marker (tests read its size and colour).
+func get_decal() -> Decal:
+	return _marker
 
 ## Circle and bar sit on the target; a line runs from `origin` toward it.
 func place(target: Vector3, origin: Vector3) -> void:
@@ -52,7 +41,7 @@ func place(target: Vector3, origin: Vector3) -> void:
 	if facing.length_squared() < 0.01:
 		facing = Vector3.FORWARD
 	var basis := Basis.looking_at(facing.normalized(), Vector3.UP)
-	var lift := Vector3.UP * 0.08
+	var lift := Vector3.ZERO   # the decal reaches the ground itself
 	if _shape == SHAPE_LINE:
 		var ground_y := origin.y
 		var ground := CombatQuery.ground_below(self, origin, null, 2.0, 6.0, 0.2)
@@ -65,8 +54,8 @@ func place(target: Vector3, origin: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _material != null:
-		_material.albedo_color.a = 0.85 + 0.15 * sin(_time * 7.0)
+	if _marker != null:
+		_marker.modulate.a = 0.85 + 0.15 * sin(_time * 7.0)
 
 static func _texture(shape: int) -> Texture2D:
 	if _textures.has(shape):
@@ -91,7 +80,9 @@ static func _texture(shape: int) -> Texture2D:
 				alpha = 1.0 if edge < 0.1 else 0.4
 				if shape == SHAPE_LINE and int(point.y / 12.0) % 2 == 0 and edge >= 0.06:
 					alpha = 0.55  # banding along the line
-			image.set_pixel(x, y, Color(1, 1, 1, alpha))
+			# Premultiplied: decals add the emission texture regardless of alpha, so empty texels
+			# must be black too or the whole projection box glows.
+			image.set_pixel(x, y, Color(alpha, alpha, alpha, alpha))
 	var texture := ImageTexture.create_from_image(image)
 	_textures[shape] = texture
 	return texture

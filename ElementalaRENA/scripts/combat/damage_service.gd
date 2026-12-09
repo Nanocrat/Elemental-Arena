@@ -23,8 +23,15 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 	health.apply_damage(amount, source)
 	if was_alive:
 		_charge_ultimate(source, amount * AbilityController.ULTIMATE_PER_DAMAGE_DEALT)
+		_charge_umbra(source, amount)
 		_charge_ultimate(health.get_parent(), amount * AbilityController.ULTIMATE_PER_DAMAGE_TAKEN)
 	return true
+
+static func _charge_umbra(node: Node, amount: float) -> void:
+	var fighter := find_movement(node)
+	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
+	if abilities != null:
+		abilities.add_umbra_for_damage(amount)
 
 static func _charge_ultimate(node: Node, amount: float) -> void:
 	var fighter := find_movement(node)
@@ -141,6 +148,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	stun *= keep
 	_apply_burn(target, source)
 	_apply_static(target, source, 0)
+	_apply_dread(target, source)
 	if body != null and (knockback > 0.0 or knockup > 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
@@ -184,6 +192,15 @@ static func _apply_static(target: Node, source: Node, extra: int, extra_only: bo
 	if stacks > 0:
 		StatusEffects.for_target(health.get_parent()).add_static(source, stacks, element)
 
+## Shadow's Dread: hits stack Dread on the target (see StatusEffects.add_dread).
+static func _apply_dread(target: Node, source: Node) -> void:
+	var element := _element_of(find_movement(source)) if source != null else null
+	if element == null or element.dread_per_hit <= 0:
+		return
+	var health := HealthComponent.find_on(target)
+	if health != null and health.is_alive():
+		StatusEffects.for_target(health.get_parent()).add_dread(element.dread_per_hit, element)
+
 static func _element_of(node: Node) -> ElementDefinition:
 	if node == null:
 		return null
@@ -200,6 +217,8 @@ static func find_movement(node: Node) -> CharacterMovement:
 
 ## False when source and target share a non-zero team (no friendly fire, no self-hits).
 static func can_damage(source: Node, target_health: HealthComponent) -> bool:
+	if target_health != null and is_untargetable(target_health.get_parent()):
+		return false
 	if source == null or target_health == null:
 		return true
 	var source_health := HealthComponent.find_on(source)
@@ -208,3 +227,7 @@ static func can_damage(source: Node, target_health: HealthComponent) -> bool:
 	if source_health == target_health:
 		return false
 	return source_health.team_id == 0 or source_health.team_id != target_health.team_id
+
+## True while a fighter can't be hit or targeted at all (Shadow Meld: sunk into the ground).
+static func is_untargetable(node: Node) -> bool:
+	return node != null and bool(node.get_meta(&"untargetable", false))

@@ -5,7 +5,7 @@ waves, rocks, wind, bolts...) and finished in the game's toon look: a bright gra
 near-white to the element's colour, a dark ink outline, a soft inner shade and an element glow.
 Backgrounds are transparent; the HUD draws the slot frame. All designs are original.
 
-Run:  python tools/generate_ability_icons.py   (needs Pillow)
+Run:  python tools/generate_ability_icons.py [element ...]   (needs Pillow; no element = all)
 """
 
 import math
@@ -24,6 +24,7 @@ ELEMENTS = {
     "earth": ((196, 140, 80), (240, 214, 170)),
     "air": ((170, 225, 240), (245, 252, 255)),
     "lightning": ((165, 140, 255), (236, 228, 255)),
+    "shadow": ((128, 54, 214), (222, 204, 255)),
 }
 INK = (14, 12, 24, 255)
 
@@ -578,17 +579,109 @@ def lightning_rail_shot(i):
     i.c.polygon([P(-0.98, -0.04), P(0.8, -0.02), P(0.8, 0.02), P(-0.98, 0.04)], fill=255)
 
 
+def crescent(cx, cy, r, a0, a1, w, n=40):
+    """A crescent blade along an arc: pointed at both ends, `w` thick in the middle (unit units)."""
+    outer, inner = [], []
+    for k in range(n + 1):
+        t = k / n
+        a = a0 + (a1 - a0) * t
+        half = w * math.sin(math.pi * t) * 0.5
+        outer.append(P(cx + math.cos(a) * (r + half), cy + math.sin(a) * (r + half)))
+        inner.append(P(cx + math.cos(a) * (r - half), cy + math.sin(a) * (r - half)))
+    return outer + inner[::-1]
+
+
+def figure(d, cx, cy, s, value=255):
+    """A simple standing silhouette (head, shoulders, tapering body)."""
+    disc(d, cx, cy - s * 0.78, s * 0.2, value)
+    d.polygon([P(cx - s * 0.42, cy - s * 0.45), P(cx + s * 0.42, cy - s * 0.45), P(cx + s * 0.26, cy + s * 0.25),
+               P(cx + s * 0.32, cy + s), P(cx - s * 0.32, cy + s), P(cx - s * 0.26, cy + s * 0.25)], fill=value)
+
+
+def shadow_dusk_blades(i):
+    # A volley of three crescent blades flying up and to the right.
+    r, ang = 0.4, 0.8                                   # all blades face up-right
+    for k, (bx, by) in enumerate(((-0.5, 0.5), (0.05, -0.02), (0.58, -0.52))):
+        cx, cy = bx - math.sin(ang) * r, by + math.cos(ang) * r
+        layer = i.a if k == 1 else i.m
+        layer.polygon(crescent(cx, cy, r, -math.pi / 2 + ang - 1.2, -math.pi / 2 + ang + 1.2, 0.2), fill=255)
+
+
+def shadow_meld(i):
+    # A dark pool spreading on the ground, wisps rising out of it.
+    i.m.ellipse([P(-0.95, 0.25), P(0.95, 0.85)], fill=255)
+    i.c.ellipse([P(-0.65, 0.38), P(0.65, 0.72)], fill=255)
+    i.a.ellipse([P(-0.55, 0.45), P(0.55, 0.66)], fill=255)
+    for x, h in ((-0.45, 0.65), (0.0, 0.95), (0.45, 0.7)):
+        path = bezier((x, 0.4), (x - 0.2, 0.1), (x + 0.2, -0.2), (x, 0.4 - h))
+        i.m.polygon(taper(path, 0.16, 0.0), fill=255)
+
+
+def shadow_grasping_dark(i):
+    # Clawing tendrils bursting up from a shadow on the ground.
+    i.a.ellipse([P(-0.9, 0.6), P(0.9, 0.95)], fill=255)
+    for x, lean, h in ((-0.5, -0.35, 1.2), (0.0, 0.15, 1.65), (0.5, 0.4, 1.25)):
+        path = bezier((x, 0.78), (x + lean * 0.2, 0.3), (x - lean, 0.78 - h * 0.6), (x + lean * 0.5, 0.78 - h))
+        i.m.polygon(taper(path, 0.24, 0.0), fill=255)
+
+
+def shadow_dread_mark(i):
+    # A branded eye inside a sigil ring.
+    ring(i.m, 0.0, 0.0, 0.95, 0.14)
+    eye = bezier((-0.72, 0.0), (-0.3, -0.55), (0.3, -0.55), (0.72, 0.0)) + bezier((0.72, 0.0), (0.3, 0.55), (-0.3, 0.55), (-0.72, 0.0))
+    i.m.polygon([P(*p) for p in eye], fill=255)
+    i.c.ellipse([P(-0.27, -0.27), P(0.27, 0.27)], fill=255)
+    i.a.ellipse([P(-0.17, -0.17), P(0.17, 0.17)], fill=255)
+    for a in (math.pi / 4, 3 * math.pi / 4, 5 * math.pi / 4, 7 * math.pi / 4):
+        i.m.polygon(taper([(math.cos(a) * 0.98, math.sin(a) * 0.98), (math.cos(a) * 0.72, math.sin(a) * 0.72)], 0.16, 0.0), fill=255)
+
+
+def shadow_double(i):
+    # The bender and his shadow, with the swap between them.
+    figure(i.m, -0.42, 0.05, 0.85, 120)
+    figure(i.m, 0.42, 0.05, 0.85)
+    path = [(-0.3 + 0.6 * k / 20, -0.85 - math.sin(math.pi * k / 20) * 0.12) for k in range(21)]
+    i.a.polygon(taper(path, 0.1, 0.1), fill=255)
+    i.a.polygon([P(0.42, -0.98), P(0.42, -0.72), P(0.6, -0.85)], fill=255)
+
+
+def shadow_hungering_dark(i):
+    # A fanged maw swallowing incoming shots.
+    ring(i.m, 0.2, 0.0, 0.78, 0.2)
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + 0.2
+        bx, by = 0.2 + math.cos(a) * 0.6, math.sin(a) * 0.6
+        tx, ty = 0.2 + math.cos(a) * 0.32, math.sin(a) * 0.32
+        side = 0.13
+        i.m.polygon([P(bx - math.sin(a) * side, by + math.cos(a) * side), P(bx + math.sin(a) * side, by - math.cos(a) * side), P(tx, ty)], fill=255)
+    for y in (-0.35, 0.0, 0.35):
+        i.a.polygon(taper([(-0.98, y), (-0.45, y * 0.6)], 0.0, 0.13), fill=255)
+        disc(i.a, -0.42, y * 0.6, 0.09)
+
+
+def shadow_nightfall(i):
+    # An eclipse: a dark moon crossing a blazing corona.
+    i.m.polygon(star(0.0, 0.0, 0.98, 0.7, 12, 0.13), fill=255)
+    i.c.ellipse([P(-0.62, -0.62), P(0.62, 0.62)], fill=255)
+    i.a.polygon(crescent(0.0, 0.0, 0.46, math.pi * 0.55, math.pi * 1.45, 0.2), fill=255)
+
+
 ICONS = {
     "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb],
     "water": [water_riptide_lash, water_tidal_surf, water_geyser, water_frostbind, water_tidal_mend, water_tidal_wave, water_tide_guard],
     "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield],
     "air": [air_gale_burst, air_gust_dash, air_cyclone, air_updraft, air_wind_barrier, air_eye_of_the_storm, air_vacuum],
     "lightning": [lightning_ball, lightning_blink, lightning_thunderclap, lightning_counter, lightning_overcharge, lightning_thunderstorm, lightning_rail_shot],
+    "shadow": [shadow_dusk_blades, shadow_meld, shadow_grasping_dark, shadow_dread_mark, shadow_double, shadow_hungering_dark, shadow_nightfall],
 }
 
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]
     for element, painters in ICONS.items():
+        if only and element not in only:
+            continue
         for painter in painters:
             icon = Icon()
             painter(icon)

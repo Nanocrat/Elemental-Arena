@@ -125,7 +125,8 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 	_check(damage > 0.0, "%s damages the target" % label)
 	if ability.freeze_seconds > 0.0:
 		_check(target.is_staggered(), "%s freezes the target" % label)
-	_check(is_equal_approx(player.get_node("HealthComponent").current_health, 200.0), "%s does not hurt its caster" % label)
+	var caster_health := player.get_node("HealthComponent") as HealthComponent
+	_check(is_equal_approx(caster_health.current_health, caster_health.maximum_health), "%s does not hurt its caster" % label)
 	await _cleanup()
 
 func _test_heal(world: Node3D, player: CharacterMovement, ability: AbilityDefinition) -> void:

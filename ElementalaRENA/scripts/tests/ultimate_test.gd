@@ -39,7 +39,7 @@ func _trial(element: int) -> void:
 	_check(not abilities.begin_ability(AbilityController.ULTIMATE_ID, _aim(player, rival)), "%s can't ultimate on a partial meter" % NAMES[element])
 	var before := abilities.ultimate_charge
 	DamageService.apply_damage(rival, 20.0, player)
-	_check(abilities.ultimate_charge > before + 5.0, "%s gains meter from dealing damage" % NAMES[element])
+	_check(abilities.ultimate_charge > before + 2.0, "%s gains meter from dealing damage" % NAMES[element])
 	# Line the rival up 9 m in front and fire.
 	player.global_position = Vector3(0.0, 0.05, 4.0)
 	rival.global_position = Vector3(0.0, 0.05, -5.0)

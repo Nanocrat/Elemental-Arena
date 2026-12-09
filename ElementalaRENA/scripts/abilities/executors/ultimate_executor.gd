@@ -88,7 +88,8 @@ func _release_ultimate() -> void:
 	Vfx.burst(user.global_position + Vector3.UP, _ult.ult_color, 36, 7.0, 0.09, 0.6, 0.0, Vector3.UP, 180.0)
 	# The release move (Sunfall's cast animation already covers its whole wind-up).
 	var release_clips := {UltimateDefinition.Style.THUNDERSTORM: &"bend/thunder_clap", UltimateDefinition.Style.TIDAL_WAVE: &"bend/double_push",
-		UltimateDefinition.Style.FAULT_LINE: &"bend/earth_stomp", UltimateDefinition.Style.STORM: &"bend/spin_sweep"}
+		UltimateDefinition.Style.FAULT_LINE: &"bend/earth_stomp", UltimateDefinition.Style.STORM: &"bend/spin_sweep",
+		UltimateDefinition.Style.NIGHTFALL: &"bend/ult_gather"}
 	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController
 	if rig != null and release_clips.has(_ult.style):
 		rig.play_action(release_clips[_ult.style], 1.2, true)
@@ -103,6 +104,10 @@ func _release_ultimate() -> void:
 			_start_storm(_aim, _forward)
 		UltimateDefinition.Style.THUNDERSTORM:
 			_start_thunderstorm(_aim, _forward)
+		UltimateDefinition.Style.NIGHTFALL:
+			var night := NightfallEffect.new()
+			night.setup(user, _ult)
+			Vfx.scene_root().add_child(night)
 	finish()
 
 func cancel() -> void:
@@ -747,3 +752,235 @@ class ThunderstormEffect extends Node3D:
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
 			feel.call("shake", 0.3, spot)
+
+
+# --- Shadow: Nightfall ------------------------------------------------------------------
+
+## The arena's lights and sky dim for the duration while the caster is buffed; then an Eclipse
+## bursts on every enemy, spending their Dread (full damage at the Dread threshold or more).
+## Only enemies get the deep night: on the caster's own screen it is a light dusk, and he wears
+## a shadowy aura so it's clear he has ulted.
+class NightfallEffect extends Node:
+	const DIM: float = 0.18
+	## How dark the caster's own view gets (lights x this) and his screen veil's opacity.
+	const CASTER_DIM: float = 0.6
+	const VEIL_ALPHA: float = 0.28
+	const CASTER_VEIL_ALPHA: float = 0.1
+	var _source: Node3D
+	var _ult: UltimateDefinition
+	var _age: float = 0.0
+	var _lights: Array[Light3D] = []
+	var _light_energy: Array[float] = []
+	var _environment: Environment
+	var _env_values: Dictionary = {}
+	var _veil: ColorRect
+	var _aura: Node3D
+	var _ended: bool = false
+
+	func setup(source: Node3D, ult: UltimateDefinition) -> void:
+		_source = source
+		_ult = ult
+
+	func _ready() -> void:
+		var scene := get_tree().current_scene
+		var dim := CASTER_DIM if _viewed_by_caster() else DIM
+		for node in scene.find_children("*", "DirectionalLight3D", true, false):
+			var light := node as Light3D
+			_lights.append(light)
+			_light_energy.append(light.light_energy)
+			create_tween().tween_property(light, "light_energy", light.light_energy * dim, 0.6)
+		var world := scene.find_children("*", "WorldEnvironment", true, false)
+		if not world.is_empty():
+			_environment = (world[0] as WorldEnvironment).environment
+		if _environment != null:
+			for property in ["background_energy_multiplier", "ambient_light_energy"]:
+				_env_values[property] = _environment.get(property)
+				create_tween().tween_property(_environment, property, float(_env_values[property]) * minf(dim * 1.5, 1.0), 0.6)
+		# A faint violet veil over everyone's screen sells the night even where the sky is baked.
+		var layer := CanvasLayer.new()
+		layer.layer = -1
+		add_child(layer)
+		_veil = ColorRect.new()
+		_veil.color = Color(0.05, 0.0, 0.1, 0.0)
+		_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_veil)
+		create_tween().tween_property(_veil, "color:a", CASTER_VEIL_ALPHA if _viewed_by_caster() else VEIL_ALPHA, 0.6)
+		_buff(true)
+		if is_instance_valid(_source):
+			ShadowFx.puff(_source.global_position + Vector3.UP, 60)
+			_aura = NightfallAura.new()
+			_aura.name = &"NightfallAura"
+			_source.add_child(_aura)
+		Sound.play(&"thunder", _source.global_position if is_instance_valid(_source) else Vector3.ZERO, -2.0, 0.3)
+
+	## True when this machine's camera belongs to the caster (his own screen, not his enemy's).
+	func _viewed_by_caster() -> bool:
+		var camera := get_viewport().get_camera_3d()
+		return is_instance_valid(_source) and camera != null and _source.is_ancestor_of(camera)
+
+	func _drop_aura() -> void:
+		if is_instance_valid(_aura):
+			(_aura as NightfallAura).finish()
+		_aura = null
+
+	func _buff(on: bool) -> void:
+		if not is_instance_valid(_source):
+			return
+		var movement := _source as CharacterMovement
+		if movement != null:
+			movement.buff_speed_multiplier = _ult.night_move_speed if on else 1.0
+		# Shadow Meld costs no Umbra while night lasts.
+		if on:
+			_source.set_meta(&"nightfall_active", true)
+		elif _source.has_meta(&"nightfall_active"):
+			_source.remove_meta(&"nightfall_active")
+		var abilities := _source.get_node_or_null("AbilityController") as AbilityController
+		if abilities != null:
+			abilities.cooldown_rate_bonus = _ult.night_cooldown_rate if on else 1.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= _ult.ult_duration and not _ended:
+			_ended = true
+			_eclipse()
+			_restore()
+
+	func _eclipse() -> void:
+		var source := _source if is_instance_valid(_source) else null
+		var element := (source.get_node("AbilityController") as AbilityController).get_element() if source != null and source.has_node("AbilityController") else null
+		var threshold := element.dread_threshold if element != null else 4
+		for node in get_tree().get_nodes_in_group(&"fighters"):
+			var target := node as Node3D
+			if target == null or target == source:
+				continue
+			var health := HealthComponent.find_on(target)
+			if health == null or not health.is_alive() or not DamageService.can_damage(source, health):
+				continue
+			var stacks := StatusEffects.for_target(target).consume_dread()
+			var damage := _ult.ult_damage if stacks >= threshold else _ult.eclipse_weak_damage
+			var center := target.global_position + Vector3.UP
+			DamageService.apply_ability_hit(target, damage, source, Vector3.ZERO, _ult, _ult.ult_color, 1.0 + (0.6 if stacks >= threshold else 0.0))
+			ShadowFx.puff(center, 50)
+			Vfx.ring(target.global_position, 3.0, _ult.ult_color, 0.4, 0.4)
+			Vfx.flash_light(center, _ult.ult_color, 8.0, 8.0, 0.35)
+			Sound.play(&"nova", center, 2.0)
+
+	func _restore() -> void:
+		_buff(false)
+		_drop_aura()
+		for index in range(_lights.size()):
+			if is_instance_valid(_lights[index]):
+				create_tween().tween_property(_lights[index], "light_energy", _light_energy[index], 0.8)
+		if _environment != null:
+			for property in _env_values:
+				create_tween().tween_property(_environment, property, float(_env_values[property]), 0.8)
+		var tween := create_tween()
+		tween.tween_property(_veil, "color:a", 0.0, 0.8)
+		tween.tween_callback(queue_free)
+
+	func _exit_tree() -> void:
+		# Leaving mid-night (round over) must not leave the arena dark: the scene's Environment
+		# and lights can be shared with the next round's copy.
+		if not _ended:
+			_buff(false)
+			_drop_aura()
+		for index in range(_lights.size()):
+			if is_instance_valid(_lights[index]):
+				_lights[index].light_energy = _light_energy[index]
+		if _environment != null:
+			for property in _env_values:
+				_environment.set(property, _env_values[property])
+
+## Nightfall's mark on the caster: dark smoke rolling up off him, violet embers and a faint
+## violet glow, so both players can see he has ulted. Lives on the caster; finish() lets the
+## smoke die out before it frees itself.
+class NightfallAura extends Node3D:
+	var _smoke: CPUParticles3D
+	var _embers: CPUParticles3D
+	var _glow: OmniLight3D
+
+	func _ready() -> void:
+		position = Vector3.UP * 0.2
+		_smoke = CPUParticles3D.new()
+		_smoke.amount = 40
+		_smoke.lifetime = 1.1
+		_smoke.local_coords = false
+		_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		_smoke.emission_ring_axis = Vector3.UP
+		_smoke.emission_ring_radius = 0.55
+		_smoke.emission_ring_inner_radius = 0.25
+		_smoke.emission_ring_height = 0.2
+		_smoke.direction = Vector3.UP
+		_smoke.spread = 12.0
+		_smoke.initial_velocity_min = 1.2
+		_smoke.initial_velocity_max = 2.2
+		_smoke.gravity = Vector3.ZERO
+		_smoke.damping_min = 0.8
+		_smoke.damping_max = 1.4
+		_smoke.scale_amount_min = 0.6
+		_smoke.scale_amount_max = 1.2
+		var curve := Curve.new()
+		curve.add_point(Vector2(0.0, 0.4))
+		curve.add_point(Vector2(0.3, 1.0))
+		curve.add_point(Vector2(1.0, 0.2))
+		_smoke.scale_amount_curve = curve
+		_smoke.mesh = ShadowFx.smoke_mesh(0.7)
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.03, 0.01, 0.06, 0.0))
+		ramp.set_color(1, Color(0.02, 0.0, 0.04, 0.0))
+		ramp.add_point(0.15, Color(0.06, 0.02, 0.1, 0.6))
+		ramp.add_point(0.7, Color(0.16, 0.05, 0.28, 0.3))
+		_smoke.color_ramp = ramp
+		add_child(_smoke)
+		_embers = CPUParticles3D.new()
+		_embers.amount = 16
+		_embers.lifetime = 1.3
+		_embers.local_coords = false
+		_embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_embers.emission_sphere_radius = 0.6
+		_embers.direction = Vector3.UP
+		_embers.spread = 30.0
+		_embers.initial_velocity_min = 0.6
+		_embers.initial_velocity_max = 1.4
+		_embers.gravity = Vector3.ZERO
+		_embers.scale_amount_min = 0.5
+		_embers.scale_amount_max = 1.0
+		var ember_mesh := QuadMesh.new()
+		ember_mesh.size = Vector2(0.09, 0.09)
+		var ember_material := StandardMaterial3D.new()
+		ember_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ember_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ember_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		ember_material.vertex_color_use_as_albedo = true
+		ember_material.albedo_texture = ShadowFx.soft_texture()
+		ember_mesh.material = ember_material
+		_embers.mesh = ember_mesh
+		var ember_ramp := Gradient.new()
+		ember_ramp.set_color(0, Color(0.85, 0.55, 1.0, 1.0))
+		ember_ramp.set_color(1, Color(0.5, 0.2, 0.9, 0.0))
+		_embers.color_ramp = ember_ramp
+		_embers.position = Vector3.UP * 0.9
+		add_child(_embers)
+		_glow = OmniLight3D.new()
+		_glow.light_color = ShadowFx.VIOLET
+		_glow.light_energy = 0.0
+		_glow.omni_range = 3.0
+		_glow.shadow_enabled = false
+		_glow.position = Vector3.UP * 0.9
+		add_child(_glow)
+		create_tween().tween_property(_glow, "light_energy", 1.4, 0.5)
+		_smoke.emitting = true
+		_embers.emitting = true
+
+	## Stop emitting and free once the last smoke has faded.
+	func finish() -> void:
+		if not is_inside_tree():
+			queue_free()
+			return
+		_smoke.emitting = false
+		_embers.emitting = false
+		var tween := create_tween()
+		tween.tween_property(_glow, "light_energy", 0.0, 0.6)
+		tween.tween_interval(maxf(_embers.lifetime - 0.6, 0.0))
+		tween.tween_callback(queue_free)

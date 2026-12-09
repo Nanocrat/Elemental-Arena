@@ -38,7 +38,7 @@ const NET_WALL_SPLAT: int = 512
 var net_puppet: bool = false
 var net_flags: int = NET_GROUNDED
 
-enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN }
+enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 
 @export var gravity_strength: float = 24.0
 @export var falling_gravity_multiplier: float = 1.35
@@ -142,6 +142,12 @@ var buff_speed_multiplier: float = 1.0
 @export var knockdown_hit_limit: int = 3
 ## Dodge while down: wake-up roll out of a knockdown, on its own long cooldown.
 @export var wakeup_roll_cooldown: float = 20.0
+@export_group("Surface Cling")
+## Shadow Meld on a wall: speed while travelling over the wall as a shadow.
+@export_range(1.0, 12.0, 0.1) var cling_speed: float = 5.5
+## Upward pop when the wall ends under him (clears the ledge onto the top).
+@export_range(0.0, 12.0, 0.1) var cling_ledge_hop: float = 7.0
+
 @export_group("Wall Splat")
 ## Horizontal knockback speed needed to be stunned against a wall.
 @export var wall_splat_speed: float = 9.0
@@ -201,9 +207,14 @@ var _dash_time_left: float = 0.0
 var _dash_cooldown_left: float = 0.0
 ## Dodges stored up (element trait); one comes back every dash_cooldown.
 var dodge_charges_max: int = 1
+## Element override for dash_cooldown (0 = use dash_cooldown).
+var _element_dodge_cooldown: float = 0.0
 var _dodge_charges: int = 1
 var _skate_time_left: float = 0.0
 var _wall_normal: Vector3 = Vector3.ZERO
+## Shadow Meld sets this: walking into a wall then clings to it (MovementMode.CLING).
+var cling_enabled: bool = false
+var _cling_normal: Vector3 = Vector3.ZERO
 var _wall_run_time_left: float = 0.0
 var _wall_reattach_left: float = 0.0
 ## Last wall kicked off (no climbing one wall by kicking it repeatedly); cleared on landing.
@@ -212,13 +223,22 @@ var _input_locked: bool = false
 var _facing_direction: Vector3 = Vector3.ZERO
 var _facing_time_left: float = 0.0
 
+## Seconds a used dodge takes to come back (element override or `dash_cooldown`).
+func get_dodge_cooldown_total() -> float:
+	return _element_dodge_cooldown if _element_dodge_cooldown > 0.0 else dash_cooldown
+
+## Time until a dodge is available again (0 while a charge is left).
+func get_dodge_cooldown_remaining() -> float:
+	return _dash_cooldown_left if _dodge_charges <= 0 else 0.0
+
 func apply_element_traits(element: ElementDefinition) -> void:
 	max_air_jumps = element.air_jumps if element != null else 0
 	air_jump_scale = element.air_jump_scale if element != null else 1.0
 	dodge_charges_max = element.dodge_charges if element != null else 1
+	_element_dodge_cooldown = element.dodge_cooldown if element != null else 0.0
 	_dodge_charges = clampi(_dodge_charges, 0, dodge_charges_max)
 	if _dodge_charges < dodge_charges_max and _dash_cooldown_left <= 0.0:
-		_dash_cooldown_left = dash_cooldown
+		_dash_cooldown_left = get_dodge_cooldown_total()
 	can_levitate = element.can_levitate if element != null else false
 	can_ice_skate = element.can_ice_skate if element != null else false
 	can_ice_rail = element.can_ice_rail if element != null else false
@@ -589,7 +609,7 @@ func dodge() -> void:
 	if is_frozen():
 		return
 	if _railing:
-		return  # Ctrl dives instead while ice-railing.
+		return  # Dodge (Alt) dives instead while ice-railing.
 	if _launched:
 		try_air_recover()
 		return
@@ -629,7 +649,7 @@ func dodge() -> void:
 		dash_style = style
 		_dodge_charges -= 1
 		if _dash_cooldown_left <= 0.0:
-			_dash_cooldown_left = dash_cooldown
+			_dash_cooldown_left = get_dodge_cooldown_total()
 		dodged.emit(style)
 
 ## exit_speed: planar speed kept when the dash ends (-1 = keep base speed); stops the
@@ -674,7 +694,7 @@ func _physics_process(delta: float) -> void:
 			_dash_cooldown_left = 0.0
 			_dodge_charges = mini(_dodge_charges + 1, dodge_charges_max)
 			if _dodge_charges < dodge_charges_max:
-				_dash_cooldown_left = dash_cooldown
+				_dash_cooldown_left = get_dodge_cooldown_total()
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
@@ -719,6 +739,15 @@ func _physics_process(delta: float) -> void:
 		var turn_rate := turn_speed * 2.0 if _facing_time_left > 0.0 else turn_speed
 		rotation.y = lerp_angle(rotation.y, facing_angle, minf(turn_rate * delta, 1.0))
 
+	# Shadow Meld: cling to walls walked into; let go where the wall ends.
+	if movement_mode == MovementMode.CLING:
+		if not cling_enabled:
+			end_cling()
+		elif not _refresh_cling(grounded):
+			end_cling()
+			velocity = Vector3.UP * cling_ledge_hop - _cling_normal * 3.0
+	elif cling_enabled and movement_mode == MovementMode.NORMAL and _requested_direction.length_squared() > 0.01:
+		_try_start_cling()
 	# Dash and skating take priority. Wall runs only start in normal airborne movement.
 	if movement_mode == MovementMode.WALL_RUN:
 		if grounded or not _refresh_wall_run(delta):
@@ -761,6 +790,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = move_toward(velocity.y, climb * ice_rail_climb_speed, 40.0 * delta)
 	elif movement_mode == MovementMode.WALL_RUN:
 		velocity.y = maxf(velocity.y - gravity_strength * wall_run_gravity_multiplier * delta, -2.0)
+	elif movement_mode == MovementMode.CLING:
+		pass   # _apply_cling sets the whole velocity
 	elif _levitating:
 		velocity.y = move_toward(velocity.y, -levitate_fall_speed, 45.0 * delta)
 		_levitate_energy = maxf(_levitate_energy - delta, 0.0)
@@ -811,6 +842,8 @@ func _physics_process(delta: float) -> void:
 			end_movement_ability()
 	elif movement_mode == MovementMode.WALL_RUN and not wall_jumped:
 		_apply_wall_run_movement(delta)
+	elif movement_mode == MovementMode.CLING:
+		_apply_cling(delta)
 	else:
 		var has_move_input := _requested_direction.length_squared() > 0.001
 		_update_skid(delta, grounded, has_move_input)
@@ -1081,6 +1114,53 @@ func _try_wall_kick() -> bool:
 	# Turn away from the wall so the next wall (or the fight) is ahead.
 	rotation.y = atan2(-normal.x, -normal.z)
 	return true
+
+# --- Surface cling (Shadow Meld on walls) --------------------------------------------
+
+func is_clinging() -> bool:
+	return movement_mode == MovementMode.CLING
+
+## The wall's outward normal while clinging (ZERO otherwise).
+func get_cling_normal() -> Vector3:
+	return _cling_normal if is_clinging() else Vector3.ZERO
+
+## Stop clinging where he is (no hop). Safe to call when not clinging.
+func end_cling() -> void:
+	if movement_mode == MovementMode.CLING:
+		movement_mode = MovementMode.NORMAL
+	_cling_normal = Vector3.ZERO
+
+func _try_start_cling() -> void:
+	var into := Vector3(_requested_direction.x, 0.0, _requested_direction.z).normalized()
+	var hit := _raycast_wall(into, wall_detection_distance * 0.8)
+	if hit.is_empty() or into.dot(-(hit.normal as Vector3)) < 0.5:
+		return
+	end_movement_ability()
+	movement_mode = MovementMode.CLING
+	_cling_normal = (hit.normal as Vector3)
+	velocity = Vector3.ZERO
+
+## Keeps the wall under him; false once it ends (top or edge) or he walks off it on the ground.
+func _refresh_cling(grounded: bool) -> bool:
+	var into := -_cling_normal
+	if grounded and _requested_direction.dot(into) < -0.3:
+		return false
+	var hit := _raycast_wall(into, wall_detection_distance + 0.4)
+	if hit.is_empty() or (hit.normal as Vector3).dot(_cling_normal) < 0.6:
+		return false
+	_cling_normal = _cling_normal.slerp(hit.normal, 0.3).normalized()
+	return true
+
+## Toward the wall climbs, away descends, sideways travels along it; he presses into it.
+func _apply_cling(delta: float) -> void:
+	var into := -_cling_normal
+	var climb := _requested_direction.dot(into)
+	var lateral := _requested_direction - into * climb
+	lateral.y = 0.0
+	var target := (lateral + Vector3.UP * climb) * cling_speed * speed_multiplier
+	velocity = velocity.move_toward(target, 40.0 * delta)
+	velocity -= _cling_normal * velocity.dot(_cling_normal)   # no drifting off the surface
+	velocity += into * 1.5   # keep contact
 
 func _raycast_wall(direction: Vector3, distance: float) -> Dictionary:
 	var world := get_world_3d()

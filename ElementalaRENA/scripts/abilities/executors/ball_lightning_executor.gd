@@ -73,6 +73,8 @@ func _nearest_enemy() -> Node3D:
 	var best: Node3D
 	var best_distance := INF
 	for target in CombatQuery.targets_in_sphere(_orb, _orb.global_position, HOMING_RANGE, source):
+		if ShadowFx.is_faded(target):
+			continue   # Shadow's Fade shakes off homing
 		var distance := _orb.global_position.distance_squared_to(target.global_position)
 		if distance < best_distance:
 			best_distance = distance

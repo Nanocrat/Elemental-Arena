@@ -17,8 +17,10 @@ func get_aim_context(_screen_position: Vector2 = Vector2(-1.0, -1.0)) -> AimCont
 		return AimContext.new(origin, -base.global_transform.basis.z)
 	var target_point := target.global_position + Vector3.UP * target_aim_height
 	var distance := origin.distance_to(target_point)
-	if inaccuracy_degrees > 0.0 and distance > 0.01:
-		var error_radius := tan(deg_to_rad(inaccuracy_degrees)) * distance
+	# Shadow's Fade: a half-invisible target is much harder to aim at.
+	var error_degrees := inaccuracy_degrees * (3.0 if ShadowFx.is_faded(target) else 1.0)
+	if error_degrees > 0.0 and distance > 0.01:
+		var error_radius := tan(deg_to_rad(minf(error_degrees, 40.0))) * distance
 		var offset := Vector3(randf_range(-1.0, 1.0), randf_range(-0.5, 0.5), randf_range(-1.0, 1.0))
 		target_point += offset.limit_length(1.0) * error_radius
 	var context := AimContext.new(origin, target_point - origin)

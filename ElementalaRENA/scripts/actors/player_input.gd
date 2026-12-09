@@ -81,6 +81,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(3)
 	elif event.is_action_pressed("element_lightning"):
 		_select_element(4)
+	elif event.is_action_pressed("element_shadow"):
+		_select_element(5)
 	elif _handle_ability_event(event):
 		return
 	elif movement != null and event.is_action_pressed("jump"):
@@ -169,7 +171,7 @@ func _cancel_placement() -> void:
 	_indicator = null
 
 func _is_element_event(event: InputEvent) -> bool:
-	for action in ["element_fire", "element_water", "element_earth", "element_air", "element_lightning"]:
+	for action in ["element_fire", "element_water", "element_earth", "element_air", "element_lightning", "element_shadow"]:
 		if event.is_action_pressed(action):
 			return true
 	return false

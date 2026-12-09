@@ -8,6 +8,8 @@ world rotation relative to its rest pose. The pelvis copies its offset from rest
 length; horizontal travel is removed (the game moves the fighter) and vertical travel is kept only
 where the clip says so.
 Clips come from mixamo.com (free with an Adobe account; usable in games, not redistributable raw).
+Clips whose FBX isn't in the source folder are kept from the existing combat_moves.glb, so new clips
+can be added without the old raw downloads (they aren't kept, see the licence note above).
 """
 import os
 import sys
@@ -39,7 +41,13 @@ CLIPS = {
     "Idle_lightning": ("idle_lightning.fbx", True, None),
     "Idle_earth": ("earth_cand_ready.fbx", True, None),  # "Idle" (Ready Pose To Adjusting Stance); owner's pick over the Orc idle
     "Idle_water": ("idle_water.fbx", True, None),
+    # Shadow: an elbow, the open-palm finisher of "Uppercut Jab" (frames picked by hand), fight-stance idle.
+    "Elbow": ("Illegal Elbow Punch.fbx", True, None),
+    "PalmStrike": ("Uppercut Jab.fbx", True, "PALM"),
+    "Idle_shadow": ("Fight Idle.fbx", True, None),
 }
+# Hand-picked frame windows (first, last) for clips whose strike isn't a kick.
+WINDOWS = {"PALM": (64, 94)}
 SIDES = {"Left": "l", "Right": "r"}
 MAP = {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03", "Neck": "neck_01", "Head": "Head"}
 for side, s in SIDES.items():
@@ -81,6 +89,24 @@ def forward_of(arm, foot_l, foot_r, ball_l, ball_r) -> Vector:
 
 
 made = []
+# Keep clips already baked into the existing file when their FBX isn't here.
+bpy.context.scene.render.fps = 30   # before importing: glTF keys land on frames at the scene's rate
+if os.path.exists(OUT):
+    before_actions = set(bpy.data.actions)
+    before_objects = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=OUT)
+    for action in [a for a in bpy.data.actions if a not in before_actions]:
+        name = action.name.split("_Armature")[0]
+        if name in CLIPS and os.path.exists(os.path.join(SOURCE, CLIPS[name][0])):
+            bpy.data.actions.remove(action)
+            continue
+        action.name = name
+        action.use_fake_user = True
+        made.append(action)
+        print("KEPT", name)
+    for obj in [o for o in bpy.data.objects if o not in before_objects]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
 def strike_frame(arm, names, start: int, end: int) -> int:
     """Frame where either foot is highest (the kick lands)."""
     best, best_height = start, -1e9
@@ -94,6 +120,8 @@ def strike_frame(arm, names, start: int, end: int) -> int:
 
 
 for clip, (file_name, keep_vertical, trim) in CLIPS.items():
+    if not os.path.exists(os.path.join(SOURCE, file_name)):
+        continue
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(SOURCE, file_name))
     imported = [o for o in bpy.data.objects if o not in before]
@@ -106,7 +134,9 @@ for clip, (file_name, keep_vertical, trim) in CLIPS.items():
             names[MAP[short]] = bone.name
     source_action = source.animation_data.action
     start, end = (int(v) for v in source_action.frame_range)
-    if trim is not None:
+    if isinstance(trim, str):
+        start, end = max(start, WINDOWS[trim][0]), min(end, WINDOWS[trim][1])
+    elif trim is not None:
         peak = strike_frame(source, names, start, end)
         start, end = max(start, peak - trim[0]), min(end, peak + trim[1])
         print("TRIM", clip, "strike at", peak, "->", start, end)

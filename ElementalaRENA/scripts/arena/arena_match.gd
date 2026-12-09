@@ -40,6 +40,8 @@ var _settings_panel: SettingsPanel
 var _end_layer: CanvasLayer
 var _message_token: int = 0
 var _rematch_button: Button
+## Training mode (offline only): no countdown or rounds; a knockout just refills both fighters.
+var _training: bool = false
 
 func _ready() -> void:
 	player = get_node_or_null(player_path) as Node3D
@@ -63,8 +65,11 @@ func _ready() -> void:
 			_player_abilities.set_ultimate_charge(float(_settings.get("player_ultimate_charge")))
 		if _opponent_abilities != null:
 			_opponent_abilities.set_ultimate_charge(float(_settings.get("rival_ultimate_charge")))
+	_training = not online and _settings != null and bool(_settings.get("training_mode"))
 	_build_hud()
 	_build_pause_menu()
+	if _training:
+		add_child(TrainingPanel.new(self))
 	_player_health.depleted.connect(_on_knockout.bind(false))
 	_opponent_health.depleted.connect(_on_knockout.bind(true))
 	_update_score_display()
@@ -79,7 +84,7 @@ func _ready() -> void:
 		_sub_message.text = "Waiting for your opponent…"
 		_sub_message.visible = true
 		network.call("mark_round_ready")
-	elif countdown_enabled:
+	elif countdown_enabled and not _training:
 		_run_countdown()
 	else:
 		state = State.FIGHTING
@@ -122,6 +127,9 @@ func _run_countdown() -> void:
 func _on_knockout(player_won: bool) -> void:
 	if state != State.FIGHTING and state != State.COUNTDOWN:
 		return
+	if _training:
+		_training_knockout(player_won)
+		return
 	state = State.KNOCKOUT
 	match_over = true
 	_set_fighters_active(false)
@@ -149,6 +157,22 @@ func _on_knockout(player_won: bool) -> void:
 		_settings.set("player_ultimate_charge", _player_abilities.ultimate_charge if _player_abilities != null else 0.0)
 		_settings.set("rival_ultimate_charge", _opponent_abilities.ultimate_charge if _opponent_abilities != null else 0.0)
 	_reload_arena()
+
+## Training: flash K.O., then both fighters get back up at full health; nothing is scored.
+func _training_knockout(player_won: bool) -> void:
+	state = State.KNOCKOUT
+	Sound.play(&"ko_sting", null, 0.0, 0.0)
+	_flash_message("K.O.", 1.0, Color(1.0, 0.3, 0.2), 96)
+	await _wait(1.4)
+	for health in [_player_health, _opponent_health]:
+		health.current_health = health.maximum_health
+		health.health_changed.emit(health.maximum_health, health.maximum_health)
+	var fallen := opponent if player_won else player
+	var rig := fallen.get_node_or_null("VisualRig") as PlayerAnimationController
+	if rig != null:
+		rig.revive()
+	state = State.FIGHTING
+	_set_fighters_active(true)
 
 func _set_fighters_active(active: bool) -> void:
 	for fighter in [player, opponent]:

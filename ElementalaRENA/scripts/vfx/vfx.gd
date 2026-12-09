@@ -131,20 +131,13 @@ static func telegraph(position: Vector3, radius: float, color: Color) -> Node3D:
 	var root := scene_root()
 	if root == null:
 		return null
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = 0.04
-	var material := glow_material(Color(color.r, color.g, color.b, 0.35), 1.2)
-	mesh.material = material
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Projected onto the terrain (follows slopes and steps; never paints a fighter).
+	var node := GroundDecal.make(PlacementIndicator._texture(PlacementIndicator.SHAPE_CIRCLE), Vector2.ONE * radius * 2.0, Color(color.r, color.g, color.b, 0.6), 1.6)
 	root.add_child(node)
-	node.global_position = position + Vector3.UP * 0.05
+	node.global_position = position
 	var tween := node.create_tween().set_loops()
-	tween.tween_property(material, "albedo_color:a", 0.6, 0.12)
-	tween.tween_property(material, "albedo_color:a", 0.25, 0.12)
+	tween.tween_property(node, "modulate:a", 0.95, 0.12)
+	tween.tween_property(node, "modulate:a", 0.45, 0.12)
 	return node
 
 ## Rising, fading column (geysers, pillars of flame).

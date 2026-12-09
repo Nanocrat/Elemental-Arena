@@ -2,7 +2,9 @@ extends Node
 ## Two-process online check. Run one instance with `-- --role=host` and one with
 ## `-- --role=client` (see tools/run_online_test.sh). Covers: connecting, the lobby,
 ## both peers loading the duel with matching fighters, movement streaming, cast mirroring,
-## host-side damage reaching the client, and knockback forwarded to the fighter's owner.
+## host-side damage reaching the client, and knockback forwarded to the fighter's owner; then, in
+## the rematch, the client switches to Shadow: Grasping Dark's Dread and root land on the host and
+## show on the client, and the Shadow Double swap's mist blinds the host's fighter.
 ## The driver lives under the scene root so it survives the switch into the duel scene.
 
 const PORT: int = 7791
@@ -71,6 +73,7 @@ func _run_host() -> void:
 	await _seconds(2.0)
 	Network.request_rematch()
 	_check(await _wait_for_rematch(duel), "both rematch votes restart the duel")
+	await _host_shadow_phase()
 	# Wait for the client to finish its own checks and disconnect.
 	await _wait_until(func() -> bool: return Network.players.size() < 2 or not Network.is_online())
 
@@ -108,7 +111,53 @@ func _run_client() -> void:
 	await _seconds(0.5)
 	Network.request_rematch()
 	_check(await _wait_for_rematch(duel), "rematch restarts on the client too")
+	await _client_shadow_phase()
 	await _seconds(0.3)
+
+## Rematch duel: the client plays Shadow against the host's fighter.
+func _host_shadow_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	duel.local_fighter.get_node("PlayerInput").set_process(false)
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	me.global_position = Vector3(0.0, 0.1, 3.0)
+	var their_abilities := them.get_node("AbilityController") as AbilityController
+	_check(await _wait_until(func() -> bool: return their_abilities.get_element() != null and their_abilities.get_element().element_id == &"shadow"),
+		"the client's switch to Shadow reaches the host")
+	var status := StatusEffects.for_target(me)
+	_check(await _wait_until(func() -> bool: return status.dread_stacks >= 1 and me.is_slowed()), "the client's Grasping Dark adds Dread and roots the host's fighter")
+	_check(await _wait_until(func() -> bool: return StatusEffects.is_blind(me)), "the client's Shadow Double mist blinds the host's fighter")
+	await _seconds(1.0)
+
+func _client_shadow_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	duel.local_fighter.get_node("PlayerInput").set_process(false)
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	(me.get_node("PlayerInput") as PlayerInput).select_element(5)
+	me.global_position = Vector3(0.0, 0.1, -3.0)
+	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, 3.0)) < 1.0), "the host's fighter is in place")
+	await _seconds(0.5)
+	var abilities := me.get_node("AbilityController") as AbilityController
+	_check(abilities.begin_ability(&"r", _ground_aim(me, them.global_position)), "client casts Grasping Dark on the host")
+	_check(await _wait_until(func() -> bool:
+		var status := them.get_node_or_null("StatusEffects") as StatusEffects
+		return status != null and status.dread_stacks >= 1), "the host's Dread count shows on the client")
+	await _seconds(1.2)
+	var spot := them.global_position + Vector3(0.0, 0.0, -1.6)
+	_check(abilities.begin_ability(&"c", _ground_aim(me, spot)), "client summons its Shadow Double by the host")
+	await _seconds(0.3)
+	_check(abilities.begin_ability(&"c", _ground_aim(me, spot)), "client swaps into the double")
+	await get_tree().physics_frame
+	_check(Vector2(me.global_position.x - spot.x, me.global_position.z - spot.z).length() < 1.0, "the client rises where its double stood")
+	await _seconds(2.0)
+
+func _ground_aim(caster: Node3D, point: Vector3) -> AimContext:
+	var origin := caster.global_position + Vector3.UP * 1.3
+	var aim := AimContext.new(origin, (point - origin).normalized())
+	aim.target_position = point
+	aim.has_target_position = true
+	return aim
 
 func _wait_for_rematch(old_duel: OnlineDuel) -> bool:
 	var old_id := old_duel.get_instance_id()

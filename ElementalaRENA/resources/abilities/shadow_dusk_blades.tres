@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ShadowDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/shadow_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/dusk_blades_executor.tscn" id="2_ext"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/shadow_blade.tscn" id="3_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+projectile_scene = ExtResource("3_ext")
+ability_id = &"q"
+display_name = "Dusk Blades"
+description = "Throw a fan of three shadow crescents. Each one that lands adds Dread."
+cooldown_seconds = 6.0
+cast_animation = &"bend/whip_sweep_r"
+cast_animation_speed = 1.4
+cast_sound = &"whip_crack"
+cast_sound_volume_db = -4.0
+projectile_damage = 10.0
+projectile_speed = 34.0
+projectile_lifetime = 0.9
+projectile_spawn_height = 1.3
+projectile_spawn_distance = 0.9
+impact_color = Color(0.55, 0.22, 0.9, 1)
+blade_count = 3
+fan_degrees = 24.0
+knockback_force = 2.0
+hitstun_seconds = 0.15
+ai_min_range = 2.0
+ai_max_range = 18.0
+ai_use_chance = 0.35
+shadow_color = Color(0.55, 0.22, 0.9, 1)
+hit_color = Color(0.55, 0.22, 0.9, 1)
+ai_max_health_fraction = 1.0

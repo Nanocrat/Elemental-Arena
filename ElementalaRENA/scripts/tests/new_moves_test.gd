@@ -16,6 +16,7 @@ func _run() -> void:
 	await _test_right_click()
 	await _test_ice_snipe_and_stone()
 	await _test_batch_two()
+	_test_pacing_rules()
 	if _failures == 0:
 		print("New moves tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -277,14 +278,11 @@ func _test_batch_two() -> void:
 	_check(rival.is_lying_down(), "knocked down again")
 	rival.dodge()
 	_check(rival.is_knocked_down(), "but can't roll up again while it's cooling down")
-	# Earth's Grit: spamming autos winds you.
+	# D22: basic attacks are free for everyone, so Earth is never winded.
 	var abilities := player.get_node("AbilityController") as AbilityController
-	var combo := player.get_node("BasicAttackComboController") as BasicAttackComboController
-	_check(abilities.uses_auto_energy(), "Earth autos cost Grit")
-	abilities.auto_energy = player.get_node("AbilityController").get_element().auto_energy_max
-	for spend in range(3):
+	for spend in range(6):
 		abilities.try_spend_auto_energy()
-	_check(abilities.is_winded() and not combo.request_attack(), "three autos wind Earth and lock further autos out")
+	_check(not abilities.uses_auto_energy() and not abilities.is_winded(), "Earth's autos cost nothing (no more Grit lock-out)")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
 	# Water: Tidal Mend stops the moment you're hit.
@@ -310,6 +308,34 @@ func _aim_at(player: Node3D, target: Node3D) -> AimContext:
 	aim.target_position = target.global_position + Vector3.UP
 	aim.has_target_position = true
 	return aim
+
+## Phase 3 pacing rules from the Roster Design Philosophy (D22).
+func _test_pacing_rules() -> void:
+	for index in range(MatchSettings.ELEMENT_IDS.size()):
+		var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[index]) as ElementDefinition
+		_check(element.auto_energy_cost <= 0.0, "%s: basic attacks cost no energy" % element.display_name)
+		var combo := MatchSettings.element_combo(index)
+		var total := 0.0
+		for attack in combo.attacks:
+			total += _attack_damage(attack)
+		_check(total > 0.0 and total <= 28.0 + 0.01, "%s: a full 3-hit combo deals at most 10%% of 280 HP (%.1f)" % [element.display_name, total])
+		_check(combo.duration_for(2) >= 0.7, "%s: the finisher has a real recovery (%.2f s)" % [element.display_name, combo.duration_for(2)])
+	var lightning := load("res://resources/elements/lightning.tres") as ElementDefinition
+	_check(lightning.dodge_charges == 1, "Lightning has one dodge charge")
+	var fighter := (load("res://scenes/actors/player/player.tscn") as PackedScene).instantiate()
+	_check(is_equal_approx((fighter.get_node("HealthComponent") as HealthComponent).maximum_health, 280.0), "fighters have 280 HP")
+	fighter.free()
+	_check(is_equal_approx(AbilityController.ULTIMATE_PER_SECOND, 0.5) and is_equal_approx(AbilityController.ULTIMATE_PER_DAMAGE_DEALT, 0.2), "ultimate charge is slowed to about one per round")
+	for path in ["fire_sunfall", "water_tidal_wave", "earth_fault_line", "shadow_nightfall"]:
+		var ult := load("res://resources/abilities/%s.tres" % path) as UltimateDefinition
+		_check(ult.ult_damage >= 70.0 and ult.ult_damage <= 98.0, "%s hits in the 25-35%% band (%.0f)" % [ult.display_name, ult.ult_damage])
+
+## A basic attack's damage, whichever kind of attack it is.
+func _attack_damage(attack: AbilityDefinition) -> float:
+	for property in ["melee_damage", "projectile_damage", "eruption_damage"]:
+		if property in attack and float(attack.get(property)) > 0.0:
+			return float(attack.get(property))
+	return 0.0
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

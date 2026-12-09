@@ -23,8 +23,16 @@ func activate(aim: AimContext) -> bool:
 		_forward.y = 0.0
 	_forward = _forward.normalized()
 	_collect_excluded_rids(user)
-	_spawn_melee_arc()
+	if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
+		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _attack.startup_seconds + _attack.active_seconds + 0.08, _attack.effect_color)
+	else:
+		_spawn_melee_arc()
 	return true
+
+static func _skeleton_of(body: Node) -> Skeleton3D:
+	var rig := body.get_node_or_null("VisualRig") if body != null else null
+	var skeletons := rig.find_children("*", "Skeleton3D", true, false) if rig != null else []
+	return skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 
 func _physics_process(delta: float) -> void:
 	if _attack == null:
@@ -82,6 +90,8 @@ func _damage_collider(collider: Node) -> void:
 				return
 			if DamageService.apply_ability_hit(target, _attack.melee_damage, user, _forward, _attack, _attack.effect_color):
 				_hit_target_ids[target_id] = true
+				if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
+					ShadowFx.ink_splash(target_body.global_position + Vector3.UP * _attack.strike_height, _forward, _attack.effect_color)
 			return
 		target = target.get_parent()
 

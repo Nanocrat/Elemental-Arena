@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="UltimateDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ultimate_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/ultimate_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"x"
+display_name = "Nightfall"
+description = "Night falls on the arena for 8 seconds: you move 30% faster and cooldowns recover twice as fast. Then an Eclipse bursts on the enemy: 40 damage if they carry 4+ Dread."
+behavior_type = 0
+cooldown_seconds = 0.0
+style = 5
+cast_seconds = 0.6
+cast_full_body = true
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.0
+cast_sound = &"thunder"
+cast_sound_volume_db = 0.0
+ult_range = 30.0
+ult_radius = 3.0
+ult_damage = 80.0
+eclipse_weak_damage = 25.0
+ult_color = Color(0.55, 0.22, 0.9, 1)
+ult_windup = 0.0
+ult_duration = 8.0
+night_move_speed = 1.3
+night_cooldown_rate = 2.0
+knockback_force = 6.0
+knockup_force = 4.0
+hitstun_seconds = 0.6
+knockdown_seconds = 1.0
+hit_feel = 1.6
+ai_min_range = 0.0
+ai_max_range = 25.0
+ai_use_chance = 0.6
+hit_color = Color(0.55, 0.22, 0.9, 1)
+ai_max_health_fraction = 1.0

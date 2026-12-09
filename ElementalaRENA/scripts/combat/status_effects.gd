@@ -20,6 +20,12 @@ const STATIC_FADE_SECONDS: float = 4.0
 ## A full Static discharge also slows the target's basic attacks (combo recovery runs at this rate).
 const DISCHARGE_ATTACK_SLOW_SECONDS: float = 3.0
 const DISCHARGE_ATTACK_SLOW_RATE: float = 0.6
+## Shadow's Dread: stacks build per hit and fade if not refreshed; reaching the threshold
+## Night-blinds the target once (re-arms when the stacks are spent or fade).
+var dread_stacks: int = 0
+var _dread_left: float = 0.0
+var _dread_threshold: int = 4
+const DREAD_FADE_SECONDS: float = 5.0
 var _ice_block: MeshInstance3D
 ## True while replaying a status the host sent us (bypasses the client-side block).
 var _from_network: bool = false
@@ -109,6 +115,65 @@ func add_static(source: Node, stacks: int, element: ElementDefinition) -> void:
 		_broadcast(&"static", float(static_stacks))
 	_show_static()
 
+func add_dread(stacks: int, element: ElementDefinition) -> void:
+	if stacks <= 0 or element == null or not _may_apply():
+		return
+	var before := dread_stacks
+	dread_stacks = mini(dread_stacks + stacks, element.dread_max)
+	_dread_left = DREAD_FADE_SECONDS
+	_dread_threshold = element.dread_threshold
+	_broadcast(&"dread", float(dread_stacks))
+	if before < element.dread_threshold and dread_stacks >= element.dread_threshold:
+		apply_blind(element.night_blind_seconds, true)
+	_show_dread()
+
+## Spends every Dread stack (Dread Mark, Nightfall's Eclipse) and returns how many there were.
+## The host's count is the real one; clients only clear their mirror.
+func consume_dread() -> int:
+	var spent := dread_stacks
+	dread_stacks = 0
+	_broadcast(&"dread", 0.0)
+	_show_dread()
+	return spent
+
+func _show_dread() -> void:
+	var body := get_parent() as Node3D
+	if body != null:
+		FighterStatusIndicator.for_fighter(body).set_dread(dread_stacks, _dread_threshold)
+
+## Darkness: the fighter can't see (a darkened screen for players, a lost target for the AI).
+## Night-blind (pause_cooldowns) also freezes their cooldowns while it lasts.
+func apply_blind(seconds: float, pause_cooldowns: bool = false) -> void:
+	if seconds <= 0.0 or not _may_apply():
+		return
+	_broadcast(&"night_blind" if pause_cooldowns else &"blind", seconds)
+	var body := get_parent() as Node3D
+	if body == null:
+		return
+	var was_blind := is_blind(body)
+	var until := GameClock.now_msec() + int(seconds * 1000.0)
+	body.set_meta(&"blind_until", maxi(int(body.get_meta(&"blind_until", 0)), until))
+	if pause_cooldowns:
+		body.set_meta(&"cooldowns_paused_until", maxi(int(body.get_meta(&"cooldowns_paused_until", 0)), until))
+	if not was_blind:
+		ShadowFx.puff(body.global_position + Vector3.UP * 1.7, 18)
+
+static func is_blind(body: Node) -> bool:
+	return body != null and GameClock.now_msec() < int(body.get_meta(&"blind_until", 0))
+
+static func cooldowns_paused(body: Node) -> bool:
+	return body != null and GameClock.now_msec() < int(body.get_meta(&"cooldowns_paused_until", 0))
+
+## Grasping Dark: held in place (can still act), unlike a stun.
+func apply_root(seconds: float) -> void:
+	if seconds <= 0.0 or not _may_apply():
+		return
+	_broadcast(&"root", seconds)
+	var body := DamageService.find_movement(get_parent())
+	if body != null:
+		body.velocity = Vector3(0.0, minf(body.velocity.y, 0.0), 0.0)
+		body.apply_slow(0.0, seconds)
+
 ## Static overload: a burst of arcs, bonus damage and a short stun.
 func _discharge(source: Node, element: ElementDefinition) -> void:
 	_broadcast(&"static_discharge", element.static_stun_seconds)
@@ -133,7 +198,7 @@ func _discharge_effects() -> void:
 	Vfx.burst(center, Color(0.8, 0.78, 1.0), 26, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
 	Sound.play(&"zap", center, 4.0)
 	# Runs on every peer (the host's discharge and its broadcast), so the owner's combo sees it.
-	body.set_meta(&"attack_slow_until", Time.get_ticks_msec() + int(DISCHARGE_ATTACK_SLOW_SECONDS * 1000.0))
+	body.set_meta(&"attack_slow_until", GameClock.now_msec() + int(DISCHARGE_ATTACK_SLOW_SECONDS * 1000.0))
 	FighterStatusIndicator.for_fighter(body).pop_static()
 	static_stacks = 0
 	_show_static()
@@ -198,6 +263,16 @@ func apply_networked(kind: StringName, seconds: float) -> void:
 			_show_static()
 		&"static_discharge":
 			_discharge_effects()
+		&"dread":
+			dread_stacks = int(seconds)
+			_dread_left = DREAD_FADE_SECONDS
+			_show_dread()
+		&"blind":
+			apply_blind(seconds)
+		&"night_blind":
+			apply_blind(seconds, true)
+		&"root":
+			apply_root(seconds)
 	_from_network = false
 
 ## Clients never start statuses themselves; they wait for the host's word.
@@ -218,6 +293,11 @@ func _process(delta: float) -> void:
 		if _static_left <= 0.0:
 			static_stacks = 0
 			_show_static()
+	if dread_stacks > 0:
+		_dread_left -= delta
+		if _dread_left <= 0.0:
+			dread_stacks = 0
+			_show_dread()
 	if not burning:
 		return
 	_burn_left -= delta

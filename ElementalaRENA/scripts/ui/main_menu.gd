@@ -1,14 +1,14 @@
 class_name MainMenu
 extends Node3D
 ## Front end in the owner's concept style (Documentation: Menu UI Design), over the live
-## valley at dusk. Main menu (crimson) → element select (five fighters on the meadow in front of
+## valley at dusk. Main menu (crimson) → element select (six fighters on the meadow in front of
 ## the castle, element accent) → match setup → fight, or the online lobby. Also credits and settings.
 
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap"]
-const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap"]
+const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap", &"mixamo/PalmStrike"]
+const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"whip_crack"]
 const VERSION_TEXT: String = "v0.8  ·  online alpha"
 const TAGLINE: String = "FIGHT.  MASTER.  DOMINATE."
 ## The fighters stand in a row on the meadow, facing south, with the castle (front at z -36) behind.
@@ -43,6 +43,8 @@ var _settings_panel: SettingsPanel
 var _lobby_panel: OnlineLobbyPanel
 var _fade: ColorRect
 var _online_mode: bool = false
+## TRAINING: element select goes straight into the training arena (no match setup).
+var _training_mode: bool = false
 var _play_button: PlateButton
 var _online_button: PlateButton
 var _credits_button: PlateButton
@@ -53,6 +55,7 @@ func _ready() -> void:
 	if feel != null:
 		feel.call("reset_time")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	MatchSettings.training_mode = false
 	_build_backdrop()
 	_build_ui()
 	Sound.music("menu")
@@ -100,7 +103,7 @@ func _build_backdrop() -> void:
 		var fighter := SHOWCASE_FIGHTER.instantiate() as CharacterMovement
 		(fighter.get_node("VisualRig") as PlayerAnimationController).element_models = player_models
 		add_child(fighter)
-		fighter.global_position = Vector3((index - 2) * ROW_SPACING, 3.0, ROW_Z)
+		fighter.global_position = Vector3((index - (MatchSettings.ELEMENT_IDS.size() - 1) * 0.5) * ROW_SPACING, 3.0, ROW_Z)
 		var brain := fighter.get_node("AIFighterBrain") as AIFighterBrain
 		brain.active = false
 		brain.set_physics_process(false)
@@ -137,7 +140,12 @@ func _build_ui() -> void:
 	_ui.add_child(_main_screen)
 	_select_screen = ElementSelectScreen.new()
 	_select_screen.element_changed.connect(_on_element_changed)
-	_select_screen.confirmed.connect(func() -> void: _show(Screen.SETUP))
+	_select_screen.confirmed.connect(func() -> void:
+		if _training_mode:
+			MatchSettings.training_mode = true
+			_start_match()
+		else:
+			_show(Screen.SETUP))
 	_select_screen.back.connect(func() -> void: _show(Screen.MAIN))
 	_ui.add_child(_select_screen)
 	_setup_screen = MatchSetupScreen.new()
@@ -186,9 +194,15 @@ func _build_main_screen() -> Control:
 	root.add_child(column)
 	_play_button = _menu_entry(column, "PLAY", func() -> void:
 		_online_mode = false
+		_training_mode = false
 		_show(Screen.SELECT))
 	_online_button = _menu_entry(column, "PLAY ONLINE", func() -> void:
 		_online_mode = true
+		_training_mode = false
+		_show(Screen.SELECT))
+	_menu_entry(column, "TRAINING", func() -> void:
+		_online_mode = false
+		_training_mode = true
 		_show(Screen.SELECT))
 	_menu_entry(column, "SETTINGS", func() -> void:
 		_main_screen.visible = false
@@ -304,7 +318,7 @@ func _on_fight() -> void:
 
 ## Camera shot centred on fighter `index` (the h_offset shift moves them into the stage area).
 func _select_shot(index: int) -> Array[Vector3]:
-	var x := (index - 2) * ROW_SPACING
+	var x := (index - (MatchSettings.ELEMENT_IDS.size() - 1) * 0.5) * ROW_SPACING
 	return [Vector3(x, SELECT_HEIGHT, ROW_Z + SELECT_DISTANCE), Vector3(x, 1.15, ROW_Z)]
 
 ## The 3D side of element select: centre the camera on the chosen fighter, light them, and

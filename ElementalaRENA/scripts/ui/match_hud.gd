@@ -10,6 +10,8 @@ extends CanvasLayer
 
 const ABILITY_IDS: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c"]
 const ABILITY_KEYS: Array[String] = ["RMB", "Q", "E", "R", "F", "C"]
+## The recovery (wake-up roll) slot is drawn at this fraction of an ability slot's size.
+const RECOVERY_SCALE: float = 0.72
 const GOLD: Color = Color(0.93, 0.74, 0.4)
 const GOLD_DARK: Color = Color(0.42, 0.3, 0.14)
 const INK: Color = Color(0.03, 0.03, 0.05, 0.9)
@@ -40,6 +42,10 @@ var _banner_title: Label
 var _banner_caster: Label
 var _banner_stripe: Polygon2D
 var _age: float = 0.0
+## Darkness over the screen while the player is blinded (Shadow's mist, Night-blind).
+var _blind_veil: TextureRect
+const BLIND_FADE_IN: float = 0.25
+const BLIND_FADE_OUT: float = 0.6
 
 func setup(player: Node3D, opponent: Node3D, show_crosshair: bool, online: bool) -> void:
 	_player = player
@@ -51,6 +57,7 @@ func setup(player: Node3D, opponent: Node3D, show_crosshair: bool, online: bool)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = UiKit.theme()
 	add_child(_root)
+	_build_blind_veil()
 	_build_top(online)
 	_build_bottom()
 	_build_messages()
@@ -92,10 +99,35 @@ func _process(delta: float) -> void:
 	var movement := _player as CharacterMovement
 	if movement != null:
 		_wakeup.refresh_wakeup(movement, color)
+	var blind := 1.0 if StatusEffects.is_blind(_player) else 0.0
+	var fade_time := BLIND_FADE_IN if blind > _blind_veil.modulate.a else BLIND_FADE_OUT
+	_blind_veil.modulate.a = move_toward(_blind_veil.modulate.a, blind, delta / fade_time)
+	_blind_veil.visible = _blind_veil.modulate.a > 0.001
 	# The controls reminder fades out once the player has had time to read it.
 	_help.modulate.a = clampf(1.0 - (_age - 10.0) / 2.0, 0.0, 1.0) * 0.7
 
 # --- Layout -----------------------------------------------------------------------------
+
+## Under the HUD: near-black, a touch lighter in the middle so the player isn't fully lost.
+func _build_blind_veil() -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.0, 0.0, 0.01, 0.86))
+	gradient.set_color(1, Color(0.0, 0.0, 0.0, 1.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 256
+	texture.height = 256
+	_blind_veil = TextureRect.new()
+	_blind_veil.texture = texture
+	_blind_veil.stretch_mode = TextureRect.STRETCH_SCALE
+	_blind_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blind_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blind_veil.modulate.a = 0.0
+	_blind_veil.visible = false
+	_root.add_child(_blind_veil)
 
 func _build_top(online: bool) -> void:
 	var center := VBoxContainer.new()
@@ -140,6 +172,10 @@ func _build_bottom() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bar)
+	# Recovery (dodge while knocked down) sits apart at the far left, smaller than the
+	# ability slots so it doesn't read as one of them.
+	_wakeup = AbilitySlot.new("ALT", RECOVERY_SCALE, "DODGE")
+	bar.add_child(_wakeup)
 	# Left group: the element gauge sits right above the first three slots.
 	var left := VBoxContainer.new()
 	left.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -165,10 +201,8 @@ func _build_bottom() -> void:
 	_ultimate.size_flags_vertical = Control.SIZE_SHRINK_END
 	bar.add_child(_ultimate)
 	bar.add_child(right_slots)
-	_wakeup = AbilitySlot.new("CTRL")
-	right_slots.add_child(_wakeup)
 
-	_help = UiKit.label("LMB combo · RMB special · Q E R F C abilities · X ultimate\nSpace jump · Shift sprint · Ctrl dodge (while down: wake-up roll) · Esc pause", 12, UiKit.TEXT_DIM, 4)
+	_help = UiKit.label("LMB combo · RMB special · Q E R F C abilities · X ultimate\nSpace jump · Shift sprint · Alt dodge (while down: recover) · Esc pause", 12, UiKit.TEXT_DIM, 4)
 	_help.offset_left = 18
 	_help.offset_top = PlayerPlate.HEIGHT + 8
 	_root.add_child(_help)
@@ -340,9 +374,11 @@ class PlayerPlate extends Control:
 		var frame := PlateButton._hex(bar.grow(3.0), POINT + 2.0)
 		draw_colored_polygon(frame, GOLD_DARK)
 		draw_colored_polygon(PlateButton._hex(bar, POINT), INK)
-		if _track.trail > fraction:
-			draw_colored_polygon(PlateButton._hex(_bar_part(_track.trail).grow(-2.0), POINT - 1.0), Color(1.0, 0.78, 0.5, 0.8))
-		if fraction > 0.0:
+		# A hex narrower than its two points is a degenerate polygon, so tiny slivers are skipped.
+		var trail_part := _bar_part(_track.trail).grow(-2.0)
+		if _track.trail > fraction and trail_part.size.x > POINT * 2.0:
+			draw_colored_polygon(PlateButton._hex(trail_part, POINT - 1.0), Color(1.0, 0.78, 0.5, 0.8))
+		if fraction > 0.0 and _bar_part(fraction).size.x - 4.0 > POINT * 2.0:
 			var base := RIVAL_RED.lerp(Color(1.0, 0.55, 0.4), fraction * 0.4) if _mirrored else MatchHud.health_color(fraction)
 			var fill := base.lerp(Color.WHITE, _track.flash * 0.7)
 			var part := _bar_part(fraction).grow(-2.0)
@@ -383,8 +419,8 @@ class PlayerPlate extends Control:
 			MatchHud.text(self, Vector2(bar.position.x + POINT + 4.0, BAR.end.y - 7.0), numbers, 15, number_color, bar.size.x - POINT * 2.0 - 8.0, align)
 
 
-## The element resource (heat / float / ice) and the left-click energy (grit / breath /
-## charge) as pointed gauges stacked above the left ability slots, where the eye already is.
+## The element resource (heat / float / ice / Shadow's Umbra) and any left-click energy as
+## pointed gauges stacked above the left ability slots, where the eye already is.
 class ResourceGauge extends Control:
 	const BAR_HEIGHT: float = 30.0
 	var _fighter: Node3D
@@ -418,6 +454,10 @@ class ResourceGauge extends Control:
 			bars.append(["FLOAT", movement.get_levitate_fraction(), color])
 		elif movement != null and movement.can_ice_rail:
 			bars.append(["ICE", movement.get_rail_fraction(), color])
+		if _abilities != null and _abilities.uses_umbra():
+			var full := _abilities.get_umbra_fraction() >= 0.999
+			var glow := 0.5 + 0.5 * sin(_time * 6.0) if full else 0.0
+			bars.append(["UMBRA" + ("  FULL" if full else ""), _abilities.get_umbra_fraction(), color.lightened(0.1 + 0.25 * glow)])
 		if _abilities != null and _abilities.uses_auto_energy():
 			var winded := _abilities.is_winded()
 			var pulse := 0.5 + 0.5 * sin(_time * 14.0)
@@ -438,7 +478,7 @@ class ResourceGauge extends Control:
 		draw_colored_polygon(PlateButton._hex(bar.grow(2.0), 7.0), GOLD_DARK)
 		draw_colored_polygon(PlateButton._hex(bar, 6.0), INK)
 		var filled := Rect2(bar.position, Vector2(bar.size.x * clampf(fraction, 0.0, 1.0), bar.size.y)).grow(-1.5)
-		if filled.size.x > 2.0:
+		if filled.size.x > 10.0:   # narrower than the hex's two 5 px points is degenerate
 			draw_colored_polygon(PlateButton._hex(filled, 5.0), fill)
 			draw_line(filled.position + Vector2(5, 2), Vector2(filled.end.x - 5.0, filled.position.y + 2), Color(1, 1, 1, 0.35), 2.0)
 
@@ -473,6 +513,11 @@ class ScorePips extends Control:
 class AbilitySlot extends Control:
 	const SIZE: float = 64.0
 	var _key: String
+	## Optional caption drawn under the slot (the recovery slot's "RECOVER").
+	var _caption: String
+	## Pressing the key again would recast the active ability: glow instead of a cooldown.
+	var _recast: bool = false
+	var _draw_scale: float = 1.0
 	var _icon: Texture2D
 	var _glyph: StringName = &"none"
 	var _color: Color = Color.WHITE
@@ -483,9 +528,12 @@ class AbilitySlot extends Control:
 	var _charges: int = 0
 	var _max_charges: int = 1
 
-	func _init(key: String) -> void:
+	## `draw_scale` shrinks the whole slot (drawn at SIZE, then scaled) for minor slots.
+	func _init(key: String, draw_scale: float = 1.0, caption: String = "") -> void:
 		_key = key
-		custom_minimum_size = Vector2(SIZE, SIZE)
+		_caption = caption
+		_draw_scale = draw_scale   # containers reset `scale`, so _draw scales itself
+		custom_minimum_size = Vector2(SIZE, SIZE) * draw_scale
 		size_flags_vertical = Control.SIZE_SHRINK_END
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -498,6 +546,7 @@ class AbilitySlot extends Control:
 		_charges = abilities.get_charges(ability_id)
 		_color = color
 		_cooldown = abilities.get_cooldown_remaining(ability_id)
+		_recast = abilities.can_recast(ability_id)
 		var total := ability.cooldown_seconds / abilities.get_cooldown_rate() if ability != null and ability.cooldown_seconds > 0.0 else 1.0
 		_fraction = clampf(_cooldown / total, 0.0, 1.0)
 		var cooling := _cooldown > 0.0
@@ -507,15 +556,22 @@ class AbilitySlot extends Control:
 		_ready_pop = maxf(_ready_pop - get_process_delta_time() * 3.0, 0.0)
 		queue_redraw()
 
-	## The wake-up roll (dodge while knocked down): ready, or counting down its cooldown.
+	## The dodge (Alt): its cooldown when standing; while knocked down the same key is the
+	## wake-up roll, so the slot shows that cooldown and reads RECOVER.
 	func refresh_wakeup(movement: CharacterMovement, color: Color) -> void:
 		_icon = null
 		_glyph = &"dash"
 		_max_charges = 1
 		_charges = 0
 		_color = color
-		_cooldown = movement.get_wakeup_cooldown()
-		_fraction = clampf(_cooldown / maxf(movement.wakeup_roll_cooldown, 0.1), 0.0, 1.0)
+		if movement.is_knocked_down():
+			_caption = "RECOVER"
+			_cooldown = movement.get_wakeup_cooldown()
+			_fraction = clampf(_cooldown / maxf(movement.wakeup_roll_cooldown, 0.1), 0.0, 1.0)
+		else:
+			_caption = "DODGE"
+			_cooldown = movement.get_dodge_cooldown_remaining()
+			_fraction = clampf(_cooldown / maxf(movement.get_dodge_cooldown_total(), 0.1), 0.0, 1.0)
 		var cooling := _cooldown > 0.0
 		if _was_cooling and not cooling:
 			_ready_pop = 1.0
@@ -524,9 +580,16 @@ class AbilitySlot extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _draw_scale)
 		var box := Rect2(Vector2.ZERO, Vector2(SIZE, SIZE))
 		var center := box.get_center()
-		var cooling := _cooldown > 0.0 and _charges <= 0
+		var cooling := _cooldown > 0.0 and _charges <= 0 and not _recast
+		if _recast:
+			# Recastable: a pulsing glow in the element colour around the slot.
+			var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.6)
+			for ring in range(4):
+				var grow := 3.0 + ring * 3.0 + pulse * 2.0
+				draw_rect(box.grow(grow), Color(_color.lightened(0.3), (0.35 - ring * 0.08) * (0.6 + 0.4 * pulse)), false, 3.0)
 		draw_rect(box, Color(0.05, 0.06, 0.085, 0.9))
 		draw_rect(box.grow(-3.0), Color(_color.darkened(0.75), 0.6))
 		var icon_rect := box.grow(-4.0)
@@ -535,7 +598,7 @@ class AbilitySlot extends Control:
 			draw_texture_rect(_icon, icon_rect, false, modulate_icon.lerp(Color(2, 2, 2), _ready_pop * 0.5))
 		else:
 			UiKit.draw_glyph(self, _glyph, center, SIZE * 0.32, _color.lightened(0.1) if not cooling else Color(_color.darkened(0.3), 0.6))
-		if cooling:
+		if cooling and _fraction > 0.01:   # a near-zero sweep is a degenerate polygon
 			# Dark sweep for the part of the cooldown still to go.
 			var points := PackedVector2Array([center])
 			var steps := 32
@@ -548,6 +611,10 @@ class AbilitySlot extends Control:
 			var seconds := ("%.1f" % _cooldown) if _cooldown < 1.0 else str(ceili(_cooldown))
 			MatchHud.text(self, center + Vector2(-SIZE * 0.5, 10.0), seconds, 26, Color.WHITE, SIZE, HORIZONTAL_ALIGNMENT_CENTER)
 		var border := _color if not cooling else Color(1, 1, 1, 0.15)
+		if _recast:
+			border = _color.lightened(0.45)
+			draw_rect(box.grow(-2.0), Color(_color.lightened(0.4), 0.12 + 0.1 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.6)))
+			MatchHud.text(self, Vector2(0.0, SIZE - 6.0), "RECAST", 13, Color.WHITE, SIZE, HORIZONTAL_ALIGNMENT_CENTER)
 		draw_rect(box, border.lerp(Color.WHITE, _ready_pop), false, 2.0 + _ready_pop * 3.0)
 		if _ready_pop > 0.0:
 			draw_rect(box.grow(-2.0), Color(1, 1, 1, _ready_pop * 0.25))
@@ -562,15 +629,20 @@ class AbilitySlot extends Control:
 		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
 		draw_rect(cap, Color(UiKit.ACCENT, 0.7), false, 1.0)
 		MatchHud.text(self, cap.position + Vector2(0, 15.0), _key, 14, UiKit.ACCENT, cap.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		if not _caption.is_empty():
+			MatchHud.text(self, Vector2(-SIZE * 0.25, -12.0), _caption, 15, UiKit.TEXT_DIM, SIZE * 1.5, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## The ultimate: a ring of ticks that fills with the meter around a big percentage; when it's
 ## ready the ultimate's icon appears inside a spinning, pulsing ring.
 class UltimateDial extends Control:
+	## A faceted diamond in the plates' gold-and-ink style: the meter fills it from the bottom
+	## tip in the element colour, the percentage sits on top; when ready the icon appears, the
+	## gold edge brightens and a glow pulses around it. The key and name sit under the tip.
 	const WIDTH: float = 150.0
 	const HEIGHT: float = 140.0
 	const CENTER: Vector2 = Vector2(75.0, 60.0)
-	const RADIUS: float = 50.0
+	const HALF: float = 54.0
 	var _fraction: float = 0.0
 	var _ready: bool = false
 	var _color: Color = Color.WHITE
@@ -592,40 +664,59 @@ class UltimateDial extends Control:
 		_icon = UiKit.icon_for(ultimate)
 		queue_redraw()
 
+	func _diamond(half: float) -> PackedVector2Array:
+		return MatchHud.diamond(CENTER, Vector2(half, half))
+
 	func _draw() -> void:
 		var pulse := 0.5 + 0.5 * sin(_time * 5.0)
 		if _ready:
 			for ring in range(4):
-				draw_circle(CENTER, RADIUS + 14.0 - ring * 3.0 + pulse * 4.0, Color(_color, 0.07 + ring * 0.03))
-		draw_circle(CENTER, RADIUS + 4.0, GOLD_DARK)
-		draw_circle(CENTER, RADIUS + 2.0, Color(0.03, 0.035, 0.05, 0.95))
-		# Ticks around the rim.
-		var ticks := 40
-		for index in range(ticks):
-			var angle := -PI * 0.5 + TAU * (index + 0.5) / ticks
-			var lit := float(index) / ticks < _fraction
-			var a := CENTER + Vector2.from_angle(angle) * (RADIUS - 9.0)
-			var b := CENTER + Vector2.from_angle(angle) * (RADIUS - 1.0)
-			var tick_color := _color.lightened(0.25 + (pulse * 0.3 if _ready else 0.0)) if lit else Color(1, 1, 1, 0.1)
-			draw_line(a, b, tick_color, 4.0, true)
+				draw_colored_polygon(_diamond(HALF + 16.0 - ring * 3.5 + pulse * 4.0), Color(_color, 0.06 + ring * 0.03))
+		# Frame: dark gold, then bright gold when ready, then the ink face.
+		draw_colored_polygon(_diamond(HALF + 5.0), GOLD_DARK)
+		draw_colored_polygon(_diamond(HALF + 2.5), GOLD.lerp(Color.WHITE, pulse * 0.3) if _ready else GOLD_DARK.darkened(0.2))
+		draw_colored_polygon(_diamond(HALF), INK)
+		# The charge rising from the bottom tip.
+		var inner := _diamond(HALF - 3.0)
+		if _fraction > 0.01:
+			var top := CENTER.y + (HALF - 3.0) - (HALF - 3.0) * 2.0 * _fraction
+			var level := PackedVector2Array([Vector2(0.0, top), Vector2(WIDTH, top), Vector2(WIDTH, HEIGHT), Vector2(0.0, HEIGHT)])
+			var fill := _color.darkened(0.35) if not _ready else _color.darkened(0.15).lerp(_color, pulse * 0.4)
+			for part in Geometry2D.intersect_polygons(inner, level):
+				draw_colored_polygon(part, Color(fill, 0.9))
+			if not _ready:
+				# A bright surface line on the fill.
+				var line := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(0.0, top), Vector2(WIDTH, top)]), inner)
+				for segment in line:
+					draw_polyline(segment, _color.lightened(0.45), 2.0, true)
+		# Facet lines: an inner diamond and the four spokes, like the element badges.
+		var facet := _diamond(HALF - 13.0)
+		facet.append(facet[0])
+		draw_polyline(facet, Color(1, 1, 1, 0.12), 1.5, true)
+		for corner in _diamond(HALF - 3.0):
+			draw_line(CENTER + (corner - CENTER) * 0.76, corner, Color(1, 1, 1, 0.08), 1.0, true)
 		if _ready:
-			var spin := _time * 1.6
-			for dash in range(6):
-				var start := spin + TAU * dash / 6.0
-				draw_arc(CENTER, RADIUS + 9.0, start, start + 0.6, 8, _color.lightened(0.4), 2.5, true)
 			if _icon != null:
-				draw_texture_rect(_icon, Rect2(CENTER - Vector2(34, 34), Vector2(68, 68)), false, Color(1.15, 1.15, 1.15).lerp(Color(1.4, 1.4, 1.4), pulse))
+				draw_texture_rect(_icon, Rect2(CENTER - Vector2(30, 30), Vector2(60, 60)), false, Color(1.15, 1.15, 1.15).lerp(Color(1.4, 1.4, 1.4), pulse))
+			# Sparks running round the edge.
+			var outline := _diamond(HALF + 3.5)
+			for spark in range(2):
+				var along := fposmod(_time * 0.35 + spark * 0.5, 1.0) * 4.0
+				var side := int(along)
+				var point := outline[side].lerp(outline[(side + 1) % 4], along - side)
+				draw_circle(point, 3.5, Color.WHITE)
+				draw_circle(point, 6.0, Color(_color.lightened(0.4), 0.4))
 		else:
 			var percent := "%d" % floori(_fraction * 100.0)
-			MatchHud.text(self, CENTER + Vector2(-RADIUS, 11.0), percent, 34, Color.WHITE, RADIUS * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
-			MatchHud.text(self, CENTER + Vector2(-RADIUS, 27.0), "%", 13, UiKit.TEXT_DIM, RADIUS * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
-		# Key and name underneath.
-		var tag := MatchHud.diamond(CENTER + Vector2(0, RADIUS + 3.0), Vector2(13, 13))
-		draw_colored_polygon(tag, GOLD if _ready else GOLD_DARK)
-		draw_colored_polygon(MatchHud.diamond(CENTER + Vector2(0, RADIUS + 3.0), Vector2(10, 10)), Color(0.03, 0.035, 0.05))
-		MatchHud.text(self, CENTER + Vector2(-20, RADIUS + 8.0), "X", 14, GOLD if _ready else UiKit.TEXT_DIM, 40.0, HORIZONTAL_ALIGNMENT_CENTER)
+			MatchHud.text(self, CENTER + Vector2(-HALF, 12.0), percent, 34, Color.WHITE, HALF * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+			MatchHud.text(self, CENTER + Vector2(-HALF, 27.0), "%", 13, UiKit.TEXT_DIM, HALF * 2.0, HORIZONTAL_ALIGNMENT_CENTER)
+		# Key cap on the bottom tip, name underneath.
+		var tip := CENTER + Vector2(0, HALF + 2.0)
+		draw_colored_polygon(MatchHud.diamond(tip, Vector2(13, 13)), GOLD if _ready else GOLD_DARK)
+		draw_colored_polygon(MatchHud.diamond(tip, Vector2(10, 10)), INK)
+		MatchHud.text(self, tip + Vector2(-20, 5.0), "X", 14, GOLD if _ready else UiKit.TEXT_DIM, 40.0, HORIZONTAL_ALIGNMENT_CENTER)
 		var label := "READY" if _ready else _name.to_upper()
-		MatchHud.text(self, Vector2(0, HEIGHT - 4.0), label, 14, _color.lightened(0.35) if _ready else UiKit.TEXT, WIDTH, HORIZONTAL_ALIGNMENT_CENTER)
+		MatchHud.text(self, Vector2(0, HEIGHT - 2.0), label, 14, _color.lightened(0.35) if _ready else UiKit.TEXT, WIDTH, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 class Crosshair extends Control:

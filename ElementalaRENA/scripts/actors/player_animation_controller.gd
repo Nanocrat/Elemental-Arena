@@ -155,7 +155,7 @@ func _ready() -> void:
 	_movement.add_child.call_deferred(heat_aura)
 	_movement.knocked_back.connect(func(impulse: Vector3) -> void:
 		_last_knock_impulse = impulse
-		_last_knock_time = Time.get_ticks_msec())
+		_last_knock_time = GameClock.now_msec())
 	_movement.ground_bounced.connect(func(fall_speed: float) -> void:
 		Sound.play(&"land", _movement.global_position, clampf(-6.0 + fall_speed * 0.3, -6.0, 3.0))
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 18, 5.0, 0.1, 0.5, -10.0, Vector3.UP, 80.0, true)
@@ -186,6 +186,7 @@ func _ready() -> void:
 	var character_root := start_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
 	ToonStyle.apply(character_root, 0.0026)
+	GroundDecal.keep_off(character_root)
 	add_child(character_root)
 	for node in character_root.find_children("*", "MeshInstance3D", true, false):
 		_character_meshes.append(node as MeshInstance3D)
@@ -803,6 +804,14 @@ func play_death() -> void:
 func is_dead() -> bool:
 	return _dead
 
+## Training mode: stand back up after a knockout (rounds normally reload the arena instead).
+func revive() -> void:
+	if not _dead:
+		return
+	_dead = false
+	if _playback != null:
+		_playback.start(STATE_GROUND)
+
 func _idle_for(element_id: StringName) -> StringName:
 	var clip := StringName("mixamo/Idle_%s" % element_id)
 	return clip if _source_player != null and _source_player.has_animation(clip) else &"Idle"
@@ -830,6 +839,7 @@ func _swap_character(scene: PackedScene) -> void:
 	new_root.name = "CharacterModel"
 	# Cel-shaded with an ink outline: the game's illustrated look.
 	ToonStyle.apply(new_root, 0.0026)
+	GroundDecal.keep_off(new_root)
 	add_child(new_root)
 	new_skeleton.reparent(_retarget_modifier, true)
 	if is_instance_valid(_target_skeleton):
@@ -964,7 +974,7 @@ func _hit_side(source_position: Vector3) -> StringName:
 	var from := Vector3.ZERO
 	if source_position != Vector3.INF:
 		from = source_position - _movement.global_position
-	elif Time.get_ticks_msec() - _last_knock_time < 200 and not _last_knock_impulse.is_zero_approx():
+	elif GameClock.now_msec() - _last_knock_time < 200 and not _last_knock_impulse.is_zero_approx():
 		from = -_last_knock_impulse
 	from.y = 0.0
 	if from.length_squared() < 0.01:

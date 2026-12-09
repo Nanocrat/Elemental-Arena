@@ -15,7 +15,7 @@ The menus were built piece by piece, so each screen has its own look: the title,
 
 ## Non-goals (for now)
 - In-match HUD restyle. It's a separate pass once this language is settled; the health bar is still a placeholder ([[Current State]] open work 4).
-- Key remapping, training room, versus screen before the fight.
+- Key remapping, versus screen before the fight. (Training mode: main menu TRAINING, see [[Match Flow]].)
 - New menu music or SFX (reuse the existing `Sfx` cues).
 
 ## Anti-goals

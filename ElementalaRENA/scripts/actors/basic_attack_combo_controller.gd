@@ -94,6 +94,9 @@ func _start_next_attack() -> bool:
 	if ability_controller.is_winded():
 		attack_rejected.emit(&"winded")
 		return false
+	if ability_controller.is_melded():
+		attack_rejected.emit(&"melded")
+		return false
 	var aim := aim_provider.get_aim_context()
 	if not _execute_attack(definition, aim):
 		attack_rejected.emit(&"activation_failed")
@@ -112,7 +115,7 @@ func _execute_attack(definition: AbilityDefinition, aim: AimContext) -> bool:
 ## Lightning's Static discharge slows the victim's basic attacks for a few seconds.
 func _attack_slow_rate() -> float:
 	var fighter := get_parent()
-	if fighter != null and Time.get_ticks_msec() < int(fighter.get_meta(&"attack_slow_until", 0)):
+	if fighter != null and GameClock.now_msec() < int(fighter.get_meta(&"attack_slow_until", 0)):
 		return StatusEffects.DISCHARGE_ATTACK_SLOW_RATE
 	return 1.0
 

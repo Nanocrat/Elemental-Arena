@@ -34,8 +34,10 @@ static func smash(stone: Node3D, victim: Node3D) -> void:
 	if feel != null:
 		feel.call("shake", 0.45, where)
 	if victim != null:
-		var owner_source: Node3D = stone.get_meta(&"stone_source") if stone.has_meta(&"stone_source") else null
-		var source: Node = owner_source if is_instance_valid(owner_source) and owner_source != victim else null
+		# The caster may already be freed (round over), so check the raw meta before typing it.
+		var raw_source: Variant = stone.get_meta(&"stone_source") if stone.has_meta(&"stone_source") else null
+		var owner_source: Node3D = raw_source as Node3D if is_instance_valid(raw_source) else null
+		var source: Node = owner_source if owner_source != null and owner_source != victim else null
 		if DamageService.apply_damage(victim, SMASH_DAMAGE, source):
 			Vfx.damage_number(where + Vector3.UP * 0.7, SMASH_DAMAGE, color.lightened(0.4))
 	stone.queue_free()

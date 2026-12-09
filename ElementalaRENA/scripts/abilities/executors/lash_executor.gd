@@ -42,6 +42,8 @@ func _nearest_enemy(origin: Vector3) -> Node3D:
 	var best: Node3D
 	var best_distance := INF
 	for target in CombatQuery.targets_in_sphere(user, origin, AUTO_AIM_RANGE, user):
+		if ShadowFx.is_faded(target):
+			continue   # Shadow's Fade shakes off auto-aim
 		var distance := origin.distance_squared_to(target.global_position)
 		if distance < best_distance:
 			best_distance = distance

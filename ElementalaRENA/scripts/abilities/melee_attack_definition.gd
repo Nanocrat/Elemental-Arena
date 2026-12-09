@@ -12,5 +12,10 @@ extends AbilityDefinition
 @export_flags_3d_physics var melee_collision_mask: int = 0xFFFFFFFF
 @export var melee_damage: float = 20.0
 @export var effect_color: Color = Color(0.12, 0.82, 1.0, 0.82)
+## ARC: the generic glowing arc in front. INK: Shadow's ink ribbon following `trail_bones`
+## (skeleton bone names, e.g. hand_r, foot_l) plus an ink splash on each hit.
+enum EffectStyle { ARC, INK }
+@export var effect_style: EffectStyle = EffectStyle.ARC
+@export var trail_bones: PackedStringArray = PackedStringArray()
 @export_range(0.05, 0.8, 0.01) var arc_width: float = 0.22
 @export_range(0.2, 5.0, 0.1) var effect_intensity: float = 1.2

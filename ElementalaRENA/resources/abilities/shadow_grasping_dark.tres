@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ShadowDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/shadow_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/grasping_dark_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"r"
+display_name = "Grasping Dark"
+description = "Mark the ground; a moment later shadow tendrils erupt there, and under your Double and any shadow pool you left, hurting and rooting anyone caught for a second."
+cooldown_seconds = 9.0
+cast_animation = &"bend/earth_raise"
+cast_animation_speed = 1.4
+cast_sound = &"rock_crack"
+cast_sound_volume_db = -8.0
+placement_range = 16.0
+placement_radius = 2.2
+delay_seconds = 0.6
+strike_radius = 2.2
+strike_damage = 18.0
+root_seconds = 1.0
+knockup_force = 2.0
+hitstun_seconds = 0.1
+hit_feel = 1.2
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.3
+shadow_color = Color(0.55, 0.22, 0.9, 1)
+hit_color = Color(0.55, 0.22, 0.9, 1)
+ai_max_health_fraction = 1.0

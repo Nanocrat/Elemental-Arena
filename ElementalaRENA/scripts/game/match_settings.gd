@@ -7,9 +7,9 @@ signal settings_changed
 const SETTINGS_PATH: String = "user://settings.cfg"
 ## Every playable element, in menu order. Each id has resources/elements/<id>.tres,
 ## resources/actors/<id>_loadout.tres and resources/abilities/<id>_basic_combo.tres.
-const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning"]
-const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning"]
-const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0)]
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow"]
+const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning", "Shadow"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0), Color(0.55, 0.25, 0.85)]
 
 static func element_loadout(index: int) -> AbilityLoadout:
 	return load("res://resources/actors/%s_loadout.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as AbilityLoadout
@@ -31,8 +31,13 @@ var ai_difficulty: int = 1
 const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
 var free_element_switching: bool = true
 var map_index: int = 0
+## Developer training mode (main menu TRAINING): always Stone Arena, no rounds, F1 dev panel.
+var training_mode: bool = false
+const TRAINING_MAP: int = 1
 
 func get_map_scene() -> String:
+	if training_mode:
+		return MAP_SCENES[TRAINING_MAP]
 	return MAP_SCENES[clampi(map_index, 0, MAP_SCENES.size() - 1)]
 
 # --- Running match state ---

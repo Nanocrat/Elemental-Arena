@@ -3,6 +3,7 @@
 ## Autoloads (`project.godot`)
 | Name | Script | Role |
 |---|---|---|
+| GameClock | `scripts/game/game_clock.gd` | game-time milliseconds (`GameClock.now_msec()`): follows time scale, stops when paused; **use it for gameplay timers** (status effects, Fade, AI timing), the wall clock only for visual pulses and sound throttling |
 | GameFeel | `scripts/combat/game_feel.gd` | hitstop, slow motion, camera shake, hit feedback |
 | MatchSettings | `scripts/game/match_settings.gd` | menu choices, element/map registries, score across round reloads, `user://settings.cfg` |
 | Sfx | `scripts/audio/sfx.gd` | named sounds, variants, 3D, music, buses (use via `Sound`) |

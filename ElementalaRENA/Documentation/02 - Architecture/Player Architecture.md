@@ -14,6 +14,6 @@
 | HealthComponent | `scripts/combat/health_component.gd` | → [[Combat Architecture]] |
 
 ## CharacterMovement features (implemented)
-Walk/jog/sprint, jumps + air jumps, levitate (Air), ice skate/rail (Water), wall run/jump, dodge (roll, backstep, element air dodges, charges), skid on turn-around, knockback/launch/juggle, wall splat, ground bounce, knockdown + immunity, shove slide, wading in `WaterZone`s, automatic step-up onto ledges ≤ `step_height` (0.5 m, `_step_up`), net puppet mode (`net_puppet`, `NET_*` flags). Element traits come from `ElementDefinition` → [[Elements]].
+Walk/jog/sprint, jumps + air jumps, levitate (Air), ice skate/rail (Water), wall run/jump, surface cling (`MovementMode.CLING`, Shadow Meld on walls), dodge (roll, backstep, element air dodges, charges), skid on turn-around, knockback/launch/juggle, wall splat, ground bounce, knockdown + immunity, shove slide, wading in `WaterZone`s, automatic step-up onto ledges ≤ `step_height` (0.5 m, `_step_up`), net puppet mode (`net_puppet`, `NET_*` flags). Element traits come from `ElementDefinition` → [[Elements]].
 
 Verified by: `movement_rework_test`, `new_moves_test`, `elemental_abilities_test`.

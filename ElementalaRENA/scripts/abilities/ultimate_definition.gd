@@ -13,6 +13,9 @@ enum Style {
 	STORM,
 	## Lightning: a thundercloud follows the enemy, calling down strikes with warning circles.
 	THUNDERSTORM,
+	## Shadow: the arena goes dark; the bender is faster with quicker cooldowns, and at the end
+	## an Eclipse bursts on every enemy, much harder on those carrying enough Dread.
+	NIGHTFALL,
 }
 
 @export_group("Ultimate")
@@ -28,4 +31,8 @@ enum Style {
 ## Wind-up before the hit lands (Sunfall drop time).
 @export_range(0.0, 3.0, 0.05) var ult_windup: float = 1.0
 ## How long the effect lasts (wave travel, storm lifetime, spires standing).
-@export_range(0.2, 8.0, 0.1) var ult_duration: float = 2.0
+@export_range(0.2, 10.0, 0.1) var ult_duration: float = 2.0
+## Nightfall: the caster's buffs while it lasts, and the Eclipse's damage without enough Dread.
+@export var night_move_speed: float = 1.3
+@export var night_cooldown_rate: float = 2.0
+@export var eclipse_weak_damage: float = 12.0

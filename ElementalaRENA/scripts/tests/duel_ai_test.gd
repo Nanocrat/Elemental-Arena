@@ -22,7 +22,7 @@ func _run_tests() -> void:
 	var player_health := player.get_node("HealthComponent") as HealthComponent
 	var ai_health := ai.get_node("HealthComponent") as HealthComponent
 	var brain := ai.get_node("AIFighterBrain") as AIFighterBrain
-	_check(is_equal_approx(player_health.current_health, 200.0), "player starts at full 200 HP")
+	_check(is_equal_approx(player_health.current_health, 280.0) and is_equal_approx(player_health.maximum_health, 280.0), "player starts at full 280 HP")
 	_check(brain.get_element() != null, "AI picked an element (%s)" % (brain.get_element().display_name if brain.get_element() else "none"))
 
 	# Special ability on Q: fires once, then is on cooldown.

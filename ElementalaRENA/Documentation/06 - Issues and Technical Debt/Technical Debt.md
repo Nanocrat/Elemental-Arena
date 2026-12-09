@@ -6,7 +6,7 @@
 - Stone Arena is legacy, but the online test depends on its index (D7 in [[Decision Log]]).
 - Chain Lightning (`resources/abilities/lightning_chain.tres` + executor) is in no loadout (kept for possible multi-player modes).
 - `assets/animations/Wall_Parkour/` and `wall_parkour_*_preview` scenes are only used by previews (superseded by `wall_run/`).
-- `scenes/arenas/test_arena.tscn` training room isn't reachable from menus.
+- `scenes/arenas/test_arena.tscn` (old training room) is only used by `*_visual_test` scenes; menu TRAINING uses Stone Arena instead.
 - `character_movement.gd` and `player_animation_controller.gd` are ~1k lines each.
 - No automated HUD/menu tests; visual tests are manual.
 - Export templates not installed (D8).
@@ -23,6 +23,8 @@
 - **Ice Snipe animation:** reuses `bend/rail_charge` as the draw pose; there is no bow clip in the libraries.
 - **Wall-run clips (2026-12-09):** `assets/animations/wall_run/wall_run.glb`, retargeted by `tools/blender/retarget_wall_run.py` from uisco's free "UE4 Mannequin Wall Running Animations" (itch.io, pay-what-you-want, **licence not stated** — owner to confirm). Source FBXs are not in the repo.
 - **Ability counts:** cuts applied (Fire Blaze Jump, Water Frostbind, Earth Landslide); keys keep their old letters, so some kits skip a key.
-- **Online:** wake-up roll, auto energy and orb Blink are not covered by the online test.
+- **AI vs AI:** in the pacing sim some pairings stay passive (e.g. Water vs Earth deals ~45 total in 180 s) and the Earth and Air AIs rarely win; the AI needs work before win rates mean anything.
+- **Online:** wake-up roll and orb Blink are not covered by the online test.
+- `ElementDefinition` Auto Energy fields and `AbilityController` winded logic are unused since D22 (all costs 0); remove or repurpose when signature gauges land.
 - **Mixamo clips:** hit timing of the autos isn't synced to the new clips' strike frames (executors fire on their own timers); clip speeds are hand-set in the ability `.tres`. Raw Mixamo FBXs must not be committed (licence: use in games, no raw redistribution).
-
+- **Shadow (D19):** menu stat values are drafts and all numbers are untuned (needs hand-play); the double mirrors a melee swing at the moment it's cast, not on the strike frame; Hungering Dark only swallows `ElementalProjectile`s (not Ball Lightning, whips or beams).

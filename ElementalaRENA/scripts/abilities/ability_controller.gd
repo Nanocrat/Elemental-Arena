@@ -18,9 +18,12 @@ signal ultimate_cast(ability: AbilityDefinition)
 
 const ULTIMATE_ID: StringName = &"x"
 ## Meter gained per point of damage dealt / taken, and per second of fighting.
-const ULTIMATE_PER_DAMAGE_DEALT: float = 0.5
-const ULTIMATE_PER_DAMAGE_TAKEN: float = 0.3
-const ULTIMATE_PER_SECOND: float = 0.6
+## Roster Design Philosophy (D22): about one ultimate per fighter, late in a 60-90 s round;
+## landing more hits still gets it sooner. Calibrated with the pacing simulation: in a ~70 s
+## round each fighter deals and takes ~150-280, so the meter fills around 55-65 s.
+const ULTIMATE_PER_DAMAGE_DEALT: float = 0.2
+const ULTIMATE_PER_DAMAGE_TAKEN: float = 0.15
+const ULTIMATE_PER_SECOND: float = 0.5
 const ULTIMATE_MAX: float = 100.0
 var ultimate_charge: float = 0.0
 ## Temporary buffs (Overcharge) multiply how fast cooldowns recover.
@@ -43,6 +46,9 @@ var _cooldown_left: Dictionary = {}
 var heat: float = 0.0
 ## Left-click energy (see ElementDefinition "Auto Energy"); winded = locked out until recovered.
 var auto_energy: float = 100.0
+## Shadow's Umbra (signature gauge, D22): filled by dealing damage, spent by Shadow Meld.
+const UMBRA_MAX: float = 100.0
+var umbra: float = 0.0
 var _winded: bool = false
 var _overheat_left: float = 0.0
 var _heat_idle: float = 0.0
@@ -56,6 +62,15 @@ var _remote_cast: bool = false
 func _ready() -> void:
 	_user = get_node_or_null(user_path) as Node3D
 	_apply_element_traits()
+	var movement := _user as CharacterMovement
+	if movement != null:
+		movement.dodged.connect(_on_dodged)
+
+## Shadow's Fade: a dodge leaves the bender half-invisible for a moment.
+func _on_dodged(_style: StringName) -> void:
+	var element := get_element()
+	if element != null and element.fade_seconds > 0.0:
+		ShadowFx.fade(_user, element.fade_seconds)
 
 func _apply_element_traits() -> void:
 	if not is_inside_tree():
@@ -68,7 +83,8 @@ func _process(delta: float) -> void:
 	# Online clients receive their meter from the host instead of filling it themselves.
 	if enabled and get_ability(ULTIMATE_ID) != null and not HealthComponent.is_damage_blocked():
 		add_ultimate_charge(ULTIMATE_PER_SECOND * delta)
-	var rate := get_cooldown_rate()
+	# Night-blind (Shadow's Dread) freezes cooldowns while it lasts.
+	var rate := 0.0 if StatusEffects.cooldowns_paused(_user) else get_cooldown_rate()
 	for ability_id in _cooldown_left.keys():
 		var left: float = _cooldown_left[ability_id] - delta * rate
 		if left <= 0.0:
@@ -78,6 +94,30 @@ func _process(delta: float) -> void:
 			_cooldown_left[ability_id] = left
 	_update_heat(delta)
 	_update_auto_energy(delta)
+
+# --- Umbra (Shadow) ---------------------------------------------------------------------
+
+## True while Shadow Meld has him sunk into the ground.
+func is_melded() -> bool:
+	return _user != null and bool(_user.get_meta(&"shadow_melded", false))
+
+func uses_umbra() -> bool:
+	var element := get_element()
+	return element != null and element.umbra_per_damage > 0.0
+
+func get_umbra_fraction() -> float:
+	return clampf(umbra / UMBRA_MAX, 0.0, 1.0)
+
+## Called by DamageService for every point of damage this fighter deals.
+func add_umbra_for_damage(amount: float) -> void:
+	if uses_umbra():
+		umbra = minf(umbra + amount * get_element().umbra_per_damage, UMBRA_MAX)
+
+## Empties the gauge and returns how full it was (0-1).
+func spend_umbra() -> float:
+	var fraction := get_umbra_fraction()
+	umbra = 0.0
+	return fraction
 
 # --- Auto energy (Grit / Breath / Charge) -------------------------------------------
 
@@ -114,6 +154,8 @@ func _update_auto_energy(delta: float) -> void:
 		rate = element.auto_energy_regen_airborne
 	elif movement != null and Vector2(movement.velocity.x, movement.velocity.z).length() > 3.0:
 		rate = element.auto_energy_regen_moving
+	if _user != null:
+		rate *= float(_user.get_meta(&"auto_energy_regen_bonus", 1.0))   # Shadow Pool
 	auto_energy = minf(auto_energy + rate * delta, element.auto_energy_max)
 	if _winded and auto_energy >= element.auto_energy_max * element.auto_energy_recover:
 		_winded = false
@@ -231,6 +273,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	if user_health != null and not user_health.is_alive():
 		ability_rejected.emit(definition, &"dead")
 		return false
+	# Shadow Meld: sunk into the ground he can't act, only press Meld again to surface.
+	if is_melded() and not _active_executors.has(ability_id):
+		ability_rejected.emit(definition, &"melded")
+		return false
 	var user_movement := _user as CharacterMovement
 	if user_movement != null and (user_movement.is_staggered() or user_movement.is_frozen()) and not user_movement.net_puppet:
 		ability_rejected.emit(definition, &"staggered")
@@ -334,6 +380,12 @@ func recast_remote(ability_id: StringName, aim: AimContext) -> void:
 		active.call("recast", aim)
 
 ## Seconds until the ability can be used again (0 when ready or unknown).
+## True while `ability_id` is out and pressing it again recasts it (Shadow Double's swap,
+## Ball Lightning's detonate); the HUD makes that slot glow.
+func can_recast(ability_id: StringName) -> bool:
+	var active := _active_executors.get(ability_id) as AbilityExecutor
+	return is_instance_valid(active) and active.has_method("recast") and bool(active.call("can_recast"))
+
 func get_cooldown_remaining(ability_id: StringName) -> float:
 	var definition := _find_ability(ability_id)
 	if definition != null and definition.max_charges > 1 and get_charges(ability_id) > 0:
