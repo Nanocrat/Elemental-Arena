@@ -1,9 +1,10 @@
 class_name ElementSelectScreen
 extends Control
-## Element select from the owner's concept: five name plates under the live fighters, a detail
+## Element select from the owner's concept: a centred strip of five name plates, a detail
 ## panel (name, motto, description, stat bars or the full kit) and a SELECT button. Everything
 ## takes the selected element's accent. The 3D fighters belong to MainMenu; it listens to
-## `element_changed` and feeds plate positions back through `place_plates`.
+## `element_changed` (and centres the camera on the pick) and feeds each fighter's on-screen
+## box back through `place_fighters`, so hovering or clicking a fighter selects them too.
 
 signal element_changed(index: int, celebrate: bool)
 signal confirmed
@@ -12,12 +13,15 @@ signal back
 const KIT_ORDER: Array[StringName] = [&"rmb", &"q", &"e", &"r", &"f", &"c", &"x"]
 const KIT_KEYS: Array[String] = ["RMB", "Q", "E", "R", "F", "C", "X"]
 const STAT_NAMES: Array[String] = ["OFFENSE", "DEFENSE", "RANGE", "MOBILITY"]
-const PLATE_SIZE: Vector2 = Vector2(158, 38)
+const PLATE_SIZE: Vector2 = Vector2(150, 38)
+## Centre of the stage area left of the detail panel (the camera frames the pick here too).
+const STAGE_CENTER_X: float = 440.0
 
 var accent: Color = UiKit.CRIMSON
 var selected: int = 0
 
 var _plates: Array[PlateButton] = []
+var _hit_zones: Array[Control] = []
 var _header: HBoxContainer
 var _panel: PanelContainer
 var _emblem: MainMenu.EmblemIcon
@@ -39,11 +43,24 @@ func _init() -> void:
 	_header.position = Vector2(44, 34)
 	add_child(_header)
 	for index in range(MatchSettings.ELEMENT_IDS.size()):
+		# Invisible box over each 3D fighter: hover selects, click selects with a flourish.
+		var zone := Control.new()
+		zone.mouse_filter = Control.MOUSE_FILTER_STOP
+		zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		zone.mouse_entered.connect(func() -> void: _plates[index].grab_focus())
+		zone.gui_input.connect(func(event: InputEvent) -> void:
+			var click := event as InputEventMouseButton
+			if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+				_plates[index].pressed.emit())
+		add_child(zone)
+		_hit_zones.append(zone)
+	var strip_width := PLATE_SIZE.x * _hit_zones.size() + 12.0 * (_hit_zones.size() - 1)
+	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		var plate := PlateButton.new(MatchSettings.ELEMENT_NAMES[index].to_upper(), UiKit.menu_accent(index), 15)
 		plate.centered = true
 		plate.custom_minimum_size = PLATE_SIZE
 		plate.size = PLATE_SIZE
-		plate.position = Vector2(80 + index * 190, 600)
+		plate.position = Vector2(STAGE_CENTER_X - strip_width * 0.5 + index * (PLATE_SIZE.x + 12.0), 604)
 		plate.focus_entered.connect(_on_plate_focus.bind(index))
 		plate.pressed.connect(select.bind(index, true))
 		add_child(plate)
@@ -194,13 +211,14 @@ func select(index: int, celebrate: bool) -> void:
 	_select_button.accent = accent
 	element_changed.emit(index, celebrate)
 
-## Put each name plate centred on a screen point (the fighter's feet, from MainMenu).
-func place_plates(points: Array[Vector2]) -> void:
-	var line := 0.0
-	for point in points:
-		line = maxf(line, point.y)  # one shared line, just under the lowest feet
-	for index in range(mini(points.size(), _plates.size())):
-		_plates[index].position = Vector2(points[index].x - PLATE_SIZE.x * 0.5, line + 8.0)
+## Each fighter's box on screen (from MainMenu), so the fighter itself can be hovered and clicked.
+func place_fighters(boxes: Array[Rect2]) -> void:
+	for index in range(mini(boxes.size(), _hit_zones.size())):
+		_hit_zones[index].position = boxes[index].position
+		_hit_zones[index].size = boxes[index].size
+
+func hit_zone(index: int) -> Control:
+	return _hit_zones[index]
 
 func focus_selected() -> void:
 	_plates[selected].grab_focus()

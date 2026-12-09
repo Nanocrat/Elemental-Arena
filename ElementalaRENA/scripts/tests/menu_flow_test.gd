@@ -56,6 +56,18 @@ func _test_flow() -> void:
 	_check(MatchSettings.player_element == 1 and select.accent == UiKit.menu_accent(1), "moving right selects Water and recolours the screen")
 	var names := select.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text)
 	_check(names.has("Water") and names.has("Flow. Turn. Drown."), "the detail panel shows Water")
+	select.hit_zone(3).mouse_entered.emit()
+	await _frames(2)
+	_check(MatchSettings.player_element == 3, "hovering a fighter selects them")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	select.hit_zone(4).gui_input.emit(click)
+	await _frames(2)
+	_check(MatchSettings.player_element == 4, "clicking a fighter selects them")
+	var shot: Array = menu.get("_shot")
+	_check(is_equal_approx((shot[0] as Vector3).x, (4 - 2) * MainMenu.ROW_SPACING), "the camera centres on the chosen fighter")
+	select.select(1, false)
 	select.show_kit(true)
 	_check(_all(select, MainMenu.GlyphIcon).size() >= 7, "the kit view lists every ability")
 	select.show_kit(false)

@@ -16,7 +16,11 @@ const ROW_Z: float = -18.0
 const ROW_SPACING: float = 2.2
 ## Camera shots per screen: [position, look-at point].
 const SHOT_MAIN: Array[Vector3] = [Vector3(-7.0, 2.6, 4.0), Vector3(3.5, 8.5, -40.0)]
-const SHOT_SELECT: Array[Vector3] = [Vector3(2.9, 2.0, -7.4), Vector3(2.9, 1.35, -18.0)]
+## Element select: the camera stands this far in front of the chosen fighter, at this height,
+## and is shifted (h_offset) so the fighter sits in the stage area left of the detail panel.
+const SELECT_DISTANCE: float = 7.2
+const SELECT_HEIGHT: float = 1.75
+const SELECT_SHIFT: float = 1.85
 const CREDITS: Array[String] = ["ELEMENTAL ARENA", "", "Game design and development — TBD", "Art — TBD", "Music and sound — TBD", "",
 	"Made with Godot 4.4", "Cinzel typeface — SIL Open Font License"]
 
@@ -27,6 +31,7 @@ var screen: Screen = Screen.MAIN
 var _camera: Camera3D
 var _shot: Array[Vector3] = SHOT_MAIN.duplicate()
 var _look: Vector3 = SHOT_MAIN[1]
+var _shift: float = 0.0
 var _fighters: Array[CharacterMovement] = []
 var _aura: OmniLight3D
 var _ui: Control
@@ -65,13 +70,17 @@ func _process(delta: float) -> void:
 	_camera.global_position = _camera.global_position.lerp(_shot[0], blend)
 	_look = _look.lerp(_shot[1], blend)
 	_camera.look_at(_look, Vector3.UP)
-	var points: Array[Vector2] = []
+	_camera.h_offset = lerpf(_camera.h_offset, _shift, blend)
+	var boxes: Array[Rect2] = []
 	for fighter in _fighters:
-		var to_camera := _camera.global_position - fighter.global_position
-		fighter.face_direction(Vector3(to_camera.x, 0.0, to_camera.z), 0.5)
-		points.append(_camera.unproject_position(fighter.global_position + Vector3(0.0, -0.1, 0.0)))
+		# Face the camera's line of sight, not its position, so the row stays square to the view.
+		fighter.face_direction(Vector3(0.0, 0.0, 1.0), 0.5)
+		var feet := _camera.unproject_position(fighter.global_position)
+		var head := _camera.unproject_position(fighter.global_position + Vector3(0.0, 1.9, 0.0))
+		var height := maxf(feet.y - head.y, 1.0)
+		boxes.append(Rect2(Vector2(feet.x - height * 0.24, head.y), Vector2(height * 0.48, height)))
 	if _select_screen.visible:
-		_select_screen.place_plates(points)
+		_select_screen.place_fighters(boxes)
 
 # --- Backdrop ---------------------------------------------------------------------------
 
@@ -290,7 +299,8 @@ func _show(target: Screen) -> void:
 	for fighter in _fighters:
 		fighter.visible = on_stage
 	_aura.visible = on_stage
-	_shot = SHOT_SELECT if on_stage else SHOT_MAIN
+	_shot = _select_shot(MatchSettings.player_element) if on_stage else SHOT_MAIN
+	_shift = SELECT_SHIFT if on_stage else 0.0
 	match target:
 		Screen.MAIN:
 			if from == Screen.CREDITS:
@@ -311,9 +321,17 @@ func _on_fight() -> void:
 	else:
 		_start_match()
 
-## The 3D side of element select: light the chosen fighter and let them show off.
+## Camera shot centred on fighter `index` (the h_offset shift moves them into the stage area).
+func _select_shot(index: int) -> Array[Vector3]:
+	var x := (index - 2) * ROW_SPACING
+	return [Vector3(x, SELECT_HEIGHT, ROW_Z + SELECT_DISTANCE), Vector3(x, 1.15, ROW_Z)]
+
+## The 3D side of element select: centre the camera on the chosen fighter, light them, and
+## let them show off.
 func _on_element_changed(index: int, celebrate: bool) -> void:
 	var fighter := _fighters[index]
+	if screen == Screen.SELECT or screen == Screen.SETUP:
+		_shot = _select_shot(index)
 	var color := UiKit.menu_accent(index)
 	_aura.light_color = color
 	_aura.global_position = fighter.global_position + Vector3(0.0, 1.4, 1.2)
