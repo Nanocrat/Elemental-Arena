@@ -44,12 +44,9 @@ var _user: Node3D
 ## Remaining cooldown per ability slot, in "base" seconds; heat makes it drain faster.
 var _cooldown_left: Dictionary = {}
 var heat: float = 0.0
-## Left-click energy (see ElementDefinition "Auto Energy"); winded = locked out until recovered.
-var auto_energy: float = 100.0
-## Shadow's Umbra (signature gauge, D22): filled by dealing damage, spent by Shadow Meld.
-const UMBRA_MAX: float = 100.0
-var umbra: float = 0.0
-var _winded: bool = false
+## The fighter's signature gauge (ElementDefinition "Signature Gauge"), 0-GAUGE_MAX.
+const GAUGE_MAX: float = 100.0
+var gauge: float = 0.0
 var _overheat_left: float = 0.0
 var _heat_idle: float = 0.0
 ## False during countdowns / after a knockout: every ability is rejected.
@@ -93,72 +90,74 @@ func _process(delta: float) -> void:
 		else:
 			_cooldown_left[ability_id] = left
 	_update_heat(delta)
-	_update_auto_energy(delta)
-
-# --- Umbra (Shadow) ---------------------------------------------------------------------
+	_update_gauge(delta)
 
 ## True while Shadow Meld has him sunk into the ground.
 func is_melded() -> bool:
 	return _user != null and bool(_user.get_meta(&"shadow_melded", false))
 
-func uses_umbra() -> bool:
+# --- Signature gauge (Shadow's Umbra, Earth's Fortitude, Lightning's Charge) -----------
+
+## Horizontal speed above which a MOVING gauge fills.
+const GAUGE_MOVING_SPEED: float = 3.0
+
+func uses_gauge() -> bool:
 	var element := get_element()
-	return element != null and element.umbra_per_damage > 0.0
+	return element != null and element.gauge_source != ElementDefinition.GaugeSource.NONE and element.gauge_rate > 0.0
 
-func get_umbra_fraction() -> float:
-	return clampf(umbra / UMBRA_MAX, 0.0, 1.0)
+func get_gauge_name() -> String:
+	var element := get_element()
+	return element.gauge_name if element != null else ""
 
-## Called by DamageService for every point of damage this fighter deals.
-func add_umbra_for_damage(amount: float) -> void:
-	if uses_umbra():
-		umbra = minf(umbra + amount * get_element().umbra_per_damage, UMBRA_MAX)
+func get_gauge_fraction() -> float:
+	return clampf(gauge / GAUGE_MAX, 0.0, 1.0)
+
+func add_gauge(amount: float) -> void:
+	if uses_gauge():
+		gauge = clampf(gauge + amount, 0.0, GAUGE_MAX)
+
+## DamageService calls these for every point of damage this fighter deals or takes.
+func add_gauge_for_damage_dealt(amount: float) -> void:
+	if uses_gauge() and get_element().gauge_source == ElementDefinition.GaugeSource.DAMAGE_DEALT:
+		add_gauge(amount * get_element().gauge_rate)
+
+func add_gauge_for_damage_taken(amount: float) -> void:
+	if uses_gauge() and get_element().gauge_source == ElementDefinition.GaugeSource.DAMAGE_TAKEN:
+		add_gauge(amount * get_element().gauge_rate)
 
 ## Empties the gauge and returns how full it was (0-1).
-func spend_umbra() -> float:
-	var fraction := get_umbra_fraction()
-	umbra = 0.0
+func spend_gauge() -> float:
+	var fraction := get_gauge_fraction()
+	gauge = 0.0
 	return fraction
 
-# --- Auto energy (Grit / Breath / Charge) -------------------------------------------
+## Fortitude armour (Earth): a heavy move cast with enough of the gauge spends it for
+## super-armour (DamageService: hits still hurt, a little less, but can't stagger or move him).
+const ARMOR_COST: float = 50.0
+const ARMOR_SECONDS: float = 1.0
 
-func uses_auto_energy() -> bool:
-	var element := get_element()
-	return element != null and element.auto_energy_cost > 0.0
+func _try_armor(definition: AbilityDefinition) -> void:
+	if not definition.gauge_armor or not uses_gauge() or gauge < ARMOR_COST or _user == null:
+		return
+	if get_element().gauge_source != ElementDefinition.GaugeSource.DAMAGE_TAKEN:
+		return
+	gauge -= ARMOR_COST
+	_user.set_meta(&"armor_until", GameClock.now_msec() + int(ARMOR_SECONDS * 1000.0))
+	var color := Color(0.78, 0.6, 0.36)
+	Vfx.burst(_user.global_position + Vector3.UP * 1.0, color, 26, 5.0, 0.09, 0.45, -10.0, Vector3.UP, 180.0, true)
+	Vfx.ring(_user.global_position, 1.6, color, 0.3, 0.3)
+	Sound.play(&"rock_crack", _user.global_position + Vector3.UP, -6.0, 0.2)
 
-func get_auto_energy_fraction() -> float:
-	var element := get_element()
-	return clampf(auto_energy / maxf(element.auto_energy_max if element != null else 100.0, 1.0), 0.0, 1.0)
+## True while Fortitude armour holds.
+func is_armored() -> bool:
+	return _user != null and GameClock.now_msec() < int(_user.get_meta(&"armor_until", 0))
 
-func is_winded() -> bool:
-	return _winded
-
-## Basic attacks pay here after they start; dropping below one attack's cost winds you.
-func try_spend_auto_energy() -> bool:
-	if not uses_auto_energy():
-		return true
-	if _winded:
-		return false
-	var cost := get_element().auto_energy_cost
-	auto_energy = maxf(auto_energy - cost, 0.0)
-	if auto_energy < cost:
-		_winded = true
-	return true
-
-func _update_auto_energy(delta: float) -> void:
-	var element := get_element()
-	if element == null or element.auto_energy_cost <= 0.0:
+func _update_gauge(delta: float) -> void:
+	if not uses_gauge() or get_element().gauge_source != ElementDefinition.GaugeSource.MOVING:
 		return
 	var movement := _user as CharacterMovement
-	var rate := element.auto_energy_regen
-	if movement != null and not movement.is_on_floor():
-		rate = element.auto_energy_regen_airborne
-	elif movement != null and Vector2(movement.velocity.x, movement.velocity.z).length() > 3.0:
-		rate = element.auto_energy_regen_moving
-	if _user != null:
-		rate *= float(_user.get_meta(&"auto_energy_regen_bonus", 1.0))   # Shadow Pool
-	auto_energy = minf(auto_energy + rate * delta, element.auto_energy_max)
-	if _winded and auto_energy >= element.auto_energy_max * element.auto_energy_recover:
-		_winded = false
+	if movement != null and Vector2(movement.velocity.x, movement.velocity.z).length() > GAUGE_MOVING_SPEED:
+		add_gauge(get_element().gauge_rate * delta)
 
 # --- Heat (elements with uses_heat) -------------------------------------------------
 
@@ -203,6 +202,14 @@ func set_remote_heat(fraction: float) -> void:
 		_overheat_left = 0.0
 
 ## Vents heat (Fire's autos cool you a little each time they land).
+## Heat Vent: empties Heat completely, ending an overheat early.
+func vent_heat() -> void:
+	if not uses_heat():
+		return
+	heat = 0.0
+	_overheat_left = 0.0
+	heat_changed.emit(heat, get_element().heat_max, false)
+
 func cool_heat(amount: float) -> void:
 	if amount <= 0.0 or not uses_heat() or is_overheated() or heat <= 0.0:
 		return
@@ -292,7 +299,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 			return true
 		ability_rejected.emit(definition, &"already_active")
 		return false
-	if _overheat_left > 0.0 and uses_heat():
+	if _overheat_left > 0.0 and uses_heat() and not definition.allowed_while_overheated:
 		ability_rejected.emit(definition, &"overheated")
 		return false
 	if definition.max_charges > 1:
@@ -344,6 +351,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	if ability_id == ULTIMATE_ID:
 		set_ultimate_charge(0.0)
 		ultimate_cast.emit(definition)
+	_try_armor(definition)
 	ability_started.emit(definition)
 	ability_cast.emit(ability_id, aim)
 	if _finished_during_activation.has(ability_id):

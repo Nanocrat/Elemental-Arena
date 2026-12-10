@@ -11,6 +11,10 @@ extends AbilityDefinition
 @export var tick_interval: float = 0.25
 @export var tick_damage: float = 3.0
 @export var final_damage: float = 14.0
+## Typhoon (Air's ultimate): the final slam on a caught enemy grows by this much for every hit
+## the caster lands on them while the storm holds them (up to final_bonus_cap).
+@export var final_per_hit: float = 0.0
+@export var final_bonus_cap: float = 0.0
 @export var final_knockback: float = 15.0
 @export var cyclone_color: Color = Color(0.85, 0.97, 1.0)
 @export var spawn_distance: float = 2.0

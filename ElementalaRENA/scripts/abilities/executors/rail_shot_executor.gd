@@ -11,6 +11,11 @@ var _spark: MeshInstance3D
 var _loop: AudioStreamPlayer3D
 var _fired: bool = false
 
+## Rail Shot spends all of Lightning's Charge: damage x (1 + charge x this).
+const RAIL_CHARGE_BONUS: float = 1.0
+## Charge fraction the last shot spent (tests and effects read it).
+var last_charge_spent: float = 0.0
+
 func activate(_aim: AimContext) -> bool:
 	_bolt = definition as LightningDefinition
 	if _bolt == null or user == null:
@@ -69,6 +74,11 @@ func release(aim: AimContext) -> void:
 	if not wall.is_empty():
 		end = wall.position
 	var damage := lerpf(_bolt.min_damage, _bolt.max_damage, amount)
+	# Lightning's Charge (built by running) is spent here: up to double damage.
+	var abilities := user.get_node_or_null("AbilityController") as AbilityController
+	var charge := abilities.spend_gauge() if abilities != null and abilities.uses_gauge() and abilities.get_element().gauge_source == ElementDefinition.GaugeSource.MOVING else 0.0
+	damage *= 1.0 + charge * RAIL_CHARGE_BONUS
+	last_charge_spent = charge
 	var reaction := _bolt.duplicate() as LightningDefinition
 	reaction.knockback_force = lerpf(_bolt.min_knockback, _bolt.max_knockback, amount)
 	reaction.extra_static_stacks = 2 if amount >= 1.0 else 1
@@ -85,7 +95,9 @@ func release(aim: AimContext) -> void:
 		travelled += step
 	# A thick bright beam with a few side forks.
 	LightningArc.strike(origin, end, _bolt.bolt_color, lerpf(0.18, 0.32, amount), lerpf(0.05, 0.14, amount))
-	LightningArc.strike(origin, end, Color.WHITE, 0.12, lerpf(0.02, 0.05, amount))
+	LightningArc.strike(origin, end, Color.WHITE, 0.12 + 0.1 * charge, lerpf(0.02, 0.05, amount) + 0.06 * charge)
+	if charge > 0.2:
+		LightningArc.strike(origin + Vector3.UP * 0.2, end, _bolt.bolt_color.lightened(0.4), 0.25, 0.08 * charge)
 	Vfx.burst(end, _bolt.bolt_color, 20, 8.0, 0.05, 0.3, 0.0, -direction, 60.0)
 	Vfx.flash_light(origin, _bolt.bolt_color, 6.0, 8.0, 0.15)
 	Sound.play(&"thunder" if amount >= 1.0 else &"zap", origin, lerpf(-2.0, 4.0, amount))

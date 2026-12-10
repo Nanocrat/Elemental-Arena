@@ -220,8 +220,8 @@ static func title_font() -> Font:
 
 ## Dark slate panel with chamfered corners and a faint accent edge.
 static func facet_panel(accent: Color = CRIMSON) -> PanelContainer:
-	var style := box_style(SLATE, 14, Color(accent, 0.45), 1)
-	style.corner_detail = 1  # one segment per corner = a straight chamfer
+	# Minimal (2026-12-10 polish): a flat, see-through dark panel with a faint accent hairline.
+	var style := box_style(Color(0.035, 0.035, 0.05, 0.74), 8, Color(accent, 0.25), 1)
 	style.content_margin_left = 26
 	style.content_margin_right = 26
 	style.content_margin_top = 22

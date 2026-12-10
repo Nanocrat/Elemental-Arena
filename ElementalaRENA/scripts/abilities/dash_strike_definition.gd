@@ -29,6 +29,11 @@ enum TrailStyle { FIRE, WATER, AIR }
 @export var hazard_duration: float = 2.0
 @export var hazard_tick_interval: float = 0.3
 
+## Fire's hot route: cast at or above this Heat fraction, the dash drops hot_hazard_tick_damage
+## patches instead (a burning trail). 0 damage = no hot route.
+@export_range(0.0, 1.0, 0.05) var hot_heat_fraction: float = 0.7
+@export var hot_hazard_tick_damage: float = 0.0
+
 @export_group("End Burst")
 ## Radius of an area hit when the dash ends (0 = none).
 @export var end_burst_radius: float = 0.0

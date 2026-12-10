@@ -91,9 +91,6 @@ func _start_next_attack() -> bool:
 	if definition == null:
 		attack_rejected.emit(&"missing_attack")
 		return false
-	if ability_controller.is_winded():
-		attack_rejected.emit(&"winded")
-		return false
 	if ability_controller.is_melded():
 		attack_rejected.emit(&"melded")
 		return false
@@ -101,7 +98,6 @@ func _start_next_attack() -> bool:
 	if not _execute_attack(definition, aim):
 		attack_rejected.emit(&"activation_failed")
 		return false
-	ability_controller.try_spend_auto_energy()
 	_active = true
 	_remaining = combo_definition.duration_for(index) / maxf(speed_scale * _attack_slow_rate(), 0.1)
 	_time_since_last_attack = 0.0

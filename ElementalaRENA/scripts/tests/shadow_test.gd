@@ -83,7 +83,6 @@ func _test_kit() -> void:
 	for id in [&"rmb", &"q", &"e", &"r", &"f", &"c", &"x"]:
 		_check(id in ids, "Shadow has a %s ability" % id)
 	_check(element.dread_per_hit == 1 and is_equal_approx(element.damage_taken, 1.0) and is_equal_approx(element.fade_seconds, 2.0), "Dread passive, 2 s Fade, no extra damage taken")
-	_check(element.auto_energy_cost <= 0.0, "Shadow's palms cost no energy")
 	var combo := MatchSettings.element_combo(SHADOW)
 	_check(combo != null and combo.attacks.size() == 3 and combo.attacks.all(func(a: AbilityDefinition) -> bool: return a is MeleeAttackDefinition), "Shadow's palms are all melee")
 	_check(combo.attacks.all(func(a: AbilityDefinition) -> bool: return (a as MeleeAttackDefinition).effect_style == MeleeAttackDefinition.EffectStyle.INK and not (a as MeleeAttackDefinition).trail_bones.is_empty()),
@@ -117,7 +116,6 @@ func _test_dread_and_fade() -> void:
 	await get_tree().create_timer(1.3).timeout
 	_check(not StatusEffects.is_blind(rival), "Night-blind wears off")
 	var abilities := player.get_node("AbilityController") as AbilityController
-	_check(not abilities.uses_auto_energy() and abilities.try_spend_auto_energy(), "his autos never run dry")
 	var meshes := player.get_node("VisualRig").find_children("*", "GeometryInstance3D", true, false)
 	var originals: Array = meshes.map(func(m: Node) -> Variant: return (m as GeometryInstance3D).material_override)
 	player.dodge()
@@ -174,16 +172,16 @@ func _test_pool_and_grasp() -> void:
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var health := HealthComponent.find_on(rival)
 	# Umbra fills by landing hits.
-	_check(abilities.uses_umbra() and is_zero_approx(abilities.umbra), "Shadow has an empty Umbra gauge")
+	_check(abilities.uses_gauge() and abilities.get_gauge_name() == "Umbra" and is_zero_approx(abilities.gauge), "Shadow has an empty Umbra gauge")
 	DamageService.apply_damage(rival, 20.0, player)
-	_check(abilities.umbra >= 49.0, "landing hits fills Umbra (%.0f)" % abilities.umbra)
-	abilities.umbra = AbilityController.UMBRA_MAX
+	_check(abilities.gauge >= 49.0, "landing hits fills Umbra (%.0f)" % abilities.gauge)
+	abilities.gauge = AbilityController.GAUGE_MAX
 	health.reset_to_full()
 	# Shadow Meld: full Umbra = the longest meld; immune, can't act.
 	rival.global_position = Vector3(1.0, 0.05, 4.0)
 	await get_tree().physics_frame
 	_check(abilities.begin_ability(&"e", _aim_at(player, rival)), "Shadow Meld sinks him into the ground")
-	_check(is_zero_approx(abilities.umbra), "it spends all his Umbra")
+	_check(is_zero_approx(abilities.gauge), "it spends all his Umbra")
 	_check(DamageService.is_untargetable(player) and not (player.get_node("VisualRig") as Node3D).visible, "melded: hidden and untargetable")
 	var my_health := HealthComponent.find_on(player)
 	DamageService.apply_damage(player, 30.0, rival)
@@ -203,7 +201,7 @@ func _test_pool_and_grasp() -> void:
 	# Empty Umbra = the shortest meld.
 	await get_tree().create_timer(1.5).timeout
 	abilities.reset_cooldowns()
-	abilities.umbra = 0.0
+	abilities.gauge = 0.0
 	_check(abilities.begin_ability(&"e", _aim_at(player, rival)), "Meld with no Umbra")
 	await get_tree().create_timer(1.1).timeout
 	_check(not abilities.is_melded(), "lasts under a second with an empty gauge")
@@ -255,7 +253,7 @@ func _test_wall_meld() -> void:
 	(parts[0] as Node).add_child(wall)
 	wall.global_position = player.global_position + Vector3(0.0, 1.5, -1.8)
 	await get_tree().physics_frame
-	abilities.umbra = AbilityController.UMBRA_MAX
+	abilities.gauge = AbilityController.GAUGE_MAX
 	_check(abilities.begin_ability(&"e", _aim_at(player, rival)), "Meld before the wall")
 	player.set_move_direction(Vector3.FORWARD)
 	await get_tree().create_timer(0.5).timeout
@@ -283,7 +281,7 @@ func _test_wall_meld() -> void:
 	wall.global_position = player.global_position + Vector3(0.0, 2.5, -1.8)   # 5 m tall: no top within reach
 	box.size = Vector3(4.0, 5.0, 0.6)
 	await get_tree().physics_frame
-	abilities.umbra = AbilityController.UMBRA_MAX
+	abilities.gauge = AbilityController.GAUGE_MAX
 	abilities.begin_ability(&"e", AimContext.new(player.global_position, Vector3.FORWARD))
 	player.set_move_direction(Vector3.FORWARD)
 	await get_tree().create_timer(0.6).timeout
@@ -434,7 +432,7 @@ func _test_hungering_dark() -> void:
 		rival.global_position = double_node.global_position + Vector3(1.8, 0.0, 0.0)   # outside its 1.3 m trigger
 	await get_tree().create_timer(0.3).timeout
 	rival_health.reset_to_full()
-	abilities.umbra = 0.0
+	abilities.gauge = 0.0
 	_check(abilities.begin_ability(&"e", _aim_at(player, rival)), "Meld with the Double out")
 	_check(double_node != null and not double_node.visible, "the Double melds with him")
 	while abilities.is_melded():

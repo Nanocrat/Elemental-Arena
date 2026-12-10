@@ -1,8 +1,9 @@
 class_name MainMenu
 extends Node3D
 ## Front end in the owner's concept style (Documentation: Menu UI Design), over the live
-## valley at dusk. Main menu (crimson) → element select (six fighters on the meadow in front of
-## the castle, element accent) → match setup → fight, or the online lobby. Also credits and settings.
+## valley at dusk. Main menu (crimson) → element select (the chosen fighter alone on a stage
+## that represents them, ShowcaseStage; drag or the right stick turns them) → match setup →
+## fight, or the online lobby. Also credits and settings.
 
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
@@ -11,16 +12,14 @@ const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_
 const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"whip_crack"]
 const VERSION_TEXT: String = "v0.8  ·  online alpha"
 const TAGLINE: String = "FIGHT.  MASTER.  DOMINATE."
-## The fighters stand in a row on the meadow, facing south, with the castle (front at z -36) behind.
-const ROW_Z: float = -18.0
-const ROW_SPACING: float = 2.2
 ## Camera shots per screen: [position, look-at point].
 const SHOT_MAIN: Array[Vector3] = [Vector3(-7.0, 2.6, 4.0), Vector3(3.5, 8.5, -40.0)]
-## Element select: the camera stands this far in front of the chosen fighter, at this height,
-## and is shifted (h_offset) so the fighter sits in the stage area left of the detail panel.
-const SELECT_DISTANCE: float = 7.2
-const SELECT_HEIGHT: float = 1.75
-const SELECT_SHIFT: float = 1.85
+## Element select: the camera is shifted (h_offset) so the fighter sits in the stage area left
+## of the detail panel (ShowcaseStage gives the shot itself).
+const SELECT_SHIFT: float = 1.4
+## Turning the showcase fighter: radians per dragged pixel, and per second of right stick.
+const DRAG_TURN: float = 0.012
+const STICK_TURN: float = 3.0
 const CREDITS: Array[String] = ["ELEMENTAL ARENA", "", "Game design and development — TBD", "Art — TBD", "Music and sound — TBD", "",
 	"Made with Godot 4.4", "Cinzel typeface — SIL Open Font License"]
 
@@ -34,6 +33,10 @@ var _look: Vector3 = SHOT_MAIN[1]
 var _shift: float = 0.0
 var _fighters: Array[CharacterMovement] = []
 var _aura: OmniLight3D
+var _stage: ShowcaseStage
+## Showcase fighter turn added by dragging (reset on each new pick).
+var _yaw_offset: float = 0.0
+var _shown: int = -1
 var _ui: Control
 var _main_screen: Control
 var _select_screen: ElementSelectScreen
@@ -74,23 +77,28 @@ func _process(delta: float) -> void:
 	_look = _look.lerp(_shot[1], blend)
 	_camera.look_at(_look, Vector3.UP)
 	_camera.h_offset = lerpf(_camera.h_offset, _shift, blend)
-	var boxes: Array[Rect2] = []
-	for fighter in _fighters:
-		# Face the camera's line of sight, not its position, so the row stays square to the view.
-		fighter.face_direction(Vector3(0.0, 0.0, 1.0), 0.5)
-		var feet := _camera.unproject_position(fighter.global_position)
-		var head := _camera.unproject_position(fighter.global_position + Vector3(0.0, 1.9, 0.0))
-		var height := maxf(feet.y - head.y, 1.0)
-		boxes.append(Rect2(Vector2(feet.x - height * 0.24, head.y), Vector2(height * 0.48, height)))
-	if _select_screen.visible:
-		_select_screen.place_fighters(boxes)
+	if _shown >= 0:
+		if _select_screen.visible:
+			_yaw_offset += Input.get_axis(&"look_left", &"look_right") * STICK_TURN * delta
+		_fighters[_shown].rotation.y = ShowcaseStage.facing_yaw(_shown) + _yaw_offset
+
+## Element select's drag on the stage turns the fighter.
+func turn_fighter(pixels: float) -> void:
+	_yaw_offset += pixels * DRAG_TURN
+
+func get_yaw_offset() -> float:
+	return _yaw_offset
 
 # --- Backdrop ---------------------------------------------------------------------------
 
 func _build_backdrop() -> void:
-	var environment := ARENA_ENVIRONMENT.instantiate()
+	var environment := ARENA_ENVIRONMENT.instantiate() as Node3D
 	add_child(environment)
-	_dusk(environment)
+	var extras := _dusk(environment)
+	_stage = ShowcaseStage.new()
+	_stage.name = "ShowcaseStage"
+	add_child(_stage)
+	_stage.setup(environment, extras)
 	_camera = Camera3D.new()
 	_camera.fov = 50.0
 	_camera.current = true
@@ -103,20 +111,23 @@ func _build_backdrop() -> void:
 		var fighter := SHOWCASE_FIGHTER.instantiate() as CharacterMovement
 		(fighter.get_node("VisualRig") as PlayerAnimationController).element_models = player_models
 		add_child(fighter)
-		fighter.global_position = Vector3((index - (MatchSettings.ELEMENT_IDS.size() - 1) * 0.5) * ROW_SPACING, 3.0, ROW_Z)
+		fighter.global_position = Vector3(0.0, -50.0, 0.0)   # placed on its stage when shown
 		var brain := fighter.get_node("AIFighterBrain") as AIFighterBrain
 		brain.active = false
 		brain.set_physics_process(false)
 		brain.select_element((index + 1) as AIFighterBrain.ElementChoice)
 		_fighters.append(fighter)
+		_park(fighter)
 	_aura = OmniLight3D.new()
 	_aura.light_energy = 2.4
 	_aura.omni_range = 4.5
 	add_child(_aura)
 
 ## The valley scene itself is lit for dusk (violet sky, low warm sun), shared with the match;
-## the menu only adds the braziers' glow at the castle gate.
-func _dusk(_environment: Node) -> void:
+## the menu only adds the braziers' glow at the castle gate. Returns those lights (they belong
+## to the valley, so ShowcaseStage hides them on the other stages).
+func _dusk(_environment: Node) -> Array[Node3D]:
+	var lights: Array[Node3D] = []
 	# Braziers' glow at the castle gate (the light only; the castle kit supplies the stonework).
 	for side in [-1.0, 1.0]:
 		var glow := OmniLight3D.new()
@@ -125,6 +136,27 @@ func _dusk(_environment: Node) -> void:
 		glow.omni_range = 9.0
 		glow.position = Vector3(side * 5.0, 2.5, -27.0)
 		add_child(glow)
+		lights.append(glow)
+	return lights
+
+## A fighter off stage: hidden and frozen (the arena under it may leave the tree).
+func _park(fighter: CharacterMovement) -> void:
+	fighter.visible = false
+	fighter.process_mode = Node.PROCESS_MODE_DISABLED
+
+## Puts fighter `index` alone on its stage and frames the shot.
+func _stage_fighter(index: int) -> void:
+	for fighter in _fighters:
+		_park(fighter)
+	var shot := _stage.show_element(index, UiKit.menu_accent(index))
+	var fighter := _fighters[index]
+	fighter.process_mode = Node.PROCESS_MODE_INHERIT
+	fighter.global_position = (shot[0] as Vector3) + Vector3.UP * 0.05
+	fighter.velocity = Vector3.ZERO
+	fighter.visible = true
+	_shown = index
+	_shot = [shot[1], shot[2]]
+	_aura.global_position = fighter.global_position + Vector3(0.0, 1.4, 1.2)
 
 # --- Screens ----------------------------------------------------------------------------
 
@@ -147,6 +179,8 @@ func _build_ui() -> void:
 		else:
 			_show(Screen.SETUP))
 	_select_screen.back.connect(func() -> void: _show(Screen.MAIN))
+	_select_screen.turn.connect(turn_fighter)
+	_select_screen.stage_clicked.connect(func() -> void: _on_element_changed(MatchSettings.player_element, true))
 	_ui.add_child(_select_screen)
 	_setup_screen = MatchSetupScreen.new()
 	_setup_screen.fight.connect(_on_fight)
@@ -188,9 +222,19 @@ func _build_main_screen() -> Control:
 	title2.add_theme_font_override("font", UiKit.title_font())
 	title2.position = Vector2(150, 148)
 	root.add_child(title2)
+	# The six elements as small emblems under the title: the roster at a glance.
+	var roster := HBoxContainer.new()
+	roster.position = Vector2(84, 240)
+	roster.add_theme_constant_override("separation", 14)
+	roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(roster)
+	for element_id in MatchSettings.ELEMENT_IDS:
+		var emblem := EmblemIcon.new(element_id, 10.0)
+		emblem.modulate = Color(1, 1, 1, 0.75)
+		roster.add_child(emblem)
 	var column := VBoxContainer.new()
-	column.position = Vector2(60, 290)
-	column.add_theme_constant_override("separation", 4)
+	column.position = Vector2(60, 296)
+	column.add_theme_constant_override("separation", 8)
 	root.add_child(column)
 	_play_button = _menu_entry(column, "PLAY", func() -> void:
 		_online_mode = false
@@ -242,8 +286,8 @@ func _build_main_screen() -> Control:
 	return root
 
 func _menu_entry(column: VBoxContainer, title: String, action: Callable) -> PlateButton:
-	var button := PlateButton.new(title, UiKit.CRIMSON, 22)
-	button.custom_minimum_size = Vector2(330, 44)
+	var button := PlateButton.new(title, UiKit.CRIMSON, 21)
+	button.custom_minimum_size = Vector2(300, 42)
 	button.pressed.connect(action)
 	column.add_child(button)
 	return button
@@ -291,10 +335,17 @@ func _show(target: Screen) -> void:
 	_setup_screen.visible = false
 	_credits_screen.visible = target == Screen.CREDITS
 	var on_stage := target == Screen.SELECT or target == Screen.SETUP
-	for fighter in _fighters:
-		fighter.visible = on_stage
 	_aura.visible = on_stage
-	_shot = _select_shot(MatchSettings.player_element) if on_stage else SHOT_MAIN
+	if on_stage:
+		if _shown != MatchSettings.player_element:
+			_yaw_offset = 0.0
+			_stage_fighter(MatchSettings.player_element)
+	else:
+		for fighter in _fighters:
+			_park(fighter)
+		_shown = -1
+		_stage.show_valley()
+		_shot = SHOT_MAIN.duplicate()
 	_shift = SELECT_SHIFT if on_stage else 0.0
 	match target:
 		Screen.MAIN:
@@ -316,20 +367,15 @@ func _on_fight() -> void:
 	else:
 		_start_match()
 
-## Camera shot centred on fighter `index` (the h_offset shift moves them into the stage area).
-func _select_shot(index: int) -> Array[Vector3]:
-	var x := (index - (MatchSettings.ELEMENT_IDS.size() - 1) * 0.5) * ROW_SPACING
-	return [Vector3(x, SELECT_HEIGHT, ROW_Z + SELECT_DISTANCE), Vector3(x, 1.15, ROW_Z)]
-
 ## The 3D side of element select: centre the camera on the chosen fighter, light them, and
 ## let them show off.
 func _on_element_changed(index: int, celebrate: bool) -> void:
+	if (screen == Screen.SELECT or screen == Screen.SETUP) and index != _shown:
+		_yaw_offset = 0.0
+		_stage_fighter(index)
 	var fighter := _fighters[index]
-	if screen == Screen.SELECT or screen == Screen.SETUP:
-		_shot = _select_shot(index)
 	var color := UiKit.menu_accent(index)
 	_aura.light_color = color
-	_aura.global_position = fighter.global_position + Vector3(0.0, 1.4, 1.2)
 	var network := get_tree().root.get_node_or_null(^"Network")
 	if network != null:
 		network.call("update_local_element")
@@ -424,38 +470,3 @@ class EmblemIcon extends Control:
 
 	func _draw() -> void:
 		UiKit.draw_emblem(self, _element_id, size * 0.5, _radius, UiKit.element_color(_element_id))
-
-
-## Ability glyph in a small square with its key, for the kit list.
-class GlyphIcon extends Control:
-	var _glyph: StringName
-	var _icon: Texture2D
-	var _color: Color
-	var _key: String
-	var _ultimate: bool
-
-	func _init(ability: AbilityDefinition, color: Color, key: String, ultimate: bool) -> void:
-		_glyph = UiKit.glyph_for(ability)
-		_icon = UiKit.icon_for(ability)
-		_color = color
-		_key = key
-		_ultimate = ultimate
-		custom_minimum_size = Vector2(46, 46)
-		size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var box := Rect2(Vector2.ZERO, Vector2(46, 46))
-		if _ultimate:
-			draw_circle(box.get_center(), 23.0, Color(0.04, 0.05, 0.07, 0.95))
-			draw_arc(box.get_center(), 21.0, 0.0, TAU, 40, _color, 2.5, true)
-		else:
-			draw_rect(box, Color(0.04, 0.05, 0.07, 0.95))
-			draw_rect(box, Color(_color, 0.7), false, 1.5)
-		if _icon != null:
-			draw_texture_rect(_icon, box.grow(-1.0), false)
-		else:
-			UiKit.draw_glyph(self, _glyph, box.get_center(), 15.0, _color)
-		var cap := Rect2(Vector2(-5, -5), Vector2(maxf(18.0, 8.0 * _key.length() + 4.0), 16))
-		draw_rect(cap, Color(0.03, 0.035, 0.05, 0.95))
-		draw_string(UiKit.display_font(), cap.position + Vector2(0, 12.5), _key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 13, UiKit.ACCENT)

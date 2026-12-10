@@ -212,9 +212,12 @@ class ShadowOrb extends Node3D:
 	var _scale: float = 1.0
 	var _age: float = 0.0
 	var _done: bool = false
+	## A freed object can compare equal to null, so remember whether there was a caster.
+	var _had_source: bool = false
 
 	func setup(source: Node3D, shadow: ShadowDefinition, direction: Vector3, carried: Array, damage_scale: float) -> void:
 		_source = source
+		_had_source = source != null
 		_shadow = shadow
 		_direction = direction
 		_carried = carried.duplicate()
@@ -247,6 +250,13 @@ class ShadowOrb extends Node3D:
 	func _physics_process(delta: float) -> void:
 		if _done:
 			return
+		if _had_source and not is_instance_valid(_source):
+			# Its Shadow is gone (round over): the orb and what it carries just fade.
+			for projectile in _carried:
+				if is_instance_valid(projectile):
+					(projectile as Node).queue_free()
+			queue_free()
+			return
 		_age += delta
 		var prey := _nearest_enemy(12.0)
 		if prey != null:
@@ -274,8 +284,10 @@ class ShadowOrb extends Node3D:
 			DamageService.apply_ability_hit(target, _shadow.spit_damage * _scale, source, (target.global_position - global_position).normalized(), _shadow, _shadow.shadow_color)
 		var prey := _nearest_enemy(40.0)
 		for projectile in _carried:
+			if not is_instance_valid(projectile):
+				continue
 			var shot := projectile as ElementalProjectile
-			if shot == null or not is_instance_valid(shot):
+			if shot == null:
 				continue
 			shot.collision_layer = int(shot.get_meta(&"swallow_layer", shot.collision_layer))
 			shot.visible = true

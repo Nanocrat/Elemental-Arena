@@ -54,3 +54,4 @@ impact_hazard_damage = 0.0
 impact_hazard_radius = 2.0
 impact_hazard_duration = 3.0
 freeze_seconds = 0.0
+gauge_armor = true

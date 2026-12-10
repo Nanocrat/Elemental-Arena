@@ -163,7 +163,12 @@ func _start_fault_line(forward: Vector3) -> void:
 	Vfx.scene_root().add_child(fault)
 	fault.global_position = user.global_position
 
-# --- Air: Eye of the Storm --------------------------------------------------------------
+# --- Air: Typhoon (was Eye of the Storm) --------------------------------------------------
+
+## Typhoon's slam: +8 per hit Air lands on the caught enemy, up to +40 (24 from ticks + 30 base
+## + 40 = 94, the top of the 25-35% band, only for a full juggle).
+const TYPHOON_PER_HIT: float = 8.0
+const TYPHOON_BONUS_CAP: float = 40.0
 
 func _start_storm(aim: AimContext, forward: Vector3) -> void:
 	var spot := _aim_ground(aim, forward, 10.0)
@@ -174,8 +179,11 @@ func _start_storm(aim: AimContext, forward: Vector3) -> void:
 	cyclone_definition.pull_strength = 15.0
 	cyclone_definition.lift_speed = 3.2
 	cyclone_definition.tick_interval = 0.25
-	cyclone_definition.tick_damage = 3.0
+	cyclone_definition.tick_damage = 1.5
 	cyclone_definition.final_damage = _ult.ult_damage
+	# Typhoon: the slam grows with every hit Air lands on the trapped enemy.
+	cyclone_definition.final_per_hit = TYPHOON_PER_HIT
+	cyclone_definition.final_bonus_cap = TYPHOON_BONUS_CAP
 	cyclone_definition.final_knockback = 18.0
 	cyclone_definition.cyclone_color = _ult.ult_color
 	var storm := Cyclone.new()

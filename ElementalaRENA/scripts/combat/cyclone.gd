@@ -12,6 +12,10 @@ var _spinner: Node3D
 var _stopped: bool = false
 var _loop: AudioStreamPlayer3D
 
+## Typhoon bookkeeping: target instance id -> hits by the caster while caught.
+var _hits: Dictionary = {}
+var _ticking: bool = false
+
 func configure(source: Node3D, definition: CycloneDefinition, direction: Vector3) -> void:
 	_source = source
 	_definition = definition
@@ -82,8 +86,28 @@ func _physics_process(delta: float) -> void:
 		var pull := to_center.normalized() * _definition.pull_strength * clampf(distance / _definition.radius, 0.35, 1.0) if distance > 0.2 else Vector3.ZERO
 		var swirl := to_center.cross(Vector3.UP).normalized() * 3.0 if distance > 0.2 else Vector3.ZERO
 		var body := DamageService.find_movement(target)
-		if DamageService.apply_hit(target, _definition.tick_damage, source, Vector3.ZERO, 0.0, 0.0, 0.0, _definition.cyclone_color, 0.0) and body != null:
+		_watch(target)
+		_ticking = true
+		var ticked := DamageService.apply_hit(target, _definition.tick_damage, source, Vector3.ZERO, 0.0, 0.0, 0.0, _definition.cyclone_color, 0.0)
+		_ticking = false
+		if ticked and body != null:
 			body.apply_knockback(pull + swirl + Vector3.UP * _definition.lift_speed, _definition.tick_interval + 0.1)
+
+## Typhoon: count the caster's own hits on everyone the storm has caught.
+func _watch(target: Node3D) -> void:
+	if _definition.final_per_hit <= 0.0 or _hits.has(target.get_instance_id()):
+		return
+	var health := HealthComponent.find_on(target)
+	if health == null:
+		return
+	_hits[target.get_instance_id()] = 0
+	health.damaged.connect(func(_amount: float, from: Node) -> void:
+		if not _ticking and from != null and from == _source:
+			_hits[target.get_instance_id()] = int(_hits.get(target.get_instance_id(), 0)) + 1)
+
+## Hits the caster landed on `target` while it was caught (Typhoon).
+func hits_on(target: Node) -> int:
+	return int(_hits.get(target.get_instance_id(), 0))
 
 func _move(delta: float) -> void:
 	if _stopped:
@@ -111,7 +135,12 @@ func _finish() -> void:
 	var source := _source if is_instance_valid(_source) else null
 	for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 1.2, _definition.radius * 1.15, source):
 		var push := target.global_position - global_position
-		DamageService.apply_hit(target, _definition.final_damage, source, push, _definition.final_knockback, 7.0, 0.5, _definition.cyclone_color, 1.0)
+		var bonus := minf(hits_on(target) * _definition.final_per_hit, _definition.final_bonus_cap)
+		_ticking = true
+		DamageService.apply_hit(target, _definition.final_damage + bonus, source, push, _definition.final_knockback, 7.0, 0.5, _definition.cyclone_color, 1.0)
+		_ticking = false
+		if bonus > 0.0:
+			Vfx.damage_number(target.global_position + Vector3.UP * 2.6, _definition.final_damage + bonus, _definition.cyclone_color.lightened(0.3))
 	Vfx.ring(global_position, _definition.radius * 1.8, _definition.cyclone_color, 0.35)
 	Vfx.burst(global_position + Vector3.UP, _definition.cyclone_color, 24, 9.0, 0.08, 0.5, -2.0, Vector3.UP, 90.0)
 	var tween := create_tween()

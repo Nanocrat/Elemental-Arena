@@ -143,7 +143,7 @@ func release(aim: AimContext) -> void:
 	reaction.knockup_force = 2.0 if amount < 1.0 else 3.0
 	reaction.explosion_radius = _shot.full_explosion_radius if amount >= 1.0 else 0.0
 	reaction.explosion_damage = _shot.full_explosion_damage if amount >= 1.0 else 0.0
-	reaction.freeze_seconds = _shot.full_freeze_seconds if amount >= 1.0 else 0.0
+	reaction.freeze_seconds = _shot.full_freeze_seconds if amount >= 1.0 else _shot.partial_freeze_seconds
 	var projectile := _shot.projectile_scene.instantiate() as ElementalProjectile if _shot.projectile_scene != null else null
 	if projectile != null:
 		projectile.configure(user, lerpf(_shot.min_damage, _shot.max_damage, amount), _shot.projectile_lifetime,

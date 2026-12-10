@@ -27,7 +27,7 @@ func _run() -> void:
 	await _test_air_featherweight()
 	await _test_earth_stone_skin()
 	await _test_fire_burn()
-	for ability_id in [&"earth_basic_3", &"f"]:  # Earth C (Landslide) was cut
+	for ability_id in [&"earth_basic_3", &"e"]:  # Earth C (Landslide) was cut; Pillar Leap moved to E (D22)
 		await _test_knockdown(ability_id)
 	if _failures == 0:
 		print("Elemental ability tests passed.")
@@ -97,6 +97,8 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		distance = 6.0
 	if ability != null and ability.explosion_radius > 0.0:
 		distance = 9.0
+	if ability != null and ability.executor_scene != null and ability.executor_scene.resource_path.get_file().begins_with("heat_vent"):
+		distance = 1.8   # Heat Vent bursts around the caster
 	if ability is HealDefinition:
 		await _test_heal(world, player, ability)
 		return
@@ -112,6 +114,8 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		await _cleanup()
 		return
 	var start_position := target.global_position
+	if abilities.get_element() != null and abilities.get_element().freeze_needs_wet:
+		StatusEffects.for_target(target).apply_wet(6.0)   # Water's ice freezes Wet targets
 	_check(abilities.begin_ability(ability_id, _aim_at(player, target)), "%s activates" % label)
 	_check(not abilities.begin_ability(ability_id, _aim_at(player, target)), "%s respects cooldown" % label)
 	var elapsed := 0.0

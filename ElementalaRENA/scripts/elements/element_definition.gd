@@ -16,6 +16,8 @@ extends Resource
 @export_range(1, 10, 1) var stat_defense: int = 5
 @export_range(1, 10, 1) var stat_range: int = 5
 @export_range(1, 10, 1) var stat_mobility: int = 5
+## Control (D22 budget axis): roots, freezes, launches, zoning. The five stats sum to 30.
+@export_range(1, 10, 1) var stat_control: int = 5
 
 @export_group("Movement Traits")
 ## Extra jumps available in the air (Air benders get one).
@@ -72,9 +74,6 @@ extends Resource
 @export var night_blind_seconds: float = 1.5
 ## Shadow's Fade: after a dodge the fighter turns half-invisible this long; homing moves lose him.
 @export var fade_seconds: float = 0.0
-## Shadow's Umbra gauge (0-100): this much per point of damage he deals; Shadow Meld spends it.
-## 0 = the element has no Umbra.
-@export var umbra_per_damage: float = 0.0
 
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
@@ -91,16 +90,32 @@ extends Resource
 @export var overheat_blast_radius: float = 4.0
 @export var overheat_blast_damage: float = 14.0
 
-@export_group("Auto Energy")
-## Left-click resource (Earth Grit, Air Breath, Lightning Charge). Each basic attack costs
-## auto_energy_cost; running dry locks autos out until it refills to auto_energy_recover.
-## 0 cost = no energy (Fire uses Heat, Water its Ice gauge).
-@export var auto_energy_name: String = ""
-@export var auto_energy_cost: float = 0.0
-@export var auto_energy_max: float = 100.0
-@export var auto_energy_regen: float = 25.0
-## Regen while airborne (Air's Breath refills fast in the air; Earth's Grit not at all).
-@export var auto_energy_regen_airborne: float = 25.0
-## Regen while moving at speed (Lightning's Charge builds as you run).
-@export var auto_energy_regen_moving: float = 25.0
-@export_range(0.0, 1.0, 0.05) var auto_energy_recover: float = 0.6
+@export_group("Wet")
+## Water (Roster Design Philosophy): every hit leaves the target Wet for wet_seconds. With
+## freeze_needs_wet, Water's freezing hits only freeze a Wet target (and dry it); a dry target
+## is just chilled (slowed). Her hits on a frozen target Shatter it: shatter_bonus damage and a
+## shatter_launch knock-up, and her Ice gauge refills. (0 = the generic shatter: +14 and a
+## knockdown, for everyone else.)
+@export var wet_seconds: float = 0.0
+@export var freeze_needs_wet: bool = false
+@export_range(0.0, 1.0, 0.05) var chill_slow: float = 0.55
+@export var chill_seconds: float = 1.5
+@export var shatter_bonus: float = 0.0
+@export var shatter_launch: float = 0.0
+
+@export_group("Juggle")
+## Air: hits on a launched (airborne) enemy deal juggle_bonus more damage per second they have
+## been in the air (capped at 2 s) and lift them at least juggle_lift, so a good juggle is his burst.
+@export var juggle_bonus: float = 0.0
+@export var juggle_lift: float = 0.0
+
+@export_group("Signature Gauge")
+## One signature gauge per fighter (Roster Design Philosophy, D22): 0-100, filled by the
+## fighter's verb, spent on its signature effect, never needed for basic attacks.
+## Shadow's Umbra (damage dealt -> Meld time), Earth's Fortitude (damage taken -> armour),
+## Lightning's Charge (running -> Rail Shot power).
+enum GaugeSource { NONE, DAMAGE_DEALT, DAMAGE_TAKEN, MOVING }
+@export var gauge_name: String = ""
+@export var gauge_source: GaugeSource = GaugeSource.NONE
+## Gauge per point of damage (DAMAGE_*) or per second at speed (MOVING).
+@export var gauge_rate: float = 0.0

@@ -49,15 +49,15 @@ func _test_sinkhole_and_placement() -> void:
 	var input := player.get_node("PlayerInput") as PlayerInput
 	input.set_process(false)
 	var abilities := player.get_node("AbilityController") as AbilityController
-	_check(abilities.get_ability(&"e") is SinkholeDefinition, "Earth E is now Sinkhole")
-	# Hold E: a marker appears instead of casting.
-	input.call("_press_ability", &"e")
+	_check(abilities.get_ability(&"f") is SinkholeDefinition, "Earth F is Sinkhole (D22: Pillar Leap moved to E)")
+	# Hold F: a marker appears instead of casting.
+	input.call("_press_ability", &"f")
 	_check(get_tree().current_scene.find_children("*", "PlacementIndicator", true, false).size() + find_children("*", "PlacementIndicator", true, false).size() > 0, "holding a placed ability shows the ground marker")
-	_check(abilities.get_cooldown_remaining(&"e") == 0.0, "nothing is cast while aiming")
+	_check(abilities.get_cooldown_remaining(&"f") == 0.0, "nothing is cast while aiming")
 	# Aim at the rival and let go.
 	input.set("_placement_target", rival.global_position)
 	input.call("_finish_placement")
-	_check(abilities.get_cooldown_remaining(&"e") > 0.0, "releasing casts it")
+	_check(abilities.get_cooldown_remaining(&"f") > 0.0, "releasing casts it")
 	_check(input.get("_indicator") == null and (input.get("_placing") as StringName).is_empty(), "the marker goes away on release")
 	var rival_health := HealthComponent.find_on(rival)
 	await get_tree().create_timer(0.8).timeout
@@ -159,18 +159,11 @@ func _test_right_click() -> void:
 	_check(tap_damage > 0.0 and full_damage > tap_damage * 2.0, "a full charge hits far harder than a tap (%.0f vs %.0f)" % [full_damage, tap_damage])
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
-	# Water: Frost Field slows, then freezes anyone who stays in it.
+	# Water (D22 rework): E is Tidal Surf (movement), F is Frostbind; Frost Field left the kit.
 	parts = await _arena(1)
 	player = parts[1]
-	rival = parts[2]
-	player.get_node("PlayerInput").set_process(false)
 	abilities = player.get_node("AbilityController") as AbilityController
-	_check(abilities.get_ability(&"e") is SinkholeDefinition and (abilities.get_ability(&"e") as SinkholeDefinition).freeze_after_seconds > 0.0, "Water E is Frost Field")
-	_check(abilities.begin_ability(&"e", _aim_at(player, rival)), "Frost Field is placed")
-	await get_tree().create_timer(0.6).timeout
-	_check(rival.is_slowed() and not rival.is_frozen(), "it slows first")
-	await get_tree().create_timer(1.6).timeout
-	_check(rival.is_frozen(), "then freezes whoever stays in it")
+	_check(abilities.get_ability(&"e").display_name == "Tidal Surf" and abilities.get_ability(&"f").display_name == "Frostbind", "Water E is Tidal Surf, F is Frostbind")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
 	# Earth: Boulder Shield is thrown on release and shoves.
@@ -225,6 +218,7 @@ func _test_ice_snipe_and_stone() -> void:
 	_check(snipe != null and snipe.icicle, "Water RMB is Ice Snipe")
 	var rival_health := HealthComponent.find_on(rival)
 	var before := rival_health.current_health
+	StatusEffects.for_target(rival).apply_wet(6.0)   # Water's ice freezes Wet targets
 	_check(abilities.begin_ability(&"rmb", _aim_at(player, rival)), "Ice Snipe starts drawing")
 	await get_tree().create_timer(snipe.charge_seconds + 0.15).timeout
 	_check(float(player.get_meta(&"aim_zoom", 0.0)) > 0.0, "drawing zooms the camera in")
@@ -232,7 +226,7 @@ func _test_ice_snipe_and_stone() -> void:
 	_check(not player.has_meta(&"aim_zoom"), "releasing ends the zoom")
 	await get_tree().create_timer(0.4).timeout
 	_check(before - rival_health.current_health >= snipe.max_damage - 0.01, "a full draw hits for %d (%.1f)" % [snipe.max_damage, before - rival_health.current_health])
-	_check(rival.is_frozen(), "and freezes")
+	_check(rival.is_frozen(), "and freezes a Wet target")
 	var spot := rival.global_position
 	rival.dodge()
 	rival.jump()
@@ -278,11 +272,9 @@ func _test_batch_two() -> void:
 	_check(rival.is_lying_down(), "knocked down again")
 	rival.dodge()
 	_check(rival.is_knocked_down(), "but can't roll up again while it's cooling down")
-	# D22: basic attacks are free for everyone, so Earth is never winded.
+	# D22: basic attacks are free for everyone (no more Grit lock-out); Earth's gauge is Fortitude.
 	var abilities := player.get_node("AbilityController") as AbilityController
-	for spend in range(6):
-		abilities.try_spend_auto_energy()
-	_check(not abilities.uses_auto_energy() and not abilities.is_winded(), "Earth's autos cost nothing (no more Grit lock-out)")
+	_check(abilities.uses_gauge() and abilities.get_gauge_name() == "Fortitude", "Earth's signature gauge is Fortitude")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
 	# Water: Tidal Mend stops the moment you're hit.
@@ -313,7 +305,6 @@ func _aim_at(player: Node3D, target: Node3D) -> AimContext:
 func _test_pacing_rules() -> void:
 	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[index]) as ElementDefinition
-		_check(element.auto_energy_cost <= 0.0, "%s: basic attacks cost no energy" % element.display_name)
 		var combo := MatchSettings.element_combo(index)
 		var total := 0.0
 		for attack in combo.attacks:

@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_definition")
 description = "Turn the ground to quicksand that slows anyone caught in it, then erupts and throws them skyward."
-ability_id = &"e"
+ability_id = &"f"
 display_name = "Sinkhole"
 behavior_type = 0
 cooldown_seconds = 9.0

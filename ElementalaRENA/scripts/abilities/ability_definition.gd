@@ -68,6 +68,11 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var impact_hazard_damage: float = 0.0
 @export var impact_hazard_radius: float = 2.0
 @export var impact_hazard_duration: float = 3.0
+## Earth's heavy moves: casting this with at least AbilityController.ARMOR_COST of a
+## damage-taken gauge (Fortitude) spends it for super-armour while the move plays.
+@export var gauge_armor: bool = false
+## Castable while overheated (Fire's Heat Vent, which ends the overheat).
+@export var allowed_while_overheated: bool = false
 ## Freezes a directly hit fighter solid for this long (0 = no freeze).
 @export var freeze_seconds: float = 0.0
 ## Hold-to-aim placement: hold the key to show where this lands, release to cast.

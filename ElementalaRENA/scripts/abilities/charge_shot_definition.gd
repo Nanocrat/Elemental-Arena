@@ -31,5 +31,7 @@ extends AbilityDefinition
 @export var release_sound: StringName = &"fire_burst"
 ## A full-charge direct hit freezes for this long (0 = no freeze).
 @export var full_freeze_seconds: float = 0.0
+## Freeze from a shot released before full draw (Water: only lands on a Wet target).
+@export var partial_freeze_seconds: float = 0.0
 ## Camera narrows by this many degrees of FOV at full charge (scope-style zoom; 0 = none).
 @export var aim_zoom_degrees: float = 0.0

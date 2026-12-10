@@ -1,6 +1,7 @@
 class_name DashStrikeExecutor
 extends AbilityExecutor
 ## Propels the user, hits enemies along the path, drops trail hazards and optionally bursts at the end.
+## Fire's hot route: cast at high Heat, the trail is a wider, longer, harder-burning path.
 
 var _dash: DashStrikeDefinition
 var _movement: CharacterMovement
@@ -10,6 +11,8 @@ var _hit_ids: Dictionary = {}
 var _trail: CPUParticles3D
 var _distance_since_hazard: float = 0.0
 var _last_position: Vector3
+## Cast hot (Fire at high Heat): the trail burns harder.
+var _hot: bool = false
 
 func activate(aim: AimContext) -> bool:
 	_dash = definition as DashStrikeDefinition
@@ -27,6 +30,8 @@ func activate(aim: AimContext) -> bool:
 		_movement.refund_air_jump()
 	_movement.face_direction(_direction, _dash.dash_duration)
 	_last_position = user.global_position
+	var abilities := user.get_node_or_null("AbilityController") as AbilityController
+	_hot = _dash.hot_hazard_tick_damage > 0.0 and abilities != null and abilities.uses_heat() and abilities.get_heat_fraction() >= _dash.hot_heat_fraction
 	_spawn_trail()
 	Vfx.burst(user.global_position + Vector3.UP * 0.6, _dash.trail_color, 18, 7.0, 0.09, 0.35, -3.0, -_direction, 50.0)
 	_shake(0.12)
@@ -78,7 +83,8 @@ func _strike() -> void:
 func _drop_hazards() -> void:
 	var moved := user.global_position.distance_to(_last_position)
 	_last_position = user.global_position
-	if _dash.hazard_tick_damage <= 0.0:
+	var tick := _dash.hot_hazard_tick_damage if _hot else _dash.hazard_tick_damage
+	if tick <= 0.0:
 		return
 	_distance_since_hazard += moved
 	if _distance_since_hazard < _dash.hazard_spacing:
@@ -89,7 +95,7 @@ func _drop_hazards() -> void:
 		return
 	var hazard := ElementalHazard.new()
 	hazard.ignites_grass = _dash.trail_style == DashStrikeDefinition.TrailStyle.FIRE
-	hazard.configure(user, _dash.hazard_radius, _dash.hazard_tick_damage, _dash.hazard_tick_interval, _dash.hazard_duration, _dash.trail_color)
+	hazard.configure(user, _dash.hazard_radius * (1.3 if _hot else 1.0), tick, _dash.hazard_tick_interval, _dash.hazard_duration * (1.5 if _hot else 1.0), _dash.trail_color)
 	get_tree().current_scene.add_child(hazard)
 	hazard.global_position = ground.position
 

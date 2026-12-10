@@ -1,6 +1,6 @@
 # Roster Design Philosophy
 
-> **Status: APPROVED by the owner 2026-12-09 (D22).** Implementation is in progress; the Current State note tracks which parts are done. Once approved, Phase 3 (energy, pacing, ultimates) and Phase 4 (Shadow, then the others) build from it. Current numbers come from the `.tres` files as of today.
+> **Status: APPROVED (D22) and IMPLEMENTED for all six fighters (2026-12-10, D23 Shadow, D24 the rest).** What was built, and where it differs from this proposal, is in [[Elements]] → "Roster passes". Differences: Air's signature resource stays Float (levitation), not a new Breath gauge; Fire gained Heat Vent on F instead of only losing mobility; the ultimate charge rates were calibrated to 0.5/s + 0.2 dealt + 0.15 taken. Once approved, Phase 3 (energy, pacing, ultimates) and Phase 4 (Shadow, then the others) build from it. Current numbers come from the `.tres` files as of today.
 
 ## 1. Where we are (the problems this solves)
 - **No shared rules.** Each fighter was tuned on its own: Lightning's menu stats add up to 28 while the others are 25-26, and he has 2 dodge charges, a 2-charge Blink and a counter on top of the highest damage. The "squishy" weakness (1.5x damage taken) rarely matters if he can't be caught.

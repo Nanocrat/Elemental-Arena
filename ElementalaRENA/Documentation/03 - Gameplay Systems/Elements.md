@@ -4,10 +4,10 @@ Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shad
 
 | Element | Abilities in loadout (order as in `<id>_loadout.tres`) | Ultimate |
 |---|---|---|
-| Fire | Dragon's Breath, Flame Dash, Inferno Vortex, Blaze Jump, Meteor, Blazing Orb | Sunfall |
-| Water | Riptide Lash (auto-aims at close range), Frost Field (E: slow zone, freezes after 1.5 s), Geyser, Frostbind, Tidal Mend, Ice Snipe (RMB, hold to draw + zoom; full draw 35 dmg + freeze) | Tidal Wave |
-| Earth | Stone Wall, Sinkhole, Seismic Slam, Pillar Leap, Landslide, Boulder Shield | Fault Line |
-| Air | Gale Burst, Gust Dash, Cyclone, Updraft, Wind Barrier, Vacuum | Eye of the Storm |
+| Fire | Dragon's Breath (Q), Flame Dash (E), Inferno Vortex (R), **Heat Vent (F)**, Meteor (C), Blazing Orb (RMB) | Sunfall |
+| Water | Riptide Lash (Q), **Tidal Surf (E)**, Geyser (R), **Frostbind (F)**, Tidal Mend (C), Ice Snipe (RMB, hold to draw + zoom; full draw 35 dmg) | Tidal Wave |
+| Earth | Stone Wall (Q), **Pillar Leap (E)**, Seismic Slam (R), **Sinkhole (F)**, Boulder Shield (RMB) | Fault Line |
+| Air | Gale Burst (Q), Gust Dash (E), Cyclone (R), Updraft (F), Wind Barrier (C), Vacuum (RMB) | **Typhoon** (was Eye of the Storm) |
 | Lightning | Ball Lightning, Blink (2 charges), Thunderclap, Counter Surge, Overcharge, Rail Shot | Thunderstorm |
 | Shadow | Dusk Blades (Q), Shadow Meld (E), Grasping Dark (R), Dread Mark (F), Shadow Double (C), Hungering Dark (RMB) | Nightfall |
 
@@ -55,3 +55,12 @@ Key 6. Data: `resources/elements/shadow.tres`, abilities `resources/abilities/sh
 - **Nightfall**: 8 s; dims every `DirectionalLight3D` and the `WorldEnvironment` sky/ambient to ~18-27% plus a faint violet screen veil — but only on enemies' screens: when this machine's camera belongs to the caster it is a light dusk (lights x0.6, veil 0.1) so he can see; the caster wears a `NightfallAura` child (rising smoke, violet embers, violet light) for the duration; caster `buff_speed_multiplier` 1.3, `cooldown_rate_bonus` 2; then Eclipse on each enemy: 80 dmg with 4+ Dread, else 25 (D22). Restores the lights on exit even mid-round.
 Grasping Dark's root is applied by every copy of the cast (only the host's counts), because the host's copy of a client's cast never lands a hit itself. Icons: `assets/ui/icons/shadow_*.png` from `tools/generate_ability_icons.py shadow`. The AI's Shadow uses `prototypes/shadow_rival_proto.glb` (crimson instead of violet, `tools/blender/export_shadow_rival.py`).
 Dread Mark: 6 + 9 per Dread stack. Verified by `shadow_test` (Phase 0 added Fade/recast/Nightfall-view checks; Phase 4 Umbra, Meld, anchors, the orb and Double mirroring), the online test's Shadow phase and screenshots `build/shadow_preview/game_*.png`; not hand-played.
+
+## Roster passes (D24, 2026-12-10)
+Every fighter now follows [[Roster Design Philosophy]]: free autos, E = movement, R = control payoff, one signature gauge or mechanic, 30-point stats (`stat_offense/defense/mobility/control/range`; `stat_control` is new). Checked by `roster_test`.
+- **Signature gauge** (shared): `ElementDefinition` "Signature Gauge" (`gauge_name`, `gauge_source` DAMAGE_DEALT / DAMAGE_TAKEN / MOVING, `gauge_rate`), `AbilityController.gauge` (0-100) with `add_gauge*`, `spend_gauge`; `DamageService._charge_gauge`; HUD bar. Shadow **Umbra** (dealt x2.5 → Meld time), Earth **Fortitude** (taken x1.4 → armour), Lightning **Charge** (x22/s above 3 m/s → Rail Shot). The old Auto Energy system is gone.
+- **Water: Wet → Freeze → Shatter.** Every Water hit soaks for 4 s (`StatusEffects.apply_wet`, dripping particles, online kinds `wet`/`dry`). With `freeze_needs_wet`, her freezing hits (Frostbind 1.4 s, Ice Snipe full draw 1.4 / partial 0.9) freeze only a Wet target and dry it; a dry target is chilled (slow 0.55 for 1.5 s) (`DamageService._water_freeze`). Her hit on a frozen target Shatters: +20 and an 8 launch instead of the generic +14 and knockdown, and her Ice refills (`CharacterMovement.refill_ice_rail`). Tidal Surf (E, 6 s) and Frostbind (F) are in her kit; Frost Field left it.
+- **Earth: Fortitude armour.** `AbilityDefinition.gauge_armor` (Boulder Hurl, Seismic Slam, Fault Line): cast with ≥ 50 Fortitude → spends 50 for 1 s of armour (`armor_until` meta; `DamageService.resolve_hit`: 0.8 damage, no knockback/launch/stun/knockdown). Boulder Hurl knockback 11 (> wall-splat speed 9) so his walls end combos. E/F swapped.
+- **Air: juggle + Typhoon.** `juggle_bonus` 0.25 per second of the target's airtime (cap 2 s) and `juggle_lift` 4 on launched enemies (`CharacterMovement.get_airtime`). Ultimate renamed **Typhoon**: ticks 1.5, final slam 30 + 8 per Air hit landed on the caught enemy (cap +40; `Cyclone.hits_on`, `CycloneDefinition.final_per_hit/final_bonus_cap`).
+- **Lightning: Charge.** Rail Shot spends all Charge for damage x (1 + charge) (`RailShotExecutor.RAIL_CHARGE_BONUS`); 1 dodge (D22).
+- **Fire: Heat as a decision.** New **Heat Vent** (F, `heat_vent_executor.gd`, `fire_heat_vent.tres`): dumps all Heat in a 3.6 m ring, 30 damage at full Heat (a third cold), knockback scales, cools him (`AbilityController.vent_heat`), castable while overheated (`allowed_while_overheated`) and ends it. Flame Dash cast at ≥ 60% Heat (`hot_heat_fraction`) drops a hot trail (9 a tick, wider, longer; `hot_hazard_tick_damage`); cooldown 6. Blaze Jump stays out of his kit (low mobility).

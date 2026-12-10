@@ -1,7 +1,8 @@
 class_name PlateButton
 extends Button
-## Menu button from the owner's concept: a diamond bullet and serif caps; when hovered or
-## focused (or always, for call-to-action buttons) it sits on an angled, glowing plate.
+## Menu button in the HUD's tile language: a diamond bullet and serif caps on a dark rounded
+## tile; hovered or focused (or always, for call-to-action buttons) it lights up in its accent
+## colour (see _draw).
 ## The text is drawn here, so `text` stays the real button text for code and tests.
 
 ## Plate and bullet colour. Element select swaps it live.
@@ -50,40 +51,43 @@ func _process(delta: float) -> void:
 		_glow = move_toward(_glow, target, delta * 7.0)
 		queue_redraw()
 
+## HUD tile look (2026-12-10): a dark translucent rounded tile like the ability slots; lit = a
+## brighter tile, a filled accent diamond and a thin accent bar along the bottom that grows
+## (as a cooldown bar refills); call-to-action buttons (always_lit) add a hairline outline.
 func _draw() -> void:
 	var h := size.y
-	var point := h * 0.42
-	if _glow > 0.01:
-		var plate := _hex(Rect2(Vector2.ZERO, size), point)
-		var halo := _hex(Rect2(Vector2(-4, -4), size + Vector2(8, 8)), point + 3.0)
-		draw_colored_polygon(halo, Color(accent, 0.16 * _glow))
-		draw_colored_polygon(plate, Color(UiKit.plate_fill(accent), 0.92 * _glow))
-		# Brighter band through the middle reads as the concept's lit plate.
-		var band := _hex(Rect2(Vector2(point * 0.6, h * 0.3), Vector2(size.x - point * 1.2, h * 0.4)), h * 0.2)
-		draw_colored_polygon(band, Color(accent, 0.18 * _glow))
-		plate.append(plate[0])
-		draw_polyline(plate, Color(accent.lightened(0.25), _glow), 2.0, true)
 	var font := UiKit.title_font()
-	var text_color := Color.WHITE if is_lit() else Color(UiKit.TEXT, 0.82 if not disabled else 0.35)
-	var baseline := h * 0.5 + font_size * 0.36
-	var bullet_x := point + 6.0
-	var text_x := bullet_x + 26.0
-	var width := size.x - text_x - point
+	var lit := is_lit()
+	var tile := StyleBoxFlat.new()
+	tile.bg_color = Color(0.035, 0.035, 0.05, 0.34 + 0.3 * _glow)
+	tile.set_corner_radius_all(8)
+	tile.anti_aliasing = true
+	if always_lit:
+		tile.set_border_width_all(1)
+		tile.border_color = Color(accent.lightened(0.3), 0.45 + 0.45 * _glow)
+	draw_style_box(tile, Rect2(Vector2.ZERO, size))
+	var bar_width := (size.x - 28.0) * (0.0 if not always_lit else 0.25) + (size.x - 28.0) * (0.75 if always_lit else 1.0) * _glow
+	if bar_width > 0.5:
+		draw_rect(Rect2(14.0, h - 4.0, bar_width, 2.0), Color(accent.lightened(0.2), 0.5 + 0.5 * _glow))
+	var text_color := Color.WHITE if lit else Color(UiKit.TEXT, 0.72 if not disabled else 0.35)
+	var baseline := h * 0.5 + font_size * 0.34
+	var bullet_x := 14.0
+	var text_x := bullet_x + 20.0
+	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var width := size.x - text_x - 8.0
 	if centered:
-		var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		text_x = (size.x - text_width) * 0.5 + 14.0
-		bullet_x = text_x - 26.0
+		text_x = (size.x - text_width) * 0.5 + 10.0
+		bullet_x = text_x - 20.0
 		width = text_width + 4.0
-	_diamond(Vector2(bullet_x + 8.0, h * 0.5), 7.0, is_lit())
-	draw_string_outline(font, Vector2(text_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, 4, Color(0, 0, 0, 0.6))
+	_diamond(Vector2(bullet_x + 5.0, h * 0.5 - 1.0), 4.5, lit)
 	draw_string(font, Vector2(text_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, text_color)
 
 func _diamond(center: Vector2, radius: float, filled: bool) -> void:
 	var points := PackedVector2Array([center + Vector2(0, -radius), center + Vector2(radius, 0), center + Vector2(0, radius), center + Vector2(-radius, 0)])
 	if filled:
-		draw_colored_polygon(points, Color(Color.WHITE, 0.95))
+		draw_colored_polygon(points, accent.lightened(0.35))
 	points.append(points[0])
-	draw_polyline(points, Color.WHITE if filled else Color(UiKit.TEXT_DIM, 0.8), 1.5, true)
+	draw_polyline(points, accent.lightened(0.35) if filled else Color(UiKit.TEXT_DIM, 0.7), 1.2, true)
 
 ## A rectangle with pointed left and right ends.
 static func _hex(rect: Rect2, point: float) -> PackedVector2Array:

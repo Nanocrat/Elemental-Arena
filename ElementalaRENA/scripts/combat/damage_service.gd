@@ -23,15 +23,21 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 	health.apply_damage(amount, source)
 	if was_alive:
 		_charge_ultimate(source, amount * AbilityController.ULTIMATE_PER_DAMAGE_DEALT)
-		_charge_umbra(source, amount)
+		_charge_gauge(source, amount, true)
+		_charge_gauge(health.get_parent(), amount, false)
 		_charge_ultimate(health.get_parent(), amount * AbilityController.ULTIMATE_PER_DAMAGE_TAKEN)
 	return true
 
-static func _charge_umbra(node: Node, amount: float) -> void:
+## Signature gauges that fill from damage (Shadow's Umbra dealt, Earth's Fortitude taken).
+static func _charge_gauge(node: Node, amount: float, dealt: bool) -> void:
 	var fighter := find_movement(node)
 	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
-	if abilities != null:
-		abilities.add_umbra_for_damage(amount)
+	if abilities == null:
+		return
+	if dealt:
+		abilities.add_gauge_for_damage_dealt(amount)
+	else:
+		abilities.add_gauge_for_damage_taken(amount)
 
 static func _charge_ultimate(node: Node, amount: float) -> void:
 	var fighter := find_movement(node)
@@ -68,6 +74,10 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 ## Frostbind payoff: extra damage the first time a frozen fighter is hit (plus a knockdown).
 const SHATTER_BONUS_DAMAGE: float = 14.0
 const SHATTER_KNOCKDOWN: float = 1.0
+## Air's juggle bonus stops growing after this much airtime.
+const JUGGLE_CAP_SECONDS: float = 2.0
+## Damage an armoured (Fortitude) fighter still takes.
+const ARMOR_DAMAGE_TAKEN: float = 0.8
 
 const ROUTE_APPLY: int = 0
 const ROUTE_SENT: int = 1
@@ -112,6 +122,23 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 				knockdown = 0.0
 				freeze = 0.0
 				Vfx.burst(guarded_fighter.global_position + Vector3.UP * 1.1 + to_source.normalized() * 0.9, Color(0.85, 0.9, 1.0), 10, 4.0, 0.06, 0.3, -6.0, to_source.normalized(), 60.0)
+	# Water's ice only freezes a Wet target (and dries it); a dry one is just chilled.
+	freeze = _water_freeze(target, source, freeze, can_damage(source, HealthComponent.find_on(target)))
+	# Air's juggle: the longer the enemy has been in the air, the harder it hits, and up they stay.
+	var juggler := _element_of(source) if source != null else null
+	var airborne := find_movement(target)
+	if juggler != null and juggler.juggle_bonus > 0.0 and airborne != null and airborne.is_launched() and can_damage(source, HealthComponent.find_on(target)):
+		amount *= 1.0 + minf(airborne.get_airtime(), JUGGLE_CAP_SECONDS) * juggler.juggle_bonus
+		knockup = maxf(knockup, juggler.juggle_lift)
+	# Earth's Fortitude armour: the hit still lands (a little softer) but can't move or stagger him.
+	var armored := find_movement(target)
+	if armored != null and GameClock.now_msec() < int(armored.get_meta(&"armor_until", 0)) and can_damage(source, HealthComponent.find_on(target)):
+		amount *= ARMOR_DAMAGE_TAKEN
+		knockback = 0.0
+		knockup = 0.0
+		stun = 0.0
+		knockdown = 0.0
+		Vfx.burst(armored.global_position + Vector3.UP * 1.2, Color(0.85, 0.7, 0.45), 12, 6.0, 0.06, 0.25, -10.0, Vector3.UP, 120.0, true)
 	# Hitting a frozen fighter shatters the ice: bonus damage and a knockdown, once per freeze.
 	# (A hit the host is replaying already includes the bonus; it just breaks the ice there.)
 	var replaying := network != null and bool(network.get("applying_remote_hit"))
@@ -122,10 +149,20 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 			if replaying:
 				status.shatter()
 			elif status.try_shatter():
-				amount += SHATTER_BONUS_DAMAGE
-				knockdown = maxf(knockdown, SHATTER_KNOCKDOWN)
+				var shatterer := _element_of(source)
+				var bonus := SHATTER_BONUS_DAMAGE
+				if shatterer != null and shatterer.shatter_bonus > 0.0:
+					# Water's Shatter: more damage and a launch instead of a knockdown, Ice refilled.
+					bonus = shatterer.shatter_bonus
+					knockup = maxf(knockup, shatterer.shatter_launch)
+					var water_body := find_movement(source)
+					if water_body != null:
+						water_body.refill_ice_rail()
+				else:
+					knockdown = maxf(knockdown, SHATTER_KNOCKDOWN)
+				amount += bonus
 				if tree != null:
-					Vfx.damage_number((frozen_health.get_parent() as Node3D).global_position + Vector3.UP * 2.3, SHATTER_BONUS_DAMAGE, Color(0.7, 0.95, 1.0))
+					Vfx.damage_number((frozen_health.get_parent() as Node3D).global_position + Vector3.UP * 2.3, bonus, Color(0.7, 0.95, 1.0))
 	if network != null:
 		var route := int(network.call("route_hit", target, amount, source, push_direction, knockback, knockup, stun, color, feel, knockdown, freeze))
 		if route == ROUTE_SENT:
@@ -147,6 +184,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	knockup *= keep
 	stun *= keep
 	_apply_burn(target, source)
+	_apply_wet(target, source)
 	_apply_static(target, source, 0)
 	_apply_dread(target, source)
 	if body != null and (knockback > 0.0 or knockup > 0.0):
@@ -165,6 +203,33 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		if feel_node != null:
 			feel_node.call("on_hit", target_3d.global_position, amount, color, feel)
 	return true
+
+## Water: every hit soaks the target (see ElementDefinition "Wet").
+static func _apply_wet(target: Node, source: Node) -> void:
+	var element := _element_of(source) if source != null else null
+	if element == null or element.wet_seconds <= 0.0:
+		return
+	var health := HealthComponent.find_on(target)
+	if health != null and health.is_alive():
+		StatusEffects.for_target(health.get_parent()).apply_wet(element.wet_seconds)
+
+## Water's freeze rule: returns the freeze to apply. A Wet target freezes (and dries); a dry
+## one is chilled instead. Other elements' freezes are untouched.
+static func _water_freeze(target: Node, source: Node, freeze: float, hostile: bool) -> float:
+	if freeze <= 0.0 or not hostile:
+		return freeze
+	var element := _element_of(source) if source != null else null
+	if element == null or not element.freeze_needs_wet:
+		return freeze
+	var health := HealthComponent.find_on(target)
+	if health == null:
+		return 0.0
+	var status := StatusEffects.for_target(health.get_parent())
+	if status.is_wet():
+		status.dry()
+		return freeze
+	status.apply_slow(element.chill_slow, element.chill_seconds)
+	return 0.0
 
 ## Fire's Heat passive bonus: every hit sets the target alight briefly.
 static func _apply_burn(target: Node, source: Node) -> void:

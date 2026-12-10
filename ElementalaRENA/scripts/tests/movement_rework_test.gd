@@ -262,9 +262,10 @@ func _test_frost_shatter() -> void:
 	StatusEffects.for_target(rival).apply_freeze(2.0)
 	var before := health.current_health
 	DamageService.apply_hit(rival, 10.0, water, Vector3.FORWARD, 0.0, 0.0, 0.0)
-	_check(before - health.current_health >= 10.0 + DamageService.SHATTER_BONUS_DAMAGE - 0.5, "the first hit on a frozen fighter shatters for bonus damage")
-	await _frames(20)
-	_check(rival.is_knocked_down(), "and knocks them down")
+	var water_element := (water.get_node("AbilityController") as AbilityController).get_element()
+	_check(before - health.current_health >= 10.0 + water_element.shatter_bonus - 0.5, "Water's first hit on a frozen fighter Shatters for bonus damage")
+	await _frames(3)
+	_check(rival.is_launched() or not rival.is_on_floor(), "and launches them (Water's Shatter)")
 	before = health.current_health
 	DamageService.apply_hit(rival, 10.0, water, Vector3.FORWARD, 0.0, 0.0, 0.0)
 	_check(is_equal_approx(before - health.current_health, 10.0), "the bonus only happens once")

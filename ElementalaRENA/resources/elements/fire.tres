@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=12 format=3 uid="uid://darddg11mo5jx"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3 uid="uid://darddg11mo5jx"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
 [ext_resource type="Resource" uid="uid://c4f5ph14oi8e3" path="res://resources/abilities/fire_dragons_breath.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_heat_vent.tres" id="f_fire"]
 [ext_resource type="Resource" uid="uid://da0lrkryi3kv2" path="res://resources/abilities/fire_basic_attack_1.tres" id="4_ability"]
 [ext_resource type="Resource" uid="uid://viq4abxqwlyf" path="res://resources/abilities/fire_basic_attack_2.tres" id="5_ability"]
 [ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
@@ -17,18 +18,18 @@ script = ExtResource("1_element_script")
 air_jump_scale = 0.8
 element_id = &"fire"
 display_name = "Fire"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_fire"), ExtResource("rmb_fire")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("f_fire"), ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_fire"), ExtResource("rmb_fire")])
 air_jumps = 1
 can_levitate = false
 can_ice_skate = false
 motto = "Burn. Break. Overwhelm."
-menu_description = "Harness the flames to unleash powerful attacks and relentless pressure."
+menu_description = "The juggernaut: the hardest hitter, slow to move. Build Heat, then burn everything in front of you."
 stat_offense = 9
-stat_defense = 4
+stat_defense = 6
 stat_range = 6
-stat_mobility = 6
+stat_mobility = 4
 passive_name = "Heat"
-passive_description = "Every move heats you up and speeds your cooldowns; autos included. Max it out and you overheat: stunned for 2 seconds and scorched for 25. Your fire hits also burn enemies for 1 second."
+passive_description = "Every move heats you up and speeds your cooldowns; autos included. Hot (60%+), Flame Dash leaves a raging trail. Max it out and you overheat: stunned for 2 seconds and scorched for 25. Your fire hits also burn enemies for 1 second."
 gravity_scale = 1.0
 air_control = 1.0
 levitate_seconds = 2.5
@@ -49,3 +50,4 @@ overheat_self_damage = 25.0
 overheat_stun_seconds = 2.0
 overheat_blast_radius = 4.0
 overheat_blast_damage = 14.0
+stat_control = 5

@@ -37,7 +37,7 @@ func activate(_aim: AimContext) -> bool:
 	var abilities := user.get_node_or_null("AbilityController") as AbilityController
 	var fraction := 1.0
 	if abilities != null and not bool(user.get_meta(&"nightfall_active", false)):
-		fraction = abilities.spend_umbra()
+		fraction = abilities.spend_gauge()
 	_seconds = lerpf(_shadow.meld_min_seconds, _shadow.meld_max_seconds, fraction)
 	_sink()
 	for double in get_tree().get_nodes_in_group(ShadowDoubleExecutor.GROUP):

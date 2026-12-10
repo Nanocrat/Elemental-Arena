@@ -11,6 +11,9 @@ var _burn_interval: float = 0.25
 var _burn_source: Node
 var _flames: CPUParticles3D
 var frozen_left: float = 0.0
+## Water's Wet: freezing hits from Water only freeze a Wet target.
+var wet_left: float = 0.0
+var _drips: CPUParticles3D
 ## Lightning's Static: stacks build per hit and fade if not refreshed.
 var static_stacks: int = 0
 var _static_threshold: int = 5
@@ -91,6 +94,48 @@ func apply_freeze(seconds: float) -> void:
 		Vfx.burst(block.global_position, Color(0.75, 0.95, 1.0), 24, 6.0, 0.1, 0.6, -12.0, Vector3.UP, 120.0, true)
 		Sound.play(&"rock_crack", block.global_position, -2.0))
 	tween.tween_callback(block.queue_free)
+
+## Water's hits soak the target: dripping water for `seconds` (refreshed by each hit).
+func apply_wet(seconds: float) -> void:
+	if seconds <= 0.0 or not _may_apply():
+		return
+	_broadcast(&"wet", seconds)
+	wet_left = maxf(wet_left, seconds)
+	_set_drips(true)
+
+func is_wet() -> bool:
+	return wet_left > 0.0
+
+## Freezing dries them off (the water turned to ice).
+func dry() -> void:
+	if wet_left <= 0.0:
+		return
+	wet_left = 0.0
+	_broadcast(&"dry", 0.0)
+	_set_drips(false)
+
+func _set_drips(on: bool) -> void:
+	var owner_body := get_parent() as Node3D
+	if owner_body == null:
+		return
+	if _drips == null:
+		_drips = CPUParticles3D.new()
+		_drips.amount = 18
+		_drips.lifetime = 0.6
+		_drips.local_coords = false
+		_drips.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_drips.emission_box_extents = Vector3(0.3, 0.75, 0.3)
+		_drips.direction = Vector3.DOWN
+		_drips.spread = 8.0
+		_drips.initial_velocity_min = 0.5
+		_drips.initial_velocity_max = 1.2
+		_drips.gravity = Vector3(0.0, -9.0, 0.0)
+		_drips.scale_amount_min = 0.5
+		_drips.scale_amount_max = 1.0
+		Vfx.style_glow_particles(_drips, Color(0.45, 0.8, 1.0), 0.045)
+		owner_body.add_child(_drips)
+		_drips.position = Vector3.UP * 1.0
+	_drips.emitting = on
 
 ## Quicksand and similar: slows the fighter's movement for a moment.
 func apply_slow(factor: float, seconds: float) -> void:
@@ -253,6 +298,10 @@ func apply_networked(kind: StringName, seconds: float) -> void:
 			apply_burn(null, seconds, 0.0, 0.25)
 		&"freeze":
 			apply_freeze(seconds)
+		&"wet":
+			apply_wet(seconds)
+		&"dry":
+			dry()
 		&"slow":
 			apply_slow(0.35, seconds)
 		&"shatter":
@@ -288,6 +337,10 @@ func _broadcast(kind: StringName, seconds: float) -> void:
 
 func _process(delta: float) -> void:
 	frozen_left = maxf(frozen_left - delta, 0.0)
+	if wet_left > 0.0:
+		wet_left -= delta
+		if wet_left <= 0.0:
+			_set_drips(false)
 	if static_stacks > 0:
 		_static_left -= delta
 		if _static_left <= 0.0:

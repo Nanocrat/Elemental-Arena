@@ -1117,6 +1117,14 @@ func _try_wall_kick() -> bool:
 
 # --- Surface cling (Shadow Meld on walls) --------------------------------------------
 
+## Seconds since this fighter was launched (0 when not launched). Air's juggle reads it.
+func get_airtime() -> float:
+	return _launch_time if _launched else 0.0
+
+## Water's Shatter refills the Ice gauge.
+func refill_ice_rail() -> void:
+	_rail_energy = ice_rail_max_seconds
+
 func is_clinging() -> bool:
 	return movement_mode == MovementMode.CLING
 

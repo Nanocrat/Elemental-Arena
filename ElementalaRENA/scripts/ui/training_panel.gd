@@ -100,7 +100,7 @@ func _process(_delta: float) -> void:
 	if _player_abilities != null:
 		if no_cooldowns:
 			_player_abilities.reset_cooldowns()
-			_player_abilities.auto_energy = _player_abilities.get_element().auto_energy_max if _player_abilities.get_element() != null else 100.0
+			_player_abilities.gauge = AbilityController.GAUGE_MAX
 			_player_abilities.heat = 0.0
 		if infinite_ultimate:
 			_player_abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
@@ -308,7 +308,7 @@ func _build_panel() -> Control:
 	column.add_child(UiKit.caption("YOU"))
 	column.add_child(_health_buttons(_player_health))
 	column.add_child(_toggle("God mode (take no damage)", god_mode, func(on: bool) -> void: god_mode = on))
-	column.add_child(_toggle("No cooldowns, full energy", no_cooldowns, func(on: bool) -> void: no_cooldowns = on))
+	column.add_child(_toggle("No cooldowns, full gauges", no_cooldowns, func(on: bool) -> void: no_cooldowns = on))
 	column.add_child(_toggle("Infinite ultimate", infinite_ultimate, func(on: bool) -> void: infinite_ultimate = on))
 	column.add_child(_buttons([["Fill ultimate", func() -> void: _player_abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)]]))
 	column.add_child(UiKit.label("Switch your element with keys 1-6.", 13, UiKit.TEXT_DIM, 2))

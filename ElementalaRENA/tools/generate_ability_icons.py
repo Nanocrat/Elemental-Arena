@@ -356,6 +356,15 @@ def fire_meteor(i):
         i.c.polygon(rock(x, y, 0.08, k + 20, 5), fill=255)
 
 
+def fire_heat_vent(i):
+    # Heat dumped as a ring of flame bursting outward from a hot core.
+    i.m.polygon(star(0.0, 0.0, 0.98, 0.62, 10, 0.0), fill=255)
+    i.m.ellipse([P(-0.55, -0.55), P(0.55, 0.55)], fill=0)
+    i.a.ellipse([P(-0.46, -0.46), P(0.46, 0.46)], fill=255)
+    i.a.ellipse([P(-0.3, -0.3), P(0.3, 0.3)], fill=0)
+    disc(i.c, 0.0, 0.0, 0.2)
+
+
 def fire_sunfall(i):
     i.m.polygon(star(0.0, -0.25, 0.95, 0.62, 12, 0.1), fill=255)
     i.c.ellipse([P(-0.5, -0.75), P(0.5, 0.25)], fill=255)
@@ -667,7 +676,7 @@ def shadow_nightfall(i):
 
 
 ICONS = {
-    "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb],
+    "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb, fire_heat_vent],
     "water": [water_riptide_lash, water_tidal_surf, water_geyser, water_frostbind, water_tidal_mend, water_tidal_wave, water_tide_guard],
     "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield],
     "air": [air_gale_burst, air_gust_dash, air_cyclone, air_updraft, air_wind_barrier, air_eye_of_the_storm, air_vacuum],

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/heat_vent_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_executor")
+ability_id = &"f"
+display_name = "Heat Vent"
+description = "Dump all your Heat in a ring of flame around you: up to 30 damage and a big shove at full Heat, a third of that when cold. Leaves you cool, and vents an overheat early."
+cooldown_seconds = 9.0
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.6
+cast_sound = &"nova"
+cast_sound_volume_db = -8.0
+explosion_radius = 3.6
+explosion_damage = 30.0
+knockback_force = 11.0
+knockup_force = 4.0
+hitstun_seconds = 0.4
+hit_color = Color(1, 0.45, 0.12, 1)
+ai_min_range = 0.0
+ai_max_range = 3.2
+ai_use_chance = 0.5
+ai_max_health_fraction = 1.0
+allowed_while_overheated = true
