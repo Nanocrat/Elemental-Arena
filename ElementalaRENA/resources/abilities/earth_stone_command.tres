@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="StoneCommandDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/stone_command_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/stone_command_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_script")
+command_range = 24.0
+aim_cone = 0.35
+hold_threshold = 0.22
+push_speed = 17.0
+pull_speed = 12.0
+push_distance = 20.0
+pull_stop_distance = 2.6
+crash_damage = 22.0
+ability_id = &"c"
+display_name = "Stone Command"
+description = "Take hold of your nearest Stone Wall. Tap to shove it away, hold to drag it back to you. A moving wall crashes into the first fighter or wall it meets."
+behavior_type = 4
+cooldown_seconds = 1.5
+executor_scene = ExtResource("2_executor")
+cast_animation = &""
+knockback_force = 14.0
+knockup_force = 4.0
+hitstun_seconds = 0.6
+knockdown_seconds = 0.8
+hit_feel = 1.3
+hit_color = Color(0.6, 0.5, 0.38, 1)
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0

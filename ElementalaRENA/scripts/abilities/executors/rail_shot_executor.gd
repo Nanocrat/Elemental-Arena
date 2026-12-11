@@ -24,14 +24,11 @@ func activate(_aim: AimContext) -> bool:
 	_aim_provider = user.get_node_or_null("AimProvider") as AimProvider
 	if _movement != null:
 		_movement.speed_multiplier = 0.6
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.12
-	mesh.height = 0.24
-	mesh.material = Vfx.glow_material(Color(_bolt.bolt_color.lightened(0.4), 1.0), 4.0, false)
+	# An empty anchor at the hand; the drawn charge loop is its look (it grows with the charge).
 	_spark = MeshInstance3D.new()
-	_spark.mesh = mesh
 	user.add_child(_spark)
 	_spark.position = Vector3(0.3, 1.3, -0.55)
+	FlipbookFx.play(&"rail_charge", Vector3.ZERO, 0.9, _spark)
 	_loop = Sound.loop(&"electric_loop", user, -6.0)
 	return true
 
@@ -93,12 +90,12 @@ func release(aim: AimContext) -> void:
 			hit[target.get_instance_id()] = true
 			DamageService.apply_ability_hit(target, damage, user, direction, reaction, _bolt.bolt_color, lerpf(0.8, 1.6, amount))
 		travelled += step
-	# A thick bright beam with a few side forks.
-	LightningArc.strike(origin, end, _bolt.bolt_color, lerpf(0.18, 0.32, amount), lerpf(0.05, 0.14, amount))
-	LightningArc.strike(origin, end, Color.WHITE, 0.12 + 0.1 * charge, lerpf(0.02, 0.05, amount) + 0.06 * charge)
-	if charge > 0.2:
-		LightningArc.strike(origin + Vector3.UP * 0.2, end, _bolt.bolt_color.lightened(0.4), 0.25, 0.08 * charge)
-	Vfx.burst(end, _bolt.bolt_color, 20, 8.0, 0.05, 0.3, 0.0, -direction, 60.0)
+	# The drawn beam strip stretched along the shot (thicker with more charge) and the muzzle flash.
+	var beam := FlipbookFx.play(&"rail_beam", (origin + end) * 0.5, lerpf(0.45, 0.85, amount) + 0.25 * charge, null, end - origin)
+	if beam != null:
+		beam.life = lerpf(0.2, 0.32, amount)
+	FlipbookFx.play(&"rail_muzzle", origin, 1.6, null, direction * 1.6)
+	FlipbookFx.play(&"spark_snap", end, 1.6)
 	Vfx.flash_light(origin, _bolt.bolt_color, 6.0, 8.0, 0.15)
 	Sound.play(&"thunder" if amount >= 1.0 else &"zap", origin, lerpf(-2.0, 4.0, amount))
 	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController

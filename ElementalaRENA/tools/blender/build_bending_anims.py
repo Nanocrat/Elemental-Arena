@@ -980,7 +980,166 @@ def counter_stance():
     return [(0.0, lambda: (guard(1), guard(-1))), (0.08, brace(0)), (0.4, brace(3)), (0.62, brace(0)), (0.8, lambda: (guard(1), guard(-1)))]
 
 
+# ------------------------------------------------------------------ double jumps (one per element; Fire uses the Mixamo front flip)
+
+def dj_water():
+    """Water double jump: a diver's rise - arms sweep up overhead together, legs streamlined (code adds a corkscrew)."""
+    def gather():
+        lean(14)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D * 0.8, F * 0.3, side_vec(s) * 0.4))
+            point(f"lowerarm_{sfx}", n(D * 0.5, F * 0.8))
+            point(f"thigh_{sfx}", n(F * 0.7, D * 0.6, side_vec(s) * 0.1))
+            point(f"calf_{sfx}", n(D, B * 0.7))
+    def rise(arch):
+        def pose():
+            lean(-arch)
+            rotate("Head", (1, 0, 0), -10)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(U, -side_vec(s) * 0.12, F * 0.08))
+                point(f"lowerarm_{sfx}", n(U, -side_vec(s) * 0.2))
+                point(f"hand_{sfx}", n(U, -side_vec(s) * 0.3))
+                point(f"thigh_{sfx}", n(D, B * 0.12, -side_vec(s) * 0.04))
+                point(f"calf_{sfx}", n(D, B * 0.3))
+                point(f"foot_{sfx}", n(D, B * 0.4))
+        return pose
+    def open_up():
+        lean(6)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            arm_out(s, n(side_vec(s), U * 0.35), 0.15)
+            point(f"thigh_{sfx}", n(D, F * 0.3, side_vec(s) * 0.12))
+            point(f"calf_{sfx}", n(D, B * 0.35))
+    return [(0.0, gather), (0.08, rise(8)), (0.3, rise(12)), (0.46, open_up), (0.62, lambda: (guard(1), guard(-1)))]
+
+
+def dj_earth():
+    """Earth double jump: stamps off a conjured stone step - lead knee drives up, fists pulled down to the hips."""
+    def coil():
+        lean(18)
+        point("thigh_r", n(F * 0.8, U * 0.35))
+        point("calf_r", n(D, B * 0.2))
+        point("thigh_l", n(D * 0.85, B * 0.2))
+        point("calf_l", n(D, B * 0.6))
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D * 0.7, B * 0.3, side_vec(s) * 0.3))
+            point(f"lowerarm_{sfx}", n(F * 0.6, U * 0.3))
+    def stamp():
+        lean(8)
+        rotate("Head", (1, 0, 0), 8)
+        point("thigh_r", n(D, F * 0.15))
+        point("calf_r", n(D, B * 0.05))
+        point("foot_r", n(F * 0.4, D))
+        point("thigh_l", n(F * 0.85, U * 0.45, side_vec(-1) * 0.1))
+        point("calf_l", n(D, B * 0.15))
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            # Fists punched down at the hips: driving the stone away.
+            point(f"upperarm_{sfx}", n(D, side_vec(s) * 0.35))
+            point(f"lowerarm_{sfx}", n(D, side_vec(s) * 0.25))
+            point(f"hand_{sfx}", n(D, side_vec(s) * 0.1))
+    def tuck():
+        lean(16)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"thigh_{sfx}", n(F * 0.85, U * 0.3, side_vec(s) * 0.15))
+            point(f"calf_{sfx}", n(D, B * 0.6))
+        guard(1)
+        guard(-1)
+    return [(0.0, coil), (0.07, stamp), (0.22, stamp), (0.38, tuck), (0.6, lambda: (guard(1), guard(-1)))]
+
+
+def dj_air():
+    """Air double jump: a spread-eagle backflip - arms and legs flung wide like a pinwheel."""
+    def eagle(flip):
+        def pose():
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                arm_out(s, n(side_vec(s), U * 0.45), 0.05)
+                point(f"thigh_{sfx}", n(D, side_vec(s) * 0.55))
+                point(f"calf_{sfx}", n(D, side_vec(s) * 0.5))
+            rotate("pelvis", (1, 0, 0), flip)
+        return pose
+    def tuck(flip):
+        def pose():
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"thigh_{sfx}", n(F * 0.85, U * 0.45, side_vec(s) * 0.15))
+                point(f"calf_{sfx}", n(D, B * 0.5))
+                point(f"upperarm_{sfx}", n(F * 0.6, U * 0.2, side_vec(s) * 0.3))
+                point(f"lowerarm_{sfx}", n(F * 0.4, U * 0.8))
+            rotate("pelvis", (1, 0, 0), flip)
+        return pose
+    return [(0.0, eagle(0)), (0.1, eagle(-80)), (0.2, tuck(-170)), (0.3, tuck(-260)), (0.42, eagle(-345)),
+            (0.6, lambda: None)]
+
+
+def dj_lightning():
+    """Lightning double jump: a rising uppercut - right fist rockets straight up, body stretched like a bolt."""
+    def cock():
+        lean(16)
+        legs_squat(0.05)
+        twist(25)
+        point("upperarm_r", n(D * 0.8, B * 0.4, side_vec(1) * 0.2))
+        point("lowerarm_r", n(F * 0.5, U * 0.8))
+        guard(-1)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"thigh_{sfx}", n(F * 0.55, D * 0.8, side_vec(s) * 0.1))
+            point(f"calf_{sfx}", n(D, B * 0.6))
+    def bolt(turn):
+        def pose():
+            lean(-6)
+            twist(turn)
+            rotate("Head", (1, 0, 0), -16)
+            point("upperarm_r", n(U, -side_vec(1) * 0.1))
+            point("lowerarm_r", n(U, F * 0.05))
+            point("hand_r", U)
+            point("upperarm_l", n(D, B * 0.35, side_vec(-1) * 0.3))
+            point("lowerarm_l", n(D, B * 0.4))
+            point("thigh_r", n(D, B * 0.1))
+            point("calf_r", n(D, B * 0.2))
+            point("thigh_l", n(F * 0.6, D * 0.6))
+            point("calf_l", n(D, B * 0.8))
+        return pose
+    return [(0.0, cock), (0.06, bolt(-20)), (0.24, bolt(-35)), (0.4, lambda: (guard(1), guard(-1))),
+            (0.56, lambda: (guard(1), guard(-1)))]
+
+
+def dj_shadow():
+    """Shadow double jump: a low sideways barrel roll, arms wrapped close like a drawn cloak."""
+    def wrap(roll):
+        def pose():
+            lean(20)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(F * 0.4, D * 0.4, -side_vec(s) * 0.7))
+                point(f"lowerarm_{sfx}", n(-side_vec(s), U * 0.5))
+                point(f"thigh_{sfx}", n(F * 0.8, U * 0.2, side_vec(s) * 0.05))
+                point(f"calf_{sfx}", n(D, B * 0.55))
+            rotate("pelvis", (0, 1, 0), roll)
+        return pose
+    def unfurl():
+        lean(12)
+        rotate("Head", (1, 0, 0), 10)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            arm_out(s, n(side_vec(s), D * 0.35, B * 0.4), 0.0)
+            point(f"thigh_{sfx}", n(D, F * 0.25, side_vec(s) * 0.15))
+            point(f"calf_{sfx}", n(D, B * 0.4))
+    return [(0.0, wrap(0)), (0.08, wrap(-90)), (0.18, wrap(-180)), (0.28, wrap(-270)), (0.38, wrap(-355)),
+            (0.48, unfurl), (0.64, lambda: (guard(1), guard(-1)))]
+
+
 MOVES = {
+    "dj_water": dj_water(),
+    "dj_earth": dj_earth(),
+    "dj_air": dj_air(),
+    "dj_lightning": dj_lightning(),
+    "dj_shadow": dj_shadow(),
     "palm_strike_r": palm_strike(1),
     "palm_strike_l": palm_strike(-1),
     "double_push": double_push(),
@@ -1029,7 +1188,8 @@ MOVES = {
     "storm_dive": storm_dive(),
     "counter_stance": counter_stance(),
 }
-PEAKS = {"palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
+PEAKS = {"dj_water": 0.2, "dj_earth": 0.15, "dj_air": 0.25, "dj_lightning": 0.15, "dj_shadow": 0.22,
+         "palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
          "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4,
          "whip_crack_r": 0.15, "overhead_slam": 0.3,
          "flame_flip": 0.18, "flame_spin": 0.9, "ground_pull": 0.3,

@@ -15,7 +15,7 @@ Nothing visible is built from primitive placeholder geometry inside Godot, excep
 ## 1. Software & environment
 - **Blender** 5.3 · **Godot** 4.4+ (Forward+) · **export** glTF 2.0 / GLB.
 - Blender automation: Python scripts in background mode, `blender.exe -b --factory-startup --python <script> -- <args>`, using Blender's bundled Python.
-- Live Blender: the Blender MCP connection (BlenderMCP addon) for inspecting and editing an open scene — see §1a.
+- Live Blender: **BlendRelay** (`mcp__blendrelay__*`, D27): scene tools, checkpoints, viewport captures and registered reference images; official Blender MCP as fallback. See §1a and [[Development Environment]].
 - Godot automation: GDScript and editor tooling where appropriate.
 
 > **Here:** Blender is installed at `E:/SteamLibrary/steamapps/common/Blender/blender.exe` (the `C:\Program Files (x86)\Steam\…` path in the original text doesn't exist on this machine). See [[Development Environment]].
@@ -64,7 +64,7 @@ Rules:
 - No unnecessary or overly dense geometry; selective bevels to catch light; bevel before booleans when needed; exact booleans for architectural openings.
 - Inspect and triangulate problem concave faces; recalculate normals and check shading before export; no unnecessary modifiers or unapplied transforms.
 
-**Visual direction:** stylised low-poly gothic fantasy — hand-painted textures, broad colour regions, angular surfaces, dark stone, muted vegetation, crimson accents. Geometry carries the shape and depth; textures support it rather than replace it. Must still read under our cel shading ([[Art Direction]]).
+**Visual direction:** stylised low-poly gothic fantasy — hand-painted textures, broad colour regions, angular surfaces, dark stone, muted vegetation, crimson accents. Geometry carries the shape and depth; textures support it rather than replace it. Must still read under our cel shading ([[Art Direction]]). Game-wide environment standard and per-map themes (e.g. the Japanese-inspired [[Grand Dojo]]): [[Environment Art Direction]].
 
 ## 4. UV mapping & texturing
 Every visible asset has an intentional UV layout. Textures: stylised, hand-painted, low-poly-friendly detail, consistent palette, minimal noise, nothing photoreal.

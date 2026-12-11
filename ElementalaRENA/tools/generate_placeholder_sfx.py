@@ -355,6 +355,38 @@ def jump(rng):
     return mix(puff, gain(apply(tone(d, sweep(n, 200, 360)), envelope(n, 0.003, 0.05)), 0.4))
 
 
+def stone_slide(rng):
+    """Stone Command: a wall grinding along the ground (low rumble + gritty crackle)."""
+    d = 0.7
+    n = int(SR * d)
+    grind = apply(lowpass(noise(d, rng), 500), bell(n, 0.25))
+    return mix(gain(grind, 1.2), gain(crackles(d, rng, 90, 0.006, 2500), 0.9), gain(earth_rumble(rng)[:n], 0.5))
+
+
+def shadow_whoosh(rng):
+    """Shadow's double jump: a low, breathy whoosh dropping in pitch."""
+    d = 0.4
+    n = int(SR * d)
+    air = bandpass(noise(d, rng), sweep(n, 900, 220, 1.0), 2.0)
+    return apply(air, bell(n, 0.35))
+
+
+def air_impact(rng):
+    """Air hit: a sharp puff of wind with a soft low thump under it."""
+    d = 0.3
+    n = int(SR * d)
+    puff = apply(bandpass(noise(d, rng), sweep(n, 1800, 500, 1.0), 2.2), envelope(n, 0.002, 0.07))
+    return mix(gain(puff, 1.2), gain(thump(d, 140, 60, 0.06), 0.6))
+
+
+def shadow_impact(rng):
+    """Shadow hit: a muffled dark thud with a hiss trailing off."""
+    d = 0.4
+    n = int(SR * d)
+    hiss = apply(lowpass(noise(d, rng), sweep(n, 3000, 400, 1.0)), envelope(n, 0.003, 0.12))
+    return mix(gain(thump(d, 110, 45, 0.09), 0.9), gain(hiss, 0.6))
+
+
 def double_jump(rng):
     d = 0.32
     n = int(SR * d)
@@ -464,6 +496,10 @@ SOUNDS = {
     "wind_gust": (wind_gust, 2, 0.8),
     "jump": (jump, 2, 0.6),
     "double_jump": (double_jump, 1, 0.7),
+    "stone_slide": (stone_slide, 2, 0.85),
+    "air_impact": (air_impact, 2, 0.8),
+    "shadow_impact": (shadow_impact, 2, 0.85),
+    "shadow_whoosh": (shadow_whoosh, 2, 0.7),
     "land": (land, 2, 0.7),
     "footstep": (footstep, 4, 0.5),
     "overheat": (overheat, 1, 0.95),

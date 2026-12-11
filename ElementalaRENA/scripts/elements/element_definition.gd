@@ -20,7 +20,9 @@ extends Resource
 @export_range(1, 10, 1) var stat_control: int = 5
 
 @export_group("Movement Traits")
-## Extra jumps available in the air (Air benders get one).
+## Ground jump strength multiplier (Air's low gravity already makes its jumps much higher).
+@export_range(0.5, 1.5, 0.01) var jump_scale: float = 1.0
+## Extra jumps available in the air (every fighter has one since D29).
 @export_range(0, 3, 1) var air_jumps: int = 0
 ## Height of the air jump relative to a normal one (Fire's flame boost is a bit lower).
 @export_range(0.3, 1.5, 0.05) var air_jump_scale: float = 1.0
@@ -64,6 +66,12 @@ extends Resource
 @export var static_stun_seconds: float = 0.7
 @export var static_discharge_damage: float = 14.0
 
+@export_group("Hit Feel")
+## Peak alpha of a white screen flash on this element's hits (reached at 20+ damage; 0 = none).
+@export_range(0.0, 0.6, 0.01) var hit_flash: float = 0.0
+## Multiplies the shared camera shake on this element's hits.
+@export_range(0.5, 2.0, 0.05) var hit_shake_scale: float = 1.0
+
 @export_group("Dread")
 ## Shadow's passive: each hit adds this many Dread stacks to the target (0 = none).
 @export var dread_per_hit: int = 0
@@ -74,6 +82,8 @@ extends Resource
 @export var night_blind_seconds: float = 1.5
 ## Shadow's Fade: after a dodge the fighter turns half-invisible this long; homing moves lose him.
 @export var fade_seconds: float = 0.0
+## Seconds after a Fade before a dodge can Fade again (dodges in between are ordinary dodges).
+@export var fade_cooldown: float = 0.0
 
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.

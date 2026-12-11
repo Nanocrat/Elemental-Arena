@@ -105,7 +105,10 @@ func _run() -> void:
 	_check(extra_health != null and extra_health.team_id == rival_health.team_id, "on the rival's team")
 	panel.reset_stats()
 	DamageService.apply_damage(extra, 7.0, player)
-	_check(is_equal_approx(panel.get_total_damage(), 7.0), "hits on it count in the readout")
+	# The extra fighter's element is random; its damage_taken scales the hit.
+	var extra_kit := (extra.get_node("AbilityController") as AbilityController).get_element()
+	var expected := 7.0 * (extra_kit.damage_taken if extra_kit != null else 1.0)
+	_check(is_equal_approx(panel.get_total_damage(), expected), "hits on it count in the readout (%.2f)" % panel.get_total_damage())
 	var dummy := panel.spawn_dummy()
 	await get_tree().physics_frame
 	_check(is_instance_valid(dummy) and HealthComponent.find_on(dummy) != null, "a training dummy spawns")
@@ -120,8 +123,39 @@ func _run() -> void:
 	player.global_position += Vector3(5, 0, 5)
 	panel.reset_positions()
 	_check(player.global_position.distance_to(panel._spawn_player.origin) < 0.01, "Reset positions puts the fighters back")
+	await _test_trials(match_node, player, rival)
 	arena.queue_free()
 	await get_tree().process_frame
+
+## Guided trials (D42): listed for the element, ticked off by doing them, reset on element switch.
+func _test_trials(match_node: ArenaMatch, player: CharacterMovement, rival: CharacterMovement) -> void:
+	var trials: TrialsPanel = null
+	for child in match_node.get_children():
+		if child is TrialsPanel:
+			trials = child
+	_check(trials != null, "training lists the element's trials")
+	if trials == null:
+		return
+	MatchSettings.trials_done.erase("fire")
+	for index in range(3):
+		player.dodged.emit(&"roll")
+	_check(trials.progress(&"dodge") == [3, 3], "three dodges tick off the dodge trial")
+	var rival_health := HealthComponent.find_on(rival)
+	for index in range(TrialsPanel.STRING_HITS):
+		DamageService.apply_damage(rival_health, 5.0, player)
+	_check(trials.progress(&"string")[0] == 1, "a fast string of hits ticks off the string trial")
+	_check(trials.progress(&"damage")[0] >= 30, "damage counts toward the damage trial")
+	var abilities := player.get_node("AbilityController") as AbilityController
+	abilities.ultimate_cast.emit(abilities.get_ability(&"x"))
+	_check(trials.progress(&"ultimate") == [1, 1], "casting the ultimate ticks it off")
+	for id in TrialsPanel.ABILITY_IDS:
+		if abilities.get_ability(id) != null:
+			abilities.ability_started.emit(abilities.get_ability(id))
+	(player.find_child("BasicAttackComboController", true, false) as BasicAttackComboController).attack_started.emit(3, null)
+	trials._advance(&"damage", int(TrialsPanel.DAMAGE_GOAL))
+	_check(trials.is_complete() and MatchSettings.has_done_trials(&"fire"), "finishing every trial marks the element done")
+	abilities.loadout_changed.emit(abilities.get_element())
+	_check(trials.progress(&"dodge") == [0, 3], "switching element starts the list again")
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

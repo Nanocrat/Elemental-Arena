@@ -46,6 +46,9 @@ collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"zap"
+flipbook = &"spark_bolt"
+flipbook_size = 0.9
+impact_flipbook = &"spark_snap"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_bolt")

@@ -168,8 +168,7 @@ func _ready() -> void:
 		Vfx.ring(spot, 1.6, Color(1, 1, 1, 0.8), 0.25, 0.3)
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
-			feel.call("shake", 0.4, spot)
-			feel.call("hitstop", 0.08))
+			feel.call("shake", 0.5, spot))
 	_movement.knocked_down.connect(func() -> void:
 		Sound.play(&"land", _movement.global_position, 0.0)
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.2, Color(0.55, 0.5, 0.45), 12, 3.0, 0.1, 0.5, -8.0, Vector3.UP, 80.0, true))
@@ -410,19 +409,59 @@ func _on_wall_jump_started() -> void:
 func _on_air_jump_started() -> void:
 	var abilities := get_node_or_null(ability_controller_path) as AbilityController
 	var element := abilities.get_element() if abilities != null else null
-	if element != null and element.element_id == &"fire":
+	var element_id: StringName = element.element_id if element != null else &""
+	if element_id == &"fire":
 		_flame_boost()
 		return
-	if not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
+	var played := false
+	var mixamo: Array = MIXAMO_DOUBLE_JUMPS.get(element_id, [])
+	if not mixamo.is_empty() and _source_player.has_animation(mixamo[0]):
+		played = play_action(mixamo[0], mixamo[1], true)
+	if not played and DOUBLE_JUMP_CLIPS.has(element_id):
+		played = play_action(DOUBLE_JUMP_CLIPS[element_id], 1.0, true)
+	if not played and not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
 		_wall_jump_pending = true
 	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
-	Sound.play(&"double_jump", _movement.global_position, -3.0)
-	var feet := _movement.global_position
-	Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
-	Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
+	Sound.play(DOUBLE_JUMP_SOUNDS.get(element_id, &"double_jump"), _movement.global_position, -3.0)
+	_double_jump_effect(element_id, _movement.global_position)
 
 ## Double jumps play the front flip this much faster than the clip (it's ~1.7 s long).
 const FRONT_FLIP_SPEED: float = 1.9
+## Each element's Mixamo double jump (airborne part only, tools/blender/retarget_mixamo.py) and the
+## speed that fits it into the double jump's air time: Water Front Twist Flip, Earth Mutant Jumping,
+## Air Stylish Flip, Lightning Spin Flip Kick, Shadow Macaco Side. Fire flips in flame.
+const MIXAMO_DOUBLE_JUMPS: Dictionary = {&"water": [&"mixamo/DJ_water", 1.8], &"earth": [&"mixamo/DJ_earth", 1.0],
+		&"air": [&"mixamo/DJ_air", 1.6], &"lightning": [&"mixamo/DJ_lightning", 1.4], &"shadow": [&"mixamo/DJ_shadow", 1.0]}
+## Each element's double-jump sound (Fire's comes from its flame boost).
+const DOUBLE_JUMP_SOUNDS: Dictionary = {&"water": &"water_splash", &"earth": &"rock_crack", &"air": &"wind_gust",
+		&"lightning": &"zap", &"shadow": &"shadow_whoosh"}
+## Fallback double-jump clips keyed in tools/blender/build_bending_anims.py.
+const DOUBLE_JUMP_CLIPS: Dictionary = {&"water": &"bend/dj_water", &"earth": &"bend/dj_earth", &"air": &"bend/dj_air",
+		&"lightning": &"bend/dj_lightning", &"shadow": &"bend/dj_shadow"}
+
+## The element's mark left under the feet by a double jump.
+func _double_jump_effect(element_id: StringName, feet: Vector3) -> void:
+	match element_id:
+		&"water":
+			var water := Color(0.35, 0.7, 1.0)
+			Vfx.burst(feet, water, 18, 5.0, 0.08, 0.45, -9.0, Vector3.DOWN, 50.0)
+			Vfx.ring(feet, 1.5, Color(0.6, 0.85, 1.0, 0.8), 0.35, 0.3)
+		&"earth":
+			# A stone step pops up under the feet and crumbles.
+			var stone := Color(0.5, 0.42, 0.33)
+			Vfx.rock_spikes(feet - Vector3.UP * 0.6, 0.35, 3, stone, 0.6, 0.15)
+			Vfx.burst(feet, stone, 12, 4.0, 0.12, 0.5, -12.0, Vector3.DOWN, 70.0, true)
+		&"lightning":
+			var bolt := Color(0.7, 0.85, 1.0)
+			FlipbookFx.play(&"jump_zap", feet, 2.4)
+			Vfx.flash_light(feet, bolt, 3.0, 4.0, 0.12)
+		&"shadow":
+			var ink := Color(0.12, 0.05, 0.18)
+			Vfx.burst(feet, ink, 16, 3.0, 0.14, 0.5, 1.0, Vector3.DOWN, 90.0, true)
+			Vfx.ring(feet, 1.3, Color(0.35, 0.15, 0.5, 0.7), 0.3, 0.3)
+		_:
+			Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
+			Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
 
 ## Fire's double jump: a front flip that blasts flame straight down.
 func _flame_boost() -> void:
@@ -432,9 +471,7 @@ func _flame_boost() -> void:
 	var feet := _movement.global_position
 	var flame := Color(1.0, 0.5, 0.12)
 	Sound.play(&"fire_burst", feet, -2.0)
-	Vfx.burst(feet + Vector3.UP * 0.3, flame, 26, 9.0, 0.09, 0.4, 0.0, Vector3.DOWN, 25.0)
-	Vfx.burst(feet, Color(1.0, 0.85, 0.45), 10, 4.0, 0.06, 0.3, 0.0, Vector3.DOWN, 70.0)
-	Vfx.ring(feet - Vector3.UP * 0.2, 1.8, flame, 0.3, 0.35)
+	FlipbookFx.play(&"flame_jump", feet, 2.6)
 	Vfx.flash_light(feet, flame, 3.0, 5.0, 0.2)
 
 func _on_jumped() -> void:
@@ -446,7 +483,7 @@ func _on_landed(fall_speed: float) -> void:
 		return
 	# Landing out of an air dodge / flame flip while already moving: go straight into the run.
 	if _animation_tree != null and bool(_animation_tree.get("parameters/FullAction/active")):
-		var airborne_clips := AIR_DODGE_CLIPS.values() + [&"bend/air_dodge", &"bend/flame_flip", &"bend/air_recover", FRONT_FLIP]
+		var airborne_clips := AIR_DODGE_CLIPS.values() + DOUBLE_JUMP_CLIPS.values() + MIXAMO_DOUBLE_JUMPS.values().map(func(entry: Array) -> StringName: return entry[0]) + [&"bend/air_dodge", &"bend/flame_flip", &"bend/air_recover", FRONT_FLIP]
 		if _full_clip.animation in airborne_clips and _movement.get_move_direction().length_squared() > 0.01:
 			_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	if fall_speed > 2.0:
@@ -949,6 +986,11 @@ func _on_damaged(amount: float, source: Node) -> void:
 	if _animation_tree == null:
 		return
 	_flash_hit()
+	# The hit fighter alone squashes from the blow (stronger for bigger hits); time never stops,
+	# so they can still dodge out of the next attack (no hitstop, D40).
+	if amount >= 4.0 and _screw_left <= 0.0:
+		var squash := clampf(0.04 + amount * 0.003, 0.05, 0.12)
+		_squash(Vector3(1.0 + squash * 0.6, 1.0 - squash, 1.0 + squash * 0.6), 0.32)
 	if _movement != null and (_movement.is_knocked_down() or _movement.is_launched() or _movement.is_wall_splatted()):
 		return
 	# The knockback for this hit arrives right after the damage: decide once it has.

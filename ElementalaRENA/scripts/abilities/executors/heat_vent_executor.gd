@@ -31,9 +31,9 @@ func activate(_aim: AimContext) -> bool:
 
 func _effects(center: Vector3, power: float) -> void:
 	var color := definition.hit_color
-	Vfx.ring(center, definition.explosion_radius * 1.25, color, 0.35, 0.35)
-	Vfx.ring(center, definition.explosion_radius * 0.7, Color(1.0, 0.85, 0.4), 0.25, 0.25)
-	Vfx.burst(center + Vector3.UP * 0.6, color, int(30 + 40 * power), 9.0 * power + 3.0, 0.12, 0.55, -6.0, Vector3.UP, 180.0, true)
+	# The drawn ring of flame bursting out across the ground, and a flare at the body.
+	FlipbookFx.play(&"heat_vent_ring", center, definition.explosion_radius * lerpf(1.6, 2.6, power))
+	FlipbookFx.play(&"fire_finisher", center + Vector3.UP * 1.0, lerpf(1.4, 2.6, power))
 	Vfx.flash_light(center + Vector3.UP, color, 4.0 + 6.0 * power, definition.explosion_radius * 2.5, 0.3)
 	Sound.play(&"nova", center + Vector3.UP, -6.0 + 8.0 * power)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")

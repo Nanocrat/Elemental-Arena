@@ -19,6 +19,10 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
 ## Play the cast animation on the whole body (legs too) instead of only the upper body.
 @export var cast_full_body: bool = false
+## Seconds into the cast clip (at speed 1) where the strike lands; the executor releases the hit
+## then, divided by cast_animation_speed. -1 = no sync (fires at once). Measured by
+## tools/strike_frames/measure_strike_frames.tscn.
+@export var impact_seconds: float = -1.0
 
 ## Sound played at the caster when the ability starts (see assets/audio/README.md).
 @export var cast_sound: StringName = &""
@@ -28,6 +32,9 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var heat_cost: float = 0.0
 
 @export_group("Hit Reaction")
+## A basic-attack combo hit: it never stuns, launches, knocks down or shoves (owner rule,
+## 2026-12-11: only abilities stun). DamageService ignores the four values below for it.
+@export var basic_attack: bool = false
 ## Horizontal shove applied to fighters that are hit.
 @export var knockback_force: float = 0.0
 ## Upward launch applied to fighters that are hit.
@@ -36,9 +43,12 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_range(0.0, 2.0, 0.01) var hitstun_seconds: float = 0.0
 ## Knocks a hit fighter off their feet: they stay down this long after landing, then get up.
 @export_range(0.0, 3.0, 0.05) var knockdown_seconds: float = 0.0
-## Scales hitstop and camera shake for this ability's hits (0 = none).
+## Scales the camera shake and hit burst for this ability's hits (0 = damage numbers only).
 @export_range(0.0, 3.0, 0.05) var hit_feel: float = 1.0
 @export var hit_color: Color = Color.WHITE
+## A FlipbookFx effect (e.g. &"spark_snap") played on every landed hit instead of the element's
+## hit burst; empty = the element's burst (hits of 6+ damage).
+@export var hit_flipbook: StringName = &""
 
 @export_group("AI")
 ## The AI only uses this ability when its target is inside [ai_min_range, ai_max_range]. 0 max = never.
@@ -97,3 +107,9 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var heat_on_hit: float = 0.0
 ## Whether the impact hazard (if any) sets grass alight.
 @export var impact_hazard_ignites_grass: bool = true
+
+## Seconds after the cast starts that the hit should land (impact_seconds scaled by the clip speed), or -1.
+func impact_delay() -> float:
+	if impact_seconds < 0.0:
+		return -1.0
+	return impact_seconds / (cast_animation_speed if cast_animation_speed > 0.0 else 1.0)

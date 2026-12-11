@@ -47,7 +47,7 @@ func _run_tests() -> void:
 	var slam_target := _make_target("SlamTarget", Vector3(0.6, 0.0, -6.6))
 	await get_tree().physics_frame
 	var slam := _start_attack(user, WATER_ATTACK_3)
-	_advance(slam, WATER_ATTACK_3.windup_seconds + WATER_ATTACK_3.strike_seconds * 0.5)
+	_advance(slam, float(slam.get("_windup")) + WATER_ATTACK_3.strike_seconds * 0.5)  # windup is synced to the clip's strike frame
 	_check(_health(slam_target) == 100.0, "Tidal Crash doesn't hurt before the whip lands")
 	_advance(slam, WATER_ATTACK_3.strike_seconds * 0.5 + 0.02)
 	_check(_health(slam_target) == 100.0 - WATER_ATTACK_3.melee_damage, "Tidal Crash damages a target near where it lands")

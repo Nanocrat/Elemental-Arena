@@ -7,6 +7,11 @@ const GROUP: StringName = &"elemental_projectiles"
 @export var impact_scale: float = 2.2
 @export var impact_sound: StringName = &""
 @export var impact_duration: float = 0.16
+## A FlipbookFx loop drawn as the projectile's look (its meshes and particle trail are hidden); empty = the scene's meshes.
+@export var flipbook: StringName = &""
+@export var flipbook_size: float = 0.9
+## A FlipbookFx one-shot played where it lands, instead of the glowing sphere and particle burst.
+@export var impact_flipbook: StringName = &""
 
 var _owner_node: Node3D
 var _damage: float = 25.0
@@ -66,6 +71,11 @@ func configure(
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	if flipbook != &"":
+		for child in get_children():
+			if child is Node3D and not child is CollisionShape3D:
+				(child as Node3D).visible = false
+		FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size, self)
 	if is_instance_valid(_owner_node):
 		_add_owner_collision_exceptions(_owner_node)
 
@@ -75,7 +85,10 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age >= _lifetime:
 		# Out of range: puff out rather than blink away.
-		Vfx.burst(global_position, _impact_color, 10, 2.5, 0.09, 0.3, 1.0, Vector3.UP, 180.0)
+		if impact_flipbook != &"":
+			FlipbookFx.play(impact_flipbook, global_position, flipbook_size)
+		else:
+			Vfx.burst(global_position, _impact_color, 10, 2.5, 0.09, 0.3, 1.0, Vector3.UP, 180.0)
 		queue_free()
 		return
 	velocity += _gravity * delta
@@ -176,6 +189,9 @@ func _explode(position: Vector3, direct: Node) -> void:
 			hazard.global_position = ground.position
 
 func _spawn_impact(impact_position: Vector3) -> void:
+	if impact_flipbook != &"":
+		_spawn_drawn_impact(impact_position)
+		return
 	var effect := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.2
@@ -205,3 +221,16 @@ func _spawn_impact(impact_position: Vector3) -> void:
 	tween.tween_property(effect, "scale", Vector3.ONE * impact_scale, impact_duration)
 	tween.tween_property(material, "albedo_color:a", 0.0, impact_duration)
 	tween.chain().tween_callback(effect.queue_free)
+
+## The drawn impact (impact_flipbook) with the same sound, light and shake as the procedural one.
+func _spawn_drawn_impact(impact_position: Vector3) -> void:
+	var size := scale.x
+	FlipbookFx.play(impact_flipbook, impact_position, 1.3 * size)
+	Sound.play(impact_sound, impact_position, -4.0 + 4.0 * size)
+	if size >= 1.3:
+		Sound.play(&"boulder_impact", impact_position, 2.0)
+	Vfx.flash_light(impact_position, _impact_color, 3.0 * size, 5.0 * size, 0.18)
+	if size >= 1.3:
+		var feel := get_tree().root.get_node_or_null(^"GameFeel")
+		if feel != null:
+			feel.call("shake", 0.25 * size, impact_position)

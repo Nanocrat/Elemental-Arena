@@ -20,8 +20,12 @@ const SELECT_SHIFT: float = 1.4
 ## Turning the showcase fighter: radians per dragged pixel, and per second of right stick.
 const DRAG_TURN: float = 0.012
 const STICK_TURN: float = 3.0
-const CREDITS: Array[String] = ["ELEMENTAL ARENA", "", "Game design and development — TBD", "Art — TBD", "Music and sound — TBD", "",
-	"Made with Godot 4.4", "Cinzel typeface — SIL Open Font License"]
+const CREDITS: Array[String] = ["ELEMENTAL ARENA", "", "Game design and development — Osama",
+	"Fighters, arenas, bending animations and effects — made in Blender for Elemental Arena",
+	"Sound effects — generated for Elemental Arena", "",
+	"Animation libraries and base characters — Quaternius (CC0)",
+	"Combat moves, idles and double jumps — Mixamo (Adobe)",
+	"Cinzel typeface — SIL Open Font License", "Made with Godot 4.4"]
 
 enum Screen { MAIN, SELECT, SETUP, CREDITS }
 
@@ -243,6 +247,7 @@ func _build_main_screen() -> Control:
 	_online_button = _menu_entry(column, "PLAY ONLINE", func() -> void:
 		_online_mode = true
 		_training_mode = false
+		MatchSettings.game_mode = MatchSettings.GameMode.DUEL  # online is 1v1 only
 		_show(Screen.SELECT))
 	_menu_entry(column, "TRAINING", func() -> void:
 		_online_mode = false
@@ -304,7 +309,8 @@ func _build_credits_screen() -> Control:
 	column.add_child(_spacer(6))
 	for line in CREDITS:
 		var label := UiKit.label(line, 17, UiKit.TEXT if line == line.to_upper() else UiKit.TEXT_DIM, 0)
-		label.custom_minimum_size.x = 440
+		label.custom_minimum_size.x = 640
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(label)
 	column.add_child(_spacer(10))
 	var back := PlateButton.new("BACK", UiKit.CRIMSON, 18)

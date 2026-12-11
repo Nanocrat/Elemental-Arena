@@ -48,7 +48,7 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export var air_deceleration: float = 1.8
 @export var base_speed: float = 6.5
 @export var sprint_speed: float = 10.0
-@export var jump_velocity: float = 10.3
+@export var jump_velocity: float = 12.0
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.14
 @export_range(0.0, 1.0, 0.05) var jump_release_multiplier: float = 0.45
@@ -74,7 +74,7 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export_range(0.0, 1.0, 0.01) var wall_reattachment_delay: float = 0.3
 
 @export_group("Air Traits")
-@export_range(1.0, 20.0, 0.1) var air_jump_velocity: float = 9.0
+@export_range(1.0, 20.0, 0.1) var air_jump_velocity: float = 10.5
 @export_range(0.1, 10.0, 0.1) var levitate_max_seconds: float = 2.5
 @export_range(0.0, 5.0, 0.05) var levitate_fall_speed: float = 0.5
 @export_range(0.1, 5.0, 0.05) var levitate_regen_per_second: float = 1.25
@@ -92,6 +92,7 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 ## Set from the active element (ElementDefinition.air_jumps / can_levitate).
 var max_air_jumps: int = 0
 var air_jump_scale: float = 1.0
+var jump_scale: float = 1.0
 var can_levitate: bool = false
 var can_ice_skate: bool = false
 var can_ice_rail: bool = false
@@ -234,6 +235,7 @@ func get_dodge_cooldown_remaining() -> float:
 func apply_element_traits(element: ElementDefinition) -> void:
 	max_air_jumps = element.air_jumps if element != null else 0
 	air_jump_scale = element.air_jump_scale if element != null else 1.0
+	jump_scale = element.jump_scale if element != null else 1.0
 	dodge_charges_max = element.dodge_charges if element != null else 1
 	_element_dodge_cooldown = element.dodge_cooldown if element != null else 0.0
 	_dodge_charges = clampi(_dodge_charges, 0, dodge_charges_max)
@@ -763,7 +765,7 @@ func _physics_process(delta: float) -> void:
 	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing and not is_knocked_down():
 		if movement_mode != MovementMode.NORMAL:
 			end_movement_ability()
-		velocity.y = jump_velocity
+		velocity.y = jump_velocity * jump_scale
 		if not _jump_held:
 			velocity.y *= jump_release_multiplier
 		_coyote_time_left = 0.0

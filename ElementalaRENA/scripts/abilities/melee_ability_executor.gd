@@ -8,6 +8,8 @@ var _attack: MeleeAttackDefinition
 var _origin: Vector3
 var _forward: Vector3
 var _elapsed: float = 0.0
+## When the hit window opens: on the clip's strike frame if measured (AbilityDefinition.impact_seconds).
+var _startup: float = 0.0
 var _hit_target_ids: Dictionary = {}
 var _exclude_rids: Array[RID] = []
 var _effect_root: Node3D
@@ -16,6 +18,8 @@ func activate(aim: AimContext) -> bool:
 	if user == null or not (definition is MeleeAttackDefinition) or aim == null:
 		return false
 	_attack = definition as MeleeAttackDefinition
+	var impact := _attack.impact_delay()
+	_startup = maxf(impact - _attack.active_seconds * 0.25, 0.0) if impact >= 0.0 else _attack.startup_seconds
 	_origin = user.global_position + Vector3.UP * _attack.strike_height
 	_forward = _get_horizontal_aim_direction(aim)
 	if _forward.is_zero_approx():
@@ -24,7 +28,7 @@ func activate(aim: AimContext) -> bool:
 	_forward = _forward.normalized()
 	_collect_excluded_rids(user)
 	if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
-		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _attack.startup_seconds + _attack.active_seconds + 0.08, _attack.effect_color)
+		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _startup + _attack.active_seconds + 0.08, _attack.effect_color)
 	else:
 		_spawn_melee_arc()
 	return true
@@ -38,8 +42,8 @@ func _physics_process(delta: float) -> void:
 	if _attack == null:
 		return
 	_elapsed += delta
-	var window_end := _attack.startup_seconds + _attack.active_seconds
-	if _elapsed >= _attack.startup_seconds and _elapsed <= window_end:
+	var window_end := _startup + _attack.active_seconds
+	if _elapsed >= _startup and _elapsed <= window_end:
 		_sweep_hit_area()
 	if _elapsed > window_end:
 		finish()
@@ -148,6 +152,6 @@ func _spawn_melee_arc() -> void:
 	mesh_instance.mesh = arc_mesh
 	_effect_root.add_child(mesh_instance)
 	var tween := _effect_root.create_tween()
-	tween.tween_interval(_attack.startup_seconds + _attack.active_seconds)
-	tween.tween_property(material, "albedo_color:a", 0.0, maxf(ARC_VISUAL_LIFETIME - _attack.startup_seconds - _attack.active_seconds, 0.03))
+	tween.tween_interval(_startup + _attack.active_seconds)
+	tween.tween_property(material, "albedo_color:a", 0.0, maxf(ARC_VISUAL_LIFETIME - _startup - _attack.active_seconds, 0.03))
 	tween.tween_callback(_effect_root.queue_free)

@@ -8,6 +8,122 @@ static func scene_root() -> Node:
 		return null
 	return tree.current_scene if tree.current_scene != null else tree.root
 
+## Cel hit flipbooks (tools/generate_fire_flipbook.py, tools/generate_element_flipbooks.py,
+## assets/vfx/<element>/): four white 4x4 layers per element stacked back to front and tinted in
+## game (glow, rim, mid, core), played once.
+const FLIPBOOK_LAYERS: Array[String] = ["glow", "rim", "mid", "core"]
+const ELEMENT_TINTS: Dictionary = {
+	&"fire": [Color(1.0, 0.43, 0.12, 0.55), Color(0.9, 0.24, 0.08), Color(1.0, 0.59, 0.14), Color(1.0, 0.94, 0.75)],
+	&"water": [Color(0.25, 0.6, 1.0, 0.5), Color(0.08, 0.35, 0.8), Color(0.3, 0.67, 1.0), Color(0.85, 0.96, 1.0)],
+	&"earth": [Color(0.6, 0.48, 0.32, 0.45), Color(0.37, 0.27, 0.18), Color(0.6, 0.45, 0.3), Color(0.85, 0.75, 0.55)],
+	&"air": [Color(0.8, 0.95, 1.0, 0.45), Color(0.6, 0.8, 0.9), Color(0.82, 0.93, 0.98), Color(1.0, 1.0, 1.0)],
+	&"lightning": [Color(0.55, 0.48, 1.0, 0.6), Color(0.4, 0.35, 1.0), Color(0.67, 0.75, 1.0), Color(0.96, 0.98, 1.0)],
+	&"shadow": [Color(0.47, 0.2, 0.8, 0.5), Color(0.12, 0.04, 0.2), Color(0.32, 0.12, 0.52), Color(0.75, 0.47, 1.0)],
+}
+## Ground-standing effects play from the feet; the rest burst at chest height.
+const GROUNDED_BURSTS: Array[StringName] = [&"fire", &"water", &"earth", &"shadow"]
+## Hits played on four stacked one-shot particle emitters (one per layer, tinted in game) instead
+## of sprites, so each hit lands at a fresh angle.
+const EMITTER_BURSTS: Array[StringName] = [&"lightning"]
+static var _flipbooks: Dictionary = {}
+
+## Fire's flame (kept for existing callers).
+static func fire_flame(position: Vector3, height: float = 1.6, seconds: float = 0.55) -> void:
+	element_burst(&"fire", position, height, seconds)
+
+## A burst of `element_id`'s cel flipbook `height` metres tall at `position`, over `seconds`.
+static func element_burst(element_id: StringName, position: Vector3, height: float = 1.6, seconds: float = 0.55) -> void:
+	var root := scene_root()
+	if root == null or not ELEMENT_TINTS.has(element_id):
+		return
+	if not _flipbooks.has(element_id):
+		var textures: Array[Texture2D] = []
+		for layer in FLIPBOOK_LAYERS:
+			var path := "res://assets/vfx/%s/%s_%s.png" % [element_id, element_id, layer]
+			textures.append(load(path) as Texture2D if ResourceLoader.exists(path) else null)
+		_flipbooks[element_id] = textures
+	var textures: Array = _flipbooks[element_id]
+	if textures.has(null):
+		return
+	var tints: Array = ELEMENT_TINTS[element_id]
+	var holder := Node3D.new()
+	holder.name = "ElementBurst"
+	root.add_child(holder)
+	holder.global_position = position if element_id in GROUNDED_BURSTS else position + Vector3.UP * (1.0 - height * 0.5)
+	if element_id in EMITTER_BURSTS:
+		var angle := randf_range(-180.0, 180.0)
+		for index in range(FLIPBOOK_LAYERS.size()):
+			var emitter := _flipbook_emitter(textures[index], tints[index], height * (1.25 if index == 0 else 1.0),
+					index, seconds, angle)
+			emitter.position = Vector3(0.0, height * 0.5, 0.0)
+			holder.add_child(emitter)
+			emitter.emitting = true
+		_free_after(holder, seconds + 0.25)
+		return
+	var sprites: Array[Sprite3D] = []
+	for index in range(FLIPBOOK_LAYERS.size()):
+		var sprite := Sprite3D.new()
+		sprite.texture = textures[index]
+		sprite.hframes = 4
+		sprite.vframes = 4
+		sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y if element_id in GROUNDED_BURSTS else BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.shaded = false
+		sprite.double_sided = true
+		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		sprite.modulate = tints[index]
+		sprite.pixel_size = height / 256.0 * (1.25 if index == 0 else 1.0)
+		sprite.render_priority = index      # glow behind, core in front
+		sprite.position = Vector3(0.0, height * 0.5, 0.0)
+		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(sprite)
+		sprites.append(sprite)
+	var tween := holder.create_tween()
+	tween.tween_method(func(frame: float) -> void:
+		for sprite in sprites:
+			sprite.frame = clampi(int(frame), 0, 15), 0.0, 15.99, seconds)
+	tween.tween_callback(holder.queue_free)
+
+## One layer of a flipbook hit: a single camera-facing particle that plays the 4x4 sheet once over
+## its lifetime, tinted by `tint`. `priority` stacks layers (glow behind, core in front).
+static func _flipbook_emitter(texture: Texture2D, tint: Color, size: float, priority: int, seconds: float,
+		angle: float) -> CPUParticles3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = texture
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.particles_anim_h_frames = 4
+	material.particles_anim_v_frames = 4
+	material.particles_anim_loop = false
+	material.render_priority = priority
+	# Hit sparks sit inside the target's body; draw them over it like a cel impact frame.
+	material.no_depth_test = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	quad.material = material
+	var particles := CPUParticles3D.new()
+	particles.name = "FlipbookLayer%d" % priority
+	particles.mesh = quad
+	particles.amount = 1
+	particles.lifetime = seconds
+	particles.one_shot = true
+	particles.explosiveness = 1.0
+	particles.local_coords = true
+	particles.direction = Vector3.ZERO
+	particles.spread = 0.0
+	particles.gravity = Vector3.ZERO
+	particles.initial_velocity_min = 0.0
+	particles.initial_velocity_max = 0.0
+	particles.angle_min = angle
+	particles.angle_max = angle
+	particles.anim_speed_min = 1.0
+	particles.anim_speed_max = 1.0
+	particles.color = tint
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return particles
+
 static func glow_material(color: Color, energy: float = 1.5, transparent: bool = true) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

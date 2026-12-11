@@ -6,7 +6,7 @@ Third-person 1v1 arena fighter. Each fighter picks an element with a 3-hit basic
 ## Direction (owner intent, partly implemented)
 - Avatar-styled bending fantasy with **original** designs.
 - Stylised toon look → [[Art Direction]].
-- Animation and game feel first (hitstop, shake, flinches, launches, wall splats).
+- Animation and game feel first (shake, flashes, flinches and squash, launches, wall splats; no hitstop, D40).
 - AAA-feeling UI with its own identity → [[HUD and Menus]].
 - More elements and one themed arena per element → [[Roadmap]].
 

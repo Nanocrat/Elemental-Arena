@@ -117,13 +117,11 @@ func _detonate() -> void:
 			Sound.play(&"thunder", _center + Vector3.UP, 2.0)
 			Sound.play(&"zap", _center + Vector3.UP, 4.0)
 			var origin := _center + Vector3.UP * 1.0
-			for index in range(10):
-				var angle := TAU * index / 10.0 + randf_range(-0.2, 0.2)
-				LightningArc.strike(origin, _center + Vector3(cos(angle), 0.1, sin(angle)) * _burst.radius * randf_range(0.6, 1.0), color, 0.25, 0.05)
+			# Thunderclap's drawn ground crack (flat flipbook) replaces the old radial arcs.
+			FlipbookFx.play(&"thunderclap_ground", _center, _burst.radius * 2.3)
+			FlipbookFx.play(&"ball_detonate", origin, _burst.radius * 1.1)
 			for target in CombatQuery.targets_in_sphere(user, hit_center, _burst.radius, user):
 				LightningArc.strike(origin, target.global_position + Vector3.UP, Color.WHITE, 0.3, 0.06)
-			Vfx.ring(_center, _burst.radius * 1.3, color, 0.3, 0.35)
-			Vfx.burst(origin, color.lightened(0.3), 40, 10.0, 0.06, 0.35, 0.0, Vector3.UP, 180.0)
 			Vfx.flash_light(origin, color, 10.0, _burst.radius * 3.0, 0.25)
 			_shake(0.45)
 		AreaBurstDefinition.BurstStyle.SEISMIC_SLAM:
@@ -132,10 +130,7 @@ func _detonate() -> void:
 			Vfx.rock_spikes(_center, _burst.radius * 0.85, 12, color, 1.6, 0.5)
 			Vfx.ring(_center, _burst.radius * 1.4, color.lightened(0.35), 0.45, 0.5)
 			Vfx.burst(_center + Vector3.UP * 0.3, color, 30, 9.0, 0.16, 0.8, -18.0, Vector3.UP, 60.0, true)
-			_shake(0.6)
-			var feel := get_tree().root.get_node_or_null(^"GameFeel")
-			if feel != null:
-				feel.call("hitstop", 0.06)
+			_shake(0.7)
 	finish()
 
 func cancel() -> void:

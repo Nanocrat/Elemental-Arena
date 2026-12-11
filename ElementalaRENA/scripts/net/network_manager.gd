@@ -150,6 +150,23 @@ func route_hit(target: Node, amount: float, source: Node, push: Vector3, knockba
 		feel_node.call("on_hit", victim.global_position, amount, color, feel)
 	return DamageService.ROUTE_SENT
 
+## A stone wall or pillar smashed on this machine breaks on every other one too (see StoneWall.smash).
+func broadcast_smash(stone: Node3D, victim: Node3D) -> void:
+	var scene := get_tree().current_scene
+	if scene == null or not scene.is_ancestor_of(stone):
+		return
+	var victim_path := scene.get_path_to(victim) if victim != null and scene.is_ancestor_of(victim) else NodePath("")
+	_smash_rpc.rpc(scene.get_path_to(stone), victim_path)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _smash_rpc(stone_path: NodePath, victim_path: NodePath) -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var stone := scene.get_node_or_null(stone_path) as Node3D
+	var victim := scene.get_node_or_null(victim_path) as Node3D if not victim_path.is_empty() else null
+	StoneWall.smash(stone, victim, true)
+
 # --- Rounds and rematches ---------------------------------------------------------------
 
 ## Each peer calls this once its arena for the round has loaded.

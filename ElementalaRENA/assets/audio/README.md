@@ -1,7 +1,7 @@
 # Audio
 
 - `generated/` holds synthetic placeholder sounds made by `tools/generate_placeholder_sfx.py`.
-- `sfx/` holds your own sound effects. A file here **replaces** the generated sound with the same base name.
+- `sfx/` holds the real sound effects (CC0 packs, built by `tools/audio/build_sfx.py`, sources in `sfx/CREDITS.md`). A file here **replaces** the generated sound with the same base name.
 - `music/` holds music tracks: `menu.*` plays on the title screen and `battle.*` plays during fights.
 
 Naming: `hit_light.ogg`, or variants `hit_light_1.ogg`, `hit_light_2.ogg`, ... (one is picked at random each time).

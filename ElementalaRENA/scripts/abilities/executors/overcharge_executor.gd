@@ -5,7 +5,8 @@ extends AbilityExecutor
 
 var _bolt: LightningDefinition
 var _left: float = 0.0
-var _aura: CPUParticles3D
+## The drawn sparks popping over the body while charged.
+var _sparks: FlipbookFx
 var _light: OmniLight3D
 var _loop: AudioStreamPlayer3D
 var _arc_left: float = 0.0
@@ -16,20 +17,7 @@ func activate(_aim: AimContext) -> bool:
 		return false
 	_left = _bolt.buff_seconds
 	_apply(true)
-	_aura = CPUParticles3D.new()
-	_aura.amount = 40
-	_aura.lifetime = 0.35
-	_aura.local_coords = false
-	_aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_aura.emission_box_extents = Vector3(0.35, 0.9, 0.35)
-	_aura.spread = 180.0
-	_aura.initial_velocity_min = 1.0
-	_aura.initial_velocity_max = 2.5
-	_aura.gravity = Vector3(0, 2, 0)
-	Vfx.style_glow_particles(_aura, _bolt.bolt_color, 0.04)
-	user.add_child(_aura)
-	_aura.position = Vector3.UP * 0.9
-	_aura.emitting = true
+	_sparks = FlipbookFx.play(&"overcharge_sparks", Vector3.UP * 0.95, 2.2, user)
 	_light = OmniLight3D.new()
 	_light.light_color = _bolt.bolt_color
 	_light.light_energy = 1.5
@@ -38,7 +26,7 @@ func activate(_aim: AimContext) -> bool:
 	_light.position = Vector3.UP * 1.2
 	_loop = Sound.loop(&"electric_loop", user, -8.0)
 	Sound.play(&"thunder", user.global_position, -4.0)
-	Vfx.ring(user.global_position, 2.5, _bolt.bolt_color, 0.3, 0.3)
+	FlipbookFx.play(&"thunderclap_ground", user.global_position, 4.5)
 	return true
 
 func _apply(on: bool) -> void:
@@ -70,10 +58,10 @@ func _physics_process(delta: float) -> void:
 
 func _end() -> void:
 	_apply(false)
-	if is_instance_valid(_aura):
-		_aura.queue_free()
 	if is_instance_valid(_light):
 		_light.queue_free()
+	if is_instance_valid(_sparks):
+		_sparks.stop()
 	Sound.stop(_loop, 0.2)
 	_bolt = null
 	finish()

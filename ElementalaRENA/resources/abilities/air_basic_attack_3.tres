@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3 uid="uid://dnv52t1dp7rsa"]
 
-[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_definition"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/projectile_ability_executor.tscn" id="2_executor"]
 [ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/air_bullet.tscn" id="3_projectile"]
 
@@ -8,17 +8,20 @@
 script = ExtResource("1_definition")
 ability_id = &"air_basic_3"
 display_name = "Air Combo Finisher"
+description = ""
 behavior_type = 0
 cooldown_seconds = 0.0
 executor_scene = ExtResource("2_executor")
 cast_animation = &"mixamo/MeiaLua"
 cast_animation_speed = 1.6
 cast_full_body = true
+impact_seconds = 0.63
 cast_sound = &"wind_gust"
 cast_sound_volume_db = -3.0
 heat_cost = 0.0
-knockback_force = 7
-knockup_force = 3
+basic_attack = true
+knockback_force = 7.0
+knockup_force = 3.0
 hitstun_seconds = 0.35
 knockdown_seconds = 0.0
 hit_feel = 1.0
@@ -28,7 +31,7 @@ ai_max_range = 0.0
 ai_use_chance = 0.1
 ai_max_health_fraction = 1.0
 projectile_scene = ExtResource("3_projectile")
-projectile_damage = 6.5
+projectile_damage = 7.5
 projectile_speed = 42.0
 projectile_lifetime = 3.0
 projectile_gravity = Vector3(0, 0, 0)
@@ -43,4 +46,18 @@ explosion_damage = 0.0
 impact_hazard_damage = 0.0
 impact_hazard_radius = 2.0
 impact_hazard_duration = 3.0
+gauge_armor = false
+allowed_while_overheated = false
 freeze_seconds = 0.0
+placement_range = 0.0
+placement_min_range = 0.0
+placement_radius = 2.0
+placement_shape = 0
+placement_bar_size = Vector2(6.5, 1)
+max_charges = 1
+extra_static_stacks = 0
+chain_count = 0
+chain_range = 6.0
+chain_damage_scale = 0.5
+heat_on_hit = 0.0
+impact_hazard_ignites_grass = true

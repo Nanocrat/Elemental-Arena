@@ -34,9 +34,9 @@ func _run_tests() -> void:
 	_check(combo.combo_definition.attacks[2] == AIR_ATTACK_3, "third attack is air_basic_attack_3")
 
 	# 2. Verify projectile properties and tuning
-	_check(AIR_ATTACK_1.projectile_damage == 4.0, "air attack 1 has 4 damage")
-	_check(AIR_ATTACK_2.projectile_damage == 4.5, "air attack 2 has 4.5 damage")
-	_check(AIR_ATTACK_3.projectile_damage == 6.5, "air attack 3 has 6.5 damage")
+	_check(AIR_ATTACK_1.projectile_damage == 5.0, "air attack 1 has 5 damage")
+	_check(AIR_ATTACK_2.projectile_damage == 5.5, "air attack 2 has 5.5 damage")
+	_check(AIR_ATTACK_3.projectile_damage == 7.5, "air attack 3 has 7.5 damage")
 	_check(AIR_ATTACK_1.projectile_speed == 48.0, "air attack 1 has fast 48 speed")
 	_check(AIR_ATTACK_2.projectile_speed == 45.0, "air attack 2 has 45 speed")
 	_check(AIR_ATTACK_3.projectile_speed == 42.0, "air attack 3 has 42 speed")
@@ -80,6 +80,7 @@ func _run_tests() -> void:
 	_check(combo.get_next_combo_index() == 0, "switching back to air resets combo index to 0")
 
 	# 6. Verify projectile damage pipeline against a target
+	await get_tree().create_timer(0.5).timeout  # earlier attacks release on their strike frames in real time
 	var target := _make_target("AirTarget", Vector3(0.0, 0.0, -4.0))
 	await get_tree().physics_frame
 
@@ -90,21 +91,21 @@ func _run_tests() -> void:
 
 	# Test attack 1 damage
 	_execute_attack(player, AIR_ATTACK_1, aim)
-	for frame in range(20):
+	for frame in range(50):  # the kick releases on its strike frame (impact_seconds), then flies
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 96.0), "Air attack 1 deals 4 damage (100 -> 96 HP)")
+	_check(is_equal_approx(_health(target), 95.0), "Air attack 1 deals 5 damage (100 -> 95 HP)")
 
 	# Test attack 2 damage
 	_execute_attack(player, AIR_ATTACK_2, aim)
-	for frame in range(20):
+	for frame in range(50):  # the kick releases on its strike frame (impact_seconds), then flies
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 91.5), "Air attack 2 deals 4.5 damage (96 -> 91.5 HP)")
+	_check(is_equal_approx(_health(target), 89.5), "Air attack 2 deals 5.5 damage (95 -> 89.5 HP)")
 
 	# Test attack 3 damage
 	_execute_attack(player, AIR_ATTACK_3, aim)
-	for frame in range(20):
+	for frame in range(50):  # the kick releases on its strike frame (impact_seconds), then flies
 		await get_tree().physics_frame
-	_check(is_equal_approx(_health(target), 85.0), "Air attack 3 deals 6.5 damage (91.5 -> 85 HP)")
+	_check(is_equal_approx(_health(target), 82.0), "Air attack 3 deals 7.5 damage (89.5 -> 82 HP)")
 
 	_check(_failures == 0, "all Air basic attack combo checks pass")
 	if _failures == 0:

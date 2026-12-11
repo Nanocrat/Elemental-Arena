@@ -84,6 +84,8 @@ func _projectile_trial(reaction: float) -> bool:
 	brain.max_attack_delay = 10.0
 	brain.set("_attack_delay_left", 10.0)
 	brain.ability_aggression = 0.0
+	if reaction <= 0.0:   # the control AI stands still (its approach strafe alone can drift it out of the bolt's line)
+		brain.active = false
 	ai.set_move_direction(Vector3.ZERO)
 	var health := ai.get_node("HealthComponent") as HealthComponent
 	(player.get_node("AbilityController") as AbilityController).begin_ability(&"fire_basic_3", _aim(player, ai.global_position + Vector3.UP))

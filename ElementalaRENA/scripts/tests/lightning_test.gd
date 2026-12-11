@@ -18,6 +18,8 @@ func _run() -> void:
 	await _test_chain_and_blink()
 	await _test_clap_step_overcharge()
 	await _test_thunderstorm()
+	await _test_hit_effect()
+	await _test_ability_effects()
 	if _failures == 0:
 		print("Lightning tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -239,6 +241,100 @@ func _test_thunderstorm() -> void:
 	var standing_still := health.maximum_health - health.current_health
 	_check(standing_still > 20.0, "strikes hammer a target that stands still (%.0f)" % standing_still)
 	await _close(parts)
+
+## The PhotoCraft hit: four tinted one-shot flipbook emitters, a white flash, stronger shake; no hitstop (D40).
+func _test_hit_effect() -> void:
+	var kit := load("res://resources/elements/lightning.tres") as ElementDefinition
+	_check(kit.hit_flash > 0.0 and kit.hit_shake_scale > 1.0,
+		"Lightning hits flash white and shake harder (shake x%.2f)" % kit.hit_shake_scale)
+	var time_before := Engine.time_scale
+	GameFeel.on_hit(Vector3.ZERO, 30.0, Color.WHITE, 1.0, kit.hit_shake_scale)
+	_check(is_equal_approx(Engine.time_scale, time_before), "a landed hit never changes time (no hitstop)")
+	for layer in Vfx.FLIPBOOK_LAYERS:
+		var texture := load("res://assets/vfx/lightning/lightning_%s.png" % layer) as Texture2D
+		_check(texture != null and texture.get_width() == 1024 and texture.get_height() == 1024, "lightning %s sheet is 1024 px" % layer)
+	Vfx.element_burst(&"lightning", Vector3(0.0, 0.0, 0.0), 1.6, 0.55)
+	var holder: Node = null
+	for child in get_tree().root.get_children():
+		if child.name.begins_with("ElementBurst"):
+			holder = child
+	if holder == null and get_tree().current_scene != null:
+		for child in get_tree().current_scene.get_children():
+			if child.name.begins_with("ElementBurst"):
+				holder = child
+	_check(holder != null, "a lightning hit spawns its flipbook burst")
+	if holder != null:
+		var emitters: Array[CPUParticles3D] = []
+		for child in holder.get_children():
+			if child is CPUParticles3D:
+				emitters.append(child)
+		_check(emitters.size() == 4, "stacked as 4 particle emitters (got %d)" % emitters.size())
+		var ok := emitters.size() == 4
+		for index in range(emitters.size()):
+			var emitter := emitters[index]
+			var material := (emitter.mesh as QuadMesh).material as StandardMaterial3D
+			ok = ok and emitter.emitting and emitter.one_shot and emitter.amount == 1 \
+				and material.particles_anim_h_frames == 4 and material.particles_anim_v_frames == 4 \
+				and not material.particles_anim_loop and material.render_priority == index \
+				and emitter.color == Vfx.ELEMENT_TINTS[&"lightning"][index] \
+				and emitter.angle_min == emitters[0].angle_min
+		_check(ok, "each emitter plays one 4x4 layer once, tinted, glow behind and core in front, all at one angle")
+	var feel := get_tree().root.get_node(^"GameFeel")
+	var was_enabled: bool = feel.enabled
+	feel.enabled = true
+	feel.screen_flash(0.3)
+	var rect := feel.get_node_or_null(^"ScreenFlash/ColorRect") as ColorRect
+	if rect == null:
+		for node in feel.get_node(^"ScreenFlash").get_children():
+			rect = node as ColorRect
+	_check(rect != null and is_equal_approx(rect.color.a, 0.3) and rect.color.r == 1.0, "the white flash pops to its peak")
+	await get_tree().create_timer(0.25, true, false, true).timeout
+	_check(rect != null and rect.color.a < 0.01, "and fades out in real time")
+	feel.enabled = was_enabled
+
+## The PhotoCraft ability flipbooks: every one played during the kit tests above, plus how the
+## player behaves (one-shots free themselves, loops stop, beams lie along the shot, ground decals lie flat).
+func _test_ability_effects() -> void:
+	# The kit tests don't land a third auto, so land a Bolt Finisher hit directly.
+	var parts := await _arena()
+	var finisher := load("res://resources/abilities/lightning_basic_attack_3.tres") as AbilityDefinition
+	DamageService.apply_ability_hit(parts[2], 8.5, parts[1], Vector3.FORWARD, finisher, Color.WHITE)
+	_check(finisher.hit_flipbook == &"finisher_slash", "Bolt Finisher hits show the slash, Sparks the snap")
+	# Drawn effects layered on fighters: Burn flames and Static sparks attach to the body.
+	var rival := parts[2] as Node3D
+	var status := StatusEffects.for_target(rival)
+	status.apply_burn(parts[1], 2.0, 0.0, 1.0)
+	status.add_static(parts[1], 2, load("res://resources/elements/lightning.tres") as ElementDefinition)
+	await get_tree().process_frame
+	_check(rival.find_child("Flipbook_flame_patch", false, false) != null and rival.find_child("Flipbook_overcharge_sparks", false, false) != null,
+		"a burning, charged fighter wears the drawn flames and sparks")
+	await _close(parts)
+	var missing: Array[String] = []
+	for name: StringName in FlipbookFx.EFFECTS:
+		# Lightning's effects only; the double-jump zap is played by the animation rig, not a kit move.
+		if FlipbookFx.element_of(name) != &"lightning" or name == &"jump_zap":
+			continue
+		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
+			missing.append(String(name))
+	# The finisher only shows if the third auto lands; play the Static stun on demand if no test discharged.
+	_check(missing.is_empty(), "every lightning ability played its drawn effect (missing: %s)" % ", ".join(missing))
+	var one_shot := FlipbookFx.play(&"spark_snap", Vector3(0, 1, 0), 1.0)
+	var loop := FlipbookFx.play(&"counter_guard", Vector3(0, 1, 0), 2.0)
+	_check(one_shot != null and loop != null and one_shot.get_child_count() == 4, "a flipbook stacks 4 tinted layers")
+	await get_tree().create_timer(0.5).timeout
+	_check(not is_instance_valid(one_shot), "a one-shot frees itself after its 16 frames")
+	_check(is_instance_valid(loop), "a loop keeps playing")
+	loop.stop()
+	await get_tree().create_timer(0.3).timeout
+	_check(not is_instance_valid(loop), "and stop() ends it")
+	var beam := FlipbookFx.play(&"rail_beam", Vector3(0, 1, 0), 0.6, null, Vector3(0, 0, -10))
+	_check(beam != null and beam.get_child_count() == 8 and beam.global_basis.x.normalized().is_equal_approx(Vector3(0, 0, -1)),
+		"a beam is two crossed planes laid along the shot")
+	var ground := FlipbookFx.play(&"thunderclap_ground", Vector3.ZERO, 4.0)
+	_check(ground != null and (ground.get_child(0) as Sprite3D).axis == Vector3.AXIS_Y, "ground effects lie flat")
+	for node in [beam, ground]:
+		if is_instance_valid(node):
+			node.queue_free()
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

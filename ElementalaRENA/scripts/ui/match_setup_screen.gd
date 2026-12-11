@@ -15,6 +15,8 @@ var accent: Color = UiKit.CRIMSON
 
 var _header: HBoxContainer
 var _panel: PanelContainer
+var _mode: Picker
+var _mode_hint: Label
 var _rival: Picker
 var _difficulty: Picker
 var _length: Picker
@@ -42,6 +44,12 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
+	_mode = Picker.new("MODE", MatchSettings.MODE_NAMES, MatchSettings.game_mode, _set_mode)
+	column.add_child(_mode)
+	_mode_hint = UiKit.label("", 13, UiKit.TEXT_DIM, 4)
+	_mode_hint.name = "ModeHint"
+	_mode_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_mode_hint)
 	_rival = Picker.new("RIVAL", ["Random"] + MatchSettings.ELEMENT_NAMES, MatchSettings.rival_element + 1,
 		func(index: int) -> void: MatchSettings.rival_element = index - 1)
 	column.add_child(_rival)
@@ -64,6 +72,8 @@ func _init() -> void:
 	for index in range(MatchSettings.MAP_NAMES.size()):
 		var card := MapCard.new(index)
 		card.pressed.connect(select_map.bind(index))
+		# Keyboard/controller: moving onto a card picks it (no extra confirm needed).
+		card.focus_entered.connect(select_map.bind(index))
 		maps.add_child(card)
 		_map_cards.append(card)
 	column.add_child(_spacer(8))
@@ -88,18 +98,33 @@ func _init() -> void:
 func open(is_online: bool, element_accent: Color) -> void:
 	online = is_online
 	accent = element_accent
-	_rival.visible = not online
+	if online:
+		MatchSettings.game_mode = MatchSettings.GameMode.DUEL
+	_mode.index = MatchSettings.game_mode
+	_mode.visible = not online
 	_difficulty.visible = not online
 	_fight_button.text = "CONTINUE" if online else "FIGHT"
 	_fight_button.accent = accent
 	(_header.get_child(0) as UiKit.Diamond).color = accent
 	_header.get_child(0).queue_redraw()
 	(_panel.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(accent, 0.45)
-	for picker in [_rival, _difficulty, _length, _switching]:
+	for picker in [_mode, _rival, _difficulty, _length, _switching]:
 		(picker as Picker).accent = accent
-	select_map(MatchSettings.map_index)
+	_set_mode(MatchSettings.game_mode)
 	visible = true
-	(_length if online else _rival).grab_focus()
+	(_length if online else _mode).grab_focus()
+
+func _set_mode(index: int) -> void:
+	MatchSettings.game_mode = index
+	var draft := index == MatchSettings.GameMode.ELEMENT_DRAFT
+	var gauntlet := index == MatchSettings.GameMode.GAUNTLET
+	# Draft and Gauntlet deal the rival's element; the Gauntlet is a run, not a best-of.
+	_rival.visible = not online and not draft and not gauntlet
+	_length.visible = not gauntlet
+	_switching.visible = not draft
+	_mode_hint.visible = not online
+	_mode_hint.text = MatchSettings.MODE_HINTS[clampi(index, 0, MatchSettings.MODE_HINTS.size() - 1)]
+	select_map(MatchSettings.map_index)
 
 func select_map(index: int) -> void:
 	MatchSettings.map_index = index
@@ -156,7 +181,8 @@ class MapCard extends Button:
 	func _init(map_index: int) -> void:
 		index = map_index
 		text = MatchSettings.MAP_NAMES[map_index]
-		custom_minimum_size = Vector2(172, 116)
+		custom_minimum_size = Vector2(176, 128)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		focus_mode = Control.FOCUS_ALL
 		flat = true
 		var empty := StyleBoxEmpty.new()
@@ -167,7 +193,10 @@ class MapCard extends Button:
 		var path := MAP_PREVIEW % map_index
 		if ResourceLoader.exists(path):
 			_preview = load(path) as Texture2D
-		mouse_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
+		mouse_entered.connect(func() -> void:
+			Sound.play(&"ui_hover", null, -6.0, 0.0)
+			queue_redraw())
+		mouse_exited.connect(func() -> void: queue_redraw())
 		focus_entered.connect(func() -> void: queue_redraw())
 		focus_exited.connect(func() -> void: queue_redraw())
 		pressed.connect(func() -> void: Sound.play(&"ui_click"))
@@ -178,13 +207,24 @@ class MapCard extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
-		var image := Rect2(Vector2.ZERO, Vector2(size.x, size.y - 26.0))
+		var image := Rect2(Vector2.ZERO, Vector2(size.x, size.y - 28.0))
+		var lit := (_chosen or has_focus() or is_hovered()) and not disabled
 		if _preview != null:
-			draw_texture_rect(_preview, image, false, Color(1, 1, 1, 1.0 if _chosen or has_focus() else 0.55))
+			# Crop to fill the card without squashing the 16:9 capture.
+			var texture_size := _preview.get_size()
+			var scale := maxf(image.size.x / texture_size.x, image.size.y / texture_size.y)
+			var source_size := image.size / scale
+			var source := Rect2((texture_size - source_size) * 0.5, source_size)
+			draw_texture_rect_region(_preview, image, source, Color(1, 1, 1, 1.0 if lit or _chosen else (0.2 if disabled else 0.6)))
 		else:
 			draw_rect(image, Color(0.14, 0.13, 0.18))
-		var edge := _accent.lightened(0.2) if _chosen else (Color(UiKit.TEXT, 0.6) if has_focus() or is_hovered() else Color(1, 1, 1, 0.12))
-		draw_rect(image, edge, false, 2.5 if _chosen else 1.0)
+		if _chosen:
+			draw_rect(image.grow(2.0), _accent.lightened(0.25), false, 3.0)
+		else:
+			draw_rect(image, Color(UiKit.TEXT, 0.6) if lit else Color(1, 1, 1, 0.12), false, 1.0)
 		var font := UiKit.title_font()
-		draw_string(font, Vector2(0, size.y - 6.0), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 11,
-			Color.WHITE if _chosen else UiKit.TEXT_DIM)
+		var font_size := 13
+		while font_size > 9 and font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > size.x - 4.0:
+			font_size -= 1
+		draw_string(font, Vector2(0, size.y - 7.0), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size,
+			Color.WHITE if _chosen else (UiKit.TEXT if lit else UiKit.TEXT_DIM))

@@ -74,6 +74,7 @@ func _run_host() -> void:
 	Network.request_rematch()
 	_check(await _wait_for_rematch(duel), "both rematch votes restart the duel")
 	await _host_shadow_phase()
+	await _host_stone_phase()
 	# Wait for the client to finish its own checks and disconnect.
 	await _wait_until(func() -> bool: return Network.players.size() < 2 or not Network.is_online())
 
@@ -112,6 +113,7 @@ func _run_client() -> void:
 	Network.request_rematch()
 	_check(await _wait_for_rematch(duel), "rematch restarts on the client too")
 	await _client_shadow_phase()
+	await _client_stone_phase()
 	await _seconds(0.3)
 
 ## Rematch duel: the client plays Shadow against the host's fighter.
@@ -151,6 +153,29 @@ func _client_shadow_phase() -> void:
 	await get_tree().physics_frame
 	_check(Vector2(me.global_position.x - spot.x, me.global_position.z - spot.z).length() < 1.0, "the client rises where its double stood")
 	await _seconds(2.0)
+
+## The host (as Earth) raises a Stone Wall and smashes it: the wall must appear and break on the
+## client too (deterministic stone names + Network.broadcast_smash).
+func _host_stone_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	(me.get_node("PlayerInput") as PlayerInput).select_element(2)
+	await _seconds(0.5)
+	var abilities := me.get_node("AbilityController") as AbilityController
+	abilities.reset_cooldowns()
+	_check(abilities.begin_ability(&"q", _ground_aim(me, me.global_position + Vector3(6.0, 0.0, 0.0))), "host raises a Stone Wall")
+	var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1") as Node3D
+	_check(wall != null, "the wall has its network name")
+	await _seconds(1.5)
+	StoneWall.smash(wall, null)
+	await _seconds(1.0)
+
+func _client_stone_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	_check(await _wait_until(func() -> bool: return duel.get_node_or_null(^"StoneWall_Fighter_1_1") != null), "the host's Stone Wall appears on the client under the same name")
+	_check(await _wait_until(func() -> bool:
+		var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1")
+		return wall == null or wall.is_queued_for_deletion()), "the host smashing it breaks it on the client too")
 
 func _ground_aim(caster: Node3D, point: Vector3) -> AimContext:
 	var origin := caster.global_position + Vector3.UP * 1.3

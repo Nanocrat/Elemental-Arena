@@ -1,5 +1,5 @@
 class_name StoneWall
-extends StaticBody3D
+extends MovableStone
 # A plain static body: an AnimatableBody would hand anyone standing where it rises its (tween-driven,
 # effectively huge) platform velocity and fling them into the sky. The rise launch is applied explicitly.
 ## Solid stone wall that bursts out of the ground, launches anyone standing on its footprint, then crumbles.
@@ -17,11 +17,15 @@ const BREAKABLE_GROUP: StringName = &"breakable_stone"
 const SMASH_DAMAGE: float = 12.0
 
 ## Breaks a wall or pillar that `victim` was slammed into: the stone shatters and the victim takes damage.
-## shortcut: resolved on the victim's own machine only; online the other peer keeps the stone
-## and client-side damage is dropped. Upgrade by routing through NetSync when online walls matter.
-static func smash(stone: Node3D, victim: Node3D) -> void:
+## Online the smash is sent to every peer by node path (walls and pillars get deterministic names,
+## see `stone_name`), so the stone breaks everywhere; only the host applies the damage.
+static func smash(stone: Node3D, victim: Node3D, from_network: bool = false) -> void:
 	if stone == null or not is_instance_valid(stone) or stone.is_queued_for_deletion():
 		return
+	var network := stone.get_tree().root.get_node_or_null(^"Network")
+	var online := network != null and bool(network.call("is_online"))
+	if online and not from_network:
+		network.call("broadcast_smash", stone, victim)
 	stone.remove_from_group(BREAKABLE_GROUP)
 	var color: Color = stone.get_meta(&"stone_color", Color(0.42, 0.34, 0.26))
 	var center := stone.global_position + Vector3.UP * 1.4
@@ -33,7 +37,7 @@ static func smash(stone: Node3D, victim: Node3D) -> void:
 	var feel := stone.get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.call("shake", 0.45, where)
-	if victim != null:
+	if victim != null and (not online or bool(network.call("is_host"))):
 		# The caster may already be freed (round over), so check the raw meta before typing it.
 		var raw_source: Variant = stone.get_meta(&"stone_source") if stone.has_meta(&"stone_source") else null
 		var owner_source: Node3D = raw_source as Node3D if is_instance_valid(raw_source) else null
@@ -41,6 +45,19 @@ static func smash(stone: Node3D, victim: Node3D) -> void:
 		if DamageService.apply_damage(victim, SMASH_DAMAGE, source):
 			Vfx.damage_number(where + Vector3.UP * 0.7, SMASH_DAMAGE, color.lightened(0.4))
 	stone.queue_free()
+
+static var _stone_counts: Dictionary = {}
+
+## A name for a new wall or pillar that every peer agrees on: casts are replayed in the same order
+## on each machine, so "<kind>_<caster>_<n>" matches across the network.
+static func stone_name(kind: String, caster: Node) -> String:
+	var key := "%s_%s" % [kind, caster.name if caster != null else "none"]
+	_stone_counts[key] = int(_stone_counts.get(key, 0)) + 1
+	return "%s_%d" % [key, _stone_counts[key]]
+
+## Every arena (round) starts counting again, on every peer at once.
+static func reset_names() -> void:
+	_stone_counts.clear()
 
 func configure(source: Node3D, wall_definition: StoneWallDefinition, ground_position: Vector3, facing: Vector3) -> void:
 	_source = source
@@ -50,6 +67,37 @@ func configure(source: Node3D, wall_definition: StoneWallDefinition, ground_posi
 
 func is_crumbling() -> bool:
 	return _crumbling
+
+## The caster who raised this wall (null once they are gone).
+func get_source() -> Node3D:
+	return _source if is_instance_valid(_source) else null
+
+## Finished rising out of the ground and not crumbling: Stone Command can move it.
+func is_movable() -> bool:
+	return not _crumbling and _definition != null and _age >= _definition.rise_seconds and is_inside_tree()
+
+func get_width() -> float:
+	return _definition.wall_width if _definition != null else 1.0
+
+func get_thickness() -> float:
+	return _definition.wall_thickness if _definition != null else 1.0
+
+func get_stone_color() -> Color:
+	return _definition.stone_color if _definition != null else Color(0.42, 0.34, 0.26)
+
+## Points along the wall's length at chest height (for contact checks).
+func footprint_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	var right := global_transform.basis.x.normalized()
+	var width := get_width()
+	for i in range(-2, 3):
+		points.append(global_position + right * (width * 0.22 * i) + Vector3.UP * 1.0)
+	return points
+
+## Slides the wall to a new ground point (Stone Command); later crumbling sinks it from there.
+func move_to(ground: Vector3) -> void:
+	_ground_position = ground
+	global_position = ground
 
 func _ready() -> void:
 	add_to_group(BREAKABLE_GROUP)

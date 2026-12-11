@@ -8,6 +8,8 @@ const SEGMENTS: int = 18
 
 var _whip: WaterWhipDefinition
 var _time: float = 0.0
+## Windup, stretched or shortened so the lash lands on the clip's strike frame when measured.
+var _windup: float = 0.0
 ## Flat aim direction and the (slightly pitched) 3D aim used by CRACK.
 var _forward: Vector3 = Vector3.FORWARD
 var _aim_dir: Vector3 = Vector3.FORWARD
@@ -26,6 +28,8 @@ func activate(aim: AimContext) -> bool:
 	_whip = definition as WaterWhipDefinition
 	if _whip == null or aim == null or user == null or not user.is_inside_tree():
 		return false
+	var impact := _whip.impact_delay()
+	_windup = maxf(impact - _whip.strike_seconds * 0.75, 0.0) if impact >= 0.0 else _whip.windup_seconds
 	_sides.clear()
 	if _whip.hand == 0:
 		_sides.append_array([1, -1])
@@ -67,13 +71,13 @@ func advance(delta: float) -> void:
 		_end()
 
 func _total_time() -> float:
-	return _whip.windup_seconds + _whip.strike_seconds + _whip.hold_seconds + _whip.retract_seconds
+	return _windup + _whip.strike_seconds + _whip.hold_seconds + _whip.retract_seconds
 
 # --- Shape ------------------------------------------------------------------------------
 
 func _update(delta: float) -> void:
-	var windup := clampf(_time / maxf(_whip.windup_seconds, 0.001), 0.0, 1.0)
-	var strike_start := _whip.windup_seconds
+	var windup := clampf(_time / maxf(_windup, 0.001), 0.0, 1.0)
+	var strike_start := _windup
 	var strike := clampf((_time - strike_start) / _whip.strike_seconds, 0.0, 1.0)
 	var retract_start := strike_start + _whip.strike_seconds + _whip.hold_seconds
 	var retract := clampf((_time - retract_start) / _whip.retract_seconds, 0.0, 1.0)
@@ -106,7 +110,7 @@ func _update(delta: float) -> void:
 func _crack_shape(side: int, windup: float, strike: float, retract: float) -> Array:
 	var hand := _hand(side, 0.0)
 	var right := _right()
-	if _time < _whip.windup_seconds:
+	if _time < _windup:
 		# The water gathers and curls back over the shoulder.
 		var curl := (Vector3.UP * 0.55 - _forward * 0.45 + right * side * 0.1) * windup
 		return [hand, Vector3.UP * 0.1, hand + curl, 0.05, _aim_dir]
@@ -128,7 +132,7 @@ func _sweep_shape(side: int, windup: float, strike: float, retract: float) -> Ar
 	var finish := side * half
 	var angle: float
 	var length: float
-	if _time < _whip.windup_seconds:
+	if _time < _windup:
 		angle = start * 1.15
 		length = _whip.attack_range * 0.45 * windup
 	else:
@@ -139,7 +143,7 @@ func _sweep_shape(side: int, windup: float, strike: float, retract: float) -> Ar
 	var swing := Vector3.UP.cross(direction).normalized() * side
 	var tip := hand + direction * maxf(length, 0.2)
 	# The far end trails behind the swing like a real whip.
-	var lag := sin(PI * strike) if _time >= _whip.windup_seconds and strike < 1.0 else 0.0
+	var lag := sin(PI * strike) if _time >= _windup and strike < 1.0 else 0.0
 	var bend := -swing * length * 0.35 * lag + Vector3.DOWN * (0.25 * retract)
 	return [hand, bend, tip, 0.18 * lag + 0.1 * retract, (swing + direction * 0.6).normalized()]
 
@@ -148,7 +152,7 @@ func _slam_shape(side: int, windup: float, strike: float, retract: float) -> Arr
 	var hand := _hand(side, raise)
 	var body := user.global_position
 	var overhead := body + Vector3.UP * 3.5 - _forward * 1.3
-	if _time < _whip.windup_seconds:
+	if _time < _windup:
 		var start := body + Vector3.UP * 1.9 + _forward * 0.3
 		var eased := 1.0 - pow(1.0 - windup, 2.0)
 		return [hand, -_forward * 0.4, start.lerp(overhead, eased), 0.08, _forward]

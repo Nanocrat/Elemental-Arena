@@ -13,6 +13,17 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
 	column.add_child(UiKit.header("Settings"))
+	# Controls and audio on the left, graphics on the right (one tall column won't fit 720p).
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 28)
+	column.add_child(body)
+	var outer := column
+	column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	body.add_child(column)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	body.add_child(right)
 	# Shown as a friendly 1-20 scale; stored as radians per pixel.
 	var mouse := UiKit.slider_row("Mouse sensitivity", 1.0, 20.0, 0.5, settings.mouse_sensitivity * 4000.0, "%.1f")
 	column.add_child(mouse[0])
@@ -45,14 +56,42 @@ func _ready() -> void:
 	quick.add_theme_font_size_override("font_size", 18)
 	quick.toggled.connect(func(on: bool) -> void: settings.quick_cast = on)
 	column.add_child(quick)
+	right.add_child(UiKit.label("GRAPHICS", 13, UiKit.TEXT_DIM, 0))
+	var graphics := [
+		["ANTI-ALIASING", MatchSettings.AA_NAMES, settings.anti_aliasing, func(i: int) -> void: settings.anti_aliasing = i],
+		["SHADOWS", MatchSettings.SHADOW_NAMES, settings.shadow_quality, func(i: int) -> void: settings.shadow_quality = i],
+		["RENDER SCALE", MatchSettings.SCALE_NAMES, settings.render_scale_index, func(i: int) -> void: settings.render_scale_index = i],
+		["FULLSCREEN", ["Off", "On"], 1 if settings.fullscreen else 0, func(i: int) -> void: settings.fullscreen = i == 1],
+		["V-SYNC", ["Off", "On"], 1 if settings.vsync else 0, func(i: int) -> void: settings.vsync = i == 1]]
+	for entry in graphics:
+		var on_change: Callable = entry[3]
+		var picker := MatchSetupScreen.Picker.new(entry[0], entry[1], entry[2], func(i: int) -> void:
+			on_change.call(i)
+			settings.apply_graphics())
+		picker.custom_minimum_size = Vector2(440, 38)
+		right.add_child(picker)
+	var rebind := PlateButton.new("REBIND KEYS", UiKit.CRIMSON, 17)
+	rebind.custom_minimum_size = Vector2(440, 38)
+	right.add_child(rebind)
+	var remap := RemapPanel.new()
+	remap.visible = false
+	remap.closed.connect(func() -> void:
+		visible = true
+		rebind.grab_focus())
+	rebind.pressed.connect(func() -> void:
+		if remap.get_parent() == null:
+			get_parent().add_child(remap)
+		visible = false
+		remap.open())
 	var controls := UiKit.label("Controller: LS move · RS look · A jump · B dodge · RT attack · LB special · X/RB/Y abilities · LT sprint · D-pad elements · Start pause", 14, Color(1, 1, 1, 0.6), 4)
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls.custom_minimum_size.x = 560
-	column.add_child(controls)
+	controls.custom_minimum_size.x = 900
+	outer.add_child(controls)
 	var back := PlateButton.new("BACK", UiKit.CRIMSON, 18)
 	back.custom_minimum_size = Vector2(200, 40)
 	back.pressed.connect(_close)
-	column.add_child(back)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	outer.add_child(back)
 
 func open() -> void:
 	visible = true

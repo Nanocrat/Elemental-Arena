@@ -34,7 +34,7 @@ func _ready() -> void:
 	if health != null:
 		health.depleted.connect(_on_depleted)
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
-	_select_element(int(settings.get("player_element")) if settings != null else 0)
+	_select_element(int(settings.call("player_round_element")) if settings != null else 0)
 
 ## Ability being aimed with hold-to-place (empty when none) and its ground marker.
 var _placing: StringName = &""
@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 
 func _switching_allowed() -> bool:
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
-	return settings == null or bool(settings.get("free_element_switching"))
+	return settings == null or bool(settings.call("element_switching_allowed"))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_element_event(event) and not _switching_allowed():

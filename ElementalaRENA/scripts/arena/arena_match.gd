@@ -6,6 +6,10 @@ extends Node
 enum State { COUNTDOWN, FIGHTING, KNOCKOUT, ROUND_OVER, MATCH_OVER }
 
 const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
+const AI_FIGHTER_SCENE: String = "res://scenes/actors/enemies/ai_fighter.tscn"
+## Team ids in team modes (HealthComponent.team_id): yours and the enemy's. Free-for-all uses 0 (hostile to all).
+const PLAYER_TEAM: int = 1
+const ENEMY_TEAM: int = 2
 
 signal round_ended(player_won: bool)
 
@@ -21,6 +25,8 @@ signal round_ended(player_won: bool)
 
 var player: Node3D
 var opponent: Node3D
+## Every fighter in the match: the player, the rival, then any bots (free-for-all and team modes).
+var fighters: Array[Node3D] = []
 var state: State = State.COUNTDOWN
 ## Kept for older callers/tests: true once this round has been decided.
 var match_over: bool = false
@@ -37,11 +43,21 @@ var _fade: ColorRect
 var _pause_layer: CanvasLayer
 var _pause_menu: Control
 var _settings_panel: SettingsPanel
+var _move_list: MoveListPanel
 var _end_layer: CanvasLayer
 var _message_token: int = 0
 var _rematch_button: Button
 ## Training mode (offline only): no countdown or rounds; a knockout just refills both fighters.
 var _training: bool = false
+## Free-for-all or team match (offline, Grand Dojo): bots fill the extra seats.
+var _multi: bool = false
+var _teams: bool = false
+## Where the player and rival started (the map's duel spawns), for computed multi-fighter spawns.
+var _duel_spawns: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## The mode being played (MatchSettings.GameMode; online and training are always DUEL).
+var _mode: int = 0
+## King of the Hill's shrine (null in other modes).
+var _hill: HillZone
 
 func _ready() -> void:
 	player = get_node_or_null(player_path) as Node3D
@@ -49,6 +65,8 @@ func _ready() -> void:
 	if player == null or opponent == null:
 		push_error("ArenaMatch needs both player_path and opponent_path.")
 		return
+	StoneWall.reset_names()
+	_mode = int(get_tree().root.get_node(^"MatchSettings").call("active_mode")) if not online and get_tree().root.has_node(^"MatchSettings") else 0
 	# Keep running while paused so the pause key can unpause; gameplay timers below opt out.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_settings = get_tree().root.get_node_or_null(^"MatchSettings")
@@ -60,6 +78,10 @@ func _ready() -> void:
 	_player_abilities = player.get_node_or_null("AbilityController") as AbilityController
 	_opponent_abilities = opponent.get_node_or_null("AbilityController") as AbilityController
 	_apply_rival_element()
+	fighters = [player, opponent]
+	_multi = not online and _settings != null and bool(_settings.call("is_multi_fighter"))
+	if _multi:
+		_setup_multi_fighter()
 	if _settings != null and int(_settings.get("round_number")) > 1:
 		if _player_abilities != null:
 			_player_abilities.set_ultimate_charge(float(_settings.get("player_ultimate_charge")))
@@ -68,10 +90,21 @@ func _ready() -> void:
 	_training = not online and _settings != null and bool(_settings.get("training_mode"))
 	_build_hud()
 	_build_pause_menu()
+	if _mode == MatchSettings.GameMode.KING_OF_THE_HILL:
+		_setup_hill()
+	if _mode == MatchSettings.GameMode.GAUNTLET and int(_settings.get("round_number")) > 1:
+		_player_health.current_health = _player_health.maximum_health * clampf(float(_settings.get("player_carry_health")), 0.05, 1.0)
+		_player_health.health_changed.emit(_player_health.current_health, _player_health.maximum_health)
 	if _training:
 		add_child(TrainingPanel.new(self))
-	_player_health.depleted.connect(_on_knockout.bind(false))
-	_opponent_health.depleted.connect(_on_knockout.bind(true))
+		add_child(TrialsPanel.new(self))
+	_track_stats()
+	if _multi:
+		for fighter in fighters:
+			HealthComponent.find_on(fighter).depleted.connect(_on_fighter_down.bind(fighter))
+	else:
+		_player_health.depleted.connect(_on_knockout.bind(false))
+		_opponent_health.depleted.connect(_on_knockout.bind(true))
 	_update_score_display()
 	Sound.music("battle")
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.45)
@@ -88,6 +121,8 @@ func _ready() -> void:
 		_run_countdown()
 	else:
 		state = State.FIGHTING
+		if _hill != null:
+			_hill.active = true
 
 func _begin_online_round() -> void:
 	_sub_message.visible = false
@@ -102,9 +137,244 @@ func _apply_rival_element() -> void:
 	if brain == null or _settings == null:
 		return
 	brain.select_element((int(_settings.call("get_rival_element")) + 1) as AIFighterBrain.ElementChoice)
-	brain.apply_difficulty(int(_settings.get("ai_difficulty")))
+	brain.apply_difficulty(int(_settings.call("rival_difficulty")))
+
+# --- King of the Hill -------------------------------------------------------------------
+
+## The shrine goes in the middle, between the duel spawns, on the ground; holding it wins the round.
+func _setup_hill() -> void:
+	var centre := (player.global_position + opponent.global_position) * 0.5
+	var ground := CombatQuery.ground_below(player, centre + Vector3.UP * 10.0, null, 0.0, 40.0)
+	_hill = HillZone.new()
+	_hill.name = "HillZone"
+	_hill.position = (ground.position as Vector3) if not ground.is_empty() else centre
+	_hill.setup(fighters, is_ally)
+	get_parent().add_child.call_deferred(_hill)
+	_hill.captured.connect(func(fighter: Node3D) -> void: _on_knockout(is_ally(fighter), "SHRINE TAKEN"))
+	_hill.show_meter(_hud, player)
+
+## King of the Hill's shrine, once placed (else null).
+func get_hill() -> HillZone:
+	return _hill
+
+# --- Free-for-all and teams -------------------------------------------------------------
+
+## Adds the bots, sets every fighter's team and puts everyone on the mode's spawns.
+func _setup_multi_fighter() -> void:
+	_teams = bool(_settings.call("is_team_mode"))
+	var count := int(_settings.call("fighter_count"))
+	var scene := load(AI_FIGHTER_SCENE) as PackedScene
+	for slot in range(2, count):
+		var bot := scene.instantiate() as Node3D
+		bot.name = "Bot%d" % slot
+		var brain := bot.get_node_or_null("AIFighterBrain") as AIFighterBrain
+		if brain != null:
+			brain.element_choice = AIFighterBrain.ElementChoice.RANDOM
+		# The arena root is still readying its children, so bots live under this node; they
+		# pause with the game like the other fighters (this node keeps running for the menu).
+		bot.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(bot)
+		fighters.append(bot)
+		if brain != null:
+			brain.apply_difficulty(int(_settings.get("ai_difficulty")))
+	# Teams: the player and the first bots against the rival and the rest.
+	var allies: Array[Node3D] = [player]
+	var enemies: Array[Node3D] = [opponent]
+	for index in range(2, fighters.size()):
+		(allies if _teams and allies.size() < int(count / 2.0) else enemies).append(fighters[index])
+	var dojo := _find_marker_map()
+	_duel_spawns = [player.global_position, opponent.global_position]
+	for index in range(allies.size()):
+		_set_team(allies[index], PLAYER_TEAM if _teams else 0)
+		_place(allies[index], _spawn_for(dojo, true, index, fighters.find(allies[index])))
+	for index in range(enemies.size()):
+		_set_team(enemies[index], ENEMY_TEAM if _teams else 0)
+		_place(enemies[index], _spawn_for(dojo, false, index, fighters.find(enemies[index])))
+	if _teams:
+		for fighter in fighters:
+			if fighter != player:
+				_add_team_marker(fighter, is_ally(fighter))
+
+func _set_team(fighter: Node3D, team: int) -> void:
+	var health := HealthComponent.find_on(fighter)
+	if health != null:
+		health.team_id = team
+
+func _spawn_for(dojo: GreyboxArenaBuilder, ally_side: bool, side_index: int, fighter_index: int) -> Vector3:
+	if dojo == null:
+		return _computed_spawn(ally_side, side_index, fighter_index)
+	if _teams:
+		return dojo.team_spawn(0 if ally_side else 1, side_index)
+	return dojo.ffa_spawn(fighter_index)
+
+## Maps without authored spawns: free-for-all fighters on a ring around the arena centre, teams in
+## two lines facing each other, sized from the duel spawns (the player's and the rival's start).
+func _computed_spawn(ally_side: bool, side_index: int, fighter_index: int) -> Vector3:
+	var half := maxf(Vector2(_duel_spawns[0].x - _duel_spawns[1].x, _duel_spawns[0].z - _duel_spawns[1].z).length() * 0.5, 8.0)
+	var centre := (_duel_spawns[0] + _duel_spawns[1]) * 0.5
+	var spot: Vector3
+	if _teams:
+		var axis := (_duel_spawns[0] - centre)
+		axis.y = 0.0
+		axis = axis.normalized() if axis.length_squared() > 0.01 else Vector3.BACK
+		var across := axis.cross(Vector3.UP)
+		spot = centre + axis * half * (1.0 if ally_side else -1.0) + across * (float(side_index) - 1.0) * 4.0
+	else:
+		var count := maxi(fighters.size(), 2)
+		var start := atan2(_duel_spawns[0].x - centre.x, _duel_spawns[0].z - centre.z)
+		var angle := start + TAU * float(fighter_index) / float(count)
+		spot = centre + Vector3(sin(angle), 0.0, cos(angle)) * half
+	# Walk the spot toward the centre until it's out of lava and water.
+	for step in range(8):
+		if not _in_hazard(spot):
+			break
+		spot = spot.lerp(centre, 0.2)
+	var ground := CombatQuery.ground_below(player, spot + Vector3.UP * 20.0, null, 0.0, 60.0)
+	return (ground.position as Vector3) + Vector3.UP * 0.1 if not ground.is_empty() else spot + Vector3.UP * 2.0
+
+func _in_hazard(point: Vector3) -> bool:
+	for node in get_parent().find_children("*", "Node", true, false):
+		if (node is LavaZone and (node as LavaZone).contains(point)) or (node is WaterZone and (node as WaterZone).contains(point)):
+			return true
+	return false
+
+func _place(fighter: Node3D, spot: Vector3) -> void:
+	if spot == Vector3.INF or not spot.is_finite():
+		return
+	fighter.global_position = spot
+	var toward := Vector3(-spot.x, 0.0, -spot.z)
+	if toward.length_squared() > 0.01:
+		fighter.look_at(spot + toward, Vector3.UP)
+
+func _find_marker_map() -> GreyboxArenaBuilder:
+	var scene := get_parent()
+	for node in scene.find_children("*", "Node3D", true, false):
+		if node is GreyboxArenaBuilder:
+			return node as GreyboxArenaBuilder
+	return null
+
+## True for the player and, in team modes, their teammates.
+func is_ally(fighter: Node3D) -> bool:
+	if fighter == player:
+		return true
+	if not _teams:
+		return false
+	var health := HealthComponent.find_on(fighter)
+	return health != null and health.team_id == PLAYER_TEAM
+
+## A small diamond over a bot's head in its team colour (allies blue, enemies red).
+func _add_team_marker(fighter: Node3D, ally: bool) -> void:
+	var marker := Label3D.new()
+	marker.name = "TeamMarker"
+	marker.text = "◆"
+	marker.font_size = 48
+	marker.outline_size = 10
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.no_depth_test = true
+	marker.fixed_size = true
+	marker.pixel_size = 0.0007
+	marker.modulate = Color(0.35, 0.7, 1.0) if ally else Color(1.0, 0.3, 0.25)
+	marker.position = Vector3.UP * 2.45
+	fighter.add_child(marker)
+
+## A fighter went down: the round ends when your side (you alone in free-for-all) or every enemy is out.
+func _on_fighter_down(fighter: Node3D) -> void:
+	var brain := fighter.get_node_or_null("AIFighterBrain") as AIFighterBrain
+	if brain != null:
+		brain.active = false
+	var marker := fighter.get_node_or_null("TeamMarker") as Node3D
+	if marker != null:
+		marker.visible = false
+	if state != State.FIGHTING and state != State.COUNTDOWN:
+		return
+	var allies_up := false
+	var enemies_up := false
+	for other in fighters:
+		var health := HealthComponent.find_on(other)
+		if health == null or not health.is_alive():
+			continue
+		if is_ally(other):
+			allies_up = true
+		else:
+			enemies_up = true
+	if not allies_up:
+		_on_knockout(false)
+	elif not enemies_up:
+		_on_knockout(true)
+	elif fighter == player:
+		_start_spectating()
+
+## You're out but teammates fight on: watch them until the round ends.
+func _start_spectating() -> void:
+	var allies: Array[Node3D] = []
+	for other in fighters:
+		if other != player and is_ally(other):
+			allies.append(other)
+	var spectator := SpectatorCamera.new()
+	spectator.name = "SpectatorCamera"
+	add_child(spectator)
+	spectator.setup(allies)
+	spectator.current = true
+	_sub_message.text = "You're out: watching your team"
+	_sub_message.visible = true
+
+## The spectator view, while you're watching your team (else null).
+func get_spectator() -> SpectatorCamera:
+	return get_node_or_null(^"SpectatorCamera") as SpectatorCamera
+
+# --- Match stats --------------------------------------------------------------------------
+
+## Credits damage and knockouts to whoever dealt them (MatchSettings.match_stats).
+func _track_stats() -> void:
+	if _settings == null or _training:
+		return
+	for fighter in fighters:
+		var victim := fighter
+		var health := HealthComponent.find_on(victim)
+		victim.set_meta(&"stat_health", health.current_health)
+		health.damaged.connect(func(amount: float, source: Node) -> void:
+			# Count only the health actually taken (no overkill).
+			var dealt := minf(amount, float(victim.get_meta(&"stat_health", amount)))
+			victim.set_meta(&"stat_health", health.current_health)
+			var attacker := DamageService.find_movement(source)
+			if attacker != null and attacker != victim and fighters.has(attacker):
+				victim.set_meta(&"last_attacker", attacker)
+				_settings.call("add_stat", String(attacker.name), _stat_label(attacker), dealt, 0, 1 if dealt > 0.0 else 0))
+		health.health_changed.connect(func(current: float, _maximum: float) -> void: victim.set_meta(&"stat_health", current))
+		health.depleted.connect(func() -> void:
+			var killer: Variant = victim.get_meta(&"last_attacker") if victim.has_meta(&"last_attacker") else null
+			if killer is Node3D and is_instance_valid(killer):
+				_settings.call("add_stat", String((killer as Node3D).name), _stat_label(killer as Node3D), 0.0, 1))
+
+func _stat_label(fighter: Node3D) -> String:
+	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
+	var element := abilities.get_element().display_name.to_upper() if abilities != null and abilities.get_element() != null else ""
+	if fighter == player:
+		return "YOU · " + element
+	if _teams and is_ally(fighter):
+		return "ALLY · " + element
+	return ("RIVAL · " if fighter == opponent else "") + element
+
+## Fighters still standing (for the HUD roster).
+func get_fighters() -> Array[Node3D]:
+	return fighters
 
 # --- Round flow -------------------------------------------------------------------------
+
+## Round 1 intro: your side's elements against the other side's.
+func _show_versus() -> void:
+	var left: Array[StringName] = []
+	var right: Array[StringName] = []
+	for fighter in fighters:
+		var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
+		var element := abilities.get_element() if abilities != null else null
+		if element == null:
+			continue
+		(left if is_ally(fighter) else right).append(element.element_id)
+	var banner := VersusBanner.new()
+	banner.name = "Versus"
+	_hud.add_child(banner)
+	banner.setup(left, right)
 
 func _run_countdown() -> void:
 	state = State.COUNTDOWN
@@ -112,8 +382,15 @@ func _run_countdown() -> void:
 	var round_number := int(_settings.get("round_number")) if _settings != null else 1
 	var final_round := _settings != null and int(_settings.get("player_score")) == int(_settings.get("rounds_to_win")) - 1 \
 		and int(_settings.get("rival_score")) == int(_settings.get("rounds_to_win")) - 1
+	# Draft and Gauntlet change elements every round, so show who's fighting each time.
+	if round_number == 1 or _mode == MatchSettings.GameMode.ELEMENT_DRAFT or _mode == MatchSettings.GameMode.GAUNTLET:
+		_show_versus()
+		await _wait(VersusBanner.SHOW_SECONDS)
 	await _wait(0.5)
-	_flash_message("FINAL ROUND" if final_round else "ROUND %d" % round_number, 1.0, Color.WHITE, 60)
+	var title := "FINAL ROUND" if final_round else "ROUND %d" % round_number
+	if _mode == MatchSettings.GameMode.GAUNTLET:
+		title = "FINAL STAGE" if round_number == MatchSettings.GAUNTLET_STAGES else "STAGE %d" % round_number
+	_flash_message(title, 1.0, Color.WHITE, 60)
 	await _wait(1.1)
 	for count in ["3", "2", "1"]:
 		Sound.play(&"countdown_beep", null, 0.0, 0.0)
@@ -124,7 +401,8 @@ func _run_countdown() -> void:
 	state = State.FIGHTING
 	_set_fighters_active(true)
 
-func _on_knockout(player_won: bool) -> void:
+## The round is decided: by a K.O. (or a full shrine meter in King of the Hill, `headline`).
+func _on_knockout(player_won: bool, headline: String = "K.O.") -> void:
 	if state != State.FIGHTING and state != State.COUNTDOWN:
 		return
 	if _training:
@@ -139,7 +417,10 @@ func _on_knockout(player_won: bool) -> void:
 		feel.call("fov_kick", -14.0, knockout_real_seconds + 0.4)
 		feel.call("shake", 0.55)
 	Sound.play(&"ko_sting", null, 2.0, 0.0)
-	_flash_message("K.O.", knockout_real_seconds, Color(1.0, 0.3, 0.2), 120)
+	_flash_message(headline, knockout_real_seconds, Color(1.0, 0.3, 0.2), 120 if headline.length() <= 4 else 84)
+	if _mode == MatchSettings.GameMode.GAUNTLET and player_won and _settings != null:
+		# The next stage starts with the health you finished on, plus a partial heal.
+		_settings.set("player_carry_health", minf(_player_health.current_health / _player_health.maximum_health + MatchSettings.GAUNTLET_HEAL, 1.0))
 	var match_decided := false
 	if _settings != null:
 		match_decided = bool(_settings.call("record_round", player_won))
@@ -150,13 +431,22 @@ func _on_knockout(player_won: bool) -> void:
 		_show_match_end(player_won)
 		return
 	state = State.ROUND_OVER
-	_flash_message("ROUND TO YOU" if player_won else "ROUND TO RIVAL", 1.8, Color(0.5, 1.0, 0.6) if player_won else Color(1.0, 0.45, 0.4), 64)
+	_flash_message(_round_result_text(player_won), 1.8, Color(0.5, 1.0, 0.6) if player_won else Color(1.0, 0.45, 0.4), 64)
 	await _wait_real(1.9)
 	await _fade_out()
 	if _settings != null:
 		_settings.set("player_ultimate_charge", _player_abilities.ultimate_charge if _player_abilities != null else 0.0)
 		_settings.set("rival_ultimate_charge", _opponent_abilities.ultimate_charge if _opponent_abilities != null else 0.0)
 	_reload_arena()
+
+func _round_result_text(player_won: bool) -> String:
+	if _mode == MatchSettings.GameMode.GAUNTLET:
+		return "STAGE CLEARED"
+	if _teams:
+		return "ROUND TO YOUR TEAM" if player_won else "ROUND TO THE ENEMY"
+	if _multi:
+		return "LAST ONE STANDING" if player_won else "YOU'RE OUT"
+	return "ROUND TO YOU" if player_won else "ROUND TO RIVAL"
 
 ## Training: flash K.O., then both fighters get back up at full health; nothing is scored.
 func _training_knockout(player_won: bool) -> void:
@@ -175,7 +465,7 @@ func _training_knockout(player_won: bool) -> void:
 	_set_fighters_active(true)
 
 func _set_fighters_active(active: bool) -> void:
-	for fighter in [player, opponent]:
+	for fighter in fighters:
 		var movement := fighter as CharacterMovement
 		if movement != null:
 			movement.set_input_locked(not active)
@@ -185,9 +475,15 @@ func _set_fighters_active(active: bool) -> void:
 			if not active:
 				for ability_id in [&"q", &"e", &"r"]:
 					abilities.cancel_ability(ability_id)
-	var brain := opponent.get_node_or_null("AIFighterBrain") as AIFighterBrain
-	if brain != null:
-		brain.active = active and _opponent_health.is_alive()
+	for fighter in fighters:
+		if fighter == player:
+			continue
+		var brain := fighter.get_node_or_null("AIFighterBrain") as AIFighterBrain
+		var health := HealthComponent.find_on(fighter)
+		if brain != null:
+			brain.active = active and health != null and health.is_alive()
+	if _hill != null:
+		_hill.active = active
 
 func _reload_arena() -> void:
 	# Only change scenes when this arena *is* the running scene (not when embedded in a test).
@@ -224,6 +520,8 @@ func _rematch() -> void:
 
 func _show_match_end(player_won: bool) -> void:
 	state = State.MATCH_OVER
+	if _settings != null:
+		_settings.call("record_match", player_won)
 	Sound.play(&"victory" if player_won else &"defeat", null, 0.0, 0.0)
 	_message.visible = false
 	_sub_message.visible = false
@@ -245,14 +543,30 @@ func _show_match_end(player_won: bool) -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 18)
 	center.add_child(column)
-	var title := UiKit.label("VICTORY" if player_won else "DEFEAT", 104, Color(0.95, 0.92, 0.97) if player_won else UiKit.CRIMSON.lightened(0.15), 14)
+	var headline := "VICTORY" if player_won else "DEFEAT"
+	if _mode == MatchSettings.GameMode.GAUNTLET:
+		headline = "GAUNTLET CLEARED" if player_won else "RUN OVER"
+	var title := UiKit.label(headline, 104 if headline.length() <= 8 else 76, Color(0.95, 0.92, 0.97) if player_won else UiKit.CRIMSON.lightened(0.15), 14)
 	title.add_theme_font_override("font", UiKit.title_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	var score := UiKit.label("%d  —  %d" % [_score(true), _score(false)], 40, Color.WHITE, 10)
+	var score_text := "%d  —  %d" % [_score(true), _score(false)]
+	if _mode == MatchSettings.GameMode.GAUNTLET:
+		score_text = "STAGES CLEARED  %d / %d" % [_score(true), MatchSettings.GAUNTLET_STAGES]
+	var score := UiKit.label(score_text, 40, Color.WHITE, 10)
 	score.add_theme_font_override("font", UiKit.title_font())
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(score)
+	column.add_child(_stats_table())
+	if _settings != null and not online:
+		var record: Dictionary = _settings.get("record")
+		var line := "RECORD  %d WINS / %d MATCHES" % [int(record.get("wins", 0)), int(record.get("played", 0))]
+		if _mode == MatchSettings.GameMode.GAUNTLET:
+			line += "   ·   BEST GAUNTLET  %d / %d" % [int(record.get("best_gauntlet", 0)), MatchSettings.GAUNTLET_STAGES]
+		var record_label := UiKit.label(line, 14, UiKit.TEXT_DIM, 4)
+		record_label.name = "Record"
+		record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(record_label)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
@@ -281,6 +595,33 @@ func _show_match_end(player_won: bool) -> void:
 	tween.tween_property(column, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	rematch.grab_focus()
 
+## Damage dealt and knockouts over the whole match, best first.
+func _stats_table() -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 36)
+	grid.add_theme_constant_override("v_separation", 4)
+	if _settings == null:
+		return grid
+	var stats: Dictionary = _settings.get("match_stats")
+	if stats.is_empty():
+		return grid
+	for heading in ["FIGHTER", "DAMAGE", "HITS", "K.O."]:
+		grid.add_child(UiKit.label(heading, 14, UiKit.TEXT_DIM, 4))
+	var names := stats.keys()
+	names.sort_custom(func(a: Variant, b: Variant) -> bool: return float(stats[a]["damage"]) > float(stats[b]["damage"]))
+	for key in names:
+		var entry: Dictionary = stats[key]
+		var mine: bool = String(key) == String(player.name)
+		var color := UiKit.ACCENT if mine else UiKit.TEXT
+		grid.add_child(UiKit.label(String(entry["label"]), 16, color, 4))
+		grid.add_child(UiKit.label("%d" % roundi(float(entry["damage"])), 16, color, 4))
+		grid.add_child(UiKit.label("%d" % int(entry.get("hits", 0)), 16, color, 4))
+		grid.add_child(UiKit.label("%d" % int(entry["kos"]), 16, color, 4))
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	return center
+
 func _on_rematch_votes(votes: int, needed: int) -> void:
 	if _rematch_button != null and is_instance_valid(_rematch_button):
 		_rematch_button.text = "REMATCH  %d/%d" % [votes, needed]
@@ -294,7 +635,7 @@ func _score(for_player: bool) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and state != State.MATCH_OVER:
-		if _settings_panel != null and _settings_panel.visible:
+		if (_settings_panel != null and _settings_panel.visible) or (_move_list != null and _move_list.visible):
 			return
 		get_viewport().set_input_as_handled()
 		set_paused(not _pause_layer.visible)
@@ -334,6 +675,9 @@ func _build_pause_menu() -> void:
 	_pause_menu.add_child(column)
 	column.add_child(UiKit.header("Paused", UiKit.CRIMSON, 26))
 	var entries := [["Resume", func() -> void: set_paused(false)],
+		["Move List", func() -> void:
+			_pause_menu.visible = false
+			_move_list.open()],
 		["Settings", func() -> void:
 			_pause_menu.visible = false
 			_settings_panel.open()],
@@ -351,6 +695,13 @@ func _build_pause_menu() -> void:
 		button.name = String(entry[0]).replace(" ", "")
 		button.pressed.connect(entry[1])
 		column.add_child(button)
+	_move_list = MoveListPanel.new()
+	_move_list.setup(_player_abilities)
+	_move_list.visible = false
+	center.add_child(_move_list)
+	_move_list.closed.connect(func() -> void:
+		_pause_menu.visible = true
+		(_pause_menu.find_child("MoveList", true, false) as Button).grab_focus())
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.visible = false
 	center.add_child(_settings_panel)
@@ -386,6 +737,9 @@ func _update_score_display() -> void:
 	if _settings == null:
 		_hud.set_score(1, 1, 0, 0)
 		return
+	if _mode == MatchSettings.GameMode.GAUNTLET:
+		_hud.set_stage(mini(int(_settings.get("round_number")), MatchSettings.GAUNTLET_STAGES), MatchSettings.GAUNTLET_STAGES, _score(true))
+		return
 	_hud.set_score(int(_settings.get("round_number")), int(_settings.get("rounds_to_win")), _score(true), _score(false))
 
 func _fade_out() -> void:
@@ -406,6 +760,16 @@ func _build_hud() -> void:
 	_hud.name = "HUD"
 	add_child(_hud)
 	_hud.setup(player, opponent, show_crosshair, online)
+	if _multi:
+		var bars := OverheadBars.new()
+		bars.name = "OverheadBars"
+		bars.setup(self)
+		_hud.add_child(bars)
+		_hud.move_child(bars, 0)   # under the plates and messages
+		var roster := RosterPanel.new()
+		roster.name = "Roster"
+		roster.setup(self)
+		_hud.add_child(roster)
 	_message = _hud.message
 	_sub_message = _hud.sub_message
 	_fade = _hud.fade

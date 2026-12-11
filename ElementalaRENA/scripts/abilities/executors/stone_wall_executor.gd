@@ -19,6 +19,7 @@ func activate(aim: AimContext) -> bool:
 	if ground.is_empty():
 		return false
 	var wall := StoneWall.new()
+	wall.name = StoneWall.stone_name("StoneWall", user)
 	wall.configure(user, wall_definition, ground.position, facing)
 	get_tree().current_scene.add_child(wall)
 	_track(wall, wall_definition.max_walls)

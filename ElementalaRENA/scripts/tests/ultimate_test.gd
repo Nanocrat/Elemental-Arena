@@ -13,6 +13,8 @@ func _ready() -> void:
 func _run() -> void:
 	for element in range(4):
 		await _trial(element)
+	_check(int(FlipbookFx.play_counts.get(&"sun_orb", 0)) > 0 and int(FlipbookFx.play_counts.get(&"fire_explosion", 0)) > 0,
+		"Sunfall drops the drawn sun and bursts into the drawn explosion")
 	if _failures == 0:
 		print("Ultimate tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)

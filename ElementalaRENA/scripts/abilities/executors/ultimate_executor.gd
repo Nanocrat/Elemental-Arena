@@ -228,7 +228,6 @@ class SunfallEffect extends Node3D:
 	var _target: Vector3
 	var _age: float = 0.0
 	var _sun: MeshInstance3D
-	var _trail: CPUParticles3D
 	var _marker: Node3D
 	var _landed: bool = false
 
@@ -240,42 +239,15 @@ class SunfallEffect extends Node3D:
 	func _ready() -> void:
 		global_position = _target
 		_marker = Vfx.telegraph(_target, _ult.ult_radius, _ult.ult_color)
-		var mesh := SphereMesh.new()
-		mesh.radius = 2.0
-		mesh.height = 4.0
-		mesh.material = Vfx.glow_material(Color(1.0, 0.75, 0.35, 0.95), 4.0, false)
+		# The drawn sun (a looping flipbook) is what falls.
 		_sun = MeshInstance3D.new()
-		_sun.mesh = mesh
-		_sun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_sun)
-		var halo := MeshInstance3D.new()
-		var halo_mesh := SphereMesh.new()
-		halo_mesh.radius = 3.2
-		halo_mesh.height = 6.4
-		var halo_material := Vfx.glow_material(Color(_ult.ult_color, 0.35), 2.0)
-		halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		halo_mesh.material = halo_material
-		halo.mesh = halo_mesh
-		_sun.add_child(halo)
+		FlipbookFx.play(&"sun_orb", Vector3.ZERO, 8.0, _sun)
 		var light := OmniLight3D.new()
 		light.light_color = _ult.ult_color
 		light.light_energy = 6.0
 		light.omni_range = 18.0
 		_sun.add_child(light)
-		_trail = CPUParticles3D.new()
-		_trail.amount = 90
-		_trail.lifetime = 0.7
-		_trail.local_coords = false
-		_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		_trail.emission_sphere_radius = 1.6
-		_trail.direction = Vector3.UP
-		_trail.spread = 25.0
-		_trail.initial_velocity_min = 3.0
-		_trail.initial_velocity_max = 8.0
-		_trail.gravity = Vector3.ZERO
-		Vfx.style_glow_particles(_trail, _ult.ult_color, 0.22)
-		_sun.add_child(_trail)
-		_trail.emitting = true
 		_sun.position = Vector3(6.0, 34.0, -4.0)
 		Sound.play(&"fire_burst", _target + Vector3.UP * 10.0, 6.0)
 
@@ -296,16 +268,13 @@ class SunfallEffect extends Node3D:
 		_landed = true
 		if is_instance_valid(_marker):
 			_marker.queue_free()
-		_trail.emitting = false
 		_sun.visible = false
 		var source := _source if is_instance_valid(_source) else null
 		for target in CombatQuery.targets_in_sphere(self, _target + Vector3.UP, _ult.ult_radius, source):
 			var push := target.global_position - _target
 			DamageService.apply_ability_hit(target, _ult.ult_damage, source, push, _ult, _ult.ult_color, 1.6)
-		Vfx.ring(_target, _ult.ult_radius * 1.5, _ult.ult_color, 0.55, 0.35)
-		Vfx.ring(_target, _ult.ult_radius * 0.9, Color(1.0, 0.85, 0.5), 0.35, 0.5)
-		Vfx.burst(_target + Vector3.UP * 0.5, _ult.ult_color, 120, 16.0, 0.2, 0.9, 2.0, Vector3.UP, 80.0)
-		Vfx.column(_target, _ult.ult_radius * 0.55, 9.0, _ult.ult_color, 0.8)
+		FlipbookFx.play(&"fire_explosion", _target + Vector3.UP * (_ult.ult_radius * 0.9), _ult.ult_radius * 2.6)
+		FlipbookFx.play(&"heat_vent_ring", _target, _ult.ult_radius * 3.0)
 		Vfx.flash_light(_target + Vector3.UP * 2.0, _ult.ult_color, 14.0, 30.0, 0.8)
 		Sound.play(&"nova", _target, 6.0)
 		Sound.play(&"rock_crack", _target, 3.0)
@@ -662,23 +631,8 @@ class ThunderstormEffect extends Node3D:
 		add_to_group(&"danger_zone")
 		_cloud = Node3D.new()
 		add_child(_cloud)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.16, 0.16, 0.22, 0.92)
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.roughness = 1.0
-		material.emission_enabled = true
-		material.emission = Color(0.25, 0.2, 0.45)
-		material.emission_energy_multiplier = 0.25
-		for index in range(7):
-			var puff := MeshInstance3D.new()
-			var mesh := SphereMesh.new()
-			mesh.radius = randf_range(1.2, 2.0)
-			mesh.height = mesh.radius * 1.3
-			mesh.material = material
-			puff.mesh = mesh
-			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			puff.position = Vector3(randf_range(-2.4, 2.4), randf_range(-0.3, 0.4), randf_range(-2.0, 2.0))
-			_cloud.add_child(puff)
+		# The drawn PhotoCraft cloud (a looping flipbook, lit from inside) is the storm's look.
+		FlipbookFx.play(&"storm_cloud", Vector3.ZERO, 8.5, _cloud)
 		var rain := CPUParticles3D.new()
 		rain.amount = 120
 		rain.lifetime = 0.7
@@ -744,14 +698,14 @@ class ThunderstormEffect extends Node3D:
 		if not ground.is_empty():
 			spot = ground.position
 		var marker := Vfx.telegraph(spot, _ult.ult_radius, _ult.ult_color)
+		if marker != null:
+			FlipbookFx.play(&"storm_marker", Vector3.ZERO, _ult.ult_radius * 2.3, marker)
 		_pending.append([WARNING, spot, marker])
 
 	func _strike(spot: Vector3) -> void:
 		var top := spot + Vector3.UP * HEIGHT
-		LightningArc.strike(top, spot, _ult.ult_color, 0.3, 0.16)
-		LightningArc.strike(top, spot, Color.WHITE, 0.2, 0.06)
-		Vfx.ring(spot, _ult.ult_radius * 1.4, _ult.ult_color, 0.3, 0.35)
-		Vfx.burst(spot + Vector3.UP * 0.3, _ult.ult_color.lightened(0.3), 30, 8.0, 0.06, 0.35, -6.0, Vector3.UP, 70.0)
+		# The drawn bolt runs from the cell's top to its ground row (192 of 256 px), sized to reach the cloud.
+		FlipbookFx.play(&"storm_strike", spot, (top.y - spot.y) / 0.75)
 		Vfx.flash_light(spot + Vector3.UP * 2.0, _ult.ult_color, 9.0, 14.0, 0.2)
 		Sound.play(&"thunder", spot, 2.0)
 		var source := _source if is_instance_valid(_source) else null
@@ -766,14 +720,27 @@ class ThunderstormEffect extends Node3D:
 
 ## The arena's lights and sky dim for the duration while the caster is buffed; then an Eclipse
 ## bursts on every enemy, spending their Dread (full damage at the Dread threshold or more).
-## Only enemies get the deep night: on the caster's own screen it is a light dusk, and he wears
-## a shadowy aura so it's clear he has ulted.
+## Only enemies get the deep night: their screen is nearly blacked out (a dim window in the
+## centre, pitch dark towards the edges). On the caster's own screen it is a light dusk, and he
+## wears a shadowy aura so it's clear he has ulted.
 class NightfallEffect extends Node:
-	const DIM: float = 0.18
+	const DIM: float = 0.08
 	## How dark the caster's own view gets (lights x this) and his screen veil's opacity.
 	const CASTER_DIM: float = 0.6
-	const VEIL_ALPHA: float = 0.28
+	## Enemy veil: opacity in the centre of the screen and at its edges.
+	const VEIL_ALPHA: float = 0.72
+	const VEIL_EDGE_ALPHA: float = 0.97
 	const CASTER_VEIL_ALPHA: float = 0.1
+	const VEIL_SHADER: String = """shader_type canvas_item;
+uniform float strength : hint_range(0.0, 1.0) = 0.0;
+uniform float centre_alpha = 0.72;
+uniform float edge_alpha = 0.97;
+void fragment() {
+	vec2 offset = (UV - vec2(0.5)) * vec2(1.6, 1.0);
+	float edge = smoothstep(0.12, 0.62, length(offset));
+	COLOR = vec4(0.02, 0.0, 0.05, mix(centre_alpha, edge_alpha, edge) * strength);
+}
+"""
 	var _source: Node3D
 	var _ult: UltimateDefinition
 	var _age: float = 0.0
@@ -809,11 +776,19 @@ class NightfallEffect extends Node:
 		layer.layer = -1
 		add_child(layer)
 		_veil = ColorRect.new()
-		_veil.color = Color(0.05, 0.0, 0.1, 0.0)
 		_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var shader := Shader.new()
+		shader.code = VEIL_SHADER
+		var veil_material := ShaderMaterial.new()
+		veil_material.shader = shader
+		var caster := _viewed_by_caster()
+		veil_material.set_shader_parameter(&"strength", 0.0)
+		veil_material.set_shader_parameter(&"centre_alpha", CASTER_VEIL_ALPHA if caster else VEIL_ALPHA)
+		veil_material.set_shader_parameter(&"edge_alpha", CASTER_VEIL_ALPHA * 1.5 if caster else VEIL_EDGE_ALPHA)
+		_veil.material = veil_material
 		layer.add_child(_veil)
-		create_tween().tween_property(_veil, "color:a", CASTER_VEIL_ALPHA if _viewed_by_caster() else VEIL_ALPHA, 0.6)
+		create_tween().tween_property(veil_material, "shader_parameter/strength", 1.0, 0.6)
 		_buff(true)
 		if is_instance_valid(_source):
 			ShadowFx.puff(_source.global_position + Vector3.UP, 60)
@@ -884,7 +859,7 @@ class NightfallEffect extends Node:
 			for property in _env_values:
 				create_tween().tween_property(_environment, property, float(_env_values[property]), 0.8)
 		var tween := create_tween()
-		tween.tween_property(_veil, "color:a", 0.0, 0.8)
+		tween.tween_property(_veil.material, "shader_parameter/strength", 0.0, 0.8)
 		tween.tween_callback(queue_free)
 
 	func _exit_tree() -> void:

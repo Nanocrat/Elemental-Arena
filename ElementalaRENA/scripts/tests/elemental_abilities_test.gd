@@ -27,8 +27,9 @@ func _run() -> void:
 	await _test_air_featherweight()
 	await _test_earth_stone_skin()
 	await _test_fire_burn()
-	for ability_id in [&"earth_basic_3", &"e"]:  # Earth C (Landslide) was cut; Pillar Leap moved to E (D22)
+	for ability_id in [&"e"]:  # Pillar Leap (E). Boulder Hurl no longer knocks down: basic attacks never stun (2026-12-11, roster_test)
 		await _test_knockdown(ability_id)
+	_test_fire_effects()
 	if _failures == 0:
 		print("Elemental ability tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -104,6 +105,9 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		return
 	if ability is GuardDefinition:
 		world.queue_free()  # defensive, no damage to check
+		return
+	if ability is StoneCommandDefinition:
+		world.queue_free()  # needs a Stone Wall to move: covered by roster_test
 		return
 	var target := _spawn_target(world, distance)
 	var health := target.get_node("HealthComponent") as HealthComponent
@@ -219,7 +223,7 @@ func _test_earth_stone_skin() -> void:
 	DamageService.apply_hit(earth, 20.0, source, Vector3.RIGHT, 10.0, 0.0, 0.2)
 	DamageService.apply_hit(fire, 20.0, source, Vector3.RIGHT, 10.0, 0.0, 0.2)
 	await get_tree().physics_frame
-	_check(is_equal_approx(earth_health.maximum_health - earth_health.current_health, 17.0), "Stone Skin takes 15% less damage")
+	_check(is_equal_approx(earth_health.maximum_health - earth_health.current_health, 19.0), "Stone Skin takes 5% less damage (D34)")
 	var earth_push := Vector2(earth.velocity.x, earth.velocity.z).length()
 	var fire_push := Vector2(fire.velocity.x, fire.velocity.z).length()
 	_check(earth_push < fire_push * 0.6, "Stone Skin halves knockback (%.1f vs %.1f)" % [earth_push, fire_push])
@@ -502,6 +506,15 @@ func _cleanup() -> void:
 		child.queue_free()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+
+## Fire's PhotoCraft flipbooks: every one played while the kit tests above ran (Sunfall's sun is
+## checked in ultimate_test).
+func _test_fire_effects() -> void:
+	var missing: Array[String] = []
+	for name: StringName in FlipbookFx.EFFECTS:
+		if FlipbookFx.element_of(name) == &"fire" and name != &"sun_orb" and int(FlipbookFx.play_counts.get(name, 0)) == 0:
+			missing.append(String(name))
+	_check(missing.is_empty(), "every fire ability played its drawn effect (missing: %s)" % ", ".join(missing))
 
 func _check(condition: bool, description: String) -> void:
 	if condition:

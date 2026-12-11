@@ -45,6 +45,13 @@ CLIPS = {
     "Elbow": ("Illegal Elbow Punch.fbx", True, None),
     "PalmStrike": ("Uppercut Jab.fbx", True, "PALM"),
     "Idle_shadow": ("Fight Idle.fbx", True, None),
+    # Double jumps (2026-12-10, owner): only the airborne part ("AIR" = both feet off the ground);
+    # the game moves the body, so no vertical travel. Fire keeps FrontFlip.
+    "DJ_water": ("Front Twist Flip.fbx", False, "AIR"),
+    "DJ_earth": ("Mutant Jumping.fbx", False, "AIR"),
+    "DJ_air": ("Stylish Flip.fbx", False, "AIR"),
+    "DJ_lightning": ("Spin Flip Kick.fbx", False, "AIR"),
+    "DJ_shadow": ("Macaco Side.fbx", False, "AIR"),
 }
 # Hand-picked frame windows (first, last) for clips whose strike isn't a kick.
 WINDOWS = {"PALM": (64, 94)}
@@ -107,6 +114,19 @@ if os.path.exists(OUT):
     for obj in [o for o in bpy.data.objects if o not in before_objects]:
         bpy.data.objects.remove(obj, do_unlink=True)
 
+def air_window(arm, names, start: int, end: int) -> tuple:
+    """First and last frame with both feet clearly off the ground (padded by 2 frames)."""
+    heights = []
+    for frame in range(start, end + 1):
+        bpy.context.scene.frame_set(frame)
+        heights.append(min((arm.matrix_world @ arm.pose.bones[names[foot]].matrix).translation.z for foot in ("ball_l", "ball_r")))
+    floor = min(heights)
+    airborne = [start + i for i, h in enumerate(heights) if h > floor + 0.15]
+    if not airborne:
+        return start, end
+    return max(start, airborne[0] - 2), min(end, airborne[-1] + 2)
+
+
 def strike_frame(arm, names, start: int, end: int) -> int:
     """Frame where either foot is highest (the kick lands)."""
     best, best_height = start, -1e9
@@ -134,7 +154,10 @@ for clip, (file_name, keep_vertical, trim) in CLIPS.items():
             names[MAP[short]] = bone.name
     source_action = source.animation_data.action
     start, end = (int(v) for v in source_action.frame_range)
-    if isinstance(trim, str):
+    if trim == "AIR":
+        start, end = air_window(source, names, start, end)
+        print("AIR", clip, start, end)
+    elif isinstance(trim, str):
         start, end = max(start, WINDOWS[trim][0]), min(end, WINDOWS[trim][1])
     elif trim is not None:
         peak = strike_frame(source, names, start, end)

@@ -10,6 +10,8 @@ var _burn_damage: float = 0.0
 var _burn_interval: float = 0.25
 var _burn_source: Node
 var _flames: CPUParticles3D
+## Drawn PhotoCraft flames layered over the Burn particles.
+var _flames_fx: FlipbookFx
 var frozen_left: float = 0.0
 ## Water's Wet: freezing hits from Water only freeze a Wet target.
 var wet_left: float = 0.0
@@ -19,6 +21,8 @@ var static_stacks: int = 0
 var _static_threshold: int = 5
 var _static_left: float = 0.0
 var _static_sparks: CPUParticles3D
+## Drawn PhotoCraft sparks layered over the Static particles, denser with more stacks.
+var _static_fx: FlipbookFx
 const STATIC_FADE_SECONDS: float = 4.0
 ## A full Static discharge also slows the target's basic attacks (combo recovery runs at this rate).
 const DISCHARGE_ATTACK_SLOW_SECONDS: float = 3.0
@@ -236,11 +240,8 @@ func _discharge_effects() -> void:
 	if body == null:
 		return
 	var center := body.global_position + Vector3.UP * 1.0
-	for index in range(6):
-		var direction := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
-		LightningArc.strike(center, center + direction * randf_range(1.2, 2.2), Color(0.72, 0.65, 1.0), 0.22, 0.04)
+	FlipbookFx.play(&"static_discharge", center, 2.4)
 	Vfx.flash_light(center, Color(0.7, 0.65, 1.0), 5.0, 6.0, 0.2)
-	Vfx.burst(center, Color(0.8, 0.78, 1.0), 26, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
 	Sound.play(&"zap", center, 4.0)
 	# Runs on every peer (the host's discharge and its broadcast), so the owner's combo sees it.
 	body.set_meta(&"attack_slow_until", GameClock.now_msec() + int(DISCHARGE_ATTACK_SLOW_SECONDS * 1000.0))
@@ -268,6 +269,13 @@ func _show_static() -> void:
 		body.add_child(_static_sparks)
 		_static_sparks.position = Vector3.UP * 0.9
 	_static_sparks.emitting = static_stacks > 0
+	if static_stacks > 0 and not is_instance_valid(_static_fx):
+		_static_fx = FlipbookFx.play(&"overcharge_sparks", Vector3.UP * 0.95, 1.8, body)
+	if is_instance_valid(_static_fx):
+		if static_stacks <= 0:
+			_static_fx.stop()
+		else:
+			_static_fx.scale = Vector3.ONE * lerpf(0.7, 1.15, float(static_stacks) / maxf(_static_threshold, 1.0))
 	_static_sparks.amount = clampi(4 + static_stacks * 5, 4, 32)
 	FighterStatusIndicator.for_fighter(body).set_static(static_stacks, _static_threshold)
 
@@ -387,5 +395,9 @@ func _set_flames(on: bool) -> void:
 		owner_body.add_child(_flames)
 		_flames.position = Vector3.UP * 0.9
 	_flames.emitting = on
+	if on and not is_instance_valid(_flames_fx):
+		_flames_fx = FlipbookFx.play(&"flame_patch", Vector3.ZERO, 1.6, owner_body)
+	elif not on and is_instance_valid(_flames_fx):
+		_flames_fx.stop()
 	if on:
 		Sound.play(&"fire_burst", owner_body.global_position + Vector3.UP, -14.0, 0.2)

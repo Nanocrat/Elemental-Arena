@@ -40,7 +40,8 @@ Lead with what changed and whether it was verified; list files touched; flag any
 | Build or change a feature, ability, element, arena, UI | `implement` |
 | Something broken, failing, flaky | `debug` |
 | After significant changes, or docs disagree with code | `document` |
-| Modelling props, trees, arena pieces in Blender | `lowpoly-style` + `Documentation/04 - Technical Reference/Workflows/Hero Models.md` |
+| New map or environment art (staged: concept → greybox → art → in-game) | `environment-art` (routes to `level-design`, `blender-modeling`, `low-poly-texturing`, `godot-environment`) |
+| Modelling props, trees, arena pieces in Blender | `blender-modeling` + `lowpoly-style` budgets; heroes: `Documentation/04 - Technical Reference/Workflows/Hero Models.md` |
 | Exporting a Blender model to Godot | `godot-export` |
 | Reviewing changes before a commit | `/review` (owner runs it) |
 

@@ -43,7 +43,7 @@ func _test_countdown_and_knockout() -> void:
 	_check(player.is_input_locked() and not abilities.begin_ability(&"q", AimContext.new()), "fighters are locked during the countdown")
 	var rival_element := (ai.get_node("AbilityController") as AbilityController).get_element()
 	_check(rival_element != null and rival_element.element_id == &"earth", "the rival uses the element picked on the title screen")
-	await get_tree().create_timer(4.3).timeout
+	await get_tree().create_timer(4.3 + VersusBanner.SHOW_SECONDS).timeout   # round 1 opens with the versus intro
 	_check(match_node.state == ArenaMatch.State.FIGHTING and not player.is_input_locked(), "fighters are released after FIGHT!")
 	var round_results: Array = []
 	match_node.round_ended.connect(func(won: bool) -> void: round_results.append(won))
@@ -138,7 +138,7 @@ func _test_outfits() -> void:
 	var rig := player.get_node("VisualRig") as PlayerAnimationController
 	var rival_rig := arena.get_node("AIFighter/VisualRig") as PlayerAnimationController
 	_check(rig.get_model_element() == &"fire" and _skinned_mesh_names(rig).has("FF_Body"), "the player is the Fire hero model")
-	_check(rival_rig.get_model_element() == &"air" and _skinned_mesh_names(rival_rig).has("AirRival"), "the rival uses the Air rival model")
+	_check(rival_rig.get_model_element() == &"air" and _skinned_mesh_names(rival_rig).has("AF_Body"), "the rival uses the recoloured Air rival model (D32)")
 	(player.get_node("PlayerInput") as PlayerInput)._select_element(2)
 	await get_tree().process_frame
 	var names := _skinned_mesh_names(rig)

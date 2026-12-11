@@ -14,6 +14,7 @@ func _run_tests() -> void:
 	await get_tree().process_frame
 	var combo := player.get_node("BasicAttackComboController") as BasicAttackComboController
 	combo.attack_started.connect(_on_attack_started)
+	combo.set_process(false)  # time is advanced by hand below
 
 	var left_click := InputEventMouseButton.new()
 	left_click.button_index = MOUSE_BUTTON_LEFT
@@ -36,11 +37,14 @@ func _run_tests() -> void:
 	_check(combo.request_attack(), "third attack accepts a late buffered click")
 	combo.advance_time(0.16)
 	_check(combo.get_next_combo_index() == 0, "third attack resets combo index")
+	# Attack 1's executor releases on its strike frame in real time; let it finish before attack 1 again.
+	await get_tree().create_timer(0.4).timeout
 	combo.advance_time(0.77)
 	_check(combo.request_attack(), "third attack accepts a late buffered click")
 	combo.advance_time(0.16)
 	_check(_started_indices == [1, 2, 3, 1], "combo attacks occur in order and buffered click starts the next chain")
 
+	await get_tree().create_timer(0.4).timeout
 	combo.advance_time(1.0)
 	_check(combo.request_attack(), "long wait permits a new combo")
 	_check(_started_indices.back() == 1, "long wait resets progression to attack 1")

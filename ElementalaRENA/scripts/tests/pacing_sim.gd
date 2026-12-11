@@ -11,16 +11,22 @@ const AI_SCENE: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.ts
 const ROUND_LIMIT: float = 180.0
 
 var _rounds_per_pair: int = 2
+## `--only=<element id>`: play just that element's pairings (quicker tuning runs).
+var _only: int = -1
 var _results: Array = []
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--rounds="):
 			_rounds_per_pair = maxi(int(arg.trim_prefix("--rounds=")), 1)
+		if arg.begins_with("--only="):
+			_only = MatchSettings.ELEMENT_IDS.find(StringName(arg.trim_prefix("--only=")))
 	MatchSettings.training_mode = false
 	var names := MatchSettings.ELEMENT_NAMES
 	for a in range(names.size()):
 		for b in range(a, names.size()):
+			if _only >= 0 and a != _only and b != _only:
+				continue
 			for round_index in range(_rounds_per_pair):
 				# Alternate sides so spawn position doesn't favour one element.
 				var swap := round_index % 2 == 1
@@ -64,15 +70,33 @@ func _play(left: int, right: int) -> void:
 			own["ults"] = int(own["ults"]) + 1
 			if float(own["ult_first"]) < 0.0:
 				own["ult_first"] = _elapsed)
+	# SIM_BREAKDOWN: credit each hit to the move its attacker started most recently.
+	var breakdown := [{}, {}]
+	var last_move := ["?", "?"]
+	if OS.get_environment("SIM_BREAKDOWN") != "":
+		for side in range(2):
+			var s_side := side
+			(fighters[side].get_node("AbilityController") as AbilityController).ability_started.connect(func(a: AbilityDefinition) -> void: last_move[s_side] = a.display_name)
+			(fighters[side].get_node("BasicAttackComboController") as BasicAttackComboController).attack_started.connect(func(_i: int, a: AbilityDefinition) -> void: last_move[s_side] = "auto " + a.display_name)
+			HealthComponent.find_on(fighters[1 - side]).damaged.connect(func(amount: float, _source: Node) -> void:
+				var book: Dictionary = breakdown[s_side]
+				book[last_move[s_side]] = float(book.get(last_move[s_side], 0.0)) + amount)
 	_elapsed = 0.0
 	var winner := -1
 	while _elapsed < ROUND_LIMIT:
 		await get_tree().physics_frame
 		_elapsed += get_physics_process_delta_time()
+		if OS.get_environment("SIM_TRACE") != "" and int(_elapsed * 60.0) % 300 == 0:
+			for f in fighters:
+				var b := f.get_node("AIFighterBrain") as AIFighterBrain
+				print("  t=%.0f %s pos %s floor %s lev %s target %s dist %.1f" % [_elapsed, f.name, f.global_position.snapped(Vector3.ONE * 0.1), f.is_on_floor(), f.is_levitating(), b.target.name if b.target else "none", f.global_position.distance_to(fighters[0].global_position if f == fighters[1] else fighters[1].global_position)])
 		var alive := [HealthComponent.find_on(fighters[0]).is_alive(), HealthComponent.find_on(fighters[1]).is_alive()]
 		if not alive[0] or not alive[1]:
 			winner = 0 if alive[0] else (1 if alive[1] else -1)
 			break
+	if OS.get_environment("SIM_BREAKDOWN") != "":
+		print("  breakdown L: ", breakdown[0], "
+  breakdown R: ", breakdown[1])
 	_results.append({"left": stats[0], "right": stats[1], "seconds": _elapsed, "winner": winner})
 	print("round %s vs %s: %.1f s, winner %s, dealt %.0f / %.0f, ults %d / %d" % [MatchSettings.ELEMENT_NAMES[left], MatchSettings.ELEMENT_NAMES[right], _elapsed,
 		"draw" if winner < 0 else MatchSettings.ELEMENT_NAMES[left if winner == 0 else right], stats[0]["dealt"], stats[1]["dealt"], stats[0]["ults"], stats[1]["ults"]])

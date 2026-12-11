@@ -7,6 +7,12 @@ extends AimProvider
 ## Cone half-angle of random aim error, in degrees.
 @export_range(0.0, 20.0, 0.5) var inaccuracy_degrees: float = 6.0
 
+## How much of the target's movement to lead (0 = aim where they are, 1 = where they'll be when a
+## typical projectile arrives). Set per difficulty.
+@export_range(0.0, 1.0, 0.05) var lead_factor: float = 0.6
+## Projectile speed assumed for leading (m/s); most autos fly 30-50.
+const LEAD_SPEED: float = 38.0
+
 var target: Node3D
 
 func get_aim_context(_screen_position: Vector2 = Vector2(-1.0, -1.0)) -> AimContext:
@@ -17,6 +23,10 @@ func get_aim_context(_screen_position: Vector2 = Vector2(-1.0, -1.0)) -> AimCont
 		return AimContext.new(origin, -base.global_transform.basis.z)
 	var target_point := target.global_position + Vector3.UP * target_aim_height
 	var distance := origin.distance_to(target_point)
+	var mover := target as CharacterBody3D
+	if mover != null and lead_factor > 0.0:
+		var flat := Vector3(mover.velocity.x, 0.0, mover.velocity.z)
+		target_point += flat * (distance / LEAD_SPEED) * lead_factor
 	# Shadow's Fade: a half-invisible target is much harder to aim at.
 	var error_degrees := inaccuracy_degrees * (3.0 if ShadowFx.is_faded(target) else 1.0)
 	if error_degrees > 0.0 and distance > 0.01:

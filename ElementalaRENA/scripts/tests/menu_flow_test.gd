@@ -13,6 +13,7 @@ func _run() -> void:
 	_test_element_data()
 	_test_ui_kit()
 	await _test_flow()
+	_test_rebinding()
 	if _failures == 0:
 		print("Menu flow tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -96,7 +97,16 @@ func _test_flow() -> void:
 	await _frames(2)
 	var setup := _all(menu, MatchSetupScreen)[0] as MatchSetupScreen
 	_check(menu.screen == MainMenu.Screen.SETUP and setup.visible, "SELECT opens match setup")
-	_check(_focused(menu) == "RIVAL", "the Rival picker has focus offline")
+	_check(_focused(menu) == "MODE", "the Mode picker has focus offline")
+	_check(MatchSettings.game_mode == MatchSettings.GameMode.DUEL, "the mode starts as Duel")
+	_key(KEY_RIGHT)
+	_check(MatchSettings.game_mode == MatchSettings.GameMode.FFA, "right on Mode picks Free-for-all")
+	setup.select_map(2)
+	_check(MatchSettings.map_index == 2, "free-for-all can be played on any map")
+	_key(KEY_LEFT)
+	_check(MatchSettings.game_mode == MatchSettings.GameMode.DUEL, "left goes back to Duel")
+	_key(KEY_DOWN)
+	_check(_focused(menu) == "RIVAL", "down moves to the Rival picker")
 	var rival := MatchSettings.rival_element
 	_key(KEY_RIGHT)
 	_check(MatchSettings.rival_element == rival + 1, "right on Rival changes the rival")
@@ -125,6 +135,26 @@ func _test_flow() -> void:
 	_check(menu.screen == MainMenu.Screen.MAIN and _focused(menu) == "CREDITS", "Esc on credits returns to the main menu on Credits")
 	menu.queue_free()
 	await _frames(2)
+
+## Key rebinding keeps controller bindings and resets to the project defaults.
+func _test_rebinding() -> void:
+	var pads_before := InputMap.action_get_events("jump").filter(func(e: InputEvent) -> bool: return e is InputEventJoypadButton).size()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_K
+	MatchSettings.rebind("jump", key)
+	_check(MatchSettings.binding_text("jump") == "K", "jump rebinds to K (%s)" % MatchSettings.binding_text("jump"))
+	var pads_after := InputMap.action_get_events("jump").filter(func(e: InputEvent) -> bool: return e is InputEventJoypadButton).size()
+	_check(pads_after == pads_before, "and keeps its controller button")
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_MIDDLE
+	MatchSettings.rebind("dodge", mouse)
+	_check(MatchSettings.binding_text("dodge") == "MOUSE 3", "dodge rebinds to a mouse button")
+	var pad_before := MatchSettings.pad_binding_text("jump")
+	MatchSettings.rebind_pad("jump", JOY_BUTTON_Y)
+	_check(MatchSettings.pad_binding_text("jump") == "Y" and MatchSettings.binding_text("jump") == "K", "jump's controller button rebinds to Y and keeps the K key")
+	MatchSettings.reset_bindings()
+	_check(MatchSettings.pad_binding_text("jump") == pad_before, "reset restores the controller button (%s)" % pad_before)
+	_check(MatchSettings.binding_text("jump") == "SPACE", "reset brings Space back (%s)" % MatchSettings.binding_text("jump"))
 
 func _focused(menu: Node) -> String:
 	var owner := menu.get_viewport().gui_get_focus_owner()

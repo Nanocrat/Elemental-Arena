@@ -4,7 +4,7 @@
 | Name | Script | Role |
 |---|---|---|
 | GameClock | `scripts/game/game_clock.gd` | game-time milliseconds (`GameClock.now_msec()`): follows time scale, stops when paused; **use it for gameplay timers** (status effects, Fade, AI timing), the wall clock only for visual pulses and sound throttling |
-| GameFeel | `scripts/combat/game_feel.gd` | hitstop, slow motion, camera shake, hit feedback |
+| GameFeel | `scripts/combat/game_feel.gd` | knockout slow motion, camera shake, flashes, hit feedback (no hitstop, D40) |
 | MatchSettings | `scripts/game/match_settings.gd` | menu choices, element/map registries, score across round reloads, `user://settings.cfg` |
 | Sfx | `scripts/audio/sfx.gd` | named sounds, variants, 3D, music, buses (use via `Sound`) |
 | Network | `scripts/net/network_manager.gd` | ENet lobby, rounds, rematch, hit routing |

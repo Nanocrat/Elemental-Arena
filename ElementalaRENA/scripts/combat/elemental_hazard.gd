@@ -11,6 +11,8 @@ var _color: Color = Color.ORANGE
 var _age: float = 0.0
 var _tick_left: float = 0.0
 var _particles: CPUParticles3D
+## Fire hazards draw dancing flames (FlipbookFx flame_patch) instead of particles.
+var _flames: FlipbookFx
 ## Fire hazards set grass alight (spreading grass fire).
 var ignites_grass: bool = false
 
@@ -24,6 +26,11 @@ func configure(source: Node3D, radius: float, tick_damage: float, tick_interval:
 
 func _ready() -> void:
 	add_to_group(&"hazards")
+	if ignites_grass:
+		_flames = FlipbookFx.play(&"flame_patch", Vector3.ZERO, _radius * 2.4, self)
+		GrassFire.ignite_at(get_tree(), global_position, _source if is_instance_valid(_source) else null)
+		Sound.play(&"fire_burst", global_position, -16.0, 0.2)
+		return
 	_particles = CPUParticles3D.new()
 	_particles.amount = 14
 	_particles.lifetime = 0.55
@@ -45,7 +52,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age >= _duration or not is_instance_valid(_source):
-		_particles.emitting = false
+		if is_instance_valid(_particles):
+			_particles.emitting = false
+		if is_instance_valid(_flames):
+			_flames.stop()
 		set_physics_process(false)
 		get_tree().create_timer(0.6, false).timeout.connect(queue_free)
 		return

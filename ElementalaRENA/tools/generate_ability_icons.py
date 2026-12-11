@@ -460,6 +460,16 @@ def earth_pillar_leap(i):
         i.c.polygon([P(-0.36, y), P(0.36, y), P(0.36, y + 0.05), P(-0.36, y + 0.05)], fill=255)
 
 
+def earth_stone_command(i):
+    """A wall slab with arrows both ways: shove it away or drag it back."""
+    for y, bricks in ((-0.55, [(-0.3, 0.3)]), (-0.05, [(-0.3, 0.3)]), (0.45, [(-0.3, 0.3)])):
+        for x0, x1 in bricks:
+            i.m.polygon([P(x0, y - 0.22), P(x1, y - 0.22), P(x1, y + 0.22), P(x0, y + 0.22)], fill=255)
+    i.a.polygon([P(0.45, -0.25), P(0.75, -0.25), P(0.75, -0.42), P(0.98, -0.1), P(0.75, 0.22), P(0.75, 0.05), P(0.45, 0.05)], fill=255)
+    i.a.polygon([P(-0.45, 0.25), P(-0.75, 0.25), P(-0.75, 0.42), P(-0.98, 0.1), P(-0.75, -0.22), P(-0.75, -0.05), P(-0.45, -0.05)], fill=255)
+    speed_lines(i.c, 0.5, 0.95, (0.45, 0.65), 0.05)
+
+
 def earth_landslide(i):
     i.m.polygon([P(-0.95, 0.95), P(-0.95, 0.4), P(0.95, -0.55), P(0.95, 0.95)], fill=255)
     for k, (x, y, r) in enumerate(((-0.45, 0.0, 0.26), (0.05, -0.38, 0.22), (0.5, -0.78, 0.17), (-0.05, 0.25, 0.2))):
@@ -678,7 +688,7 @@ def shadow_nightfall(i):
 ICONS = {
     "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb, fire_heat_vent],
     "water": [water_riptide_lash, water_tidal_surf, water_geyser, water_frostbind, water_tidal_mend, water_tidal_wave, water_tide_guard],
-    "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield],
+    "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield, earth_stone_command],
     "air": [air_gale_burst, air_gust_dash, air_cyclone, air_updraft, air_wind_barrier, air_eye_of_the_storm, air_vacuum],
     "lightning": [lightning_ball, lightning_blink, lightning_thunderclap, lightning_counter, lightning_overcharge, lightning_thunderstorm, lightning_rail_shot],
     "shadow": [shadow_dusk_blades, shadow_meld, shadow_grasping_dark, shadow_dread_mark, shadow_double, shadow_hungering_dark, shadow_nightfall],

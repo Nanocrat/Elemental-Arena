@@ -55,6 +55,8 @@ var _active_executors: Dictionary = {}
 var _activating_ids: Dictionary = {}
 var _finished_during_activation: Dictionary = {}
 var _remote_cast: bool = false
+## Game time (GameClock ms) before which a dodge does not Fade.
+var _next_fade_msec: int = 0
 
 func _ready() -> void:
 	_user = get_node_or_null(user_path) as Node3D
@@ -63,11 +65,23 @@ func _ready() -> void:
 	if movement != null:
 		movement.dodged.connect(_on_dodged)
 
-## Shadow's Fade: a dodge leaves the bender half-invisible for a moment.
+## Shadow's Fade: a dodge leaves the bender half-invisible for a moment, at most once per
+## `fade_cooldown`; the dodges in between are plain dodges.
 func _on_dodged(_style: StringName) -> void:
 	var element := get_element()
-	if element != null and element.fade_seconds > 0.0:
-		ShadowFx.fade(_user, element.fade_seconds)
+	if element == null or element.fade_seconds <= 0.0 or not is_fade_ready():
+		return
+	_next_fade_msec = GameClock.now_msec() + int(element.fade_cooldown * 1000.0)
+	ShadowFx.fade(_user, element.fade_seconds)
+
+## True when the next dodge will Fade (always false for elements without Fade).
+func is_fade_ready() -> bool:
+	var element := get_element()
+	return element != null and element.fade_seconds > 0.0 and GameClock.now_msec() >= _next_fade_msec
+
+## Seconds until a dodge can Fade again.
+func get_fade_cooldown_remaining() -> float:
+	return maxf(float(_next_fade_msec - GameClock.now_msec()) / 1000.0, 0.0)
 
 func _apply_element_traits() -> void:
 	if not is_inside_tree():
@@ -351,6 +365,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	if ability_id == ULTIMATE_ID:
 		set_ultimate_charge(0.0)
 		ultimate_cast.emit(definition)
+	_play_cast_fx(ability_id, definition)
 	_try_armor(definition)
 	ability_started.emit(definition)
 	ability_cast.emit(ability_id, aim)
@@ -358,6 +373,26 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		_finished_during_activation.erase(ability_id)
 		ability_finished.emit(definition)
 	return true
+
+## The shared ElementFx tiers for a started ability (bespoke visuals come from its executor):
+## the ultimate moment, or a cast flare plus, for slow moves, a wind-up glow until the hit lands.
+## Abilities without their own cast sound get the element's. Basic attacks get none of this.
+func _play_cast_fx(ability_id: StringName, definition: AbilityDefinition) -> void:
+	var element := get_element()
+	if element == null or definition.basic_attack or not _user.is_inside_tree():
+		return
+	if ability_id == ULTIMATE_ID:
+		ElementFx.ultimate(element.element_id, _user)
+		return
+	ElementFx.cast(element.element_id, _user)
+	if definition.impact_seconds > 0.0:
+		ElementFx.windup(element.element_id, _user, definition.impact_seconds / maxf(definition.cast_animation_speed, 0.05)
+				if definition.cast_animation_speed > 0.0 else definition.impact_seconds)
+	if definition.cast_sound.is_empty():
+		Sound.play(ELEMENT_CAST_SOUNDS.get(element.element_id, &""), _user.global_position + Vector3.UP, -8.0)
+
+const ELEMENT_CAST_SOUNDS: Dictionary = {&"fire": &"fire_burst", &"water": &"water_splash", &"earth": &"stone_slide",
+	&"air": &"wind_gust", &"lightning": &"zap", &"shadow": &"shadow_whoosh"}
 
 ## Charges ready to use (for single-charge abilities: 1 when ready, else 0).
 func get_charges(ability_id: StringName) -> int:

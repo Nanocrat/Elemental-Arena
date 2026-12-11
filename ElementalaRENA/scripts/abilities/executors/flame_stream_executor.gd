@@ -8,7 +8,8 @@ var _aim_provider: AimProvider
 var _direction: Vector3
 var _elapsed: float = 0.0
 var _tick_left: float = 0.0
-var _emitter: CPUParticles3D
+## The drawn flame stream (FlipbookFx breath_stream), re-aimed every frame.
+var _emitter: FlipbookFx
 var _light: OmniLight3D
 var _released: bool = false
 var danger_center: Vector3
@@ -117,26 +118,7 @@ func _burn() -> void:
 		DamageService.apply_hit(target, _stream.tick_damage, user, _direction, _stream.push_speed, 0.0, 0.15, _stream.flame_color, 0.0)
 
 func _build_effects() -> void:
-	_emitter = CPUParticles3D.new()
-	_emitter.amount = 140
-	_emitter.lifetime = 0.45
-	_emitter.local_coords = false
-	_emitter.direction = Vector3.FORWARD
-	_emitter.spread = _stream.cone_half_angle_degrees * 0.7
-	var speed := _stream.stream_range / _emitter.lifetime
-	_emitter.initial_velocity_min = speed * 0.8
-	_emitter.initial_velocity_max = speed * 1.05
-	_emitter.gravity = Vector3(0.0, 2.5, 0.0)
-	_emitter.damping_min = 2.0
-	_emitter.damping_max = 4.0
-	Vfx.style_glow_particles(_emitter, _stream.flame_color, 0.12)
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.25))
-	curve.add_point(Vector2(0.4, 1.4))
-	curve.add_point(Vector2(1.0, 2.2))
-	_emitter.scale_amount_curve = curve
-	user.add_child(_emitter)
-	_emitter.emitting = true
+	_emitter = FlipbookFx.play(&"breath_stream", _mouth(), _stream_width(), null, _direction * _stream.stream_range)
 	_light = OmniLight3D.new()
 	_light.light_color = _stream.flame_color
 	_light.light_energy = 3.0
@@ -147,8 +129,7 @@ func _build_effects() -> void:
 func _orient_effects() -> void:
 	var origin := _mouth() + Vector3(_direction.x, 0.0, _direction.z).normalized() * 0.5
 	if is_instance_valid(_emitter):
-		var up := Vector3.UP if absf(_direction.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
-		_emitter.global_transform = Transform3D(Basis.looking_at(_direction, up), origin)
+		_emitter.set_beam(origin + _direction * _stream.stream_range * 0.5, _direction * _stream.stream_range)
 	if is_instance_valid(_light):
 		_light.global_position = origin + _direction * 2.5
 		_light.light_energy = 2.5 + randf() * 1.5
@@ -158,9 +139,7 @@ func _stop() -> void:
 	if _movement != null:
 		_movement.speed_multiplier = 1.0
 	if is_instance_valid(_emitter):
-		_emitter.emitting = false
-		_emitter.reparent(get_tree().current_scene, true)
-		get_tree().create_timer(0.6, false).timeout.connect(_emitter.queue_free)
+		_emitter.stop()
 	if is_instance_valid(_light):
 		_light.queue_free()
 	_stream = null
@@ -171,3 +150,7 @@ func cancel() -> void:
 		_stop()
 	else:
 		super.cancel()
+
+## The stream's drawn width: it fans out to about the cone's width at full range.
+func _stream_width() -> float:
+	return clampf(tan(deg_to_rad(_stream.cone_half_angle_degrees)) * _stream.stream_range * 1.6, 1.2, 6.0)

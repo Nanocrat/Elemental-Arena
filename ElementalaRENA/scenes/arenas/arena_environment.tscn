@@ -1,30 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/toon_world.gd" id="1_toon"]
+[ext_resource type="Script" path="res://scripts/arena/stone_arena_builder.gd" id="1_builder"]
+[ext_resource type="Texture2D" path="res://assets/environments/skies/sky_stone.png" id="sky_tex"]
 
-[sub_resource type="FastNoiseLite" id="Noise_stone"]
-noise_type = 1
-frequency = 0.04
-fractal_octaves = 4
-
-[sub_resource type="Gradient" id="Gradient_stone"]
-colors = PackedColorArray(0.55, 0.53, 0.52, 1, 1, 1, 1, 1)
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture_stone"]
-width = 256
-height = 256
-seamless = true
-noise = SubResource("Noise_stone")
-color_ramp = SubResource("Gradient_stone")
-
-[sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
-sky_top_color = Color(0.13, 0.17, 0.32, 1)
-sky_horizon_color = Color(0.75, 0.52, 0.42, 1)
-sky_curve = 0.12
-ground_bottom_color = Color(0.08, 0.07, 0.08, 1)
-ground_horizon_color = Color(0.45, 0.33, 0.3, 1)
-sun_angle_max = 20.0
-sun_curve = 0.08
+[sub_resource type="PanoramaSkyMaterial" id="Sky_material"]
+panorama = ExtResource("sky_tex")
+energy_multiplier = 0.9
 
 [sub_resource type="Sky" id="Sky_arena"]
 sky_material = SubResource("Sky_material")
@@ -32,9 +13,10 @@ sky_material = SubResource("Sky_material")
 [sub_resource type="Environment" id="Environment_arena"]
 background_mode = 2
 sky = SubResource("Sky_arena")
+sky_rotation = Vector3(0, 0.8727, 0)
 ambient_light_source = 3
 ambient_light_color = Color(0.62, 0.66, 0.8, 1)
-ambient_light_sky_contribution = 0.6
+ambient_light_sky_contribution = 0.35
 ambient_light_energy = 0.9
 tonemap_mode = 3
 tonemap_exposure = 0.95
@@ -51,9 +33,9 @@ glow_intensity = 0.9
 glow_strength = 1.05
 glow_bloom = 0.04
 glow_blend_mode = 1
-glow_hdr_threshold = 0.95
+glow_hdr_threshold = 1.5
 fog_enabled = true
-fog_light_color = Color(0.42, 0.4, 0.5, 1)
+fog_light_color = Color(0.46, 0.42, 0.5, 1)
 fog_light_energy = 0.8
 fog_density = 0.005
 fog_sky_affect = 0.4
@@ -61,281 +43,22 @@ adjustment_enabled = true
 adjustment_contrast = 1.08
 adjustment_saturation = 1.12
 
-[sub_resource type="BoxShape3D" id="Shape_pedestal"]
-size = Vector3(1.4, 1.6, 1.4)
-
-[sub_resource type="StandardMaterial3D" id="Crystal_Fire"]
-albedo_color = Color(1, 0.4, 0.1, 1)
-emission_enabled = true
-emission = Color(1, 0.4, 0.1, 1)
-emission_energy_multiplier = 3.0
-
-[sub_resource type="PrismMesh" id="CrystalMesh_Fire"]
-material = SubResource("Crystal_Fire")
-size = Vector3(0.7, 1.4, 0.7)
-
-[sub_resource type="StandardMaterial3D" id="Crystal_Water"]
-albedo_color = Color(0.2, 0.65, 1, 1)
-emission_enabled = true
-emission = Color(0.2, 0.65, 1, 1)
-emission_energy_multiplier = 3.0
-
-[sub_resource type="PrismMesh" id="CrystalMesh_Water"]
-material = SubResource("Crystal_Water")
-size = Vector3(0.7, 1.4, 0.7)
-
-[sub_resource type="StandardMaterial3D" id="Crystal_Earth"]
-albedo_color = Color(0.55, 0.85, 0.3, 1)
-emission_enabled = true
-emission = Color(0.55, 0.85, 0.3, 1)
-emission_energy_multiplier = 3.0
-
-[sub_resource type="PrismMesh" id="CrystalMesh_Earth"]
-material = SubResource("Crystal_Earth")
-size = Vector3(0.7, 1.4, 0.7)
-
-[sub_resource type="StandardMaterial3D" id="Crystal_Air"]
-albedo_color = Color(0.85, 0.95, 1, 1)
-emission_enabled = true
-emission = Color(0.85, 0.95, 1, 1)
-emission_energy_multiplier = 3.0
-
-[sub_resource type="PrismMesh" id="CrystalMesh_Air"]
-material = SubResource("Crystal_Air")
-size = Vector3(0.7, 1.4, 0.7)
-
-[sub_resource type="BoxShape3D" id="Shape_floor"]
-size = Vector3(48, 1, 48)
-
-[sub_resource type="StandardMaterial3D" id="Material_floor"]
-albedo_color = Color(0.33, 0.3, 0.28, 1)
-albedo_texture = SubResource("NoiseTexture_stone")
-roughness = 0.92
-uv1_triplanar = true
-uv1_scale = Vector3(0.12, 0.12, 0.12)
-
-[sub_resource type="BoxMesh" id="Mesh_floor"]
-material = SubResource("Material_floor")
-size = Vector3(48, 1, 48)
-
-[sub_resource type="BoxShape3D" id="Shape_wall_x"]
-size = Vector3(48, 6, 1)
-
-[sub_resource type="StandardMaterial3D" id="Material_wall"]
-albedo_color = Color(0.3, 0.27, 0.26, 1)
-albedo_texture = SubResource("NoiseTexture_stone")
-roughness = 0.9
-uv1_triplanar = true
-uv1_scale = Vector3(0.2, 0.2, 0.2)
-
-[sub_resource type="BoxMesh" id="Mesh_wall_x"]
-material = SubResource("Material_wall")
-size = Vector3(48, 6, 1)
-
-[sub_resource type="BoxShape3D" id="Shape_wall_z"]
-size = Vector3(1, 6, 48)
-
-[sub_resource type="BoxMesh" id="Mesh_wall_z"]
-material = SubResource("Material_wall")
-size = Vector3(1, 6, 48)
-
-[sub_resource type="BoxShape3D" id="Shape_obstacle_wide"]
-size = Vector3(4, 2.5, 1.2)
-
-[sub_resource type="StandardMaterial3D" id="Material_obstacle"]
-albedo_color = Color(0.44, 0.39, 0.33, 1)
-albedo_texture = SubResource("NoiseTexture_stone")
-roughness = 0.85
-uv1_triplanar = true
-uv1_scale = Vector3(0.35, 0.35, 0.35)
-
-[sub_resource type="BoxMesh" id="Mesh_obstacle_wide"]
-material = SubResource("Material_obstacle")
-size = Vector3(4, 2.5, 1.2)
-
-[sub_resource type="BoxShape3D" id="Shape_obstacle_tall"]
-size = Vector3(1.2, 3.5, 4)
-
-[sub_resource type="BoxMesh" id="Mesh_obstacle_tall"]
-material = SubResource("Material_obstacle")
-size = Vector3(1.2, 3.5, 4)
-
-[sub_resource type="BoxMesh" id="Mesh_pedestal"]
-material = SubResource("Material_obstacle")
-size = Vector3(1.4, 1.6, 1.4)
-
 [node name="ArenaEnvironment" type="Node3D"]
-script = ExtResource("1_toon")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_arena")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.766044, 0.383022, -0.515839, 0, 0.802817, 0.596225, 0.642788, -0.456462, 0.614754, 0, 12, 0)
-light_color = Color(1, 0.86, 0.72, 1)
+light_color = Color(1, 0.87, 0.82, 1)
 light_energy = 1.35
 shadow_enabled = true
 directional_shadow_max_distance = 70.0
-
-[node name="Floor" type="StaticBody3D" parent="."]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-shape = SubResource("Shape_floor")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
-mesh = SubResource("Mesh_floor")
-
-[node name="NorthWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -24)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="NorthWall"]
-shape = SubResource("Shape_wall_x")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="NorthWall"]
-mesh = SubResource("Mesh_wall_x")
-
-[node name="SouthWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 24)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="SouthWall"]
-shape = SubResource("Shape_wall_x")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="SouthWall"]
-mesh = SubResource("Mesh_wall_x")
-
-[node name="WestWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 3, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="WestWall"]
-shape = SubResource("Shape_wall_z")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="WestWall"]
-mesh = SubResource("Mesh_wall_z")
-
-[node name="EastWall" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 3, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="EastWall"]
-shape = SubResource("Shape_wall_z")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="EastWall"]
-mesh = SubResource("Mesh_wall_z")
-
-[node name="CoverWest" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.25, -4)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="CoverWest"]
-shape = SubResource("Shape_obstacle_wide")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="CoverWest"]
-mesh = SubResource("Mesh_obstacle_wide")
-
-[node name="CoverEast" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.25, 4)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="CoverEast"]
-shape = SubResource("Shape_obstacle_wide")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="CoverEast"]
-mesh = SubResource("Mesh_obstacle_wide")
-
-[node name="PillarNorthEast" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.75, -9)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PillarNorthEast"]
-shape = SubResource("Shape_obstacle_tall")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="PillarNorthEast"]
-mesh = SubResource("Mesh_obstacle_tall")
-
-[node name="PillarSouthWest" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.75, 9)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="PillarSouthWest"]
-shape = SubResource("Shape_obstacle_tall")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="PillarSouthWest"]
-mesh = SubResource("Mesh_obstacle_tall")
 
 [node name="RimLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, 0.433013, -0.75, 0, 10, 0)
 light_color = Color(0.45, 0.6, 1, 1)
 light_energy = 0.45
 
-[node name="FireShrine" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.8, -20)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="FireShrine"]
-shape = SubResource("Shape_pedestal")
-
-[node name="Pedestal" type="MeshInstance3D" parent="FireShrine"]
-mesh = SubResource("Mesh_pedestal")
-
-[node name="Crystal" type="MeshInstance3D" parent="FireShrine"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 1.6, 0)
-mesh = SubResource("CrystalMesh_Fire")
-
-[node name="Glow" type="OmniLight3D" parent="FireShrine"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-light_color = Color(1, 0.4, 0.1, 1)
-light_energy = 2.5
-omni_range = 9.0
-
-[node name="WaterShrine" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.8, -20)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="WaterShrine"]
-shape = SubResource("Shape_pedestal")
-
-[node name="Pedestal" type="MeshInstance3D" parent="WaterShrine"]
-mesh = SubResource("Mesh_pedestal")
-
-[node name="Crystal" type="MeshInstance3D" parent="WaterShrine"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 1.6, 0)
-mesh = SubResource("CrystalMesh_Water")
-
-[node name="Glow" type="OmniLight3D" parent="WaterShrine"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-light_color = Color(0.2, 0.65, 1, 1)
-light_energy = 2.5
-omni_range = 9.0
-
-[node name="EarthShrine" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.8, 20)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="EarthShrine"]
-shape = SubResource("Shape_pedestal")
-
-[node name="Pedestal" type="MeshInstance3D" parent="EarthShrine"]
-mesh = SubResource("Mesh_pedestal")
-
-[node name="Crystal" type="MeshInstance3D" parent="EarthShrine"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 1.6, 0)
-mesh = SubResource("CrystalMesh_Earth")
-
-[node name="Glow" type="OmniLight3D" parent="EarthShrine"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-light_color = Color(0.55, 0.85, 0.3, 1)
-light_energy = 2.5
-omni_range = 9.0
-
-[node name="AirShrine" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.8, 20)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="AirShrine"]
-shape = SubResource("Shape_pedestal")
-
-[node name="Pedestal" type="MeshInstance3D" parent="AirShrine"]
-mesh = SubResource("Mesh_pedestal")
-
-[node name="Crystal" type="MeshInstance3D" parent="AirShrine"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 1.6, 0)
-mesh = SubResource("CrystalMesh_Air")
-
-[node name="Glow" type="OmniLight3D" parent="AirShrine"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-light_color = Color(0.85, 0.95, 1, 1)
-light_energy = 2.5
-omni_range = 9.0
+[node name="Stone" type="Node3D" parent="."]
+script = ExtResource("1_builder")

@@ -21,7 +21,8 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 		amount *= float(owner_node.get_meta(&"damage_taken_bonus"))
 	var was_alive := health.is_alive()
 	health.apply_damage(amount, source)
-	if was_alive:
+	# Props (breakable racks, the dojo gong) take hits but charge no ultimate or gauges.
+	if was_alive and not is_structure(health.get_parent()):
 		_charge_ultimate(source, amount * AbilityController.ULTIMATE_PER_DAMAGE_DEALT)
 		_charge_gauge(source, amount, true)
 		_charge_gauge(health.get_parent(), amount, false)
@@ -57,8 +58,16 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0, direct_freeze: float = 0.0) -> bool:
 	if definition == null:
 		return resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale, 0.0, direct_freeze)
-	var landed := resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
-		definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
+	# Basic attacks only deal damage (and their element's on-hit statuses): no stun, launch, knockdown or shove.
+	var landed: bool
+	_hit_flipbook = definition.hit_flipbook
+	if definition.basic_attack:
+		landed = resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color,
+			definition.hit_feel * feel_scale, 0.0, 0.0)
+	else:
+		landed = resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
+			definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
+	_hit_flipbook = &""
 	if landed and definition.extra_static_stacks > 0:
 		_apply_static(target, source, definition.extra_static_stacks, true)
 	if landed and definition.heat_on_hit != 0.0:
@@ -70,6 +79,10 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 			else:
 				abilities.add_heat(definition.heat_on_hit)
 	return landed
+
+## The hit flipbook of the ability whose hit is being resolved right now (set around the
+## synchronous resolve_hit call in apply_ability_hit; empty for every other hit).
+static var _hit_flipbook: StringName = &""
 
 ## Frostbind payoff: extra damage the first time a frozen fighter is hit (plus a knockdown).
 const SHATTER_BONUS_DAMAGE: float = 14.0
@@ -95,6 +108,15 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	var struck := HealthComponent.find_on(target)
+	if struck != null and is_structure(struck.get_parent()):
+		# A prop: plain damage only (no counters, guards, statuses or knockback), routed online like any hit.
+		if network != null:
+			var structure_route := int(network.call("route_hit", target, amount, source, push_direction,
+				0.0, 0.0, 0.0, color, feel, 0.0, 0.0))
+			if structure_route != ROUTE_APPLY:
+				return structure_route == ROUTE_SENT
+		return apply_damage(target, amount, source)
 	# Counter Surge: a fighter attacking someone mid-counter gets countered instead.
 	var countering := find_movement(target)
 	var attacker := find_movement(source)
@@ -199,10 +221,31 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		if health != null and health.is_alive():
 			StatusEffects.for_target(health.get_parent()).apply_freeze(freeze)
 	if target_3d != null:
+		var hit_kit: ElementDefinition = _element_of(source) if source != null and is_instance_valid(source) else null
 		var feel_node := tree.root.get_node_or_null(^"GameFeel") if tree != null else null
 		if feel_node != null:
-			feel_node.call("on_hit", target_3d.global_position, amount, color, feel)
+			feel_node.call("on_hit", target_3d.global_position, amount, color, feel,
+					hit_kit.hit_shake_scale if hit_kit != null else 1.0)
+		# An ability with its own hit flipbook (Lightning's autos) shows it on every landed hit.
+		if _hit_flipbook != &"" and feel > 0.0:
+			FlipbookFx.play(_hit_flipbook, target_3d.global_position + Vector3.UP * 1.0, clampf(1.0 + amount * 0.06, 1.0, 2.0))
+		# Every element's hits burst into its cel flipbook (fire, splash, rock, gust, sparks, ink).
+		if hit_kit != null and amount >= 6.0:
+			if _hit_flipbook == &"":
+				Vfx.element_burst(hit_kit.element_id, target_3d.global_position, clampf(1.1 + amount * 0.02, 1.1, 2.2))
+			if feel_node != null and feel > 0.0 and hit_kit.hit_flash > 0.0:
+				feel_node.call("screen_flash", hit_kit.hit_flash * clampf(amount / 20.0, 0.35, 1.0) * minf(feel, 1.0))
+			# Heavy hits leave the element's mark on the ground under the target (ElementFx MARK tier).
+			if amount >= ElementFx.MARK_MIN_DAMAGE and feel > 0.0:
+				var ground := CombatQuery.ground_below(target_3d, target_3d.global_position + Vector3.UP * 0.5, null, 0.0, 4.0)
+				if not ground.is_empty():
+					ElementFx.mark(hit_kit.element_id, ground.position as Vector3, clampf(0.9 + amount * 0.025, 1.0, 2.0))
+			# Each element's own impact under the shared hit sound, so hits are recognisable by ear.
+			Sound.play(ELEMENT_IMPACT_SOUNDS.get(hit_kit.element_id, &""), target_3d.global_position + Vector3.UP, -7.0)
 	return true
+
+const ELEMENT_IMPACT_SOUNDS: Dictionary = {&"fire": &"fire_impact", &"water": &"water_impact", &"earth": &"rock_crack",
+	&"air": &"air_impact", &"lightning": &"zap", &"shadow": &"shadow_impact"}
 
 ## Water: every hit soaks the target (see ElementDefinition "Wet").
 static func _apply_wet(target: Node, source: Node) -> void:
@@ -271,6 +314,10 @@ static func _element_of(node: Node) -> ElementDefinition:
 		return null
 	var abilities := node.get_node_or_null("AbilityController") as AbilityController
 	return abilities.get_element() if abilities != null else null
+
+## True for damageable props (group "structures": DojoBreakable racks, DojoGong), not fighters.
+static func is_structure(node: Node) -> bool:
+	return node != null and node.is_in_group(&"structures")
 
 static func find_movement(node: Node) -> CharacterMovement:
 	var current := node

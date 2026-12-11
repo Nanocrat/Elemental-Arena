@@ -123,19 +123,19 @@ func _test_dread_and_fade() -> void:
 	_check(not meshes.is_empty() and meshes.all(func(m: Node) -> bool: return (m as GeometryInstance3D).material_override == ShadowFx.fade_material()),
 		"faded, every mesh wears the one shadow material (nothing shows through his clothes)")
 	_check(player.get_node_or_null(NodePath(ShadowFx.FADE_WISPS)) != null, "and trails shadow smoke")
-	_check(is_equal_approx(player.get_dodge_cooldown_total(), 5.0) and player.get_dodge_cooldown_remaining() > 4.5, "Shadow's dodge takes 5 s to come back")
-	var dodges := [0]
-	player.dodged.connect(func(_style: StringName) -> void: dodges[0] += 1)
-	await get_tree().create_timer(0.6).timeout
-	player.dodge()
-	_check(dodges[0] == 0, "so a second dodge right away does nothing")
-	await get_tree().create_timer(1.0).timeout
+	_check(player.get_dodge_cooldown_total() < 2.0, "Shadow's dodge is on the normal cooldown (%.2f s)" % player.get_dodge_cooldown_total())
+	_check(not abilities.is_fade_ready() and abilities.get_fade_cooldown_remaining() > 7.5, "the next Fade is 8 s away")
+	await get_tree().create_timer(1.6).timeout
 	_check(ShadowFx.is_faded(player), "still faded after 1.6 s")
 	await get_tree().create_timer(0.7).timeout
 	_check(not ShadowFx.is_faded(player), "the Fade ends after 2 s")
 	var restored := true
 	for index in range(meshes.size()):
 		restored = restored and (meshes[index] as GeometryInstance3D).material_override == originals[index]
+	var dodges := [0]
+	player.dodged.connect(func(_style: StringName) -> void: dodges[0] += 1)
+	player.dodge()
+	_check(dodges[0] == 1 and not ShadowFx.is_faded(player), "a dodge inside the 8 s is a plain dodge (no Fade)")
 	_check(restored, "and his own materials come back")
 	await _close(parts)
 
@@ -288,10 +288,12 @@ func _test_wall_meld() -> void:
 	_check(player.is_clinging(), "clinging to the tall wall")
 	player.set_move_direction(Vector3.ZERO)
 	_check(abilities.begin_ability(&"e", AimContext.new(player.global_position, Vector3.FORWARD)), "surfacing on the wall")
+	# The head-first pitch tweens back upright at once, so sample it as he surfaces.
+	var surfacing_pitch := (player.get_node("VisualRig") as Node3D).rotation.x
 	await get_tree().physics_frame
 	_check(not player.is_clinging() and player.velocity.z > 3.0 and player.velocity.y > 2.0, "springs off it, out and up")
 	var rig := player.get_node("VisualRig") as Node3D
-	_check(rig.rotation.x < -1.2 and (-player.global_basis.z).dot(Vector3.BACK) > 0.9, "comes out of the wall sideways, head first, facing away from it")
+	_check(surfacing_pitch < -1.2 and rig.rotation.x < -0.5 and (-player.global_basis.z).dot(Vector3.BACK) > 0.9, "comes out of the wall sideways, head first, facing away from it")
 	await get_tree().create_timer(0.5).timeout
 	_check(absf(rig.rotation.x) < 0.1, "then swings upright")
 	_check(ShadowFx.anchors_of(player, get_tree()).is_empty(), "no shadow pool is left on a wall")
@@ -485,11 +487,13 @@ func _test_nightfall() -> void:
 	else:
 		_check(sun.is_empty() or (sun[0] as DirectionalLight3D).light_energy < energy * 0.5, "the arena goes dark")
 	_check(player.get_node_or_null(^"NightfallAura") != null, "Shadow wears a shadowy aura while night lasts")
-	await get_tree().create_timer(5.5).timeout
+	_check(is_equal_approx((load("res://resources/abilities/shadow_nightfall.tres") as UltimateDefinition).ult_duration, 5.0) and UltimateExecutor.NightfallEffect.VEIL_ALPHA >= 0.7,
+		"night lasts 5 s and nearly blinds the enemy's screen")
+	await get_tree().create_timer(2.5).timeout
 	# Dread fades after 5 s without a hit, so it's stacked shortly before the Eclipse.
 	StatusEffects.for_target(rival).add_dread(4, abilities.get_element())
 	health.reset_to_full()
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(2.2).timeout
 	_check(health.maximum_health - health.current_health >= 40.0, "the Eclipse hits hard with 4+ Dread (%.0f)" % (health.maximum_health - health.current_health))
 	_check(is_equal_approx(player.buff_speed_multiplier, 1.0) and is_equal_approx(abilities.cooldown_rate_bonus, 1.0), "the buffs end")
 	await get_tree().create_timer(1.6).timeout

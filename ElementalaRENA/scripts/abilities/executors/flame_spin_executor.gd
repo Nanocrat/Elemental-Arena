@@ -15,7 +15,6 @@ var _touch_left: float = 0.0
 var _released: bool = false
 var _rng := RandomNumberGenerator.new()
 var _vortex: Node3D
-var _rings: Array[MeshInstance3D] = []
 var _light: OmniLight3D
 var _loop: AudioStreamPlayer3D
 var danger_center: Vector3
@@ -60,8 +59,6 @@ func _physics_process(delta: float) -> void:
 	if _rig != null:
 		_rig.rotation.y += _spin_speed * delta
 	_vortex.global_position = user.global_position
-	for index in range(_rings.size()):
-		_rings[index].rotate_y(delta * (9.0 + index * 3.0) * (1.0 if index % 2 == 0 else -1.0))
 	_shot_left -= delta
 	while _shot_left <= 0.0:
 		_shot_left += _spin.shot_interval
@@ -85,7 +82,6 @@ func _throw_fireball() -> void:
 	get_tree().current_scene.add_child(projectile)
 	projectile.global_position = user.global_position + Vector3.UP * 1.2 + direction * 0.9
 	projectile.scale = Vector3.ONE * _spin.projectile_scale
-	Vfx.burst(projectile.global_position, _spin.flame_color, 4, 3.0, 0.06, 0.2, 0.0, direction, 30.0)
 
 func _singe_nearby() -> void:
 	for target in CombatQuery.targets_in_sphere(user, user.global_position + Vector3.UP, _spin.contact_radius, user):
@@ -97,42 +93,8 @@ func _build_vortex() -> void:
 	_vortex.top_level = true
 	user.add_child(_vortex)
 	_vortex.global_position = user.global_position
-	for index in range(3):
-		var mesh := TorusMesh.new()
-		var radius := 1.0 + index * 0.35
-		mesh.inner_radius = radius * 0.8
-		mesh.outer_radius = radius
-		mesh.rings = 24
-		mesh.ring_segments = 4
-		var material := Vfx.glow_material(Color(_spin.flame_color, 0.45 - index * 0.1), 2.2)
-		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mesh.material = material
-		var ring := MeshInstance3D.new()
-		ring.mesh = mesh
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.position.y = 0.3 + index * 0.75
-		ring.rotation = Vector3(randf_range(-0.2, 0.2), 0.0, randf_range(-0.2, 0.2))
-		_vortex.add_child(ring)
-		_rings.append(ring)
-	var flames := CPUParticles3D.new()
-	flames.amount = 70
-	flames.lifetime = 0.7
-	flames.local_coords = false
-	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	flames.emission_ring_axis = Vector3.UP
-	flames.emission_ring_radius = 1.2
-	flames.emission_ring_inner_radius = 0.6
-	flames.emission_ring_height = 0.3
-	flames.direction = Vector3.UP
-	flames.spread = 20.0
-	flames.initial_velocity_min = 2.5
-	flames.initial_velocity_max = 5.0
-	flames.orbit_velocity_min = 1.2
-	flames.orbit_velocity_max = 1.8
-	flames.gravity = Vector3(0.0, 2.0, 0.0)
-	Vfx.style_glow_particles(flames, _spin.flame_color, 0.12)
-	_vortex.add_child(flames)
-	flames.emitting = true
+	# The drawn fire tornado (a looping flipbook standing on the ground) is the vortex's look.
+	FlipbookFx.play(&"inferno_vortex", Vector3.ZERO, 3.6, _vortex)
 	_light = OmniLight3D.new()
 	_light.light_color = _spin.flame_color
 	_light.light_energy = 3.0
@@ -150,7 +112,7 @@ func _stop() -> void:
 		if _rig.has_method("stop_actions"):
 			_rig.call("stop_actions")
 	if is_instance_valid(_vortex):
-		Vfx.burst(_vortex.global_position + Vector3.UP, _spin.flame_color, 24, 6.0, 0.08, 0.4, 0.0, Vector3.UP, 120.0)
+		FlipbookFx.play(&"fire_explosion", _vortex.global_position + Vector3.UP * 1.0, 2.4)
 		_vortex.queue_free()
 	Sound.stop(_loop, 0.2)
 	_spin = null

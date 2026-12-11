@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "gamedev-2d-art-vfx-2d": {
+      "commit": "299af86d41e5ef9f2dccd1da9da314631c773657",
+      "computedHash": "8dba0f41e4ea585bcb1156737b52e76ca74efbc1b1559cfd94eb8be33924db3d",
+      "skillPath": "skills/gamedev/2d-art/vfx-2d/SKILL.md",
+      "source": "claude-dev-suite/claude-dev-suite",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -38,12 +38,16 @@ func activate(_aim: AimContext) -> bool:
 	_orb_material = Vfx.glow_material(Color(_shot.orb_color, 0.95), 3.0, false)
 	mesh.material = _orb_material
 	_orb = MeshInstance3D.new()
-	_orb.mesh = mesh
+	# Blazing Orb: the drawn fireball is the orb (the icicle keeps its mesh until Water's pass).
+	if _shot.icicle:
+		_orb.mesh = mesh
 	if _shot.icicle:
 		_orb.rotation.x = -PI * 0.5  # tip points along the aim (-Z)
 	_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	user.add_child(_orb)
 	_orb.position = Vector3(0.0, 1.2, -0.55)
+	if not _shot.icicle:
+		FlipbookFx.play(&"fireball", Vector3.ZERO, 1.6, _orb)
 	_sparks = CPUParticles3D.new()
 	_sparks.amount = 24
 	_sparks.lifetime = 0.5
@@ -59,7 +63,7 @@ func activate(_aim: AimContext) -> bool:
 	_sparks.gravity = Vector3.ZERO
 	Vfx.style_glow_particles(_sparks, _shot.orb_color, 0.05)
 	_orb.add_child(_sparks)
-	_sparks.emitting = true
+	_sparks.emitting = _shot.icicle
 	_light = OmniLight3D.new()
 	_light.light_color = _shot.orb_color
 	_light.light_energy = 1.0
@@ -120,7 +124,10 @@ func _physics_process(delta: float) -> void:
 	if amount >= 1.0 and not _full_announced:
 		_full_announced = true
 		Sound.play(&"nova", user.global_position + Vector3.UP, -6.0)
-		Vfx.ring(_orb.global_position, 1.2, _shot.orb_color, 0.25, 0.3)
+		if _shot.icicle:
+			Vfx.ring(_orb.global_position, 1.2, _shot.orb_color, 0.25, 0.3)
+		else:
+			FlipbookFx.play(&"fire_jab", _orb.global_position, 1.6)
 		if _shot.icicle:
 			Vfx.burst(_orb.global_position, Color(0.85, 0.97, 1.0), 24, 5.0, 0.06, 0.4, -6.0, Vector3.UP, 180.0)
 			Vfx.ring(user.global_position + Vector3.UP * 0.05, 2.2, _shot.orb_color, 0.35, 0.3)
@@ -157,7 +164,10 @@ func release(aim: AimContext) -> void:
 	if rig != null:
 		rig.play_action(_shot.release_animation, 1.6)
 	Sound.play(_shot.release_sound, origin, lerpf(-4.0, 4.0, amount))
-	Vfx.burst(origin, _shot.orb_color, int(lerpf(10, 40, amount)), lerpf(4.0, 9.0, amount), 0.08, 0.35, 0.0, direction, 40.0)
+	if _shot.icicle:
+		Vfx.burst(origin, _shot.orb_color, int(lerpf(10, 40, amount)), lerpf(4.0, 9.0, amount), 0.08, 0.35, 0.0, direction, 40.0)
+	else:
+		FlipbookFx.play(&"fire_jab", origin, lerpf(1.2, 2.2, amount))
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null and amount >= 1.0:
 		feel.call("shake", 0.25, origin)

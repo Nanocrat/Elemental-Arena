@@ -8,9 +8,14 @@ var _aim: AimContext
 var _start: Vector3
 var _hold: Vector3
 var _elapsed: float = 0.0
+## Rise time: up to the clip's strike frame when measured, else the definition's rise_seconds.
+var _rise: float = 0.12
 
 func activate(aim: AimContext) -> bool:
 	_rock = definition as RockThrowDefinition
+	if _rock != null:
+		var impact := _rock.impact_delay()
+		_rise = maxf(impact, 0.05) if impact >= 0.0 else _rock.rise_seconds
 	if _rock == null or user == null or aim == null or definition.projectile_scene == null:
 		return false
 	_projectile = create_projectile()
@@ -38,7 +43,7 @@ func _physics_process(delta: float) -> void:
 		finish()
 		return
 	_elapsed += delta
-	var t := clampf(_elapsed / _rock.rise_seconds, 0.0, 1.0)
+	var t := clampf(_elapsed / _rise, 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - t, 3.0)
 	_projectile.global_position = _start.lerp(_hold, eased)
 	_projectile.rotate_y(delta * 8.0)

@@ -12,6 +12,9 @@ collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"fire_impact"
+flipbook = &"fireball"
+flipbook_size = 0.7
+impact_flipbook = &"fire_jab"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_fire_punch")

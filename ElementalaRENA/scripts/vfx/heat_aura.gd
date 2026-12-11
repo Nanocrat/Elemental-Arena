@@ -20,6 +20,9 @@ var _ring_material: StandardMaterial3D
 var _flare_left: float = 0.0
 var _time: float = 0.0
 var _shown: float = 0.0
+## Drawn PhotoCraft flames layered over the particles: one on each fist, a ring at the feet when hot.
+var _hand_fx: Array[FlipbookFx] = []
+var _feet_fx: FlipbookFx
 
 const FLAME: Color = Color(1.0, 0.42, 0.08)
 
@@ -93,6 +96,15 @@ func _process(delta: float) -> void:
 		flame.emitting = hand_on
 		flame.scale = Vector3.ONE * lerpf(0.5, 1.8, _shown)
 		flame.speed_scale = lerpf(0.8, 1.7, _shown)
+	for fx in _hand_fx:
+		if is_instance_valid(fx):
+			fx.visible = hand_on
+			fx.scale = Vector3.ONE * lerpf(0.55, 1.4, _shown)
+	if _feet_fx == null and is_inside_tree():
+		_feet_fx = FlipbookFx.play(&"flame_patch", Vector3.ZERO, 1.7, self)
+	if is_instance_valid(_feet_fx):
+		_feet_fx.visible = active and not overheated and _shown > 0.65
+		_feet_fx.scale = Vector3.ONE * lerpf(0.7, 1.15, inverse_lerp(0.65, 1.0, _shown))
 	_embers.emitting = active and not overheated and _shown > 0.4
 	_embers.speed_scale = lerpf(0.7, 1.8, _shown)
 	_embers.scale = Vector3.ONE * lerpf(0.8, 1.3, _shown)
@@ -108,6 +120,7 @@ func _process(delta: float) -> void:
 			var side := 1.0 if randf() < 0.5 else -1.0
 			var shoulder := global_position + Vector3.UP * 1.45 + global_basis.x * 0.25 * side
 			Vfx.burst(shoulder, FLAME, int(lerpf(6, 16, _shown)), lerpf(2.5, 5.0, _shown), 0.07, 0.4, 2.0, Vector3.UP + global_basis.x * 0.4 * side, 30.0)
+			FlipbookFx.play(&"fire_jab", shoulder + Vector3.UP * 0.15, lerpf(0.6, 1.0, _shown))
 	elif overheated and randf() < delta * 6.0:
 		Vfx.burst(global_position + Vector3.UP * randf_range(0.8, 1.6), Color(1.0, 0.6, 0.2), 4, 3.0, 0.04, 0.3, -8.0, Vector3.UP, 120.0)
 	var ring_alpha := smoothstep(0.88, 1.0, _shown) * (0.45 + 0.25 * sin(_time * 9.0)) if active and not overheated else 0.0
@@ -119,6 +132,10 @@ func _ensure_hands() -> void:
 	if _skeleton != null and is_instance_valid(_skeleton) and not _hands.is_empty() and is_instance_valid(_hands[0]):
 		return
 	_hands.clear()
+	for fx in _hand_fx:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_hand_fx.clear()
 	_skeleton = null
 	if rig == null:
 		return
@@ -142,6 +159,10 @@ func _ensure_hands() -> void:
 		flame.gravity = Vector3(0.0, 2.5, 0.0)
 		attachment.add_child(flame)
 		_hands.append(flame)
+		var drawn := FlipbookFx.play(&"fireball", Vector3.ZERO, 0.42, attachment)
+		if drawn != null:
+			drawn.visible = false
+			_hand_fx.append(drawn)
 
 func _particles(amount: int, lifetime: float, color: Color, size: float) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()

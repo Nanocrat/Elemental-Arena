@@ -1,9 +1,34 @@
 class_name ProjectileAbilityExecutor
 extends AbilityExecutor
-## Creates one configured projectile and completes the ability activation.
+## Creates one configured projectile and completes the ability activation. With a measured
+## impact frame (AbilityDefinition.impact_seconds) it fires on that frame of the cast clip.
+
+var _pending_aim: AimContext
+var _release_left: float = 0.0
 
 func activate(aim: AimContext) -> bool:
 	if user == null or definition == null or aim == null or definition.projectile_scene == null:
+		return false
+	var delay := definition.impact_delay()
+	if delay > 0.0:
+		_pending_aim = aim
+		_release_left = delay
+		return true
+	return _release(aim)
+
+func _physics_process(delta: float) -> void:
+	if _pending_aim == null:
+		return
+	_release_left -= delta
+	if _release_left <= 0.0:
+		var aim := _pending_aim
+		_pending_aim = null
+		if not _release(aim):
+			finish()
+
+## Spawns the projectile from where the caster is now.
+func _release(aim: AimContext) -> bool:
+	if user == null or not is_instance_valid(user) or not user.is_inside_tree():
 		return false
 	var projectile := create_projectile()
 	if projectile == null:

@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 			lerpf(global_position.z, goal.z, horizontal))
 
 func _process(delta: float) -> void:
-	# Real-time delta so hitstop doesn't freeze camera response.
+	# Real-time delta so knockout slow motion doesn't slow camera response.
 	var real_delta := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale < 1.0 else delta
 	# Keep camera yaw world-relative while the character turns toward movement.
 	global_rotation = Vector3(0.0, _yaw, 0.0)

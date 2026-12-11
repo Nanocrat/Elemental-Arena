@@ -1,0 +1,653 @@
+{
+ "zap_arc": {
+  "seconds": 0.2,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Any zap between two points (LightningArc), stretched"
+ },
+ "spark_bolt": {
+  "seconds": 0.25,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Spark autos projectile head (loop)"
+ },
+ "jump_zap": {
+  "seconds": 0.35,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Lightning double jump under the feet"
+ },
+ "spark_snap": {
+  "seconds": 0.3,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Spark 1/2 autos: small fast snap"
+ },
+ "finisher_slash": {
+  "seconds": 0.45,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Bolt Finisher: horizontal slash, speed lines"
+ },
+ "ball_orb": {
+  "seconds": 0.6,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Ball Lightning orb (loop)"
+ },
+ "ball_detonate": {
+  "seconds": 0.6,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Ball Lightning detonation"
+ },
+ "blink_strike": {
+  "seconds": 0.4,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Blink departure: bolt onto the spot"
+ },
+ "blink_arrive": {
+  "seconds": 0.35,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Blink arrival: crackling ring"
+ },
+ "afterimage_crackle": {
+  "seconds": 0.5,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Blink afterimage (loop)"
+ },
+ "thunderclap_ground": {
+  "seconds": 0.5,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Thunderclap ground decal (top-down)"
+ },
+ "counter_guard": {
+  "seconds": 0.4,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Counter Surge window (loop)"
+ },
+ "counter_cross": {
+  "seconds": 0.4,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Counter Surge success X-cross"
+ },
+ "overcharge_sparks": {
+  "seconds": 0.5,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Overcharge body sparks (loop)"
+ },
+ "rail_charge": {
+  "seconds": 0.5,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Rail Shot charge (loop)"
+ },
+ "rail_beam": {
+  "seconds": 0.25,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Rail Shot beam strip (loop, stretched)"
+ },
+ "rail_muzzle": {
+  "seconds": 0.25,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Rail Shot muzzle flash (fires right)"
+ },
+ "storm_cloud": {
+  "seconds": 1.0,
+  "loop": true,
+  "tints": [
+   [
+    0.16,
+    0.16,
+    0.26,
+    0.6
+   ],
+   [
+    0.11,
+    0.11,
+    0.17,
+    1.0
+   ],
+   [
+    0.25,
+    0.26,
+    0.36,
+    1.0
+   ],
+   [
+    0.82,
+    0.85,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Thunderstorm cloud (loop)"
+ },
+ "storm_strike": {
+  "seconds": 0.45,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Thunderstorm strike bolt"
+ },
+ "storm_marker": {
+  "seconds": 0.8,
+  "loop": true,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Thunderstorm warning ring (loop, ground)"
+ },
+ "static_discharge": {
+  "seconds": 0.6,
+  "loop": false,
+  "tints": [
+   [
+    0.55,
+    0.48,
+    1.0,
+    0.6
+   ],
+   [
+    0.4,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    0.67,
+    0.75,
+    1.0,
+    1.0
+   ],
+   [
+    0.96,
+    0.98,
+    1.0,
+    1.0
+   ]
+  ],
+  "note": "Static discharge stun"
+ }
+}

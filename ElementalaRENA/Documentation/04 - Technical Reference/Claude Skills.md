@@ -11,6 +11,20 @@ Reusable procedures Claude loads when a task matches (all in `.claude/skills/`, 
 | `document` | keeping this vault current, session logs | docs only |
 | `review` | reviewing changes by severity — **manual only** (`/review`) | no |
 
+### Environment pipeline (added 2026-12-10, D26)
+One lead skill plus four stage skills. Each points to [[Environment Art Direction]] (the look) and [[Blender Workflow]] (tooling rules) instead of repeating them.
+| Skill | Use for |
+|---|---|
+| `environment-art` | the 11-stage map process, owner preview gates, review checklist; routes to the others |
+| `level-design` | metrics from code, multiplayer layout rules, spawns, greybox + traversal tests |
+| `blender-modeling` | live MCP / headless modelling, modular grid, naming, validation, capture to scripts or `.blend` |
+| `low-poly-texturing` | script-painted PNG tileables, UVs and texel density, material names for the `ToonStyle` swap |
+| `godot-environment` | GLB import, `ArenaBuilder` integration, collision, lighting, registration, map tests |
+
+Live Blender work in these skills uses BlendRelay (`mcp__blendrelay__*`, D27).
+
+The owner's brief asked for `.agents/skills/` (a Codex path). Claude Code loads project skills from `.claude/skills/`, so they live there.
+
 ## Third-party skills
 From `arjun988/blender-skills` (MIT), copied in 2026-12-08: `lowpoly-style`, `godot-export`, shared `references/`. Plain Markdown (no scripts). Read and checked before use.
 

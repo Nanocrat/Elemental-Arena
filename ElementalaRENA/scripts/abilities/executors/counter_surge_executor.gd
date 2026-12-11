@@ -9,7 +9,8 @@ const COUNTER_META: StringName = &"counter"
 
 var _bolt: LightningDefinition
 var _left: float = 0.0
-var _aura: CPUParticles3D
+## The drawn crackling hexagon shown for the counter window.
+var _guard: FlipbookFx
 var _triggered: bool = false
 
 func activate(_aim: AimContext) -> bool:
@@ -18,20 +19,7 @@ func activate(_aim: AimContext) -> bool:
 		return false
 	_left = _bolt.counter_window
 	user.set_meta(COUNTER_META, self)
-	_aura = CPUParticles3D.new()
-	_aura.amount = 30
-	_aura.lifetime = 0.25
-	_aura.local_coords = false
-	_aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
-	_aura.emission_sphere_radius = 0.9
-	_aura.spread = 180.0
-	_aura.initial_velocity_min = 0.5
-	_aura.initial_velocity_max = 1.5
-	_aura.gravity = Vector3.ZERO
-	Vfx.style_glow_particles(_aura, _bolt.bolt_color, 0.04)
-	user.add_child(_aura)
-	_aura.position = Vector3.UP * 1.0
-	_aura.emitting = true
+	_guard = FlipbookFx.play(&"counter_guard", Vector3.UP * 1.0, 2.4, user)
 	var movement := user as CharacterMovement
 	if movement != null:
 		movement.speed_multiplier = 0.3
@@ -86,15 +74,14 @@ func perform(attacker: Node3D) -> void:
 	LightningArc.strike(spot + Vector3.UP * 1.2, attacker.global_position + Vector3.UP, Color.WHITE, 0.25, 0.06)
 	DamageService.apply_ability_hit(attacker, bolt.counter_damage, user, attacker.global_position - spot, bolt, bolt.bolt_color, 1.5)
 	Vfx.flash_light(spot + Vector3.UP, bolt.bolt_color, 7.0, 8.0, 0.2)
-	Vfx.burst(attacker.global_position + Vector3.UP, bolt.bolt_color, 30, 7.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
+	FlipbookFx.play(&"counter_cross", attacker.global_position + Vector3.UP, 2.6)
 	Sound.play(&"thunder", spot, 0.0)
 	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController
 	if rig != null:
 		rig.play_action(&"bend/bolt_throw", 1.6, true)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
-		feel.call("hitstop", 0.08)
-		feel.call("shake", 0.3, spot)
+		feel.call("shake", 0.4, spot)
 	_end()
 
 func _end() -> void:
@@ -103,8 +90,8 @@ func _end() -> void:
 	var movement := user as CharacterMovement
 	if movement != null:
 		movement.speed_multiplier = 1.0
-	if is_instance_valid(_aura):
-		_aura.queue_free()
+	if is_instance_valid(_guard):
+		_guard.stop()
 	_bolt = null
 	finish()
 
