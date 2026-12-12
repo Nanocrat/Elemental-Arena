@@ -30,6 +30,7 @@ func _run() -> void:
 	await _test_updraft_blast()
 	await _test_ai_special_moves()
 	await _test_basic_attacks_dont_stun()
+	await _test_directional_flips()
 
 ## Arena with the player as `element` and a still rival of `rival_element`.
 func _arena(element: int, rival_element: int = FIRE) -> Array:
@@ -171,7 +172,7 @@ func _test_air() -> void:
 	_check(abilities.get_ability(&"x").display_name == "Typhoon", "Air's ultimate is Typhoon")
 	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
 	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Typhoon cast")
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout   # 0.8 s cast + 0.8 s forming (D44)
 	var storm: Node = null
 	for node in get_tree().current_scene.find_children("*", "", true, false):
 		if node is Cyclone:
@@ -193,7 +194,7 @@ func _test_lightning_and_fire() -> void:
 	await get_tree().create_timer(1.5).timeout
 	player.set_move_direction(Vector3.ZERO)
 	player.set_sprint_active(false)
-	_check(abilities.gauge > 20.0, "running fills Charge (%.0f)" % abilities.gauge)
+	_check(abilities.gauge > 8.0, "running fills Charge (8/s since D44) (%.0f)" % abilities.gauge)
 	await get_tree().create_timer(0.4).timeout
 	player.global_position = Vector3(0.0, 0.05, 4.0)
 	rival.global_position = Vector3(0.0, 0.05, -2.0)
@@ -458,6 +459,59 @@ func _test_ai_special_moves() -> void:
 	brain = rival.get_node("AIFighterBrain") as AIFighterBrain
 	_check(brain.call("_try_guard"), "Earth AI raises Boulder Shield against an incoming shot")
 	await _close(parts)
+
+## Owner (2026-12-11): Air and Fire front-flip when double-jumping forward and back-flip when
+## double-jumping backward (facing forward while they travel back); other fighters keep their clip.
+func _test_directional_flips() -> void:
+	for element in [AIR, FIRE, WATER]:
+		var parts := await _arena(element)
+		var player := parts[1] as CharacterMovement
+		var rig := player.get_node("VisualRig") as PlayerAnimationController
+		var name := MatchSettings.ELEMENT_NAMES[element]
+		player.dodge_reference = -player.global_transform.basis.z
+		var forward := player.dodge_reference
+		for back in [false, true]:
+			await _land(player)
+			player.set_move_direction(Vector3.ZERO)
+			player.jump()
+			await get_tree().physics_frame
+			player.release_jump()
+			await get_tree().create_timer(0.2).timeout
+			player.set_move_direction(-forward if back else forward)
+			var jumped := [false]
+			var on_jump := func() -> void: jumped[0] = true
+			player.air_jump_started.connect(on_jump)
+			player.jump()
+			for step in range(20):
+				if jumped[0]:
+					break
+				await get_tree().physics_frame
+			await get_tree().process_frame
+			player.air_jump_started.disconnect(on_jump)
+			player.release_jump()
+			_check(jumped[0], "%s double-jumps (%s)" % [name, "back" if back else "forward"])
+			var clip: StringName = (rig.get("_full_clip") as AnimationNodeAnimation).animation
+			var facing := -player.global_transform.basis.z
+			if element == WATER:
+				_check(clip == &"mixamo/DJ_water", "%s keeps its own double jump either way (%s)" % [name, clip])
+			elif back:
+				_check(player.last_air_jump_backward and clip == PlayerAnimationController.BACK_FLIP,
+					"%s back-flips when double-jumping backward (%s)" % [name, clip])
+				await get_tree().create_timer(0.3).timeout
+				_check(facing.dot(forward) > 0.7 and (-player.global_transform.basis.z).dot(forward) > 0.7,
+					"and keeps facing forward while travelling back")
+			else:
+				_check(not player.last_air_jump_backward and clip == PlayerAnimationController.FRONT_FLIP,
+					"%s front-flips when double-jumping forward (%s)" % [name, clip])
+		await _close(parts)
+
+func _land(player: CharacterMovement) -> void:
+	player.set_move_direction(Vector3.ZERO)
+	for step in range(240):
+		if player.is_on_floor():
+			break
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.2).timeout
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

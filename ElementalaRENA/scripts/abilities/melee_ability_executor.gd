@@ -26,12 +26,52 @@ func activate(aim: AimContext) -> bool:
 		_forward = -user.global_transform.basis.z
 		_forward.y = 0.0
 	_forward = _forward.normalized()
+	_step_in(aim)
 	_collect_excluded_rids(user)
 	if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
 		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _startup + _attack.active_seconds + 0.08, _attack.effect_color)
 	else:
 		_spawn_melee_arc()
 	return true
+
+## The small step a melee auto takes toward the enemy AutoAim picked (D45): speed, longest
+## duration, and how close it stops.
+const STEP_IN_SPEED: float = 8.0
+const STEP_IN_SECONDS: float = 0.22
+const STEP_IN_STOP: float = 1.5
+var _step_target: Node3D
+var _step_left: float = 0.0
+
+## Melee autos step in toward the enemy the aim assist locked onto (if they aren't already in
+## the fighter's face), and turn to face them, so palms connect instead of whiffing short.
+func _step_in(aim: AimContext) -> void:
+	var movement := user as CharacterMovement
+	var target := aim.hit_node as Node3D
+	if not _attack.basic_attack or movement == null or movement.net_puppet or target == null or not movement.is_on_floor():
+		return
+	var offset := target.global_position - user.global_position
+	offset.y = 0.0
+	if offset.length() < STEP_IN_STOP or offset.length() > _attack.attack_range + AutoAim.EXTRA_REACH + 0.5:
+		return
+	_step_target = target
+	_step_left = STEP_IN_SECONDS
+	movement.face_direction(_forward, _attack.startup_seconds + _attack.active_seconds + 0.1)
+
+## Keeps the step going (ground friction would stop a single push) until close or out of time.
+func _update_step(delta: float) -> void:
+	_step_left -= delta
+	var movement := user as CharacterMovement
+	if movement == null or not is_instance_valid(_step_target) or AutoAim.is_dodging(_step_target) or movement.is_staggered():
+		_step_left = 0.0
+		return
+	var offset := _step_target.global_position - user.global_position
+	offset.y = 0.0
+	if offset.length() <= STEP_IN_STOP:
+		_step_left = 0.0
+		return
+	var step := offset.normalized() * STEP_IN_SPEED
+	movement.velocity.x = step.x
+	movement.velocity.z = step.z
 
 static func _skeleton_of(body: Node) -> Skeleton3D:
 	var rig := body.get_node_or_null("VisualRig") if body != null else null
@@ -42,6 +82,12 @@ func _physics_process(delta: float) -> void:
 	if _attack == null:
 		return
 	_elapsed += delta
+	if _step_left > 0.0:
+		_update_step(delta)
+		# Hold the blow until the step brings them into reach (a lunge, not a whiff).
+		if _step_left > 0.0 and is_instance_valid(_step_target) \
+				and Vector2(_step_target.global_position.x - user.global_position.x, _step_target.global_position.z - user.global_position.z).length() > _attack.attack_range * 0.8:
+			_elapsed = minf(_elapsed, _startup)
 	var window_end := _startup + _attack.active_seconds
 	if _elapsed >= _startup and _elapsed <= window_end:
 		_sweep_hit_area()
@@ -72,7 +118,7 @@ func _sweep_hit_area() -> void:
 			var query := PhysicsShapeQueryParameters3D.new()
 			query.shape = sphere
 			query.transform = Transform3D(Basis.IDENTITY, user.global_position + Vector3.UP * _attack.strike_height + ray_direction * distance)
-			query.collision_mask = _attack.melee_collision_mask
+			query.collision_mask = HealthComponent.HURTBOX_MASK   # only damageable bodies (was every layer incl. the level)
 			query.collide_with_bodies = true
 			query.collide_with_areas = true
 			query.exclude = _exclude_rids

@@ -4,8 +4,8 @@ extends AbilityExecutor
 ## to it and travels over it as a shadow (toward the wall climbs, away descends, sideways runs
 ## along it; where it ends he pops onto the top). While melded he can't be hit
 ## or targeted (no collision layer, `untargetable` meta), moves faster and can't attack or cast.
-## The time comes from his Umbra gauge (empty = meld_min_seconds, full = meld_max_seconds; free
-## during Nightfall). Press E again or run out to rise with an uppercut that launches whoever is
+## The time comes from his Umbra gauge (empty = meld_min_seconds, full = meld_max_seconds).
+## Press E again or run out to rise with an uppercut that launches whoever is
 ## close and leaves a small slowing pool (a shadow anchor for Grasping Dark). Surfacing from a
 ## wall springs him off it (the uppercut still hits around him, no pool). An active Shadow
 ## Double melds and rises with him.
@@ -36,7 +36,7 @@ func activate(_aim: AimContext) -> bool:
 		return false
 	var abilities := user.get_node_or_null("AbilityController") as AbilityController
 	var fraction := 1.0
-	if abilities != null and not bool(user.get_meta(&"nightfall_active", false)):
+	if abilities != null:
 		fraction = abilities.spend_gauge()
 	_seconds = lerpf(_shadow.meld_min_seconds, _shadow.meld_max_seconds, fraction)
 	_sink()

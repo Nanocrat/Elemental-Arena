@@ -115,7 +115,7 @@ func _reel(delta: float) -> bool:
 	return true
 
 func _splash(position: Vector3) -> void:
-	Vfx.burst(position, _lash.lash_color, 18, 6.0, 0.08, 0.4, -12.0, Vector3.UP, 120.0)
+	FlipbookFx.play(&"splash_hit", position, 1.8)
 
 func _build_visual() -> void:
 	var material := Vfx.glow_material(Color(_lash.lash_color, 0.85), 1.6)

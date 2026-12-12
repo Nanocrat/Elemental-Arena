@@ -12,6 +12,8 @@ var _burn_source: Node
 var _flames: CPUParticles3D
 ## Drawn PhotoCraft flames layered over the Burn particles.
 var _flames_fx: FlipbookFx
+## Drawn PhotoCraft drops layered over the Wet particles.
+var _drips_fx: FlipbookFx
 var frozen_left: float = 0.0
 ## Water's Wet: freezing hits from Water only freeze a Wet target.
 var wet_left: float = 0.0
@@ -74,6 +76,9 @@ func apply_freeze(seconds: float) -> void:
 	body.apply_knockback(Vector3.ZERO, seconds)
 	var block := MeshInstance3D.new()
 	_ice_block = block
+	# Drawn frost over the ice block (freed with it) and a burst of ice as it forms.
+	FlipbookFx.play(&"frost_crust", Vector3.DOWN * 1.0, 2.2, block)
+	FlipbookFx.play(&"ice_burst", body.global_position + Vector3.UP, 2.0)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(1.0, 2.1, 1.0)
 	var material := StandardMaterial3D.new()
@@ -140,6 +145,10 @@ func _set_drips(on: bool) -> void:
 		owner_body.add_child(_drips)
 		_drips.position = Vector3.UP * 1.0
 	_drips.emitting = on
+	if on and not is_instance_valid(_drips_fx):
+		_drips_fx = FlipbookFx.play(&"wet_drips", Vector3.ZERO, 2.0, owner_body)
+	elif not on and is_instance_valid(_drips_fx):
+		_drips_fx.stop()
 
 ## Quicksand and similar: slows the fighter's movement for a moment.
 func apply_slow(factor: float, seconds: float) -> void:
@@ -291,8 +300,7 @@ func shatter() -> void:
 	_broadcast(&"shatter", 0.0)
 	if _ice_block != null and is_instance_valid(_ice_block):
 		var where := _ice_block.global_position
-		Vfx.burst(where, Color(0.8, 0.96, 1.0), 40, 9.0, 0.12, 0.7, -14.0, Vector3.UP, 140.0, true)
-		Vfx.ring(where - Vector3.UP * 0.9, 2.4, Color(0.7, 0.92, 1.0), 0.35, 0.35)
+		FlipbookFx.play(&"ice_burst", where, 3.2)
 		Vfx.flash_light(where, Color(0.7, 0.9, 1.0), 4.0, 6.0, 0.25)
 		Sound.play(&"rock_crack", where, 4.0)
 		_ice_block.queue_free()

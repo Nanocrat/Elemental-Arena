@@ -12,7 +12,7 @@ const LAYERS: Array[String] = ["glow", "rim", "mid", "core"]
 ## Storm cloud: soft dark haze, shadowed underside, grey body, pale tops and the lightning inside.
 const CLOUD_TINTS: Array[Color] = [Color(0.16, 0.16, 0.26, 0.6), Color(0.11, 0.11, 0.17), Color(0.25, 0.26, 0.36), Color(0.82, 0.85, 1.0)]
 ## name -> [seconds per pass, loops, facing, draws over what it's on, ground row in px below the cell
-## centre, element (default lightning)]. Timings match assets/vfx/<element>/abilities/effects.json
+## centre, element (default lightning), tint set (default the element's; see TINT_SETS)]. Timings match assets/vfx/<element>/abilities/effects.json
 ## (what the owner approved in the previews).
 const EFFECTS: Dictionary = {
 	&"zap_arc": [0.2, false, Facing.BEAM, false, 0.0],
@@ -46,6 +46,24 @@ const EFFECTS: Dictionary = {
 	&"fire_explosion": [0.6, false, Facing.CAMERA, false, 0.0, &"fire"],
 	&"sun_orb": [0.8, true, Facing.CAMERA, false, 0.0, &"fire"],
 	&"flame_jump": [0.35, false, Facing.UPRIGHT, false, -44.0, &"fire"],
+	&"splash_hit": [0.35, false, Facing.CAMERA, true, 0.0, &"water"],
+	&"whip_spray": [0.3, false, Facing.CAMERA, false, 0.0, &"water"],
+	&"tidal_crash": [0.5, false, Facing.CAMERA, true, 0.0, &"water"],
+	&"geyser_column": [0.9, false, Facing.UPRIGHT, false, 92.0, &"water"],
+	&"geyser_bubbles": [0.6, true, Facing.GROUND, false, 0.0, &"water"],
+	&"heal_swirl": [0.8, true, Facing.UPRIGHT, false, 0.0, &"water"],
+	&"surf_wake": [0.4, true, Facing.UPRIGHT, false, 84.0, &"water"],
+	&"wave_crest": [0.6, true, Facing.UPRIGHT, false, 0.0, &"water"],
+	&"wet_drips": [0.6, true, Facing.UPRIGHT, false, 92.0, &"water"],
+	&"water_jump": [0.35, false, Facing.UPRIGHT, false, -44.0, &"water"],
+	&"frost_bolt": [0.3, true, Facing.BEAM, false, 0.0, &"water", &"ice"],
+	&"ice_burst": [0.5, false, Facing.CAMERA, false, 0.0, &"water", &"ice"],
+	&"icicle_frost": [0.5, true, Facing.CAMERA, false, 0.0, &"water", &"ice"],
+	&"frost_crust": [0.8, true, Facing.UPRIGHT, false, 92.0, &"water", &"ice"],
+}
+## Tint sets an effect can ask for instead of its element's (glow, rim, mid, core).
+const TINT_SETS: Dictionary = {
+	&"ice": [Color(0.6, 0.85, 1.0, 0.5), Color(0.3, 0.55, 0.82), Color(0.74, 0.91, 1.0), Color(1.0, 1.0, 1.0)],
 }
 static var _textures: Dictionary = {}
 ## How many times each effect has started (read by lightning_test).
@@ -80,7 +98,10 @@ static func play(name: StringName, position: Vector3, size: float, parent: Node3
 	var spec: Array = EFFECTS[name]
 	fx._seconds = seconds if seconds > 0.0 else spec[0]
 	fx._loop = spec[1]
-	fx._build(textures, spec[2], spec[3], size, direction, CLOUD_TINTS if name == &"storm_cloud" else Vfx.ELEMENT_TINTS[element_of(name)])
+	var tints: Array = CLOUD_TINTS if name == &"storm_cloud" else Vfx.ELEMENT_TINTS[element_of(name)]
+	if spec.size() > 6:
+		tints = TINT_SETS[spec[6]]
+	fx._build(textures, spec[2], spec[3], size, direction, tints)
 	host.add_child(fx)
 	var lift := Vector3.UP * (float(spec[4]) / 256.0 * size)
 	if parent != null:
@@ -98,6 +119,10 @@ func set_beam(middle: Vector3, direction: Vector3) -> void:
 	var length := maxf(direction.length(), 0.1)
 	for sprite in _sprites:
 		sprite.scale.x = length * (1.1 if sprite.render_priority == 0 else 1.0)
+
+## Turns a BEAM effect to lie along `direction` without moving it (drawn projectiles follow their flight).
+func point_along(direction: Vector3) -> void:
+	_orient(direction)
 
 func _orient(direction: Vector3) -> void:
 	if direction.length() <= 0.001:

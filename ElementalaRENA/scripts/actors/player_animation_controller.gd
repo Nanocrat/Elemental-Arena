@@ -249,6 +249,10 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if _playback == null or _movement == null or _dead:
 		return
+	# Wading sink / surfing lift (High Tide), eased so the model settles into the water.
+	_visual_y = lerpf(_visual_y, _movement.get_visual_offset(), minf(_delta * 10.0, 1.0))
+	if absf(_visual_y) < 0.005:
+		_visual_y = 0.0
 	_update_lean(_delta)
 	_update_movement_audio()
 	if _update_hit_states():
@@ -410,9 +414,21 @@ func _on_air_jump_started() -> void:
 	var abilities := get_node_or_null(ability_controller_path) as AbilityController
 	var element := abilities.get_element() if abilities != null else null
 	var element_id: StringName = element.element_id if element != null else &""
+	# Air and Fire flip the way they jump: a front flip forward, a back flip when the stick
+	# points back (then they keep facing forward while travelling backwards, like the backstep).
+	var backward := _movement.last_air_jump_backward and _source_player.has_animation(BACK_FLIP)
+	if backward and element_id in DIRECTIONAL_FLIPPERS:
+		_movement.rotation.y = atan2(-_movement.air_jump_forward.x, -_movement.air_jump_forward.z)
+		_movement.face_direction(_movement.air_jump_forward, BACK_FLIP_FACING_SECONDS)
 	if element_id == &"fire":
-		_flame_boost()
+		_flame_boost(BACK_FLIP if backward else FRONT_FLIP)
 		return
+	if element_id == &"air":
+		if play_action(BACK_FLIP if backward else FRONT_FLIP, BACK_FLIP_SPEED if backward else FRONT_FLIP_SPEED, true):
+			_squash(Vector3(0.85, 1.18, 0.85), 0.22)
+			Sound.play(DOUBLE_JUMP_SOUNDS.get(element_id, &"double_jump"), _movement.global_position, -3.0)
+			_double_jump_effect(element_id, _movement.global_position)
+			return
 	var played := false
 	var mixamo: Array = MIXAMO_DOUBLE_JUMPS.get(element_id, [])
 	if not mixamo.is_empty() and _source_player.has_animation(mixamo[0]):
@@ -427,9 +443,18 @@ func _on_air_jump_started() -> void:
 
 ## Double jumps play the front flip this much faster than the clip (it's ~1.7 s long).
 const FRONT_FLIP_SPEED: float = 1.9
+## The back flip (Mixamo Stylish Flip, airborne part) and its speed.
+const BACK_FLIP: StringName = &"mixamo/DJ_air"
+const BACK_FLIP_SPEED: float = 1.6
+## Fighters whose double jump follows its direction: front flip forward, back flip backward
+## (owner, 2026-12-11). The others keep their own clip.
+const DIRECTIONAL_FLIPPERS: Array[StringName] = [&"air", &"fire"]
+## How long a back-flipping fighter keeps facing forward instead of turning to its travel.
+const BACK_FLIP_FACING_SECONDS: float = 0.7
 ## Each element's Mixamo double jump (airborne part only, tools/blender/retarget_mixamo.py) and the
 ## speed that fits it into the double jump's air time: Water Front Twist Flip, Earth Mutant Jumping,
-## Air Stylish Flip, Lightning Spin Flip Kick, Shadow Macaco Side. Fire flips in flame.
+## Air Stylish Flip (now only its back flip, see DIRECTIONAL_FLIPPERS), Lightning Spin Flip Kick,
+## Shadow Macaco Side. Fire flips in flame.
 const MIXAMO_DOUBLE_JUMPS: Dictionary = {&"water": [&"mixamo/DJ_water", 1.8], &"earth": [&"mixamo/DJ_earth", 1.0],
 		&"air": [&"mixamo/DJ_air", 1.6], &"lightning": [&"mixamo/DJ_lightning", 1.4], &"shadow": [&"mixamo/DJ_shadow", 1.0]}
 ## Each element's double-jump sound (Fire's comes from its flame boost).
@@ -451,6 +476,8 @@ func _double_jump_effect(element_id: StringName, feet: Vector3) -> void:
 			var stone := Color(0.5, 0.42, 0.33)
 			Vfx.rock_spikes(feet - Vector3.UP * 0.6, 0.35, 3, stone, 0.6, 0.15)
 			Vfx.burst(feet, stone, 12, 4.0, 0.12, 0.5, -12.0, Vector3.DOWN, 70.0, true)
+		&"water":
+			FlipbookFx.play(&"water_jump", feet, 2.6)
 		&"lightning":
 			var bolt := Color(0.7, 0.85, 1.0)
 			FlipbookFx.play(&"jump_zap", feet, 2.4)
@@ -463,9 +490,9 @@ func _double_jump_effect(element_id: StringName, feet: Vector3) -> void:
 			Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
 			Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
 
-## Fire's double jump: a front flip that blasts flame straight down.
-func _flame_boost() -> void:
-	if not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
+## Fire's double jump: `clip` (front or back flip) wrapped in flame.
+func _flame_boost(clip: StringName = FRONT_FLIP) -> void:
+	if not play_action(clip, FRONT_FLIP_SPEED if clip == FRONT_FLIP else BACK_FLIP_SPEED, true):
 		play_action(&"bend/flame_flip", 1.0, true)
 	_squash(Vector3(0.88, 1.15, 0.88), 0.2)
 	var feet := _movement.global_position
@@ -606,12 +633,15 @@ func _update_screw(delta: float) -> void:
 	var angle := TAU * SCREW_TURNS * (1.0 - _screw_left / SCREW_SECONDS) if _screw_left > 0.0 else 0.0
 	rotation.z = angle
 	var pivot := Vector3.UP * 1.0
-	position = pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO
+	position = (pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO) + Vector3.UP * _visual_y
+
+## Wading sink / surfing lift applied to the model (CharacterMovement.get_visual_offset, eased).
+var _visual_y: float = 0.0
 
 func _update_lean(delta: float) -> void:
 	if delta <= 0.0:
 		return
-	if _screw_left > 0.0 or position != Vector3.ZERO:
+	if _screw_left > 0.0 or position != Vector3.UP * _visual_y:
 		_update_screw(delta)
 		return
 	var yaw := _movement.rotation.y
@@ -848,6 +878,49 @@ func revive() -> void:
 	_dead = false
 	if _playback != null:
 		_playback.start(STATE_GROUND)
+
+## A copy of this fighter's current model with its own AnimationPlayer (sharing every clip
+## library), retargeted the same way as the rig, without shadows. Returns [root, player];
+## empty if the rig isn't built. Used by Masquerade's shades (D45).
+func make_animated_copy() -> Array:
+	if _source_player == null or animation_source_scene == null:
+		return []
+	var root := Node3D.new()
+	root.name = "AnimatedCopy"
+	root.rotation.y = deg_to_rad(visual_yaw_offset_degrees)
+	var animation_root := animation_source_scene.instantiate() as Node3D
+	root.add_child(animation_root)
+	var player := animation_root.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	var source_skeleton := animation_root.get_node_or_null("Armature/Skeleton3D") as Skeleton3D
+	var scene: PackedScene = element_models.get(_model_element, character_scene) as PackedScene
+	if player == null or source_skeleton == null or scene == null:
+		root.free()
+		return []
+	for library in _source_player.get_animation_library_list():
+		if not player.has_animation_library(library):
+			player.add_animation_library(library, _source_player.get_animation_library(library))
+	var mannequin := source_skeleton.get_node_or_null("Mannequin") as MeshInstance3D
+	if mannequin != null:
+		mannequin.visible = false
+	var model := scene.instantiate() as Node3D
+	ToonStyle.apply(model, 0.0026)
+	GroundDecal.keep_off(model)
+	root.add_child(model)
+	var target_skeleton := model.get_node_or_null("Armature/Skeleton3D") as Skeleton3D
+	if target_skeleton == null:
+		root.free()
+		return []
+	var retarget := RetargetModifier3D.new()
+	retarget.profile = _make_matching_skeleton_profile(source_skeleton)
+	source_skeleton.add_child(retarget)
+	target_skeleton.reparent(retarget, true)
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [root, player]
+
+## The idle clip this fighter stands in.
+func get_idle_clip() -> StringName:
+	return _idle_for(_model_element)
 
 func _idle_for(element_id: StringName) -> StringName:
 	var clip := StringName("mixamo/Idle_%s" % element_id)

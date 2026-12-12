@@ -37,6 +37,12 @@ func _release(aim: AimContext) -> bool:
 	get_tree().current_scene.add_child(projectile)
 	projectile.global_position = spawn_position
 	projectile.velocity = launch_velocity(spawn_position, aim)
+	if definition.homing_turn_degrees > 0.0:
+		# Only an enemy in the narrow ranged cone, and the turn fades with distance (D46).
+		var target := AutoAim.find_target(user, projectile.velocity, AutoAim.PROJECTILE_REACH, AutoAim.RANGED_CONE_DEGREES)
+		if target != null:
+			var strength := AutoAim.ranged_strength(target.global_position.distance_to(spawn_position))
+			projectile.home_on(target, definition.homing_turn_degrees * strength)
 	finish()
 	return true
 

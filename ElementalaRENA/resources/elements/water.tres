@@ -8,7 +8,7 @@
 [ext_resource type="Resource" uid="uid://bgvlhas6vt2uo" path="res://resources/abilities/water_basic_attack_3.tres" id="6_ability"]
 [ext_resource type="Resource" uid="uid://sdiktlkjl68q" path="res://resources/abilities/water_geyser.tres" id="8_ability"]
 [ext_resource type="Resource" uid="uid://b7381uo6cf0km" path="res://resources/abilities/water_tidal_mend.tres" id="10_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/water_tidal_wave.tres" id="ult_water"]
+[ext_resource type="Resource" path="res://resources/abilities/water_high_tide.tres" id="ult_water"]
 
 [ext_resource type="Resource" path="res://resources/abilities/water_tidal_surf.tres" id="e_water"]
 [ext_resource type="Resource" path="res://resources/abilities/water_frostbind.tres" id="f_water"]

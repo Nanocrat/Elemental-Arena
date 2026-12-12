@@ -12,6 +12,12 @@ const GROUP: StringName = &"elemental_projectiles"
 @export var flipbook_size: float = 0.9
 ## A FlipbookFx one-shot played where it lands, instead of the glowing sphere and particle burst.
 @export var impact_flipbook: StringName = &""
+## Size of the drawn impact one-shot (x the projectile's scale).
+@export var drawn_impact_size: float = 1.3
+## A glow light carried with a drawn projectile (0 = none), so it lights up what it passes.
+@export var flipbook_glow_energy: float = 0.0
+@export var flipbook_glow_color: Color = Color(1.0, 0.55, 0.2)
+var _drawn: FlipbookFx
 
 var _owner_node: Node3D
 var _damage: float = 25.0
@@ -27,6 +33,37 @@ var _excepted_bodies: Array[PhysicsBody3D] = []
 func get_owner_node() -> Node3D:
 	return _owner_node if is_instance_valid(_owner_node) else null
 
+## Homing (D45): the fighter it curves after and its turn rate (radians per second).
+var _home_target: Node3D
+var _home_rate: float = 0.0
+
+## Curves after `target` at up to `degrees_per_second` until it dodges or is passed (then flies straight).
+func home_on(target: Node3D, degrees_per_second: float) -> void:
+	_home_target = target
+	_home_rate = deg_to_rad(degrees_per_second)
+
+## The fighter it is still homing on (null once the lock is lost).
+func get_home_target() -> Node3D:
+	return _home_target if is_instance_valid(_home_target) else null
+
+func _steer(delta: float) -> void:
+	if not is_instance_valid(_home_target) or AutoAim.is_dodging(_home_target):
+		_home_target = null   # a dodge shakes it off for good
+		return
+	var speed := velocity.length()
+	if speed < 0.1:
+		return
+	var to_target := _home_target.global_position + Vector3.UP * 1.0 - global_position
+	var heading := velocity / speed
+	if heading.dot(to_target) <= 0.0:
+		_home_target = null   # flew past
+		return
+	var desired := to_target.normalized()
+	var angle := heading.angle_to(desired)
+	if angle < 0.0001:
+		return
+	velocity = heading.slerp(desired, minf(_home_rate * delta / angle, 1.0)) * speed
+
 ## Reflects the projectile: it now belongs to `new_owner` and can hit its previous owner.
 func deflect(new_owner: Node3D, new_velocity: Vector3, damage_multiplier: float = 1.0) -> void:
 	for body in _excepted_bodies:
@@ -34,6 +71,7 @@ func deflect(new_owner: Node3D, new_velocity: Vector3, damage_multiplier: float 
 			remove_collision_exception_with(body)
 	_excepted_bodies.clear()
 	_owner_node = new_owner
+	_home_target = null
 	if is_instance_valid(new_owner):
 		_add_owner_collision_exceptions(new_owner)
 	velocity = new_velocity
@@ -75,7 +113,19 @@ func _ready() -> void:
 		for child in get_children():
 			if child is Node3D and not child is CollisionShape3D:
 				(child as Node3D).visible = false
-		FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size, self)
+		var spec: Array = FlipbookFx.EFFECTS.get(flipbook, [])
+		if not spec.is_empty() and spec[2] == FlipbookFx.Facing.BEAM:
+			# A drawn shape with a point (the ice spear) lies along its flight; `flipbook_size` is its length.
+			_drawn = FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size * 0.9, self, -global_basis.z * flipbook_size)
+		else:
+			FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size, self)
+		if flipbook_glow_energy > 0.0:
+			var glow := OmniLight3D.new()
+			glow.light_color = flipbook_glow_color
+			glow.light_energy = flipbook_glow_energy
+			glow.omni_range = 2.5 + flipbook_size
+			glow.shadow_enabled = false
+			add_child(glow)
 	if is_instance_valid(_owner_node):
 		_add_owner_collision_exceptions(_owner_node)
 
@@ -83,6 +133,8 @@ func _physics_process(delta: float) -> void:
 	if _spent or not _launched:
 		return
 	_age += delta
+	if is_instance_valid(_drawn) and velocity.length_squared() > 0.01:
+		_drawn.point_along(velocity)
 	if _age >= _lifetime:
 		# Out of range: puff out rather than blink away.
 		if impact_flipbook != &"":
@@ -91,6 +143,8 @@ func _physics_process(delta: float) -> void:
 			Vfx.burst(global_position, _impact_color, 10, 2.5, 0.09, 0.3, 1.0, Vector3.UP, 180.0)
 		queue_free()
 		return
+	if _home_target != null:
+		_steer(delta)
 	velocity += _gravity * delta
 	if velocity.length_squared() > 0.001:
 		var up_direction := Vector3.UP
@@ -225,7 +279,7 @@ func _spawn_impact(impact_position: Vector3) -> void:
 ## The drawn impact (impact_flipbook) with the same sound, light and shake as the procedural one.
 func _spawn_drawn_impact(impact_position: Vector3) -> void:
 	var size := scale.x
-	FlipbookFx.play(impact_flipbook, impact_position, 1.3 * size)
+	FlipbookFx.play(impact_flipbook, impact_position, drawn_impact_size * size)
 	Sound.play(impact_sound, impact_position, -4.0 + 4.0 * size)
 	if size >= 1.3:
 		Sound.play(&"boulder_impact", impact_position, 2.0)

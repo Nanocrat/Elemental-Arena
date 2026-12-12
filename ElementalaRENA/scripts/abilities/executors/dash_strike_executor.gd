@@ -36,6 +36,8 @@ func activate(aim: AimContext) -> bool:
 	_spawn_trail()
 	if _fire():
 		FlipbookFx.play(&"fire_jab", user.global_position + Vector3.UP * 0.8, 2.0)
+	elif _water():
+		FlipbookFx.play(&"splash_hit", user.global_position + Vector3.UP * 0.6, 2.2)
 	else:
 		Vfx.burst(user.global_position + Vector3.UP * 0.6, _dash.trail_color, 18, 7.0, 0.09, 0.35, -3.0, -_direction, 50.0)
 	_shake(0.12)
@@ -111,10 +113,12 @@ func _end(completed_normally: bool) -> void:
 				_dash.end_burst_knockback, _dash.end_burst_knockup, 0.45, _dash.trail_color, 1.0)
 		if _fire():
 			FlipbookFx.play(&"fire_explosion", center + Vector3.UP * 0.9, _dash.end_burst_radius * 2.0)
+		elif _water():
+			FlipbookFx.play(&"tidal_crash", center + Vector3.UP * 0.5, _dash.end_burst_radius * 2.4)
 		else:
 			Vfx.ring(center, _dash.end_burst_radius * 1.4, _dash.trail_color, 0.4)
 		Sound.play(&"water_impact" if _dash.trail_style == DashStrikeDefinition.TrailStyle.WATER else &"nova", center + Vector3.UP, 2.0)
-		if not _fire():
+		if not _fire() and not _water():
 			Vfx.burst(center + Vector3.UP * 0.3, _dash.trail_color, 36, 9.0, 0.12, 0.6, -16.0, Vector3.UP, 55.0)
 		_shake(0.3)
 	if is_instance_valid(_trail):
@@ -130,6 +134,9 @@ func _spawn_trail() -> void:
 		# Fire wraps the dasher in drawn flames; the ground trail is the burning hazards behind.
 		_fire_trail = FlipbookFx.play(&"flame_patch", Vector3.ZERO, 1.8, user)
 		return
+	if _water():
+		# Tidal Surf rides a drawn breaking wave (over the spray particles).
+		_fire_trail = FlipbookFx.play(&"surf_wake", Vector3.ZERO, 3.0, user)
 	_trail = CPUParticles3D.new()
 	_trail.amount = 48
 	_trail.lifetime = 0.5
@@ -166,3 +173,6 @@ func _shake(strength: float) -> void:
 ## Flame Dash (the fire trail style) draws PhotoCraft flipbooks; water and air keep their particles.
 func _fire() -> bool:
 	return _dash != null and _dash.trail_style == DashStrikeDefinition.TrailStyle.FIRE
+
+func _water() -> bool:
+	return _dash != null and _dash.trail_style == DashStrikeDefinition.TrailStyle.WATER

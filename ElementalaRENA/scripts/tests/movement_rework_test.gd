@@ -67,6 +67,10 @@ func _fighter(element: int, position: Vector3, rival: bool = false) -> Character
 
 func _cleanup() -> void:
 	_world.queue_free()
+	# Ultimate effects live on the scene root; Fault Line's spires are solid for 6 s (D44).
+	for node in get_tree().current_scene.find_children("*", "", true, false):
+		if node is UltimateExecutor.FaultLineEffect:
+			node.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
 

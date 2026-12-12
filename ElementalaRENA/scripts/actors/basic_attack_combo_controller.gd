@@ -94,7 +94,8 @@ func _start_next_attack() -> bool:
 	if ability_controller.is_melded():
 		attack_rejected.emit(&"melded")
 		return false
-	var aim := aim_provider.get_aim_context()
+	# Soft aim assist (D45): nudge onto an enemy near the aim unless they're dodging.
+	var aim := AutoAim.assist(get_parent() as Node3D, aim_provider.get_aim_context(), definition)
 	if not _execute_attack(definition, aim):
 		attack_rejected.emit(&"activation_failed")
 		return false

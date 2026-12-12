@@ -130,8 +130,11 @@ class HillMeter extends Control:
 		for rect in [left, right]:
 			MatchHud.draw_round_rect(self, rect.grow(2.0), 4, MatchHud.TILE_BG)
 		# Your meter fills toward the middle from the left; the rival's from the right.
-		MatchHud.draw_round_rect(self, Rect2(left.position + Vector2(left.size.x * (1.0 - mine), 0.0), Vector2(left.size.x * mine, BAR.y)), 3, MatchHud.PLAYER_GREEN)
-		MatchHud.draw_round_rect(self, Rect2(right.position, Vector2(right.size.x * theirs, BAR.y)), 3, MatchHud.RIVAL_RED)
+		# Empty meters draw nothing (a zero-width rounded rect would still show a dot).
+		if mine > 0.01:
+			MatchHud.draw_round_rect(self, Rect2(left.position + Vector2(left.size.x * (1.0 - mine), 0.0), Vector2(left.size.x * mine, BAR.y)), 3, MatchHud.PLAYER_GREEN)
+		if theirs > 0.01:
+			MatchHud.draw_round_rect(self, Rect2(right.position, Vector2(right.size.x * theirs, BAR.y)), 3, MatchHud.RIVAL_RED)
 		var caption := "CONTESTED" if zone.contested else ("HOLDING THE SHRINE" if zone.holder == player else "SHRINE")
 		var color := Color.WHITE if zone.contested else (MatchHud.PLAYER_GREEN if zone.holder == player else UiKit.TEXT_DIM)
 		MatchHud.text(self, centre + Vector2(-150.0, 32.0), caption, 14, color, 300.0, HORIZONTAL_ALIGNMENT_CENTER)

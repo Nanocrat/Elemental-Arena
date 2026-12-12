@@ -2,20 +2,31 @@
 
 Headless test scenes: `scenes/tests/<name>.tscn` + `scripts/tests/<name>.gd`; each prints `ok:` lines, a pass line, and exits 0 on success.
 
-- **Automated suites (22):** ai_behaviour, air_basic_attack, basic_attack_combo, caldera, duel_ai, earth_eruption, elemental_abilities, harbor, lightning, match_flow, menu_flow, movement_rework, new_moves, shadow, ultimate, valley, water_melee_combo, training, roster, dojo, modes, stone (`_test`).
+- **Automated suites (23):** ai_behaviour, air_basic_attack, basic_attack_combo, caldera, duel_ai, earth_eruption, elemental_abilities, harbor, lightning, match_flow, menu_flow, movement_rework, new_moves, shadow, ultimate, valley, water_melee_combo, training, roster, dojo, modes, stone, feel (`_test`).
 - **Online:** `bash tools/run_online_test.sh <godot console exe>` (host + client processes).
 - **Manual/visual:** `*_basic_attack_visual_test`, `wall_parkour_*_preview`.
 
 ```bash
 GV=/c/Users/celci/Desktop/Godot_v4.4-stable_win64_console.exe
-for t in ai_behaviour_test basic_attack_combo_test duel_ai_test earth_eruption_test elemental_abilities_test lightning_test match_flow_test movement_rework_test new_moves_test ultimate_test valley_test caldera_test harbor_test water_melee_combo_test air_basic_attack_test menu_flow_test shadow_test training_test roster_test dojo_test modes_test stone_test; do $GV --headless --path . res://scenes/tests/$t.tscn; done
+for t in ai_behaviour_test basic_attack_combo_test duel_ai_test earth_eruption_test elemental_abilities_test lightning_test match_flow_test movement_rework_test new_moves_test ultimate_test valley_test caldera_test harbor_test water_melee_combo_test air_basic_attack_test menu_flow_test shadow_test training_test roster_test dojo_test modes_test stone_test feel_test; do $GV --headless --path . res://scenes/tests/$t.tscn; done
 
 **Pacing simulation (tuning tool, not a pass/fail suite):** `$GV --headless --fixed-fps 60 --path . res://scenes/tests/pacing_sim.tscn -- --rounds=2` plays every element pairing on Stone Arena with two Hard AIs (about 7 min) and prints round length, winner, damage and ultimates, then a per-element summary. `--only=<element>` plays just that element's pairings; env `SIM_BREAKDOWN=1` prints each fighter's damage per move (credited to the move started last), `SIM_TRACE=1` prints positions every 5 s. Judge pacing on **decided** rounds: some AI pairings never close in (timeouts at 180 s are AI passivity, not balance). It relies on `GameClock`, so every gameplay timer must use it (see [[System Architecture]]).
 bash tools/run_online_test.sh $GV
 ```
 Rules: run the relevant suites after a change; run everything (plus online) before calling work done. Visual work → [[Preview Screenshots]]. `menu_flow_test` covers the front-end flow (focus, Esc back, settings written); no HUD test.
+Online (D47): `bash tools/run_online_test.sh $GV` (duel) plus `bash tools/run_online_multi_test.sh $GV teams 4`, `ffa 3`, `ffa 4`, `draft 2`, `koth 2` (host + clients on localhost); `ult 2 <element>` smoke-casts one ultimate online.
 
 ## Latest run
+2026-12-12 (D50 Grand Dojo art simplified, uncommitted): `dojo_test`, `modes_test`, `match_flow_test` pass with the new dojo_art.glb (art-only change); exe rebuilt.
+2026-12-12 (D50 ice-track physics fix + hurtbox layer, uncommitted): **all 23 suites passed** and the **online tests passed** (duel; multi teams 4, ffa 3, leave 3, forfeit 2); exe rebuilt.
+2026-12-12 (D47-D49 online modes, UPnP, leaving mid-match; bigger Fire/Lightning autos; Shadow orb fix, uncommitted): **all 23 suites passed**, the **online duel test passed** and **online_multi_test passed** for teams 4, ffa 3, ffa 4, draft 2, koth 2, leave 3, leave 4, forfeit 2 (plus `ult 2 <0-5>`, every element's ultimate online); exe rebuilt. Not tested over a real internet connection or against a real router.
+2026-12-12 (D46 light ranged assist, Shadow hitstun + x1.4 damage taken, uncommitted): **all 23 suites passed** and the **online test passed**; `training_test` readout check now scales by the rival's damage_taken (its rival is Shadow); exe rebuilt.
+2026-12-12 (D45 homing autos, bigger autos, Masquerade shades, Shadow auto reach/feel, trials text, uncommitted): **all 23 suites passed** and the **online test passed**. `ai_behaviour_test` failed its bolt-dodge check once (1 of 5 runs): the alert AI sometimes double-jumped instead of rolling and the now-homing bolt followed it; the AI now always rolls away from a projectile homing on it, 6/6 passes; `duel_ai`, `match_flow`, `modes` re-run after. Exe rebuilt. Screenshots `build/auto_preview/`.
+2026-12-11 (ultimate rework D44 + Lightning Charge nerf, uncommitted): **all 23 suites passed** (`ultimate_test` rewritten; `lightning_test`, `shadow_test`, `new_moves_test`, `roster_test` updated; `movement_rework_test` cleanup now frees Fault Line spires, which are solid for 6 s) and the **online test passed** (it does not cast the new ultimates); exe rebuilt. Screenshots `build/ultimate_preview/`.
+2026-12-11 (multi-fighter squad HUD, D43, uncommitted): **all 23 suites passed** and the **online test passed**; exe rebuilt.
+2026-12-11 (click-only element select + Air/Fire directional double-jump flips, uncommitted): **all 23 suites passed** and the **online test passed**; exe rebuilt.
+2026-12-11 (REMATCH/pause fix, Ball Lightning hover, bigger Lightning autos, uncommitted): **all 23 suites passed** and the **online test passed**; exe rebuilt.
+2026-12-11 (feel, VFX tiers, modes, trials, D40-D42, uncommitted): **all 23 suites passed** (exit 0, incl. new `feel_test`; `modes_test` +King of the Hill/Draft/Gauntlet, `training_test` +trials, `lightning_test` checks no hitstop) and the **online test passed**; exe rebuilt.
 2026-12-11 (Stone Arena art integrated as map 1, uncommitted): 20/22 suites passed on the first full run and the **online test passed**. `ai_behaviour_test` bolt trial failed on the new map: the non-reacting control AI's approach strafe drifted it out of the bolt's line (it only passed on the old map by RNG luck) → the control AI now stands still, like the Geyser trial's; passes. `basic_attack_combo_test` failed once, then passed 5/5 (timing flake, see [[Known Bugs]]). Exe rebuilt.
 2026-12-11 (map skies D35 + Stone Arena greybox/breakables/side rails + `GreyboxArenaBuilder`, uncommitted): **all 22 suites passed** (exit 0, incl. new `stone_test`) and the **online test passed**; exe rebuilt.
 2026-12-11 (Stone Arena breakable standing stones + stair/ramp side rails, uncommitted): `stone_test` passes 4/4 runs (adds break/regrow checks; before the rails a walk snagged on a ramp side about one run in three); `dojo_test` passes (shared `DojoBreakable`). Full suite + online run not done for this phase.

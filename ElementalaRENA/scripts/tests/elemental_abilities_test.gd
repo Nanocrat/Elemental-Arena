@@ -30,6 +30,11 @@ func _run() -> void:
 	for ability_id in [&"e"]:  # Pillar Leap (E). Boulder Hurl no longer knocks down: basic attacks never stun (2026-12-11, roster_test)
 		await _test_knockdown(ability_id)
 	_test_fire_effects()
+	var water_missing: Array[String] = []
+	for name: StringName in [&"splash_hit", &"surf_wake", &"geyser_bubbles", &"geyser_column", &"tidal_crash", &"frost_bolt", &"frost_crust", &"ice_burst", &"heal_swirl", &"wet_drips"]:
+		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
+			water_missing.append(String(name))
+	_check(water_missing.is_empty(), "every water ability played its drawn effect (missing: %s)" % ", ".join(water_missing))
 	if _failures == 0:
 		print("Elemental ability tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)

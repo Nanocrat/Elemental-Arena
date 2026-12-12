@@ -4,7 +4,7 @@ extends RefCounted
 
 ## Returns unique health owners whose colliders overlap the sphere, excluding `exclude_root` and its children.
 static func targets_in_sphere(world_node: Node3D, center: Vector3, radius: float, exclude_root: Node = null,
-		collision_mask: int = 0xFFFFFFFF) -> Array[Node3D]:
+		_collision_mask: int = 0xFFFFFFFF) -> Array[Node3D]:   # kept for callers; queries use the hurtbox layer
 	var results: Array[Node3D] = []
 	if world_node == null or not world_node.is_inside_tree() or radius <= 0.0:
 		return results
@@ -13,7 +13,8 @@ static func targets_in_sphere(world_node: Node3D, center: Vector3, radius: float
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
 	query.transform = Transform3D(Basis.IDENTITY, center)
-	query.collision_mask = collision_mask
+	# Only things with health can be targets: look at the hurtbox layer, not the whole level.
+	query.collision_mask = HealthComponent.HURTBOX_MASK
 	query.collide_with_bodies = true
 	query.collide_with_areas = true
 	if exclude_root != null:

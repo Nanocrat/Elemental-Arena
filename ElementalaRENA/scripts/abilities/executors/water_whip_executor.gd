@@ -103,8 +103,8 @@ func _update(delta: float) -> void:
 		_on_strike_complete()
 	_drip_left -= delta
 	if _drip_left <= 0.0 and _time >= strike_start and retract < 0.9:
-		_drip_left = 0.05
-		Vfx.burst(_last_tip, _whip.effect_color, 3, 2.0, 0.05, 0.35, -10.0, Vector3.DOWN, 70.0)
+		_drip_left = 0.09
+		FlipbookFx.play(&"whip_spray", _last_tip, 0.9)
 
 ## Returns [hand, control_bend, tip, wave_amplitude, push_direction].
 func _crack_shape(side: int, windup: float, strike: float, retract: float) -> Array:

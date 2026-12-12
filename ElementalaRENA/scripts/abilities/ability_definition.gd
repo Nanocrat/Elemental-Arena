@@ -35,6 +35,10 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## A basic-attack combo hit: it never stuns, launches, knocks down or shoves (owner rule,
 ## 2026-12-11: only abilities stun). DamageService ignores the four values below for it.
 @export var basic_attack: bool = false
+## Basic attacks normally only deal damage (D36). These opt one in to a light hit reaction
+## (D46, Shadow's melee string): a small push and this much hitstun (0 = none).
+@export var auto_knockback: float = 0.0
+@export_range(0.0, 1.0, 0.01) var auto_hitstun_seconds: float = 0.0
 ## Horizontal shove applied to fighters that are hit.
 @export var knockback_force: float = 0.0
 ## Upward launch applied to fighters that are hit.
@@ -49,6 +53,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## A FlipbookFx effect (e.g. &"spark_snap") played on every landed hit instead of the element's
 ## hit burst; empty = the element's burst (hits of 6+ damage).
 @export var hit_flipbook: StringName = &""
+## Size multiplier for hit_flipbook (Lightning's autos read small at 1.0).
+@export_range(0.5, 2.0, 0.05) var hit_flipbook_scale: float = 1.0
 
 @export_group("AI")
 ## The AI only uses this ability when its target is inside [ai_min_range, ai_max_range]. 0 max = never.
@@ -70,6 +76,9 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var projectile_spawn_distance: float = 0.85
 @export var projectile_aim_distance: float = 150.0
 @export_range(0.1, 3.0, 0.05) var projectile_scale: float = 1.0
+## Homing (D45): how fast the projectile turns after the enemy near its aim, in degrees per
+## second (0 = flies straight). The lock breaks for good once that enemy dodges (AutoAim).
+@export_range(0.0, 720.0, 5.0) var homing_turn_degrees: float = 0.0
 @export var impact_color: Color = Color.WHITE
 ## Splash damage around the impact point (0 = none). Uses the Hit Reaction knockback.
 @export var explosion_radius: float = 0.0

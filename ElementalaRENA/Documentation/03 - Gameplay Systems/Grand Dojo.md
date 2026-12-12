@@ -114,3 +114,5 @@ Backup: greybox v1 (script, GLB, `.blend`, renders) in `tools/blender/source/gra
 Concept analysis ✔ → layout sign-off ✔ → greybox in Blender ✔ → scale and traversal test in Godot ✔ → architecture kit ✔ → materials ✔ → props/decor ✔ → integration ✔ → lighting ✔ → **in-game test** → screenshot review.
 
 Related: [[Maps]], [[Arena Architecture]], [[Add an Arena]], [[Blender Workflow]].
+
+- 2026-12-12 (D50): art simplified for performance (roof ridges as single prisms, no bevels on bracket stacks and exterior bays): 445k → 354k triangles; Dojo FFA 48 → 56 fps on the owner's laptop. Previews `build/dojo_preview/`.

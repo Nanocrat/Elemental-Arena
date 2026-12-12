@@ -1,6 +1,6 @@
 extends Node3D
 ## Headless checks for the Lightning element: kit, Static discharge, chaining autos, Rail Shot,
-## Chain Lightning, Blink, Thunderclap, Storm Step, Overcharge and the Thunderstorm ultimate.
+## Chain Lightning, Blink, Thunderclap, Storm Step, Overcharge and the Lightning Rod ultimate.
 
 const DUEL_ARENA: PackedScene = preload("res://scenes/arenas/duel_arena.tscn")
 const LIGHTNING: int = 4
@@ -17,7 +17,7 @@ func _run() -> void:
 	await _test_autos_and_rail()
 	await _test_chain_and_blink()
 	await _test_clap_step_overcharge()
-	await _test_thunderstorm()
+	await _test_lightning_rod()
 	await _test_hit_effect()
 	await _test_ability_effects()
 	if _failures == 0:
@@ -169,6 +169,32 @@ func _test_chain_and_blink() -> void:
 	await get_tree().physics_frame
 	_check(health.maximum_health - health.current_health > zapped + 12.0, "the detonation bursts for real damage")
 	_check(abilities.get_cooldown_remaining(&"q") > 0.0, "and then it's on cooldown")
+	# Steered into the floor with nobody near, the orb hovers instead of sinking out of sight.
+	abilities.reset_cooldowns()
+	rival.global_position = player.global_position + Vector3(40.0, 0.0, 40.0)
+	await get_tree().physics_frame
+	_check(abilities.begin_ability(&"q", _aim_at(player, rival)), "Ball Lightning again")
+	await get_tree().create_timer(0.1).timeout
+	var orb_executor: BallLightningExecutor = null
+	for child in player.get_children():
+		if child is BallLightningExecutor:
+			orb_executor = child
+	if orb_executor != null and is_instance_valid(orb_executor._orb):
+		var orb := orb_executor._orb
+		var ground := CombatQuery.ground_below(orb, orb.global_position, player, 4.0, 10.0)
+		var floor_y := (ground.position as Vector3).y if not ground.is_empty() else orb.global_position.y - 1.3
+		orb.global_position.y = floor_y + 0.3
+		orb_executor._direction = Vector3(0.0, -0.5, -1.0).normalized()
+		orb_executor._prey = null
+		await get_tree().create_timer(0.4).timeout
+		ground = CombatQuery.ground_below(orb, orb.global_position, player, 4.0, 10.0)
+		floor_y = (ground.position as Vector3).y if not ground.is_empty() else -100.0
+		_check(orb.global_position.y >= floor_y + BallLightningExecutor.MIN_HOVER - 0.05,
+			"an orb steered into the floor stays above it (%.2f m over it)" % (orb.global_position.y - floor_y))
+		abilities.begin_ability(&"q", _aim_at(player, rival))
+	else:
+		_check(false, "the orb is still flying after 0.1 s")
+	await get_tree().physics_frame
 	# Blink has two charges.
 	rival.global_position = Vector3(-3.0, 0.05, -4.0)
 	await get_tree().physics_frame
@@ -229,18 +255,52 @@ func _test_clap_step_overcharge() -> void:
 	_check(is_equal_approx(player.buff_speed_multiplier, 1.0) and is_equal_approx(abilities.cooldown_rate_bonus, 1.0) and not player.has_meta(&"damage_taken_bonus"), "and wears off")
 	await _close(parts)
 
-func _test_thunderstorm() -> void:
+## Lightning Rod (D44): the bolt marks the rival, the charge strikes after 3 s; hitting Lightning
+## sends it back at half strength.
+func _test_lightning_rod() -> void:
 	var parts := await _arena()
 	var player := parts[1] as CharacterMovement
 	var rival := parts[2] as CharacterMovement
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var health := HealthComponent.find_on(rival)
+	var ult := abilities.get_ability(&"x") as UltimateDefinition
+	_check(ult != null and ult.style == UltimateDefinition.Style.LIGHTNING_ROD, "Lightning's ultimate is Lightning Rod")
 	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
-	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Thunderstorm")
-	await get_tree().create_timer(2.5).timeout
-	var standing_still := health.maximum_health - health.current_health
-	_check(standing_still > 20.0, "strikes hammer a target that stands still (%.0f)" % standing_still)
+	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Lightning Rod cast")
+	await get_tree().create_timer(ult.cast_seconds + 0.5).timeout
+	var mark := _rod_mark(parts[0])
+	_check(mark != null and mark.get_target() == rival, "the bolt marks the rival as a lightning rod")
+	var marked := health.maximum_health - health.current_health
+	_check(marked < 20.0, "the mark itself barely hurts (%.0f)" % marked)
+	await get_tree().create_timer(ult.ult_duration + 0.3).timeout
+	var struck := health.maximum_health - health.current_health
+	_check(struck >= ult.ult_damage * 0.8, "the charge strikes when it runs out (%.0f)" % struck)
+	# Second cast: the rival hits Lightning and the charge jumps back to him.
+	health.reset_to_full()
+	var own := HealthComponent.find_on(player)
+	own.reset_to_full()
+	await get_tree().create_timer(0.5).timeout
+	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
+	abilities.begin_ability(&"x", _aim_at(player, rival))
+	await get_tree().create_timer(ult.cast_seconds + 0.5).timeout
+	DamageService.apply_damage(player, 3.0, rival)
+	await get_tree().physics_frame
+	mark = _rod_mark(parts[0])
+	_check(mark != null and mark.get_target() == player, "a hit on Lightning sends the charge back to him")
+	await get_tree().create_timer(ult.ult_duration + 0.3).timeout
+	var back := own.maximum_health - own.current_health - 3.0 * (abilities.get_element().damage_taken if abilities.get_element() != null else 1.0)
+	_check(back >= ult.ult_damage * 0.4 and back <= ult.ult_damage * 0.75, "and it strikes him at half strength (%.0f)" % back)
+	_check(health.maximum_health - health.current_health < 20.0, "while the rival is spared")
+	var kit := load("res://resources/elements/lightning.tres") as ElementDefinition
+	_check(kit.gauge_rate <= 10.0, "Charge refills slower (%.0f/s, full in %.0f s of running)" % [kit.gauge_rate, AbilityController.GAUGE_MAX / kit.gauge_rate])
 	await _close(parts)
+
+func _rod_mark(arena: Node) -> UltimateExecutor.LightningRodMark:
+	for node in arena.get_tree().current_scene.find_children("LightningRodMark*", "", true, false):
+		var mark := node as UltimateExecutor.LightningRodMark
+		if mark != null and mark.is_physics_processing():
+			return mark
+	return null
 
 ## The PhotoCraft hit: four tinted one-shot flipbook emitters, a white flash, stronger shake; no hitstop (D40).
 func _test_hit_effect() -> void:

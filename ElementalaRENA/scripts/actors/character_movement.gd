@@ -91,6 +91,10 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 
 ## Set from the active element (ElementDefinition.air_jumps / can_levitate).
 var max_air_jumps: int = 0
+## Set by each air jump: true when the stick pointed back (against dodge_reference, the camera's
+## forward), so the animation can flip backwards; `air_jump_forward` is that forward, flattened.
+var last_air_jump_backward: bool = false
+var air_jump_forward: Vector3 = Vector3.FORWARD
 var air_jump_scale: float = 1.0
 var jump_scale: float = 1.0
 var can_levitate: bool = false
@@ -504,6 +508,49 @@ func _lay_track() -> void:
 func is_wading() -> bool:
 	return _wading
 
+## Visual-only height offset for the model (High Tide: waders sink to the shins, Water surfs on
+## top). Callers refresh it every physics frame; it lapses on its own shortly after they stop.
+var _visual_offset: float = 0.0
+var _visual_offset_until: int = 0
+const VISUAL_OFFSET_HOLD_MSEC: int = 150
+
+func set_visual_offset(offset: float) -> void:
+	_visual_offset = offset
+	_visual_offset_until = GameClock.now_msec() + VISUAL_OFFSET_HOLD_MSEC
+
+func get_visual_offset() -> float:
+	return _visual_offset if GameClock.now_msec() < _visual_offset_until else 0.0
+
+## Typhoon (D44): held aloft near `center` at `height`, but not staggered, so the fighter can
+## still attack (and break free by hitting Air). Only the fighter's own machine applies it.
+var _hold_left: float = 0.0
+var _hold_center: Vector3 = Vector3.ZERO
+var _hold_height: float = 0.0
+
+func hold_aloft(center: Vector3, height: float, seconds: float) -> void:
+	if net_puppet:
+		return
+	_hold_left = maxf(_hold_left, seconds)
+	_hold_center = center
+	_hold_height = height
+
+func release_hold() -> void:
+	_hold_left = 0.0
+
+func is_held_aloft() -> bool:
+	return _hold_left > 0.0
+
+func _apply_hold(delta: float) -> void:
+	_hold_left -= delta
+	_launched = false
+	_hang_left = 0.0
+	var to_center := _hold_center - global_position
+	to_center.y = 0.0
+	# Input still steers a little; the vortex keeps pulling back towards its eye.
+	velocity.x = velocity.x * 0.35 + to_center.x * 1.4
+	velocity.z = velocity.z * 0.35 + to_center.z * 1.4
+	velocity.y = clampf((_hold_height - global_position.y) * 3.0, -5.0, 5.0)
+
 func is_skating() -> bool:
 	return net_flags & NET_SKATING != 0 if net_puppet else _skating
 
@@ -869,6 +916,8 @@ func _physics_process(delta: float) -> void:
 					_carve_toward(_requested_direction, delta)
 			velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
 			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+	if _hold_left > 0.0:
+		_apply_hold(delta)
 	_last_vertical_speed = velocity.y
 	var planar_before := Vector2(velocity.x, velocity.z)
 	_step_up(delta)
@@ -1062,6 +1111,13 @@ func _perform_air_jump() -> void:
 		velocity.x = _requested_direction.x * planar_speed
 		velocity.z = _requested_direction.z * planar_speed
 	_jump_buffer_left = 0.0
+	var forward := dodge_reference
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = -global_transform.basis.z
+		forward.y = 0.0
+	air_jump_forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
+	last_air_jump_backward = _requested_direction.length_squared() > 0.001 			and _requested_direction.normalized().dot(air_jump_forward) < -0.5
 	air_jump_started.emit()
 
 func _try_start_wall_run() -> void:

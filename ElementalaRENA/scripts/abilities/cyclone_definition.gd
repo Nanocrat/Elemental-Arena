@@ -16,5 +16,10 @@ extends AbilityDefinition
 @export var final_per_hit: float = 0.0
 @export var final_bonus_cap: float = 0.0
 @export var final_knockback: float = 15.0
+## Typhoon (D44): seconds it takes to form (no pull yet, so enemies can dash out of it).
+@export var form_seconds: float = 0.0
+## Typhoon (D44): caught enemies are held aloft but can still act; a hit on the caster frees
+## them (and they miss the slam). The caster gets air jumps back inside and aims the slam.
+@export var hold_aloft: bool = false
 @export var cyclone_color: Color = Color(0.85, 0.97, 1.0)
 @export var spawn_distance: float = 2.0

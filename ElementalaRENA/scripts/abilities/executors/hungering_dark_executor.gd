@@ -15,6 +15,7 @@ var _aim_provider: AimProvider
 var _left: float = 0.0
 ## One entry per maw: {"maw": Node3D, "double": ShadowDoubleExecutor or null, "swallowed": Array}.
 var _maws: Array[Dictionary] = []
+var _fired: bool = false
 
 func activate(aim: AimContext) -> bool:
 	_shadow = definition as ShadowDefinition
@@ -59,7 +60,7 @@ func _aim_direction() -> Vector3:
 	return Vector3(direction.x, 0.0, direction.z).normalized() if Vector2(direction.x, direction.z).length_squared() > 0.001 else -user.global_basis.z
 
 func _physics_process(delta: float) -> void:
-	if _shadow == null:
+	if _shadow == null or _fired:
 		return
 	_left -= delta
 	var facing := _aim_direction()
@@ -70,7 +71,7 @@ func _physics_process(delta: float) -> void:
 		var maw := entry["maw"] as Node3D
 		if body == null or not is_instance_valid(maw):
 			continue
-		var double := entry["double"] as ShadowDoubleExecutor
+		var double := _double_of(entry)
 		if double != null:
 			double.set_facing_override(facing)
 		var center := maw_center_of(body)
@@ -83,11 +84,20 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		_fire(_aim_provider.get_aim_context() if _aim_provider != null else null)
 
+## The Double behind a maw, or null when it is Shadow's own maw or the Double has vanished.
+## (Checked before the cast: casting a freed Double is an error, which used to abort _fire every
+## frame and spray orbs.)
+func _double_of(entry: Dictionary) -> ShadowDoubleExecutor:
+	var raw: Variant = entry["double"]
+	if raw == null or not is_instance_valid(raw):
+		return null
+	return raw as ShadowDoubleExecutor
+
 func _body_of(entry: Dictionary) -> Node3D:
-	var double := entry["double"] as ShadowDoubleExecutor
-	if double == null:
+	if entry["double"] == null:
 		return user
-	return double.get_double() if is_instance_valid(double) else null
+	var double := _double_of(entry)
+	return double.get_double() if double != null else null
 
 func _swallow_near(entry: Dictionary, center: Vector3) -> void:
 	var swallowed := entry["swallowed"] as Array
@@ -120,12 +130,16 @@ func _is_held_anywhere(projectile: ElementalProjectile) -> bool:
 
 ## Every maw fires its orb toward the aim.
 func _fire(aim: AimContext) -> void:
+	# One shot only, even if something below fails: never fire again from the next frame.
+	if _fired:
+		return
+	_fired = true
 	var target_point := Vector3.INF
 	if aim != null and aim.has_target_position:
 		target_point = aim.target_position
 	for entry in _maws:
 		var body := _body_of(entry)
-		var double := entry["double"] as ShadowDoubleExecutor
+		var double := _double_of(entry)
 		if double != null and is_instance_valid(double):
 			double.set_facing_override(Vector3.ZERO)
 		if body == null:

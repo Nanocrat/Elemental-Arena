@@ -13,6 +13,8 @@ var _host_button: Button
 var _join_button: Button
 var _start_button: Button
 var _leave_button: Button
+var _mode: OptionButton
+var _mode_hint: Label
 
 func _init() -> void:
 	add_theme_stylebox_override("panel", UiKit.facet_panel().get_theme_stylebox("panel"))
@@ -25,7 +27,7 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	column.add_child(UiKit.header("Play online"))
-	var hint := UiKit.label("Host a duel and share your IP, or join a friend's. Hosting needs UDP port forwarding (or a LAN / VPN like Tailscale) when playing over the internet.", 15, Color(1, 1, 1, 0.7), 4)
+	var hint := UiKit.label("Host a match and give friends your address, or join a friend's. Same Wi-Fi: use the LAN address shown when you host. Over the internet: forward UDP port 7777 on the host's router (share your public IP), or all join the same VPN (Tailscale, ZeroTier, Radmin) and use its address. See HOW_TO_PLAY_ONLINE.txt.", 15, Color(1, 1, 1, 0.7), 4)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(460, 0)
 	column.add_child(hint)
@@ -65,8 +67,27 @@ func _init() -> void:
 	column.add_child(_status)
 	_players = UiKit.label("", 17, Color(1, 1, 1, 0.85), 4)
 	column.add_child(_players)
+	# The host picks the mode (D47); everyone else sees it.
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 10)
+	column.add_child(mode_row)
+	mode_row.add_child(_field_label("Mode"))
+	_mode = OptionButton.new()
+	_mode.name = "ModePicker"
+	_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mode.add_theme_font_size_override("font_size", 18)
+	for game_mode in Network.ONLINE_MODES:
+		var needed: Vector2i = Network.players_for(game_mode)
+		var count := str(needed.x) if needed.x == needed.y else "%d-%d" % [needed.x, needed.y]
+		_mode.add_item("%s  (%s players)" % [MatchSettings.MODE_NAMES[game_mode], count], game_mode)
+	_mode.item_selected.connect(func(index: int) -> void: _network().call("set_mode", _mode.get_item_id(index)))
+	mode_row.add_child(_mode)
+	_mode_hint = UiKit.label("", 14, Color(1, 1, 1, 0.6), 4)
+	_mode_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_hint.custom_minimum_size = Vector2(460, 0)
+	column.add_child(_mode_hint)
 
-	_start_button = PlateButton.new("START DUEL", UiKit.CRIMSON, 24, true)
+	_start_button = PlateButton.new("START MATCH", UiKit.CRIMSON, 24, true)
 	_start_button.custom_minimum_size = Vector2(0, 54)
 	_start_button.pressed.connect(_on_start)
 	column.add_child(_start_button)
@@ -87,6 +108,12 @@ func _ready() -> void:
 	network.connect("connection_failed", func() -> void:
 		_set_status("Couldn't reach that host. Check the IP, port and firewall.")
 		_refresh())
+	network.connect("upnp_finished", func(ok: bool, public_ip: String, port: int) -> void:
+		var lan := " / ".join(_lan_addresses())
+		if ok and not public_ip.is_empty():
+			_set_status("Port %d opened automatically on your router. Friends over the internet join %s; on your Wi-Fi: %s." % [port, public_ip, lan])
+		else:
+			_set_status("Your router didn't open port %d automatically (UPnP off or not supported). Wi-Fi friends join %s; over the internet forward UDP %d yourself or use a VPN (see HOW_TO_PLAY_ONLINE.txt)." % [port, lan, port]))
 	network.connect("session_ended", func(reason: String) -> void:
 		_set_status(reason if not reason.is_empty() else "Not connected.")
 		_refresh())
@@ -110,8 +137,17 @@ func _on_host() -> void:
 	if error != OK:
 		_set_status("Couldn't host on port %d (%s). Is it already in use?" % [int(_port.value), error_string(error)])
 		return
-	_set_status("Hosting on port %d. Waiting for an opponent…" % int(_port.value))
+	var lan := _lan_addresses()
+	_set_status("Hosting on port %d. Friends on your Wi-Fi join %s. Asking your router to open the port for internet play…" % [int(_port.value), " / ".join(lan) if not lan.is_empty() else "your local IP"])
 	_refresh()
+
+## This machine's IPv4 addresses on the local network (what friends on the same Wi-Fi type in).
+func _lan_addresses() -> PackedStringArray:
+	var found: PackedStringArray = []
+	for address in IP.get_local_addresses():
+		if address.count(".") == 3 and not address.begins_with("127.") and not address.begins_with("169.254."):
+			found.append(address)
+	return found
 
 func _on_join() -> void:
 	var error := int(_network().call("join", _address.text, int(_port.value)))
@@ -123,7 +159,7 @@ func _on_join() -> void:
 
 func _on_start() -> void:
 	if not bool(_network().call("start_match")):
-		_set_status("Need exactly two players to start.")
+		_set_status(String(_network().call("start_blocker")))
 
 func _refresh() -> void:
 	var network := _network()
@@ -138,13 +174,29 @@ func _refresh() -> void:
 	_start_button.disabled = not bool(network.call("can_start"))
 	var lines: PackedStringArray = []
 	var ids: Array[int] = network.call("get_peer_ids")
-	for id in ids:
+	var current_mode := int(network.get("mode"))
+	var teams := current_mode == MatchSettings.GameMode.TEAMS_2V2
+	for index in range(ids.size()):
+		var id := ids[index]
 		var element := int(network.call("get_element", id))
-		var who := "You" if id == int(network.call("local_id")) else "Opponent"
-		lines.append("%s %s  ·  %s" % ["★" if id == 1 else "•", who, MatchSettings.ELEMENT_NAMES[element]])
+		var who := "You" if id == int(network.call("local_id")) else ("Host" if id == 1 else "Player %d" % (index + 1))
+		var team := ("  ·  Team %s" % ("A" if index % 2 == 0 else "B")) if teams else ""
+		lines.append("%s %s  ·  %s%s" % ["★" if id == 1 else "•", who, MatchSettings.ELEMENT_NAMES[element], team])
 	_players.text = "\n".join(lines)
-	if host and ids.size() >= 2:
-		_set_status("Opponent joined. Start when ready.")
+	# Mode picker: the host chooses, everyone sees the choice.
+	_mode.visible = online
+	_mode.disabled = not host
+	for item in range(_mode.item_count):
+		if _mode.get_item_id(item) == current_mode:
+			_mode.select(item)
+	_mode_hint.visible = online
+	_mode_hint.text = MatchSettings.MODE_HINTS[current_mode] if current_mode < MatchSettings.MODE_HINTS.size() else ""
+	if host:
+		var blocker := String(network.call("start_blocker"))
+		if blocker.is_empty() and ids.size() >= 2:
+			_set_status("%d players in. Start when ready." % ids.size())
+		elif ids.size() >= 2:
+			_set_status(blocker)
 
 func _set_status(text: String) -> void:
 	_status.text = text

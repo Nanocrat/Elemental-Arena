@@ -20,6 +20,10 @@ signal round_ended(player_won: bool)
 @export var countdown_enabled: bool = true
 ## Online duel: the pause menu doesn't stop the game, and leaving closes the connection.
 @export var online: bool = false
+## Online: every player's fighter, in peer-id order (OnlineDuel). Empty offline.
+var online_fighters: Array[Node3D] = []
+## Online: set by the host's round result before the knockout plays out (D47).
+var _online_match_over: bool = false
 @export_range(0.05, 1.0, 0.05) var knockout_time_scale: float = 0.2
 @export_range(0.2, 4.0, 0.1) var knockout_real_seconds: float = 1.6
 
@@ -66,7 +70,11 @@ func _ready() -> void:
 		push_error("ArenaMatch needs both player_path and opponent_path.")
 		return
 	StoneWall.reset_names()
-	_mode = int(get_tree().root.get_node(^"MatchSettings").call("active_mode")) if not online and get_tree().root.has_node(^"MatchSettings") else 0
+	var network := get_tree().root.get_node_or_null(^"Network")
+	if online:
+		_mode = int(network.get("mode")) if network != null else 0
+	else:
+		_mode = int(get_tree().root.get_node(^"MatchSettings").call("active_mode")) if get_tree().root.has_node(^"MatchSettings") else 0
 	# Keep running while paused so the pause key can unpause; gameplay timers below opt out.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_settings = get_tree().root.get_node_or_null(^"MatchSettings")
@@ -79,9 +87,16 @@ func _ready() -> void:
 	_opponent_abilities = opponent.get_node_or_null("AbilityController") as AbilityController
 	_apply_rival_element()
 	fighters = [player, opponent]
-	_multi = not online and _settings != null and bool(_settings.call("is_multi_fighter"))
-	if _multi:
-		_setup_multi_fighter()
+	if online and online_fighters.size() >= 2:
+		fighters = online_fighters.duplicate()
+	if online:
+		_multi = network != null and bool(network.call("is_multi_fighter"))
+		if _multi:
+			_setup_online_multi_fighter(network)
+	else:
+		_multi = _settings != null and bool(_settings.call("is_multi_fighter"))
+		if _multi:
+			_setup_multi_fighter()
 	if _settings != null and int(_settings.get("round_number")) > 1:
 		if _player_abilities != null:
 			_player_abilities.set_ultimate_charge(float(_settings.get("player_ultimate_charge")))
@@ -99,7 +114,14 @@ func _ready() -> void:
 		add_child(TrainingPanel.new(self))
 		add_child(TrialsPanel.new(self))
 	_track_stats()
-	if _multi:
+	if online:
+		# Online every machine sees the same K.O.s, but only the host decides the round (D47).
+		for fighter in fighters:
+			HealthComponent.find_on(fighter).depleted.connect(_on_online_fighter_down.bind(fighter))
+		network.connect("round_result", _on_online_round_result)
+		network.connect("player_left", _on_online_player_left)
+		network.connect("match_forfeited", _on_online_forfeit)
+	elif _multi:
 		for fighter in fighters:
 			HealthComponent.find_on(fighter).depleted.connect(_on_fighter_down.bind(fighter))
 	else:
@@ -111,10 +133,9 @@ func _ready() -> void:
 	if online:
 		# Wait until both players have loaded this round, then everyone counts down together.
 		_set_fighters_active(false)
-		var network := get_tree().root.get_node(^"Network")
 		network.connect("round_start", _begin_online_round, CONNECT_ONE_SHOT)
 		network.connect("rematch_votes_changed", _on_rematch_votes)
-		_sub_message.text = "Waiting for your opponent…"
+		_sub_message.text = "Waiting for your opponent…" if fighters.size() <= 2 else "Waiting for the other players…"
 		_sub_message.visible = true
 		network.call("mark_round_ready")
 	elif countdown_enabled and not _training:
@@ -150,7 +171,14 @@ func _setup_hill() -> void:
 	_hill.position = (ground.position as Vector3) if not ground.is_empty() else centre
 	_hill.setup(fighters, is_ally)
 	get_parent().add_child.call_deferred(_hill)
-	_hill.captured.connect(func(fighter: Node3D) -> void: _on_knockout(is_ally(fighter), "SHRINE TAKEN"))
+	_hill.captured.connect(func(fighter: Node3D) -> void:
+		if not online:
+			_on_knockout(is_ally(fighter), "SHRINE TAKEN")
+			return
+		# Online only the host's shrine counts; everyone plays out its verdict (D47).
+		var network := get_tree().root.get_node_or_null(^"Network")
+		if network != null and bool(network.call("is_host")) and state == State.FIGHTING:
+			network.call("report_round_end", int(network.call("side_of", OnlineDuel.peer_of(fighter))), "SHRINE TAKEN"))
 	_hill.show_meter(_hud, player)
 
 ## King of the Hill's shrine, once placed (else null).
@@ -190,6 +218,28 @@ func _setup_multi_fighter() -> void:
 	for index in range(enemies.size()):
 		_set_team(enemies[index], ENEMY_TEAM if _teams else 0)
 		_place(enemies[index], _spawn_for(dojo, false, index, fighters.find(enemies[index])))
+	if _teams:
+		for fighter in fighters:
+			if fighter != player:
+				_add_team_marker(fighter, is_ally(fighter))
+
+## Online Free-for-all / 2 vs 2 (D47): no bots, every seat is a player. Spawns are chosen from
+## absolute facts (team id, peer order) so every machine puts everyone in the same place.
+func _setup_online_multi_fighter(network: Node) -> void:
+	_teams = bool(network.call("is_team_mode"))
+	var dojo := _find_marker_map()
+	_duel_spawns = [fighters[0].global_position, fighters[1].global_position]
+	var per_team := {1: 0, 2: 0}
+	for index in range(fighters.size()):
+		var fighter := fighters[index]
+		var spot: Vector3
+		if _teams:
+			var team := HealthComponent.find_on(fighter).team_id
+			spot = _spawn_for(dojo, team == 1, int(per_team.get(team, 0)), index)
+			per_team[team] = int(per_team.get(team, 0)) + 1
+		else:
+			spot = _spawn_for(dojo, true, index, index)
+		_place(fighter, spot)
 	if _teams:
 		for fighter in fighters:
 			if fighter != player:
@@ -260,7 +310,9 @@ func is_ally(fighter: Node3D) -> bool:
 	if not _teams:
 		return false
 	var health := HealthComponent.find_on(fighter)
-	return health != null and health.team_id == PLAYER_TEAM
+	# Your team (online you may be on team 2).
+	var mine := HealthComponent.find_on(player)
+	return health != null and health.team_id == (mine.team_id if mine != null else PLAYER_TEAM)
 
 ## A small diamond over a bot's head in its team colour (allies blue, enemies red).
 func _add_team_marker(fighter: Node3D, ally: bool) -> void:
@@ -304,18 +356,100 @@ func _on_fighter_down(fighter: Node3D) -> void:
 	elif fighter == player:
 		_start_spectating()
 
+## Online (D47): a fighter went down. Everyone hides its marker (and watches if it was them);
+## the host decides once one side is left, and its round_result plays out on every machine.
+func _on_online_fighter_down(fighter: Node3D) -> void:
+	var marker := fighter.get_node_or_null("TeamMarker") as Node3D
+	if marker != null:
+		marker.visible = false
+	if state != State.FIGHTING and state != State.COUNTDOWN:
+		return
+	var network := get_tree().root.get_node_or_null(^"Network")
+	if network == null:
+		return
+	if _check_online_round(network):
+		return
+	if fighter == player:
+		_start_spectating()
+
+## Host: if only one side still has someone standing, the round is decided. True when it was.
+func _check_online_round(network: Node) -> bool:
+	var sides_up: Dictionary = {}
+	for other in fighters:
+		var health := HealthComponent.find_on(other)
+		if health != null and health.is_alive():
+			sides_up[int(network.call("side_of", OnlineDuel.peer_of(other)))] = true
+	if sides_up.size() > 1:
+		return false
+	if bool(network.call("is_host")):
+		network.call("report_round_end", int(sides_up.keys()[0]) if sides_up.size() == 1 else -1, "K.O." if sides_up.size() == 1 else "DOUBLE K.O.")
+	return true
+
+## Online (D49): a player dropped. Their fighter leaves the round (hidden, out of reach, its plate
+## emptied quietly); the match goes on. The host re-checks whether that decided the round.
+func _on_online_player_left(peer_id: int) -> void:
+	var gone: Node3D = null
+	for fighter in fighters:
+		if OnlineDuel.peer_of(fighter) == peer_id:
+			gone = fighter
+	if gone == null:
+		return
+	fighters.erase(gone)
+	gone.remove_from_group(&"fighters")
+	gone.visible = false
+	gone.process_mode = Node.PROCESS_MODE_DISABLED
+	var body := gone as CollisionObject3D
+	if body != null:
+		body.collision_layer = 0
+		body.collision_mask = 0
+	var health := HealthComponent.find_on(gone)
+	if health != null:
+		health.current_health = 0.0
+		health.health_changed.emit(0.0, health.maximum_health)
+	_flash_message("A PLAYER LEFT", 1.4, UiKit.TEXT_DIM, 44)
+	var network := get_tree().root.get_node_or_null(^"Network")
+	if network != null and (state == State.FIGHTING or state == State.COUNTDOWN):
+		_check_online_round(network)
+
+## Online (D49): every other side left; `winner` takes the match by forfeit.
+func _on_online_forfeit(winner: int) -> void:
+	if state == State.MATCH_OVER:
+		return
+	var network := get_tree().root.get_node_or_null(^"Network")
+	var mine := int(network.call("side_of", OnlineDuel.peer_of(player))) if network != null else 0
+	_set_fighters_active(false)
+	_show_match_end(winner == mine, "Your opponent left: you win by forfeit." if not _multi else "Everyone else left: you win by forfeit.")
+
+## Online: the host's verdict for this round (D47). Scores are per side; yours is the left number.
+func _on_online_round_result(winner: int, scores: Dictionary, over: bool, headline: String) -> void:
+	var network := get_tree().root.get_node_or_null(^"Network")
+	if network == null or state == State.KNOCKOUT or state == State.ROUND_OVER or state == State.MATCH_OVER:
+		return
+	var mine := int(network.call("side_of", OnlineDuel.peer_of(player)))
+	var best_other := 0
+	for side in scores:
+		if int(side) != mine:
+			best_other = maxi(best_other, int(scores[side]))
+	if _settings != null:
+		_settings.set("player_score", int(scores.get(mine, 0)))
+		_settings.set("rival_score", best_other)
+		_settings.set("round_number", int(_settings.get("round_number")) + 1)
+	_online_match_over = over
+	_on_knockout(winner == mine, headline)
+
 ## You're out but teammates fight on: watch them until the round ends.
 func _start_spectating() -> void:
 	var allies: Array[Node3D] = []
 	for other in fighters:
-		if other != player and is_ally(other):
+		# Teams watch their teammates; free-for-all watches whoever is still fighting.
+		if other != player and (is_ally(other) or not _teams):
 			allies.append(other)
 	var spectator := SpectatorCamera.new()
 	spectator.name = "SpectatorCamera"
 	add_child(spectator)
 	spectator.setup(allies)
 	spectator.current = true
-	_sub_message.text = "You're out: watching your team"
+	_sub_message.text = "You're out: watching your team" if _teams else "You're out: watching the fight"
 	_sub_message.visible = true
 
 ## The spectator view, while you're watching your team (else null).
@@ -422,18 +556,26 @@ func _on_knockout(player_won: bool, headline: String = "K.O.") -> void:
 		# The next stage starts with the health you finished on, plus a partial heal.
 		_settings.set("player_carry_health", minf(_player_health.current_health / _player_health.maximum_health + MatchSettings.GAUNTLET_HEAL, 1.0))
 	var match_decided := false
-	if _settings != null:
+	if online:
+		match_decided = _online_match_over   # the host already scored it (_on_online_round_result)
+	elif _settings != null:
 		match_decided = bool(_settings.call("record_round", player_won))
 	round_ended.emit(player_won)
 	_update_score_display()
 	await _wait_real(knockout_real_seconds + 0.3)
+	if state == State.MATCH_OVER:
+		return   # decided meanwhile (online: everyone else left, D49)
 	if match_decided:
 		_show_match_end(player_won)
 		return
 	state = State.ROUND_OVER
 	_flash_message(_round_result_text(player_won), 1.8, Color(0.5, 1.0, 0.6) if player_won else Color(1.0, 0.45, 0.4), 64)
 	await _wait_real(1.9)
+	if state == State.MATCH_OVER:
+		return
 	await _fade_out()
+	if state == State.MATCH_OVER:
+		return
 	if _settings != null:
 		_settings.set("player_ultimate_charge", _player_abilities.ultimate_charge if _player_abilities != null else 0.0)
 		_settings.set("rival_ultimate_charge", _opponent_abilities.ultimate_charge if _opponent_abilities != null else 0.0)
@@ -518,9 +660,14 @@ func _rematch() -> void:
 
 # --- Match end --------------------------------------------------------------------------
 
-func _show_match_end(player_won: bool) -> void:
+func _show_match_end(player_won: bool, note: String = "") -> void:
 	state = State.MATCH_OVER
-	if _settings != null:
+	# A pause menu left open over the K.O. (online it doesn't pause the game) would cover the end
+	# screen, and resuming it would capture the mouse with no way back: close it first.
+	if _pause_layer != null and _pause_layer.visible:
+		_pause_layer.visible = false
+		get_tree().paused = false
+	if _settings != null and not online:
 		_settings.call("record_match", player_won)
 	Sound.play(&"victory" if player_won else &"defeat", null, 0.0, 0.0)
 	_message.visible = false
@@ -557,6 +704,11 @@ func _show_match_end(player_won: bool) -> void:
 	score.add_theme_font_override("font", UiKit.title_font())
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(score)
+	if not note.is_empty():
+		var note_label := UiKit.label(note, 20, UiKit.TEXT_DIM, 6)
+		note_label.name = "Note"
+		note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(note_label)
 	column.add_child(_stats_table())
 	if _settings != null and not online:
 		var record: Dictionary = _settings.get("record")
@@ -583,6 +735,8 @@ func _show_match_end(player_won: bool) -> void:
 	else:
 		rematch.pressed.connect(_rematch)
 	buttons.add_child(rematch)
+	if online and not bool(get_tree().root.get_node(^"Network").call("can_rematch")):
+		rematch.visible = false   # nobody left to play (D49)
 	var menu := PlateButton.new("MAIN MENU", UiKit.CRIMSON, 22)
 	menu.centered = true
 	menu.custom_minimum_size = Vector2(260, 54)
@@ -650,8 +804,13 @@ func set_paused(paused: bool) -> void:
 		_settings_panel.visible = false
 		_pause_menu.visible = true
 		(_pause_menu.find_child("Resume", true, false) as Button).grab_focus()
-	else:
+	elif state != State.MATCH_OVER:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## The end screen always keeps the cursor free: nothing may capture it while REMATCH is up.
+func _process(_delta: float) -> void:
+	if state == State.MATCH_OVER and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _build_pause_menu() -> void:
 	_pause_layer = CanvasLayer.new()
@@ -766,10 +925,7 @@ func _build_hud() -> void:
 		bars.setup(self)
 		_hud.add_child(bars)
 		_hud.move_child(bars, 0)   # under the plates and messages
-		var roster := RosterPanel.new()
-		roster.name = "Roster"
-		roster.setup(self)
-		_hud.add_child(roster)
+		_hud.use_squads(self)
 	_message = _hud.message
 	_sub_message = _hud.sub_message
 	_fade = _hud.fade

@@ -46,7 +46,7 @@ func _draw() -> void:
 		if camera.is_position_behind(head) or camera.global_position.distance_to(head) > MAX_DISTANCE:
 			continue
 		var point := camera.unproject_position(head)
-		var team := RosterPanel.ALLY_COLOR if _match.is_ally(fighter) else RosterPanel.ENEMY_COLOR
+		var team := SquadPlates.ALLY_COLOR if _match.is_ally(fighter) else SquadPlates.ENEMY_COLOR
 		var bar := Rect2(point - Vector2(BAR_SIZE.x * 0.5, 0.0), BAR_SIZE)
 		var fraction := clampf(health.current_health / maxf(health.maximum_health, 1.0), 0.0, 1.0)
 		draw_rect(bar.grow(1.5), Color(0, 0, 0, 0.6))

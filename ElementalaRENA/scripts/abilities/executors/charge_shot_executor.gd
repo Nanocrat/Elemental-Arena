@@ -71,6 +71,7 @@ func activate(_aim: AimContext) -> bool:
 	_orb.add_child(_light)
 	if _shot.icicle:
 		_build_frost()
+		FlipbookFx.play(&"icicle_frost", Vector3.ZERO, 1.4, _orb)
 	Sound.play(_shot.charge_sound, user.global_position + Vector3.UP, -10.0)
 	return true
 
@@ -165,7 +166,7 @@ func release(aim: AimContext) -> void:
 		rig.play_action(_shot.release_animation, 1.6)
 	Sound.play(_shot.release_sound, origin, lerpf(-4.0, 4.0, amount))
 	if _shot.icicle:
-		Vfx.burst(origin, _shot.orb_color, int(lerpf(10, 40, amount)), lerpf(4.0, 9.0, amount), 0.08, 0.35, 0.0, direction, 40.0)
+		FlipbookFx.play(&"ice_burst", origin, lerpf(1.0, 1.8, amount))
 	else:
 		FlipbookFx.play(&"fire_jab", origin, lerpf(1.2, 2.2, amount))
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")

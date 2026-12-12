@@ -60,7 +60,14 @@ func _ready() -> void:
 	debris.emitting = true
 	_loop = Sound.loop(&"cyclone_loop", self, 0.0)
 	scale = Vector3(0.2, 0.2, 0.2)
-	create_tween().tween_property(self, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_property(self, "scale", Vector3.ONE, maxf(0.25, _definition.form_seconds)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _definition.form_seconds > 0.0:
+		# The tell: where it will close, while it is still forming.
+		Vfx.ring(global_position, _definition.radius, _definition.cyclone_color, _definition.form_seconds, 0.35)
+	if _definition.hold_aloft and is_instance_valid(_source):
+		var health := HealthComponent.find_on(_source)
+		if health != null:
+			health.damaged.connect(_on_source_damaged)
 
 func _physics_process(delta: float) -> void:
 	_age += delta
@@ -74,11 +81,16 @@ func _physics_process(delta: float) -> void:
 		_finish()
 		return
 	_move(delta)
+	if _age < _definition.form_seconds:
+		return
 	_tick_left -= delta
 	if _tick_left > 0.0:
 		return
 	_tick_left = _definition.tick_interval
 	var source := _source if is_instance_valid(_source) else null
+	if _definition.hold_aloft:
+		_hold_tick(source)
+		return
 	for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 1.2, _definition.radius, source):
 		var to_center := global_position - target.global_position
 		to_center.y = 0.0
@@ -92,6 +104,53 @@ func _physics_process(delta: float) -> void:
 		_ticking = false
 		if ticked and body != null:
 			body.apply_knockback(pull + swirl + Vector3.UP * _definition.lift_speed, _definition.tick_interval + 0.1)
+
+## Typhoon targets that broke free by hitting the caster: instance id -> true.
+var _released: Dictionary = {}
+const HOLD_HEIGHT: float = 2.4
+
+## Typhoon tick: chip damage and keep every caught enemy aloft in the eye (each fighter's own
+## machine holds it, the host deals the damage). Air gets its air jumps back while inside.
+func _hold_tick(source: Node3D) -> void:
+	for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 1.2, _definition.radius + 1.0, source):
+		if _released.has(target.get_instance_id()):
+			continue
+		_watch(target)
+		_ticking = true
+		DamageService.apply_hit(target, _definition.tick_damage, source, Vector3.ZERO, 0.0, 0.0, 0.0, _definition.cyclone_color, 0.0)
+		_ticking = false
+		var body := DamageService.find_movement(target)
+		if body != null:
+			body.hold_aloft(global_position, global_position.y + HOLD_HEIGHT, _definition.tick_interval + 0.15)
+	var caster := source as CharacterMovement
+	if caster != null and not caster.net_puppet and caster.global_position.distance_to(global_position) <= _definition.radius * 1.4:
+		caster.refund_air_jump()
+
+## A caught enemy hit Air: they break free (no more hold, no slam).
+func _on_source_damaged(_amount: float, from: Node) -> void:
+	if not is_physics_processing() or _age < _definition.form_seconds:
+		return
+	for key in _hits.keys():
+		var target := instance_from_id(key) as Node3D
+		if target == null:
+			continue
+		var by_target := from != null and (from == target or target.is_ancestor_of(from))
+		# Online clients get damage without its source; with one caught enemy it can only be them.
+		if by_target or (from == null and HealthComponent.is_damage_blocked()):
+			_released[key] = true
+			var body := DamageService.find_movement(target)
+			if body != null:
+				body.release_hold()
+			Vfx.burst(target.global_position + Vector3.UP, _definition.cyclone_color, 20, 7.0, 0.08, 0.4, -4.0, Vector3.UP, 120.0)
+
+## The direction Air faces: Typhoon's slam goes that way (aim it at a wall for a splat).
+func _slam_direction(target: Node3D) -> Vector3:
+	if _definition.hold_aloft and is_instance_valid(_source):
+		var facing := -_source.global_basis.z
+		facing.y = 0.0
+		if facing.length_squared() > 0.01:
+			return facing.normalized()
+	return target.global_position - global_position
 
 ## Typhoon: count the caster's own hits on everyone the storm has caught.
 func _watch(target: Node3D) -> void:
@@ -134,7 +193,12 @@ func _finish() -> void:
 	Sound.play(&"wind_gust", global_position + Vector3.UP, 3.0)
 	var source := _source if is_instance_valid(_source) else null
 	for target in CombatQuery.targets_in_sphere(self, global_position + Vector3.UP * 1.2, _definition.radius * 1.15, source):
-		var push := target.global_position - global_position
+		if _released.has(target.get_instance_id()):
+			continue
+		var held := DamageService.find_movement(target)
+		if held != null:
+			held.release_hold()
+		var push := _slam_direction(target)
 		var bonus := minf(hits_on(target) * _definition.final_per_hit, _definition.final_bonus_cap)
 		_ticking = true
 		DamageService.apply_hit(target, _definition.final_damage + bonus, source, push, _definition.final_knockback, 7.0, 0.5, _definition.cyclone_color, 1.0)

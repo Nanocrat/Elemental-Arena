@@ -35,6 +35,8 @@ var _opponent_abilities: AbilityController
 var _root: Control
 var _player_plate: PlayerPlate
 var _opponent_plate: PlayerPlate
+## The rival's ultimate-banner connection (swapped for per-side captions by use_squads).
+var _opponent_ultimate: Callable
 var _round_label: Label
 var _score_row: HBoxContainer
 var _slots: Array[AbilitySlot] = []
@@ -75,9 +77,47 @@ func setup(player: Node3D, opponent: Node3D, show_crosshair: bool, online: bool)
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(fade)
-	for abilities in [_player_abilities, _opponent_abilities]:
+	if _player_abilities != null:
+		_player_abilities.ultimate_cast.connect(_on_ultimate_cast.bind(_player_abilities, "YOUR ULTIMATE"))
+	if _opponent_abilities != null:
+		_opponent_ultimate = _on_ultimate_cast.bind(_opponent_abilities, "%s ULTIMATE" % _opponent_plate.title)
+		_opponent_abilities.ultimate_cast.connect(_opponent_ultimate)
+
+## Free-for-all and teams: no single rival. The rival's plate goes; every enemy gets an equal
+## compact plate on the right and your allies stack under your plate (SquadPlates). Every
+## fighter's ultimate shows the banner, captioned by side.
+func use_squads(arena_match: ArenaMatch) -> void:
+	_opponent_plate.visible = false
+	var allies: Array[Node3D] = []
+	var enemies: Array[Node3D] = []
+	for fighter in arena_match.fighters:
+		if fighter != _player:
+			(allies if arena_match.is_ally(fighter) else enemies).append(fighter)
+	var team_mode := not allies.is_empty()
+	for group in [[allies, SquadPlates.Column.ALLIES, "ALLY"], [enemies, SquadPlates.Column.ENEMIES, "ENEMY" if team_mode else "FOE"]]:
+		var members: Array[Node3D] = group[0]
+		if members.is_empty():
+			continue
+		var labels: Array[String] = []
+		for member in members:
+			labels.append(String(group[2]))
+		var plates := SquadPlates.new()
+		plates.name = "Allies" if group[1] == SquadPlates.Column.ALLIES else "Enemies"
+		plates.setup(members, labels, group[1])
+		_root.add_child(plates)
+		_root.move_child(plates, _player_plate.get_index() + 1)
+		if group[1] == SquadPlates.Column.ALLIES:
+			# The controls hint moves below the ally column instead of under your plate.
+			_help.offset_top = plates.offset_bottom + 6.0
+	if _opponent_abilities != null and _opponent_abilities.ultimate_cast.is_connected(_opponent_ultimate):
+		_opponent_abilities.ultimate_cast.disconnect(_opponent_ultimate)
+	for fighter in allies + enemies:
+		var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
 		if abilities != null:
-			abilities.ultimate_cast.connect(_on_ultimate_cast.bind(abilities == _player_abilities))
+			var element := abilities.get_element()
+			var caption := "%s · %s ULTIMATE" % ["ALLY" if allies.has(fighter) else "ENEMY",
+					element.display_name.to_upper() if element != null else ""]
+			abilities.ultimate_cast.connect(_on_ultimate_cast.bind(abilities, caption))
 
 ## Round number and both scores (lit diamonds = rounds won).
 func set_score(round_number: int, rounds_to_win: int, player_score: int, rival_score: int) -> void:
@@ -269,13 +309,12 @@ func _build_banner() -> void:
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_banner_title)
 
-func _on_ultimate_cast(ability: AbilityDefinition, by_player: bool) -> void:
-	var abilities := _player_abilities if by_player else _opponent_abilities
+func _on_ultimate_cast(ability: AbilityDefinition, abilities: AbilityController, caption: String) -> void:
 	var element := abilities.get_element() if abilities != null else null
 	var color := UiKit.element_color(element.element_id if element != null else &"")
 	_banner_title.text = ability.display_name.to_upper()
 	_banner_title.add_theme_color_override("font_color", color.lightened(0.45))
-	_banner_caster.text = "YOUR ULTIMATE" if by_player else "%s ULTIMATE" % _opponent_plate.title
+	_banner_caster.text = caption
 	var dark := color.darkened(0.7)
 	_banner_stripe.vertex_colors = PackedColorArray([Color(dark, 0.0), Color(dark, 0.85), Color(dark, 0.85), Color(dark, 0.0)])
 	_banner_stripe.color = Color.WHITE

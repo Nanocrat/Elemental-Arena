@@ -61,13 +61,16 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 	# Basic attacks only deal damage (and their element's on-hit statuses): no stun, launch, knockdown or shove.
 	var landed: bool
 	_hit_flipbook = definition.hit_flipbook
+	_hit_flipbook_scale = definition.hit_flipbook_scale
 	if definition.basic_attack:
-		landed = resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color,
+		# Only autos that opt in (auto_knockback / auto_hitstun_seconds, D46) push or stun.
+		landed = resolve_hit(target, amount, source, push_direction, definition.auto_knockback, 0.0, definition.auto_hitstun_seconds, color,
 			definition.hit_feel * feel_scale, 0.0, 0.0)
 	else:
 		landed = resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
 			definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
 	_hit_flipbook = &""
+	_hit_flipbook_scale = 1.0
 	if landed and definition.extra_static_stacks > 0:
 		_apply_static(target, source, definition.extra_static_stacks, true)
 	if landed and definition.heat_on_hit != 0.0:
@@ -83,6 +86,7 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 ## The hit flipbook of the ability whose hit is being resolved right now (set around the
 ## synchronous resolve_hit call in apply_ability_hit; empty for every other hit).
 static var _hit_flipbook: StringName = &""
+static var _hit_flipbook_scale: float = 1.0
 
 ## Frostbind payoff: extra damage the first time a frozen fighter is hit (plus a knockdown).
 const SHATTER_BONUS_DAMAGE: float = 14.0
@@ -228,7 +232,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 					hit_kit.hit_shake_scale if hit_kit != null else 1.0)
 		# An ability with its own hit flipbook (Lightning's autos) shows it on every landed hit.
 		if _hit_flipbook != &"" and feel > 0.0:
-			FlipbookFx.play(_hit_flipbook, target_3d.global_position + Vector3.UP * 1.0, clampf(1.0 + amount * 0.06, 1.0, 2.0))
+			FlipbookFx.play(_hit_flipbook, target_3d.global_position + Vector3.UP * 1.0, clampf(1.0 + amount * 0.06, 1.0, 2.0) * _hit_flipbook_scale)
 		# Every element's hits burst into its cel flipbook (fire, splash, rock, gust, sparks, ink).
 		if hit_kit != null and amount >= 6.0:
 			if _hit_flipbook == &"":

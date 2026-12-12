@@ -10,7 +10,7 @@
 [ext_resource type="Resource" path="res://resources/abilities/lightning_thunderclap.tres" id="8_ext"]
 [ext_resource type="Resource" path="res://resources/abilities/lightning_counter.tres" id="9_ext"]
 [ext_resource type="Resource" path="res://resources/abilities/lightning_overcharge.tres" id="10_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/lightning_thunderstorm.tres" id="11_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning_rod.tres" id="11_ext"]
 [ext_resource type="Resource" path="res://resources/abilities/lightning_rail_shot.tres" id="12_ext"]
 
 [resource]
@@ -42,5 +42,5 @@ static_stun_seconds = 1.2
 static_discharge_damage = 20.0
 gauge_name = "Charge"
 gauge_source = 3
-gauge_rate = 22.0
+gauge_rate = 8.0
 stat_control = 4

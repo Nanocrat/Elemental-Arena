@@ -32,7 +32,9 @@ func activate(_aim: AimContext) -> bool:
 	Vfx.style_glow_particles(swirl, _heal.heal_color, 0.07)
 	_aura.add_child(swirl)
 	swirl.emitting = true
-	Vfx.ring(user.global_position, 1.6, _heal.heal_color, 0.4)
+	# Drawn water ribbons winding up the body over the particles, and a splash at the feet.
+	FlipbookFx.play(&"heal_swirl", Vector3.UP * 1.0, 2.3, _aura)
+	FlipbookFx.play(&"tidal_crash", user.global_position + Vector3.UP * 0.3, 2.0)
 	Sound.play(&"water_splash", user.global_position + Vector3.UP, 0.0)
 	# Any damage interrupts the heal (can't heal through a fight).
 	_health.damaged.connect(_on_damaged, CONNECT_ONE_SHOT)
@@ -41,7 +43,7 @@ func activate(_aim: AimContext) -> bool:
 func _on_damaged(_amount: float, _source: Node) -> void:
 	if _heal == null:
 		return
-	Vfx.burst(user.global_position + Vector3.UP, _heal.heal_color, 14, 4.0, 0.08, 0.35, -8.0, Vector3.UP, 120.0)
+	FlipbookFx.play(&"splash_hit", user.global_position + Vector3.UP, 1.8)
 	_stop()
 
 func _stop() -> void:

@@ -184,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	_think()
 
 func _think() -> void:
-	target = _find_target()
+	target = _see_through_masquerade(_find_target())
 	aim_provider.target = target
 	if movement.is_launched():
 		if randf() < air_recover_chance:
@@ -321,7 +321,12 @@ func _react_to_threats(me: Node3D) -> bool:
 			var side := velocity.cross(Vector3.UP).normalized()
 			if side.dot(relative) < 0.0:
 				side = -side
-			_evade(side, 0.35, true)
+			if projectile.get_home_target() == movement:
+				# A homing auto follows a hop or a sidestep; only a dodge breaks its lock (D45).
+				_evade(side, 0.35, false)
+				movement.dodge()
+			else:
+				_evade(side, 0.35, true)
 			return true
 	# Telegraphed blasts and flame cones.
 	for node in get_tree().get_nodes_in_group(&"danger_zone"):
@@ -629,6 +634,25 @@ func _check_stuck(move: Vector3) -> void:
 		_double_jump()
 		_stuck_time = 0.0
 		_strafe_sign = -_strafe_sign
+
+var _masquerade_guess: Node3D
+
+## Shadow's Masquerade: the AI can't tell the copies apart either, so it commits to one guess
+## (the real Shadow or a copy) and only guesses again once that copy is gone.
+func _see_through_masquerade(found: Node3D) -> Node3D:
+	if found == null or not found.has_meta(UltimateExecutor.MasqueradeEffect.META):
+		_masquerade_guess = null
+		return found
+	var copies: Array = found.get_meta(UltimateExecutor.MasqueradeEffect.META)
+	if _masquerade_guess == found or (is_instance_valid(_masquerade_guess) and copies.has(_masquerade_guess)):
+		return _masquerade_guess
+	var live: Array[Node3D] = []
+	for copy in copies:
+		if is_instance_valid(copy):
+			live.append(copy)
+	var pick := randi() % (live.size() + 1)
+	_masquerade_guess = found if pick == live.size() else live[pick]
+	return _masquerade_guess
 
 func _find_target() -> Node3D:
 	var my_health := health

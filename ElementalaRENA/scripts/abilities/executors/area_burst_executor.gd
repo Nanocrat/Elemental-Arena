@@ -50,6 +50,8 @@ func activate(aim: AimContext) -> bool:
 			_telegraph = Vfx.telegraph(_center, _burst.radius, _burst.burst_color)
 			if _burst.burst_style == AreaBurstDefinition.BurstStyle.GEYSER:
 				Sound.play(&"water_splash", _center, -6.0)
+				if _telegraph != null:
+					FlipbookFx.play(&"geyser_bubbles", Vector3.ZERO, _burst.radius * 2.3, _telegraph)
 		if _burst.burst_style == AreaBurstDefinition.BurstStyle.FIRE_NOVA:
 			Vfx.burst(user.global_position + Vector3.UP, _burst.burst_color, 20, 3.0, 0.08, _burst.windup_seconds, 0.0, Vector3.UP, 180.0)
 	return true
@@ -109,9 +111,9 @@ func _detonate() -> void:
 		AreaBurstDefinition.BurstStyle.GEYSER:
 			Sound.play(&"geyser", _center + Vector3.UP, 3.0)
 			GrassFire.extinguish_at(get_tree(), _center, _burst.radius * 2.0)
-			Vfx.column(_center, _burst.radius * 0.75, 7.5, color, 0.9)
-			Vfx.burst(_center + Vector3.UP * 0.5, color, 50, 16.0, 0.13, 1.0, -20.0, Vector3.UP, 22.0)
-			Vfx.ring(_center, _burst.radius * 1.6, color.lightened(0.4), 0.35)
+			# The drawn geyser (stands on the ground) and a splash crown around its foot.
+			FlipbookFx.play(&"geyser_column", _center, maxf(8.0, _burst.radius * 3.2))
+			FlipbookFx.play(&"tidal_crash", _center + Vector3.UP * 0.4, _burst.radius * 2.2)
 			_shake(0.3)
 		AreaBurstDefinition.BurstStyle.THUNDER:
 			Sound.play(&"thunder", _center + Vector3.UP, 2.0)

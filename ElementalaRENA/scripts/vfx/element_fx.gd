@@ -54,13 +54,13 @@ static func windup(element_id: StringName, user: Node3D, seconds: float) -> void
 	light.name = "WindupGlow"
 	light.light_color = color
 	light.light_energy = 0.0
-	light.omni_range = 3.2
+	light.omni_range = 4.0
 	light.shadow_enabled = false
 	light.position = Vector3.UP * 1.2
 	user.add_child(light)
 	var sparks := CPUParticles3D.new()
 	sparks.name = "WindupSparks"
-	sparks.amount = 14
+	sparks.amount = 24
 	sparks.lifetime = 0.4
 	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	sparks.emission_sphere_radius = 0.7
@@ -71,11 +71,11 @@ static func windup(element_id: StringName, user: Node3D, seconds: float) -> void
 	sparks.radial_accel_min = -6.0   # drawn in toward the caster: power gathering
 	sparks.radial_accel_max = -4.0
 	sparks.gravity = Vector3.ZERO
-	Vfx.style_glow_particles(sparks, color, 0.07)
+	Vfx.style_glow_particles(sparks, color, 0.1)
 	light.add_child(sparks)
 	sparks.emitting = true
 	var tween := light.create_tween()
-	tween.tween_property(light, "light_energy", 3.0, seconds * 0.8).set_ease(Tween.EASE_IN)
+	tween.tween_property(light, "light_energy", 6.0, seconds * 0.8).set_ease(Tween.EASE_IN)
 	tween.tween_callback(func() -> void: sparks.emitting = false)
 	tween.tween_property(light, "light_energy", 0.0, 0.12)
 	tween.tween_interval(0.4)

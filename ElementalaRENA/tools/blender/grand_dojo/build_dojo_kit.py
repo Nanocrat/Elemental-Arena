@@ -194,6 +194,29 @@ class Piece:
         t = [v + upv * (up + down) for v in b]
         self.hexa(b + t, m)
 
+    def ridge_prism(self, pts, w, h, m):
+        """Closed triangular prism following `pts` (a tile ridge lying on a roof): `w` wide at the
+        base, `h` tall. One shell with shared vertices along its length, so a 3-segment ridge is
+        ~20 triangles instead of three separate boxes (36). D50 performance pass."""
+        tmp = bmesh.new()
+        P = [Vector(p) for p in pts]
+        rings = []
+        for i, p in enumerate(P):
+            a = P[max(i - 1, 0)]
+            b = P[min(i + 1, len(P) - 1)]
+            d = (b - a).normalized()
+            side = d.cross(Vector((0, 0, 1))).normalized()
+            upv = side.cross(d).normalized()
+            rings.append([tmp.verts.new(p - side * w / 2), tmp.verts.new(p + side * w / 2), tmp.verts.new(p + upv * h)])
+        for r0, r1 in zip(rings, rings[1:]):
+            tmp.faces.new((r0[0], r1[0], r1[2], r0[2]))   # left slope
+            tmp.faces.new((r0[2], r1[2], r1[1], r0[1]))   # right slope
+            tmp.faces.new((r0[1], r1[1], r1[0], r0[0]))   # base (on the roof)
+        tmp.faces.new(rings[0])
+        tmp.faces.new(rings[-1][::-1])
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        self.merge(tmp, m)
+
     def extrude_yz(self, pts, x0, x1, m):
         """Convex polygon given in (y, z), extruded along x."""
         tmp = bmesh.new()
@@ -362,6 +385,7 @@ def beam(name, length, m, depth=0.42, height=0.55):
 
 def bracket_stack(name):
     p = Piece(name)
+    p.chamfer_scale = 0.0   # 7 m up under the eaves: bevels don't read there (D50)
     p.taper_box(0, 0, 0.0, 0.3, 0.45, 0.45, 0.6, 0.6, "Dojo_Timber")
     p.taper_box(0, 0, 0.3, 0.58, 1.2, 0.36, 1.7, 0.36, "Dojo_Timber")
     for x in (-0.65, 0.0, 0.65):
@@ -387,6 +411,8 @@ def wall_bay(name, kind, width=4.0, height=4.0, detail=True):
     if kind in ("window", "pwindow") and H < 3.9:
         kind = "paper" if kind == "window" else "plaster"
     exterior = kind in ("plaster", "pwindow")
+    if exterior:
+        p.chamfer_scale = 0.0   # outer facades are seen from the courtyard / overlook: no bevels (D50)
     frame = "Dojo_Timber" if exterior else "Dojo_LacquerWood"   # dark frames outside, red lacquer inside
     p.box(-hw, -hw + 0.15, 0.0, 0.3, 0.0, H, frame, 0.03, _vertical)
     p.box(hw - 0.15, hw, 0.0, 0.3, 0.0, H, frame, 0.03, _vertical)
@@ -523,13 +549,8 @@ def roof_eave(name, length=4.0):
     k = int(round(length / 0.5))
     for i in range(k):
         x = (i + 0.5) * length / k
-        prev = None
-        for s in (2.1, 2.6, 3.5, 4.15):
-            z = roof_z(s)
-            cur = (x, -s, z)
-            if prev:
-                p.beam_between(prev, cur, 0.16, 0.09, 0.0, "Dojo_RoofTile")
-            prev = cur
+        # one continuous ridge per row (was three separate boxes, D50)
+        p.ridge_prism([(x, -s, roof_z(s)) for s in (2.1, 2.6, 3.5, 4.15)], 0.16, 0.09, "Dojo_RoofTile")
     # rafter tails under the sweep
     for i in range(k):
         x = (i + 0.5) * length / k

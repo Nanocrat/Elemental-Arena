@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UltimateDefinition" load_steps=3 format=3 uid="uid://ceo72u7abcvju"]
+
+[ext_resource type="Script" path="res://scripts/abilities/ultimate_definition.gd" id="1_definition"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/ultimate_executor.tscn" id="2_executor"]
+
+[resource]
+script = ExtResource("1_definition")
+cast_seconds = 0.6
+style = 1
+ult_range = 13.0
+ult_radius = 13.0
+ult_damage = 45.0
+ult_color = Color(0.15, 0.65, 1, 1)
+ult_windup = 1.5
+ult_duration = 5.5
+ult_caster_buff = 1.35
+ability_id = &"x"
+display_name = "High Tide"
+description = "Flood the arena ankle-deep: enemies wade (slowed and Wet) while you surf 35% faster. Frost creeps over the water, then it freezes: anyone still standing in it is frozen and takes 45. Jump or climb to stay dry."
+behavior_type = 0
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_executor")
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.0
+cast_full_body = true
+cast_sound = &"water_splash"
+cast_sound_volume_db = 3.0
+knockback_force = 0.0
+knockup_force = 0.0
+hitstun_seconds = 0.3
+knockdown_seconds = 0.0
+hit_feel = 1.5
+hit_color = Color(0.15, 0.65, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 11.0
+ai_use_chance = 0.6
+ai_max_health_fraction = 1.0

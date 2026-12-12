@@ -86,7 +86,7 @@ func _reset() -> void:
 	_string_hits = 0
 	_trials.clear()
 	_order.clear()
-	_add(&"dodge", "Dodge (Shift) 3 times", 3)
+	_add(&"dodge", "Dodge (Alt) 3 times", 3)
 	_add(&"combo", "Land a full 3-hit basic combo", 1)
 	var ability_keys: Array[String] = []
 	for id in ABILITY_IDS:

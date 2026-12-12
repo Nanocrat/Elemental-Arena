@@ -24,9 +24,30 @@ var current_health: float = 100.0
 func _init() -> void:
 	current_health = maximum_health
 
+## Every solid body of something with health also sits on this physics layer, and hit queries
+## (CombatQuery.targets_in_sphere, melee sweeps, Earth eruptions) only look at it. Before, they
+## tested the whole level (terrain, castle, Dojo walls) every time, which made the whip and other
+## multi-probe moves cost 10-50 ms of physics per frame on the big maps.
+const HURTBOX_LAYER: int = 10
+const HURTBOX_MASK: int = 1 << (HURTBOX_LAYER - 1)
+
 func _ready() -> void:
 	# Exported maximum_health is applied after _init, so start full here.
 	current_health = maximum_health
+	_mark_hurtboxes()
+
+## Puts this owner's solid bodies (itself and descendants that belong to this health, and are
+## solid now) on the hurtbox layer. Layer saves/restores elsewhere keep the bit.
+func _mark_hurtboxes() -> void:
+	var owner_node := get_parent()
+	if owner_node == null:
+		return
+	var bodies: Array[Node] = [owner_node]
+	bodies.append_array(owner_node.find_children("*", "CollisionObject3D", true, false))
+	for node in bodies:
+		var body := node as CollisionObject3D
+		if body != null and body.collision_layer != 0 and HealthComponent.find_on(body) == self:
+			body.set_collision_layer_value(HURTBOX_LAYER, true)
 
 func is_alive() -> bool:
 	return current_health > 0.0

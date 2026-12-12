@@ -277,6 +277,8 @@ class ElementTile extends Button:
 	var _element_id: StringName
 	var _color: Color
 	var _chosen: bool = false
+	var _hovered: bool = false
+	var _pulse: float = 0.0
 	var _glow: float = 0.0
 	var _style: StyleBoxFlat
 
@@ -296,22 +298,34 @@ class ElementTile extends Button:
 			add_theme_color_override(color_name, Color.TRANSPARENT)
 		_style = ElementSelectScreen.tile_style()
 		pressed.connect(func() -> void: Sound.play(&"ui_click"))
+		# Hover only brightens the tile a little: it never takes focus or changes the pick, so
+		# crossing the strip on the way to SELECT keeps the fighter you clicked (owner, 2026-12-11).
 		mouse_entered.connect(func() -> void:
-			Sound.play(&"ui_hover", null, -6.0, 0.0)
-			grab_focus())
+			_hovered = true
+			Sound.play(&"ui_hover", null, -6.0, 0.0))
+		mouse_exited.connect(func() -> void: _hovered = false)
 
 	func set_chosen(on: bool) -> void:
 		_chosen = on
 		queue_redraw()
 
+	func is_chosen() -> bool:
+		return _chosen
+
 	func _process(delta: float) -> void:
-		var target := 1.0 if (_chosen or has_focus()) else 0.0
+		var target := 1.0 if _chosen else (0.4 if (_hovered or has_focus()) else 0.0)
 		if not is_equal_approx(_glow, target):
 			_glow = move_toward(_glow, target, delta * 6.0)
-			queue_redraw()
+		_pulse += delta
+		queue_redraw()
 
 	func _draw() -> void:
-		var box := Rect2(Vector2(4.0, 10.0), Vector2(SIZE, SIZE))
+		# The chosen tile sits a little higher with a pulsing glow ring in its element colour.
+		var box := Rect2(Vector2(4.0, 10.0 - (5.0 if _chosen else 0.0)), Vector2(SIZE, SIZE))
+		if _chosen:
+			var pulse := 0.5 + 0.5 * sin(_pulse * 4.0)
+			_draw_ring(box.grow(5.0), 6.0, Color(_color.lightened(0.2), 0.18 + 0.14 * pulse))
+			_draw_ring(box.grow(1.5), 2.5, Color(_color.lightened(0.35), 0.75 + 0.25 * pulse))
 		_style.bg_color = Color(0.035, 0.035, 0.05, 0.5 + 0.2 * _glow)
 		draw_style_box(_style, box)
 		var emblem_color := UiKit.element_color(_element_id)
@@ -322,6 +336,15 @@ class ElementTile extends Button:
 		var gem := Vector2(box.get_center().x, 4.0)
 		draw_colored_polygon(MatchHud.diamond(gem, Vector2(3.5, 4.5)), _color.lightened(0.3) if _chosen else Color(1, 1, 1, 0.12))
 		MatchHud.text(self, Vector2(-10.0, SIZE + 24.0), text, 11, _color.lightened(0.45) if _glow > 0.5 else UiKit.TEXT_DIM, SIZE + 28.0, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+	func _draw_ring(rect: Rect2, width: float, color: Color) -> void:
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.border_color = color
+		ring.set_border_width_all(int(width))
+		ring.set_corner_radius_all(int(_style.corner_radius_top_left + width))
+		draw_style_box(ring, rect)
 
 
 ## One move in the kit row, drawn like the HUD's ability tile: icon on a dark rounded tile, an

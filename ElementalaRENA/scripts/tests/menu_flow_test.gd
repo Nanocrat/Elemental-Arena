@@ -59,10 +59,15 @@ func _test_flow() -> void:
 	_check(names.has("Water") and names.has("Flow. Turn. Drown."), "the detail panel shows Water")
 	select.tile(3).mouse_entered.emit()
 	await _frames(2)
-	_check(MatchSettings.player_element == 3, "hovering an element tile selects it")
+	_check(MatchSettings.player_element == 1 and _focused(menu) != "AIR", "hovering another tile doesn't change the pick or take focus")
 	select.tile(4).pressed.emit()
 	await _frames(2)
 	_check(MatchSettings.player_element == 4, "clicking an element tile selects it")
+	_check(select.tile(4).is_chosen() and not select.tile(1).is_chosen(), "and only the clicked tile is marked chosen")
+	for index in range(select.plate_count()):
+		select.tile(index).mouse_entered.emit()
+	await _frames(2)
+	_check(MatchSettings.player_element == 4, "sweeping the mouse across every tile keeps the clicked fighter")
 	var stage := menu.get("_stage") as ShowcaseStage
 	var fighters: Array = menu.get("_fighters")
 	_check(int(menu.get("_shown")) == 4 and (fighters[4] as Node3D).visible and not (fighters[3] as Node3D).visible, "only the chosen fighter stands on the stage")

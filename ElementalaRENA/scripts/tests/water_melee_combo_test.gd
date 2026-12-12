@@ -55,6 +55,11 @@ func _run_tests() -> void:
 	_check(slam.is_queued_for_deletion(), "Tidal Crash finishes")
 
 	await _check_water_combo_sequence()
+	var water_missing: Array[String] = []
+	for name: StringName in [&"whip_spray", &"splash_hit", &"tidal_crash"]:
+		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
+			water_missing.append(String(name))
+	_check(water_missing.is_empty(), "the whips throw drawn spray and splash on hits (missing: %s)" % ", ".join(water_missing))
 	_check(_failures == 0, "all Water whip combo checks pass")
 	if _failures == 0:
 		print("Water whip checks passed: wind-up, reach, narrow crack, sweeping arc, slam splash, single hits, and combo order.")

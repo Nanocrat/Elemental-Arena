@@ -202,7 +202,7 @@ func _apply_impact_damage() -> void:
 	sphere.radius = _attack.impact_radius
 	query.shape = sphere
 	query.transform = Transform3D(Basis.IDENTITY, _impact_position + _ground_normal * (_attack.impact_radius * 0.45))
-	query.collision_mask = _attack.target_collision_mask
+	query.collision_mask = HealthComponent.HURTBOX_MASK   # candidates must have health anyway
 	query.collide_with_bodies = true
 	query.collide_with_areas = true
 	query.exclude = _excluded_rids

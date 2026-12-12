@@ -37,6 +37,14 @@ const SHOTS: Array = [
 	[&"fire_explosion", Vector3(0, 1.2, 0), 4.0, Vector3.ZERO, 0.12],
 	[&"sun_orb", Vector3(0, 3.5, 0), 5.0, Vector3.ZERO, 0.2],
 	[&"flame_jump", Vector3(0, 1.2, 0), 2.6, Vector3.ZERO, 0.1],
+	[&"frost_bolt", Vector3(0, 1.3, 0), 1.5, Vector3(-1.7, 0, 0.4), 0.1],
+	[&"splash_hit", Vector3(0, 1.0, 0), 1.8, Vector3.ZERO, 0.12],
+	[&"tidal_crash", Vector3(0, 1.0, 0), 2.4, Vector3.ZERO, 0.16],
+	[&"geyser_column", Vector3(0, 0, 0), 8.0, Vector3.ZERO, 0.3],
+	[&"surf_wake", Vector3(0, 0, 0), 3.0, Vector3.ZERO, 0.2],
+	[&"heal_swirl", Vector3(0, 1.0, 0), 2.3, Vector3.ZERO, 0.3],
+	[&"ice_burst", Vector3(0, 1.0, 0), 3.0, Vector3.ZERO, 0.1],
+	[&"wave_crest", Vector3(0, 2.4, 0), 6.0, Vector3.ZERO, 0.2],
 ]
 
 func _ready() -> void:

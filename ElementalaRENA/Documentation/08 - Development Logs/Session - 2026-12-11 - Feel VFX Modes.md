@@ -19,7 +19,7 @@ Shake, character white flash, per-element hit flipbooks, a versus banner and mat
 See [[Testing Strategy]] → Latest run.
 
 ## Unresolved Issues
-- Nothing hand-played; marks, flares and the shrine seen only in the texture preview, not in game.
+- Nothing hand-played. In-game captures in `build/feel_preview/`; the wind-up glow was brightened after the first capture (light 3 → 6, more/larger sparks) and empty shrine meters no longer draw a dot. The hit squash wasn't caught on camera (the test checks it).
 - AI doesn't go for the shrine on its own.
 - Water/Earth/Air/Shadow still lack bespoke per-ability flipbooks (only the shared tiers).
 

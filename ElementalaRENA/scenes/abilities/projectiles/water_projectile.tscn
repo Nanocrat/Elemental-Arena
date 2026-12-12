@@ -43,6 +43,9 @@ collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"water_impact"
+flipbook = &"frost_bolt"
+flipbook_size = 1.7
+impact_flipbook = &"ice_burst"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_water")

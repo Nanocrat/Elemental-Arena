@@ -1,7 +1,7 @@
 extends Node3D
 ## Headless checks for the Shadow element: kit, Dread and Night-blind, Fade, melee palms,
 ## Dusk Blades, Umbra + Shadow Meld, Grasping Dark (and from his shadows), Dread Mark, Shadow Double (mirroring, swap and mist),
-## Hungering Dark, the blinded AI and the Nightfall ultimate.
+## Hungering Dark, the blinded AI and the Masquerade ultimate.
 
 const DUEL_ARENA: PackedScene = preload("res://scenes/arenas/duel_arena.tscn")
 const SHADOW: int = 5
@@ -15,13 +15,15 @@ func _run() -> void:
 	_test_kit()
 	await _test_dread_and_fade()
 	await _test_palms_and_blades()
+	await _test_palm_reach_and_feel()
 	await _test_pool_and_grasp()
 	await _test_wall_meld()
 	await _test_dread_mark()
 	await _test_double()
 	await _test_hungering_dark()
+	await _test_maw_double_expires()
 	await _test_blind_ai()
-	await _test_nightfall()
+	await _test_masquerade()
 	if _failures == 0:
 		print("Shadow tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -82,7 +84,7 @@ func _test_kit() -> void:
 		_check(ability.executor_scene != null and ability.executor_scene.instantiate() is AbilityExecutor, "%s has a working executor" % ability.display_name)
 	for id in [&"rmb", &"q", &"e", &"r", &"f", &"c", &"x"]:
 		_check(id in ids, "Shadow has a %s ability" % id)
-	_check(element.dread_per_hit == 1 and is_equal_approx(element.damage_taken, 1.0) and is_equal_approx(element.fade_seconds, 2.0), "Dread passive, 2 s Fade, no extra damage taken")
+	_check(element.dread_per_hit == 1 and is_equal_approx(element.damage_taken, 1.4) and is_equal_approx(element.fade_seconds, 2.0), "Dread passive, 2 s Fade, takes 40% extra damage (D46)")
 	var combo := MatchSettings.element_combo(SHADOW)
 	_check(combo != null and combo.attacks.size() == 3 and combo.attacks.all(func(a: AbilityDefinition) -> bool: return a is MeleeAttackDefinition), "Shadow's palms are all melee")
 	_check(combo.attacks.all(func(a: AbilityDefinition) -> bool: return (a as MeleeAttackDefinition).effect_style == MeleeAttackDefinition.EffectStyle.INK and not (a as MeleeAttackDefinition).trail_bones.is_empty()),
@@ -103,7 +105,7 @@ func _test_dread_and_fade() -> void:
 	_check(status.dread_stacks == 3 and not StatusEffects.is_blind(rival), "each hit adds Dread (%d), no blind yet" % status.dread_stacks)
 	DamageService.apply_hit(rival, 1.0, player, Vector3.FORWARD)
 	_check(StatusEffects.is_blind(rival) and StatusEffects.cooldowns_paused(rival), "the fourth stack Night-blinds: blind and cooldowns paused")
-	_check(status.dread_stacks == 4, "the stacks stay for Dread Mark and Nightfall")
+	_check(status.dread_stacks == 4, "the stacks stay for Dread Mark and the Eclipse")
 	await get_tree().create_timer(0.5).timeout
 	_check(is_equal_approx(rival_abilities.get_cooldown_remaining(&"q"), cooldown) or rival_abilities.get_cooldown_remaining(&"q") >= cooldown - 0.05,
 		"their cooldowns don't tick while Night-blind")
@@ -468,39 +470,82 @@ func _test_blind_ai() -> void:
 	_check(veil != null and veil.modulate.a < 0.6, "and fades back in")
 	await _close(parts)
 
-func _test_nightfall() -> void:
+## Masquerade (D44): identical copies move with Shadow (only he casts a shadow), a hit pops a copy,
+## a hit on him ends it, and otherwise an Eclipse spends the rival's Dread.
+func _test_masquerade() -> void:
 	var parts := await _arena()
 	var player := parts[1] as CharacterMovement
 	var rival := parts[2] as CharacterMovement
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var health := HealthComponent.find_on(rival)
-	var sun: Array[Node] = (parts[0] as Node).find_children("*", "DirectionalLight3D", true, false)
-	var energy := (sun[0] as DirectionalLight3D).light_energy if not sun.is_empty() else 0.0
+	var ult := abilities.get_ability(&"x") as UltimateDefinition
+	_check(ult != null and ult.style == UltimateDefinition.Style.MASQUERADE, "Shadow's ultimate is Masquerade")
 	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
-	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Nightfall cast")
-	await get_tree().create_timer(1.5).timeout
-	_check(is_equal_approx(player.buff_speed_multiplier, 1.3) and abilities.cooldown_rate_bonus > 1.5, "night: Shadow is faster with quicker cooldowns")
-	var camera := get_viewport().get_camera_3d()
-	if camera != null and player.is_ancestor_of(camera):
-		_check(sun.is_empty() or (sun[0] as DirectionalLight3D).light_energy > energy * 0.5, "on Shadow's own screen the night is only a dusk (he can still see)")
-		_check(sun.is_empty() or (sun[0] as DirectionalLight3D).light_energy < energy * 0.9, "but it does darken")
-	else:
-		_check(sun.is_empty() or (sun[0] as DirectionalLight3D).light_energy < energy * 0.5, "the arena goes dark")
-	_check(player.get_node_or_null(^"NightfallAura") != null, "Shadow wears a shadowy aura while night lasts")
-	_check(is_equal_approx((load("res://resources/abilities/shadow_nightfall.tres") as UltimateDefinition).ult_duration, 5.0) and UltimateExecutor.NightfallEffect.VEIL_ALPHA >= 0.7,
-		"night lasts 5 s and nearly blinds the enemy's screen")
-	await get_tree().create_timer(2.5).timeout
+	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Masquerade cast")
+	await get_tree().create_timer(ult.cast_seconds + 0.4).timeout
+	var masquerade := _masquerade(parts[0])
+	var copies: Array[Node3D] = []
+	if masquerade != null:
+		copies = masquerade.get_copies().duplicate()
+	_check(copies.size() == ult.copy_count, "Shadow splits into %d copies (%d)" % [ult.copy_count, copies.size()])
+	_check(player.has_meta(UltimateExecutor.MasqueradeEffect.META), "the copies are listed on Shadow for the AI to guess between")
+	var copy_shadows := false
+	for copy in copies:
+		for node in copy.find_children("*", "GeometryInstance3D", true, false):
+			if (node as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				copy_shadows = true
+	_check(not copy_shadows, "the copies cast no shadow (the tell)")
+	var real_shadow := false
+	for node in player.get_node("VisualRig").find_children("*", "GeometryInstance3D", true, false):
+		if (node as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			real_shadow = true
+	_check(real_shadow, "the real Shadow still does")
+	if not copies.is_empty():
+		# The shades act on their own: they run at the rival and hit for a fifth of his damage.
+		var start_distance := copies[0].global_position.distance_to(rival.global_position)
+		var lost_before := health.maximum_health - health.current_health
+		await get_tree().create_timer(2.0).timeout
+		_check(copies[0].global_position.distance_to(rival.global_position) < minf(start_distance, 3.0), "the shades run at the rival on their own (%.1f m → %.1f m)" % [start_distance, copies[0].global_position.distance_to(rival.global_position)])
+		var shade_damage := health.maximum_health - health.current_health - lost_before
+		_check(shade_damage > 0.0 and shade_damage < 15.0, "and hit for little damage (%.1f in 2 s)" % shade_damage)
+		_check(StatusEffects.for_target(rival).dread_stacks > 0, "their hits still build Dread")
+		_check((copies[0] as MasqueradeShade).get_child_count() > 0 and copies[0].find_children("*", "AnimationPlayer", true, false).size() == 1, "each shade is animated by its own player")
+		health.reset_to_full()
+		# A swing that reaches a copy pops it.
+		var copy := copies[0]
+		rival.global_position = copy.global_position + Vector3(0.0, 0.0, 1.2)
+		rival.global_basis = Basis.looking_at(Vector3(0.0, 0.0, -1.0), Vector3.UP)
+		var swing := MeleeAttackDefinition.new()
+		swing.attack_range = 2.0
+		swing.cone_half_angle_degrees = 60.0
+		masquerade._on_enemy_ability(swing, rival)
+		await get_tree().physics_frame
+		_check(masquerade.get_copies().size() == ult.copy_count - 1, "a swing that reaches a copy pops it")
+	DamageService.apply_damage(player, 3.0, rival)
+	await get_tree().create_timer(0.2).timeout
+	_check(_masquerade(parts[0]) == null and not player.has_meta(UltimateExecutor.MasqueradeEffect.META), "a hit on the real Shadow ends it")
+	_check(health.maximum_health - health.current_health < 5.0, "with no Eclipse")
+	# Again, left alone: the copies rush in and the Eclipse spends 4+ Dread.
+	rival.global_position = Vector3(0.0, 0.05, -4.0)
+	player.global_position = Vector3(0.0, 0.05, 4.0)
+	health.reset_to_full()
+	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
+	abilities.begin_ability(&"x", _aim_at(player, rival))
+	await get_tree().create_timer(ult.cast_seconds + ult.ult_duration - 1.0).timeout
 	# Dread fades after 5 s without a hit, so it's stacked shortly before the Eclipse.
 	StatusEffects.for_target(rival).add_dread(4, abilities.get_element())
 	health.reset_to_full()
-	await get_tree().create_timer(2.2).timeout
-	_check(health.maximum_health - health.current_health >= 40.0, "the Eclipse hits hard with 4+ Dread (%.0f)" % (health.maximum_health - health.current_health))
-	_check(is_equal_approx(player.buff_speed_multiplier, 1.0) and is_equal_approx(abilities.cooldown_rate_bonus, 1.0), "the buffs end")
 	await get_tree().create_timer(1.6).timeout
-	_check(player.get_node_or_null(^"NightfallAura") == null, "and the aura fades away")
-	await get_tree().create_timer(1.0).timeout
-	_check(sun.is_empty() or is_equal_approx((sun[0] as DirectionalLight3D).light_energy, energy), "and the light comes back")
+	_check(health.maximum_health - health.current_health >= 40.0, "the Eclipse hits hard with 4+ Dread (%.0f)" % (health.maximum_health - health.current_health))
+	_check(_masquerade(parts[0]) == null, "and the copies are gone")
 	await _close(parts)
+
+func _masquerade(arena: Node) -> UltimateExecutor.MasqueradeEffect:
+	for node in arena.get_tree().current_scene.find_children("Masquerade*", "", true, false):
+		var effect := node as UltimateExecutor.MasqueradeEffect
+		if effect != null and not effect.is_queued_for_deletion():
+			return effect
+	return null
 
 func _check(condition: bool, label: String) -> void:
 	if condition:
@@ -509,3 +554,70 @@ func _check(condition: bool, label: String) -> void:
 		_failures += 1
 		push_error("FAIL: " + label)
 		print("FAIL: ", label)
+
+## D45: Shadow's autos reach further, hit with more shake/flash, and step in toward the target.
+func _test_palm_reach_and_feel() -> void:
+	var palm := load("res://resources/abilities/shadow_basic_attack_1.tres") as MeleeAttackDefinition
+	var kick := load("res://resources/abilities/shadow_basic_attack_3.tres") as MeleeAttackDefinition
+	var kit := load("res://resources/elements/shadow.tres") as ElementDefinition
+	_check(palm.attack_range >= 3.2 and palm.hit_radius >= 0.8 and palm.cone_half_angle_degrees >= 50.0, "Shadow's palms reach further and wider (%.1f m, %.0f°)" % [palm.attack_range, palm.cone_half_angle_degrees])
+	_check(palm.hit_feel >= 1.8 and kick.melee_damage * kick.hit_feel >= 24.0, "palms hit harder (feel x%.1f) and the kick lands with the heavy hit" % palm.hit_feel)
+	_check(kit.hit_shake_scale > 1.0 and kit.hit_flash > 0.0, "Shadow's hits shake harder and flash")
+	var parts := await _arena()
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	var health := HealthComponent.find_on(rival)
+	rival.global_position = player.global_position + Vector3(0.0, 0.0, -4.2)
+	await get_tree().physics_frame
+	var start := player.global_position
+	var origin := player.global_position + Vector3.UP * 1.2
+	var aim := AutoAim.assist(player, AimContext.new(origin, (rival.global_position + Vector3.UP - origin).normalized()), palm)
+	var abilities := player.get_node("AbilityController") as AbilityController
+	_check(abilities.begin_ability(palm.ability_id, aim), "a palm at a rival just out of reach")
+	await get_tree().create_timer(0.5).timeout
+	_check(player.global_position.distance_to(start) > 0.4, "steps in toward them (%.2f m)" % player.global_position.distance_to(start))
+	_check(health.current_health < health.maximum_health, "and connects")
+	# D46: his string has light hitstun (just past the gap to his next blow) and the kick shoves a little.
+	var elbow := load("res://resources/abilities/shadow_basic_attack_2.tres") as MeleeAttackDefinition
+	var combo := load("res://resources/abilities/shadow_basic_combo.tres") as BasicAttackComboDefinition
+	var gap := combo.duration_for(0) - palm.impact_delay() + elbow.impact_delay()
+	_check(palm.auto_hitstun_seconds >= gap and palm.auto_hitstun_seconds <= gap + 0.15, "a palm stuns just past the gap to the next blow (%.2f s vs %.2f s)" % [palm.auto_hitstun_seconds, gap])
+	await get_tree().create_timer(1.0).timeout
+	DamageService.apply_ability_hit(rival, palm.melee_damage, player, Vector3.FORWARD, palm, palm.effect_color)
+	await get_tree().physics_frame
+	_check(rival.is_staggered(), "a palm puts the rival in hitstun")
+	await get_tree().create_timer(palm.auto_hitstun_seconds + 0.2).timeout
+	_check(not rival.is_staggered(), "which wears off quickly")
+	var start_spot := rival.global_position
+	DamageService.apply_ability_hit(rival, kick.melee_damage, player, Vector3.FORWARD, kick, kick.effect_color)
+	await get_tree().create_timer(0.4).timeout
+	var pushed := Vector2(rival.global_position.x - start_spot.x, rival.global_position.z - start_spot.z).length()
+	_check(pushed > 0.4 and pushed < 3.0 and not rival.is_knocked_down(), "the kick shoves them back a little (%.1f m), no knockdown" % pushed)
+	_check(is_equal_approx(kit.damage_taken, 1.4), "Shadow takes 40% extra damage")
+	await _close(parts)
+
+## Bug (2026-12-12): Shadow Double expiring while Hungering Dark is held made every physics frame
+## fire another orb (a freed Double broke _fire before it could end). One release = one orb per maw.
+func _test_maw_double_expires() -> void:
+	var parts := await _arena()
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	var abilities := player.get_node("AbilityController") as AbilityController
+	_check(abilities.begin_ability(&"c", _aim_at_point(player, player.global_position + Vector3(2.0, 0.0, 0.0))), "Double out before the maw")
+	await get_tree().create_timer(0.3).timeout
+	_check(abilities.begin_ability(&"rmb", _aim_at(player, rival)), "Hungering Dark opens with the Double out")
+	await get_tree().physics_frame
+	for node in get_tree().get_nodes_in_group(ShadowDoubleExecutor.GROUP):
+		(node as ShadowDoubleExecutor).cancel()   # the Double ends mid-hold (freed a frame later)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	abilities.release_ability(&"rmb", _aim_at(player, rival))
+	await get_tree().create_timer(0.3).timeout
+	var orbs := get_tree().current_scene.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is HungeringDarkExecutor.ShadowOrb)
+	_check(orbs.size() <= 2, "a Double vanishing mid-hold doesn't spray orbs (%d)" % orbs.size())
+	_check(not (abilities.get("_active_executors") as Dictionary).has(&"rmb"), "and the maw closes (the ability ends)")
+	await get_tree().create_timer(2.5).timeout
+	var later := get_tree().current_scene.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is HungeringDarkExecutor.ShadowOrb)
+	_check(later.size() == 0, "and no more orbs keep coming (%d)" % later.size())
+	await _close(parts)

@@ -7,8 +7,9 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 - New Fire fighter committed (D14); new Water fighter (D15); Earth and Lightning remakes in game (D16); Air remade (D17), so the player's whole roster is remade. All five remade fighters share `tools/blender/export_fighter_proto.py`. Blender `.blend1` backups are gitignored.
 - 6 elements (Shadow added 2026-12-09, D19), each: 3-hit combo, 6 slotted abilities, ultimate → [[Elements]].
 - 5 maps: Verdant Valley, Stone Arena (reworked 2026-12-11), Cinder Caldera, Frostbound Harbour, Grand Dojo → [[Maps]]. Every map has a CC0 panorama sky (D35).
-- Modes: vs AI Duel / Free-for-all (4) / 2v2 / 3v3 (bots, every map, D30/D32), King of the Hill / Element Draft / Gauntlet (1v1, D41), training with guided trials (D42), and online 1v1 over ENet → [[Match Flow]], [[Networking Architecture]].
+- Modes: vs AI Duel / Free-for-all (4) / 2v2 / 3v3 (bots, every map, D30/D32), King of the Hill / Element Draft / Gauntlet (1v1, D41), training with guided trials (D42); online (ENet, up to 4 players, D47): Duel, King of the Hill, Element Draft, Free-for-all, 2 vs 2 → [[Match Flow]], [[Networking Architecture]].
 - No hitstop (D40); every element shares the `ElementFx` cast / wind-up / impact / mark / ultimate tiers.
+- Ultimates reworked for counterplay (D44, prototype, not hand-played): Crucible, High Tide, Fault Line (spires stand), Typhoon (escape by hitting Air), Lightning Rod, Masquerade → [[Elements]], [[Session - 2026-12-11 - Ultimate Rework]].
 
 ## Verification status
 | Area | Status | Evidence |
@@ -37,7 +38,7 @@ _Last audited: 2026-12-08. The code is the source of truth; this is a map, not p
 | 2026-12-11 polish (D32: Mixamo double jumps, AI rivals recoloured, AI timing moves/teams, spectator, overhead bars, versus intro, graphics settings, key rebinding, fire flipbook, dojo grade, stone-smash online sync, modes on every map) | `roster_test`, `modes_test`, `menu_flow_test`, online test (stone phase); screenshots `build/refine/`; not hand-played | [[Session - 2026-12-11 - Polish Batch]] |
 | 2026-12-11 hand-play fixes (D36: basic attacks never stun, autos land on measured strike frames, CC0 sound effects; tile-style health plates and ultimate, owner pick A) | `roster_test` (no-stun checks) + touched suites; full run below; sounds chosen by analysis, **not listened to in game yet** | [[Session - 2026-12-11 - Hand-play Fixes]] |
 | Stone Arena rework + map skies (D35: quarry colosseum, `GreyboxArenaBuilder`, breakable regrowing stones, CC0 skies on every map) | `stone_test` + all 22 suites + online test; screenshots `build/stone_arena/ingame_art/`, `build/skies/`; not hand-played | [[Session - 2026-12-11 - Stone Arena Greybox]], [[Session - 2026-12-11 - Map Skies]] |
-| 2026-12-11 feel, VFX tiers, modes, trials (D40-D42: no hitstop, victim squash, `ElementFx`, ground marks, ultimate moment, King of the Hill / Element Draft / Gauntlet, training trials, results record) | `feel_test` (new), `modes_test`, `training_test`, `lightning_test`; mark textures by preview (`build/vfx_preview/world_marks.png`); not seen in game, not hand-played | [[Session - 2026-12-11 - Feel VFX Modes]] |
+| 2026-12-11 feel, VFX tiers, modes, trials (D40-D42: no hitstop, victim squash, `ElementFx`, ground marks, ultimate moment, King of the Hill / Element Draft / Gauntlet, training trials, results record) | `feel_test` (new), `modes_test`, `training_test`, `lightning_test`; in-game captures `build/feel_preview/` (marks, cast flare, wind-up glow, ultimate, shrine); not hand-played | [[Session - 2026-12-11 - Feel VFX Modes]] |
 | AI use of Counter Surge, Tide Guard, Blink | Counter Surge, Blink and guards used since D32 (`_special_moves`); Tide Guard is in no kit | `roster_test` |
 | Chain Lightning | Deprecated (in no loadout) | grep |
 

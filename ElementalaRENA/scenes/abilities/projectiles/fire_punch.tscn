@@ -13,7 +13,10 @@ motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"fire_impact"
 flipbook = &"fireball"
-flipbook_size = 0.7
+flipbook_size = 1.5
+drawn_impact_size = 2.2
+flipbook_glow_energy = 2.5
+flipbook_glow_color = Color(1, 0.5, 0.15, 1)
 impact_flipbook = &"fire_jab"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

@@ -22,13 +22,14 @@ Run ElementalArena.exe. Keep ElementalArena.pck in the same folder.
 
 PLAY ONLINE
 -----------
-Host:  Play Online -> Host. Tell your friend your IP address.
-       Over the internet you need to forward UDP port 7777 on your router to this PC
-       (or both join the same LAN / a VPN such as Tailscale or ZeroTier).
+Host:  Play Online -> Host, pick the mode (Duel, King of the Hill, Element Draft: 2 players;
+       Free-for-all: 3-4; 2 vs 2: 4) and give friends your address.
+       Which address, and how to play over the internet: see HOW_TO_PLAY_ONLINE.txt.
        Allow ElementalArena.exe through Windows Firewall when asked.
-Join:  Play Online -> type the host's IP -> Join. The host presses Start Duel.
+Join:  Play Online -> type the host's address -> Join. The host presses Start Match.
 
 Windows SmartScreen may warn because the exe isn't signed: More info -> Run anyway.
 TXT
+cp HOW_TO_PLAY_ONLINE.txt "$OUT/HOW_TO_PLAY_ONLINE.txt"
 (cd build && powershell.exe -NoProfile -Command "Compress-Archive -Path 'ElementalArena' -DestinationPath 'ElementalArena.zip' -Force")
 echo "Built $OUT and build/ElementalArena.zip"

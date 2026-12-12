@@ -46,6 +46,7 @@ knockup_force = 0.0
 hitstun_seconds = 0.18
 knockdown_seconds = 0.0
 hit_feel = 1.0
+hit_flipbook = &"splash_hit"
 hit_color = Color(0.2, 0.72, 1, 1)
 ai_min_range = 0.0
 ai_max_range = 0.0

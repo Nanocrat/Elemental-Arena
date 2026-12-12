@@ -1,0 +1,52 @@
+ELEMENTAL ARENA - HOW TO PLAY ONLINE
+====================================
+
+One player HOSTS, everyone else JOINS the host. There is no game server in between: your
+friends connect straight to the host's PC on UDP port 7777. Up to 4 players.
+
+MODES (the host picks one in the lobby)
+  Duel              2 players   one on one
+  King of the Hill  2 players   hold the shrine in the middle alone to win the round (a K.O. also wins)
+  Element Draft     2 players   a new random element every round, no switching
+  Free-for-all      3-4 players everyone for themselves, last one standing
+  2 vs 2            4 players   teams by join order: host + 3rd player vs 2nd + 4th
+
+THE STEPS
+  1. Everyone: pick your element and the map / round count on the title screen first.
+  2. Host:  PLAY ONLINE -> HOST. The lobby shows your LAN address. Pick the mode.
+  3. Others: PLAY ONLINE -> type the host's address (see below) -> JOIN.
+  4. Host:  START MATCH once everyone is listed.
+  5. The first time, Windows Firewall asks about ElementalArena.exe: allow it
+     (tick Private AND Public networks). The host must allow it, or nobody can get in.
+
+WHICH ADDRESS DO FRIENDS TYPE?
+
+  FIRST TRY: when you press HOST, the game asks your router to open the port by itself (UPnP).
+  If the lobby says "Port 7777 opened automatically", friends over the internet just type the
+  public IP it shows. If it says your router did not open it, use one of these three ways:
+
+  A) SAME WI-FI / SAME HOUSE (easiest)
+     Use the LAN address the host's lobby shows after pressing HOST (looks like 192.168.x.x).
+
+  B) A FREE VPN THAT MAKES YOU "SAME NETWORK" (recommended over the internet, no router setup)
+     - Tailscale (tailscale.com): everyone installs it and logs in; the host shares their
+       machine with friends (or everyone joins the same tailnet). Friends type the host's
+       Tailscale address (100.x.x.x).
+     - Or Radmin VPN / ZeroTier: everyone joins the same network; friends type the host's
+       address shown in that app.
+
+  C) PORT FORWARDING ON THE HOST'S ROUTER (no extra apps, but needs router access)
+     - Open the router's admin page (often 192.168.0.1 or 192.168.1.1).
+     - Find "Port Forwarding" and forward UDP port 7777 to the host PC's LAN address
+       (the one the lobby shows).
+     - Look up the host's PUBLIC IP (search "what is my ip"). Friends type that.
+     - Some internet providers (CGNAT, many mobile/5G connections) block this; use B) then.
+
+IF IT DOESN'T CONNECT
+  - "Couldn't reach that host": check the address and port (7777), and that the host pressed
+    HOST first. Then the host's Windows Firewall (step 5), then the router / VPN.
+  - Everyone should run the SAME version of the game (send the same zip to everybody).
+  - If a friend drops out mid-match the rest keep playing (last side standing wins by forfeit),
+    but if the HOST quits the match ends for everyone, so let the most stable PC host.
+  - If 7777 is taken, the host can change the port in the lobby; joiners must type the same one.
+  - Windows SmartScreen may warn because the exe isn't signed: More info -> Run anyway.

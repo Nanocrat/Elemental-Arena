@@ -52,6 +52,7 @@ func _physics_process(delta: float) -> void:
 		var wanted := (_prey.global_position + Vector3.UP * 1.0 - _orb.global_position).normalized()
 		_direction = _direction.slerp(wanted, clampf(HOMING_RATE * delta, 0.0, 1.0)).normalized()
 	_orb.global_position += _direction * _bolt.orb_speed * delta
+	_keep_above_ground()
 	if is_instance_valid(_core):
 		_core.scale = Vector3.ONE * (1.0 + randf_range(-0.06, 0.06))
 	if randf() < 0.5:
@@ -64,6 +65,23 @@ func _physics_process(delta: float) -> void:
 		_zap()
 	if _age >= _bolt.orb_lifetime:
 		_detonate()
+
+## The orb passes through walls but never sinks into the floor (it vanished underground when aimed
+## low or homing on a lower target): it hovers at least MIN_HOVER over the ground right under it.
+const MIN_HOVER: float = 0.9
+## Only ground this close above the orb counts, so it doesn't pop up onto a bridge it passes under.
+const GROUND_PROBE_UP: float = 2.0
+
+func _keep_above_ground() -> void:
+	var ground := CombatQuery.ground_below(_orb, _orb.global_position, user if is_instance_valid(user) else null, GROUND_PROBE_UP, MIN_HOVER + 0.5)
+	if ground.is_empty():
+		return
+	var floor_y := (ground.position as Vector3).y + MIN_HOVER
+	if _orb.global_position.y < floor_y:
+		_orb.global_position.y = floor_y
+		if _direction.y < 0.0:
+			_direction.y = 0.0
+			_direction = _direction.normalized() if not _direction.is_zero_approx() else Vector3.FORWARD
 
 ## How quickly the orb turns toward its prey (fraction per second); low, so it can be outrun.
 const HOMING_RATE: float = 1.4
@@ -112,11 +130,11 @@ func _build_orb(origin: Vector3) -> void:
 	get_tree().current_scene.add_child(_orb)
 	_orb.global_position = origin
 	# The drawn PhotoCraft orb (a looping flipbook) is the orb's look.
-	_core = FlipbookFx.play(&"ball_orb", Vector3.ZERO, 1.7, _orb)
+	_core = FlipbookFx.play(&"ball_orb", Vector3.ZERO, 2.1, _orb)
 	var light := OmniLight3D.new()
 	light.light_color = _bolt.bolt_color
-	light.light_energy = 2.5
-	light.omni_range = 5.0
+	light.light_energy = 3.5
+	light.omni_range = 6.0
 	_orb.add_child(light)
 	FlipbookFx.play(&"spark_snap", origin, 1.4)
 

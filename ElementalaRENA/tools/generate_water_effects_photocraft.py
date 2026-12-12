@@ -554,4 +554,11 @@ def main() -> None:
         for effect in EFFECTS:
             if not only or effect.name in only:
                 build(pc, effect, out_dir, "water")
-    final
+    finally:
+        pc.close()
+    meta = {e.name: {"seconds": e.seconds, "loop": e.loop, "tints": e.tints, "note": e.note} for e in EFFECTS}
+    (out_dir / "effects.json").write_text(json.dumps(meta, indent=1))
+
+
+if __name__ == "__main__":
+    main()

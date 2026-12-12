@@ -16,7 +16,9 @@ func _run() -> void:
 	await _test_right_click()
 	await _test_ice_snipe_and_stone()
 	await _test_batch_two()
+	await _test_auto_homing()
 	_test_pacing_rules()
+	_check(int(FlipbookFx.play_counts.get(&"icicle_frost", 0)) > 0, "Ice Snipe's icicle gathers drawn frost while drawn")
 	if _failures == 0:
 		print("New moves tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -294,6 +296,67 @@ func _test_batch_two() -> void:
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
 
+## D45: autos nudge onto an enemy near the aim and projectile autos curve after them, but a
+## dodge shakes both off.
+func _test_auto_homing() -> void:
+	var parts := await _arena(0)
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	player.get_node("PlayerInput").set_process(false)
+	var health := HealthComponent.find_on(rival)
+	var auto := load("res://resources/abilities/fire_basic_attack_1.tres") as AbilityDefinition
+	_check(auto.homing_turn_degrees > 0.0, "Fire's autos home (%.0f°/s)" % auto.homing_turn_degrees)
+	for path in ["air_basic_attack_1", "lightning_basic_attack_1", "fire_basic_attack_1"]:
+		_check((load("res://resources/abilities/%s.tres" % path) as AbilityDefinition).projectile_scale >= 1.05, "%s is drawn bigger" % path)
+	var origin := player.global_position + Vector3.UP * 1.2
+	var to_rival := (rival.global_position + Vector3.UP - origin).normalized()
+	# D46: ranged assist is light (Halo/Destiny-style magnetism): narrow cone, partial bend, fades with range.
+	_check(auto.homing_turn_degrees <= 45.0, "ranged autos only curve a little (%.0f°/s)" % auto.homing_turn_degrees)
+	_check(is_equal_approx(AutoAim.ranged_strength(8.0), 1.0) and AutoAim.ranged_strength(AutoAim.PROJECTILE_REACH + 1.0) == 0.0, "the assist fades out with distance")
+	var near_miss := AimContext.new(origin, to_rival.rotated(Vector3.UP, deg_to_rad(5.0)))
+	var assisted := AutoAim.assist(player, near_miss, auto)
+	var chest := rival.global_position + Vector3.UP
+	var before_miss := (origin + near_miss.direction * origin.distance_to(chest)).distance_to(chest)
+	var after_miss := assisted.target_position.distance_to(chest)
+	_check(after_miss < before_miss * 0.75 and after_miss > 0.1, "an auto aimed 5° off is bent part of the way (%.2f m → %.2f m off), not snapped on" % [before_miss, after_miss])
+	var wide := AimContext.new(origin, to_rival.rotated(Vector3.UP, deg_to_rad(15.0)))
+	_check(AutoAim.assist(player, wide, auto) == wide, "one aimed 15° away gets no help")
+	# A shot fired 5° off curves in and hits a rival who stands still; one 20° off misses.
+	var shot := _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-5.0)), rival, auto.homing_turn_degrees)
+	await get_tree().create_timer(1.0).timeout
+	_check(health.current_health < health.maximum_health, "a homing auto fired 5° off still lands (%.0f)" % (health.maximum_health - health.current_health))
+	health.reset_to_full()
+	shot = _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-20.0)), rival, auto.homing_turn_degrees)
+	await get_tree().create_timer(1.0).timeout
+	_check(is_equal_approx(health.current_health, health.maximum_health), "one fired 20° off misses even with homing")
+	# A near shot against a rival who dodges away from it: the lock breaks and it misses.
+	health.reset_to_full()
+	rival.global_position = Vector3(0.0, 0.05, -4.0)
+	await get_tree().create_timer(0.3).timeout
+	shot = _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-5.0)), rival, auto.homing_turn_degrees)
+	await get_tree().physics_frame
+	rival.dodge_reference = Vector3.FORWARD
+	rival.set_move_direction(Vector3.LEFT)
+	rival.dodge()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(AutoAim.is_dodging(rival), "the rival is dodging")
+	_check(not is_instance_valid(shot) or shot.get_home_target() == null, "a dodge breaks the shot's lock")
+	_check(AutoAim.assist(player, near_miss, auto) == near_miss, "and a dodging fighter isn't picked by aim assist")
+	rival.set_move_direction(Vector3.ZERO)
+	await get_tree().create_timer(1.0).timeout
+	_check(is_equal_approx(health.current_health, health.maximum_health), "so the shot misses (lost %.0f)" % (health.maximum_health - health.current_health))
+	(parts[0] as Node).queue_free()
+	await get_tree().process_frame
+
+func _fire_auto(player: CharacterMovement, direction: Vector3, target: CharacterMovement, turn_degrees: float) -> ElementalProjectile:
+	var shot := (load("res://scenes/abilities/projectiles/fire_punch.tscn") as PackedScene).instantiate() as ElementalProjectile
+	shot.configure(player, 10.0, 3.0, direction * 34.0, Vector3.ZERO, Color(1.0, 0.5, 0.2))
+	get_tree().current_scene.add_child(shot)
+	shot.global_position = player.global_position + Vector3.UP * 1.2 + direction * 0.8
+	shot.home_on(target, turn_degrees)
+	return shot
+
 func _aim_at(player: Node3D, target: Node3D) -> AimContext:
 	var origin := player.global_position + Vector3.UP * 1.2
 	var aim := AimContext.new(origin, (target.global_position + Vector3.UP - origin).normalized())
@@ -317,7 +380,12 @@ func _test_pacing_rules() -> void:
 	_check(is_equal_approx((fighter.get_node("HealthComponent") as HealthComponent).maximum_health, 280.0), "fighters have 280 HP")
 	fighter.free()
 	_check(is_equal_approx(AbilityController.ULTIMATE_PER_SECOND, 0.5) and is_equal_approx(AbilityController.ULTIMATE_PER_DAMAGE_DEALT, 0.2), "ultimate charge is slowed to about one per round")
-	for path in ["fire_sunfall", "water_tidal_wave", "earth_fault_line", "shadow_nightfall"]:
+	# Crucible's payoff is the crossing burn + eruption; High Tide's is the freeze + Water's Shatter.
+	var crucible := load("res://resources/abilities/fire_crucible.tres") as UltimateDefinition
+	_check(crucible.ult_damage + crucible.ult_minor_damage >= 60.0 and crucible.ult_damage + crucible.ult_minor_damage <= 98.0, "Crucible's burn + eruption land in the band (%.0f)" % (crucible.ult_damage + crucible.ult_minor_damage))
+	var tide := load("res://resources/abilities/water_high_tide.tres") as UltimateDefinition
+	_check(tide.ult_damage + DamageService.SHATTER_BONUS_DAMAGE >= 55.0, "High Tide's freeze + Shatter is a real payoff (%.0f)" % (tide.ult_damage + DamageService.SHATTER_BONUS_DAMAGE))
+	for path in ["earth_fault_line", "shadow_masquerade", "lightning_rod"]:
 		var ult := load("res://resources/abilities/%s.tres" % path) as UltimateDefinition
 		_check(ult.ult_damage >= 70.0 and ult.ult_damage <= 98.0, "%s hits in the 25-35%% band (%.0f)" % [ult.display_name, ult.ult_damage])
 

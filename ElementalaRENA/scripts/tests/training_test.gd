@@ -63,7 +63,7 @@ func _run() -> void:
 	panel.reset_stats()
 	DamageService.apply_damage(rival, 10.0, player)
 	DamageService.apply_damage(rival, 6.0, player)
-	_check(is_equal_approx(panel.get_total_damage(), 16.0), "the readout totals damage dealt (%.1f)" % panel.get_total_damage())
+	_check(is_equal_approx(panel.get_total_damage(), 16.0 * rival_abilities.get_element().damage_taken), "the readout totals damage dealt (%.1f)" % panel.get_total_damage())
 	_check(panel.get_dps() > 0.0, "and shows a DPS")
 	await get_tree().create_timer(3.4).timeout
 	_check(is_equal_approx(rival_health.current_health, rival_health.maximum_health), "the rival refills after 3 s without damage")

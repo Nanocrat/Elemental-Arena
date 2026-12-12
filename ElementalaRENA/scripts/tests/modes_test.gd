@@ -133,6 +133,11 @@ func _close(parts: Array) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+func _rival_plate_visible(arena_match: ArenaMatch) -> bool:
+	var hud := arena_match.get_node("HUD") as MatchHud
+	var plate := hud.get("_opponent_plate") as Control
+	return plate != null and plate.visible
+
 func _kill(fighter: Node3D) -> void:
 	var health := HealthComponent.find_on(fighter)
 	DamageService.apply_damage(health, health.current_health + 50.0)
@@ -155,7 +160,10 @@ func _test_ffa() -> void:
 	_check(spread, "fighters start on separate spawns")
 	var bot := fighters[2]
 	_check(DamageService.can_damage(bot, HealthComponent.find_on(fighters[3])), "bots can hit each other")
-	_check(arena_match.get_node_or_null("HUD/Roster") != null, "the HUD lists the other fighters")
+	var enemies := arena_match.find_child("Enemies", true, false) as SquadPlates
+	_check(enemies != null and enemies.fighter_count() == 3, "every other fighter gets an equal enemy plate (no single rival)")
+	_check(arena_match.find_child("Allies", true, false) == null, "and no ally column in a free-for-all")
+	_check(not _rival_plate_visible(arena_match), "the duel's RIVAL plate is hidden")
 	var bars := arena_match.get_node_or_null("HUD/OverheadBars") as OverheadBars
 	_check(bars != null, "and draws health bars over their heads")
 	var hunter := fighters[1].get_node("AIFighterBrain") as AIFighterBrain
@@ -188,6 +196,11 @@ func _test_teams(mode: int, count: int) -> void:
 	_check(not DamageService.can_damage(ally, HealthComponent.find_on(player)), "%s: teammates can't hurt you" % label)
 	_check(DamageService.can_damage(ally, HealthComponent.find_on(arena_match.opponent)), "%s: but they can hurt the enemy" % label)
 	_check(ally.get_node_or_null("TeamMarker") != null and arena_match.opponent.get_node_or_null("TeamMarker") != null, "%s: bots wear team markers" % label)
+	var ally_plates := arena_match.find_child("Allies", true, false) as SquadPlates
+	var enemy_plates := arena_match.find_child("Enemies", true, false) as SquadPlates
+	_check(ally_plates != null and ally_plates.fighter_count() == count / 2 - 1 and enemy_plates != null and enemy_plates.fighter_count() == count / 2,
+		"%s: your allies stack under your plate, every enemy gets an equal plate" % label)
+	_check(not _rival_plate_visible(arena_match), "%s: no single RIVAL plate" % label)
 	var brain := ally.get_node("AIFighterBrain") as AIFighterBrain
 	brain.set("target", null)
 	var picked: Node3D = brain.call("_find_target")

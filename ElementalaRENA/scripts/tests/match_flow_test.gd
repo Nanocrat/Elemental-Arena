@@ -69,10 +69,30 @@ func _test_match_end() -> void:
 	await get_tree().physics_frame
 	var player := arena.get_node("Player") as CharacterMovement
 	DamageService.apply_damage(player, 9999.0, arena.get_node("AIFighter"))
-	await get_tree().create_timer(2.4, true, false, true).timeout
+	# The pause menu is open as the match ends without pausing the game (as online): the end
+	# screen must close it, or resuming would capture the mouse over REMATCH.
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	match_node.set_paused(true)
+	get_tree().paused = false
+	await get_tree().create_timer(2.1, true, false, true).timeout
 	_check(MatchSettings.rival_score == 1 and MatchSettings.is_match_over(), "the rival wins a single-round match")
 	_check(match_node.state == ArenaMatch.State.MATCH_OVER, "the match-end screen appears")
 	_check(match_node.find_child("Rematch", true, false) != null or _has_button(match_node, "Rematch"), "the match-end screen offers a rematch")
+	var pause_menu := match_node.find_child("Resume", true, false) as Control
+	_check(pause_menu == null or not pause_menu.is_visible_in_tree(), "a pause menu left open is closed by the match-end screen")
+	var rematch := match_node.find_child("Rematch", true, false) as Button
+	var clicked := [false]
+	rematch.pressed.connect(func() -> void: clicked[0] = true)
+	var at := get_viewport().get_screen_transform() * rematch.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.position = at
+		click.global_position = at
+		Input.parse_input_event(click)
+		await get_tree().process_frame
+	_check(clicked[0], "a mouse click on REMATCH presses it")
 	arena.queue_free()
 	await get_tree().process_frame
 	GameFeel.reset_time()

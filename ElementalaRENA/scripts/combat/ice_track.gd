@@ -60,13 +60,18 @@ func _build_segment(from: Vector3, to: Vector3) -> void:
 	box.size = Vector3(WIDTH, THICKNESS, length)
 	shape.shape = box
 	segment.add_child(shape)
+	# Only the look grows in and melts: the body itself never moves or scales. (Animating a
+	# StaticBody's transform every frame made physics re-test it against the whole level; with a
+	# Water bot railing in the Grand Dojo that cost 80+ ms per physics step.)
+	var look := Node3D.new()
+	segment.add_child(look)
 	var deck := MeshInstance3D.new()
 	var deck_mesh := BoxMesh.new()
 	deck_mesh.size = box.size
 	deck_mesh.material = _deck_material
 	deck.mesh = deck_mesh
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	segment.add_child(deck)
+	look.add_child(deck)
 	for side in [-1.0, 1.0]:
 		var rail := MeshInstance3D.new()
 		var rail_mesh := BoxMesh.new()
@@ -74,17 +79,20 @@ func _build_segment(from: Vector3, to: Vector3) -> void:
 		rail_mesh.material = _rail_material
 		rail.mesh = rail_mesh
 		rail.position = Vector3(side * WIDTH * 0.5, THICKNESS * 0.5 + 0.04, 0.0)
-		segment.add_child(rail)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		look.add_child(rail)
 	add_child(segment)
 	segment.global_transform = Transform3D(basis, centre)
 	_segment_count += 1
 	if _segment_count % 4 == 0 and flat.length() > 0.1:
 		_add_support(centre)
-	segment.scale = Vector3(0.3, 1.0, 1.0)
-	var tween := segment.create_tween()
-	tween.tween_property(segment, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	look.scale = Vector3(0.3, 1.0, 1.0)
+	var tween := look.create_tween()
+	tween.tween_property(look, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(SEGMENT_LIFETIME)
-	tween.tween_property(segment, "scale", Vector3(0.05, 0.3, 1.0), 0.5).set_ease(Tween.EASE_IN)
+	# Melting: no longer solid (one change, not one per frame), then shrink away.
+	tween.tween_callback(func() -> void: shape.set_deferred("disabled", true))
+	tween.tween_property(look, "scale", Vector3(0.05, 0.3, 1.0), 0.5).set_ease(Tween.EASE_IN)
 	tween.tween_callback(segment.queue_free)
 
 ## Rollercoaster strut from the track down to the ground (visual only).
