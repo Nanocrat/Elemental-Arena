@@ -16,6 +16,7 @@ func _run() -> void:
 	await _test_launch_and_recover()
 	await _test_bounce_and_immunity()
 	await _test_wall_splat()
+	await _test_wall_move_animations()
 	await _test_skid_and_dodges()
 	await _test_gale_spike()
 	await _test_frost_shatter()
@@ -154,6 +155,45 @@ func _test_wall_splat() -> void:
 	_check(body.is_staggered(), "a wall splat stuns")
 	await _wait(1.2)
 	_check(not body.is_wall_splatted(), "the splat wears off")
+	await _cleanup()
+
+## Mixamo wall moves: a wall run plays the loop for the wall's side, jumping off it plays the
+## matching leap, and a kick off a wall in front plays the wall kick.
+func _test_wall_move_animations() -> void:
+	_make_world()
+	# Wall along Z on the fighter's left while they run toward -Z (surface at x = -1).
+	_wall(Vector3(-1.5, 3.0, -10.0), Vector3(1.0, 6.0, 30.0))
+	var body := _fighter(0, Vector3(-0.5, 0.05, 0.0))
+	var rig := body.get_node("VisualRig") as PlayerAnimationController
+	await _frames(10)
+	_check(rig._source_player.has_animation(&"mixamo/WallRun_L") and rig._source_player.has_animation(&"mixamo/WallKick"), "the Mixamo wall clips are registered")
+	_check(rig._source_player.get_animation(&"mixamo/WallRun_L").loop_mode == Animation.LOOP_LINEAR, "the wall-run clip loops")
+	body.global_position = Vector3(-0.55, 1.5, 0.0)
+	body.rotation.y = 0.0
+	body.velocity = Vector3(0.0, 2.0, -8.0)
+	body.set_move_direction(Vector3(0.0, 0.0, -1.0))
+	for index in range(30):
+		await _frames(1)
+		if body.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
+			break
+	_check(body.movement_mode == CharacterMovement.MovementMode.WALL_RUN, "running along a wall in the air starts a wall run")
+	await _frames(3)
+	_check(rig._wall_run_node.animation == &"mixamo/WallRun_L", "a wall on the left plays WallRun_L (got %s)" % rig._wall_run_node.animation)
+	body.jump()
+	await _frames(3)
+	_check(rig._wall_jump_node.animation == &"mixamo/WallJump_L", "jumping off it plays WallJump_L (got %s)" % rig._wall_jump_node.animation)
+	await _wait(1.0)
+	# Wall kick: airborne, facing a wall straight ahead (surface at z = -21 in the same world).
+	_wall(Vector3(0.0, 3.0, -22.0), Vector3(10.0, 6.0, 2.0))
+	body.global_position = Vector3(2.0, 2.0, -20.4)
+	body.rotation.y = 0.0
+	body.velocity = Vector3.ZERO
+	body.set_move_direction(Vector3(0.0, 0.0, -1.0))
+	await _frames(15)  # airborne and past coyote time after the teleport
+	body.jump()
+	await _frames(3)
+	_check(body.last_wall_jump_normal.z > 0.5 and not body.last_wall_jump_from_run, "jumping at a wall in front kicks off it")
+	_check(rig._wall_jump_node.animation == &"mixamo/WallKick", "the wall kick plays WallKick (got %s)" % rig._wall_jump_node.animation)
 	await _cleanup()
 
 func _test_skid_and_dodges() -> void:

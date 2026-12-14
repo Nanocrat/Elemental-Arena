@@ -325,6 +325,11 @@ func _test_auto_homing() -> void:
 	var shot := _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-5.0)), rival, auto.homing_turn_degrees)
 	await get_tree().create_timer(1.0).timeout
 	_check(health.current_health < health.maximum_health, "a homing auto fired 5° off still lands (%.0f)" % (health.maximum_health - health.current_health))
+	# That hit set the rival burning (Fire's Heat passive); let the burn run out first so its
+	# ticks aren't counted against the next shot.
+	var status := rival.get_node_or_null("StatusEffects") as StatusEffects
+	while status != null and status.burning:
+		await get_tree().physics_frame
 	health.reset_to_full()
 	shot = _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-20.0)), rival, auto.homing_turn_degrees)
 	await get_tree().create_timer(1.0).timeout

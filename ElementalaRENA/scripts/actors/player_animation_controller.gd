@@ -79,6 +79,12 @@ const WALL_RUN_LIBRARY: StringName = &"wallrun"
 const MIXAMO_SOURCE: String = "res://assets/animations/mixamo/combat_moves.glb"
 const MIXAMO_LIBRARY: StringName = &"mixamo"
 const FRONT_FLIP: StringName = &"mixamo/FrontFlip"
+## Mixamo wall moves (owner pick 2026-12-13): looping wall run and the leap off it, per wall side
+## (_L = wall on the fighter's left), and the wall kick. They replace the "wallrun" loops and the
+## shared NinjaJump wall jump when present.
+const MIXAMO_WALL_RUN: Dictionary = {true: &"mixamo/WallRun_L", false: &"mixamo/WallRun_R"}
+const MIXAMO_WALL_JUMP: Dictionary = {true: &"mixamo/WallJump_L", false: &"mixamo/WallJump_R"}
+const MIXAMO_WALL_KICK: StringName = &"mixamo/WallKick"
 ## Each element stands in its own idle ("mixamo/Idle_<element>"), else the shared UAL "Idle".
 var _idle_node: AnimationNodeAnimation
 var _wall_run_node: AnimationNodeAnimation
@@ -98,6 +104,9 @@ var _wall_jump_pending: bool = false
 var _wall_jump_animation_active: bool = false
 var _wall_jump_elapsed: float = 0.0
 var _wall_jump_duration: float = 0.0
+## Clip the next Wall_Jump plays (picked when the jump starts) and the state's clip node.
+var _wall_jump_clip: StringName = &"Jump_Start"
+var _wall_jump_node: AnimationNodeAnimation
 var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
@@ -270,7 +279,9 @@ func _physics_process(_delta: float) -> void:
 	if _movement.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
 		var right := _movement.global_transform.basis.x
 		var wall_on_left := right.dot(_movement.get_wall_run_normal()) > 0.0
-		if _has_wall_run_clips:
+		if _source_player.has_animation(MIXAMO_WALL_RUN[wall_on_left]):
+			_wall_run_node.animation = MIXAMO_WALL_RUN[wall_on_left]
+		elif _has_wall_run_clips:
 			_wall_run_node.animation = &"wallrun/WallRun_L" if wall_on_left else &"wallrun/WallRun_R"
 		else:
 			lean = (1.0 if not wall_on_left else -1.0) * -WALL_RUN_LEAN  # head away from the wall
@@ -300,7 +311,14 @@ func _physics_process(_delta: float) -> void:
 		_wall_jump_elapsed = 0.0
 		_was_airborne = true
 		_jump_start_elapsed = 0.0
-		_playback.travel(STATE_WALL_JUMP)
+		var clip := _source_player.get_animation(_wall_jump_clip)
+		if clip != null:
+			_wall_jump_node.animation = _wall_jump_clip
+			_wall_jump_duration = clip.length
+		if current_state == STATE_WALL_JUMP:
+			_playback.start(STATE_WALL_JUMP)  # wall to wall: restart the clip
+		else:
+			_playback.travel(STATE_WALL_JUMP)
 		return
 	if _wall_jump_animation_active:
 		if grounded:
@@ -408,7 +426,17 @@ func _ground_cadence(blend: float) -> float:
 	return clampf(speed / pace, 0.75, 1.9)
 
 func _on_wall_jump_started() -> void:
+	_wall_jump_clip = _pick_wall_jump_clip()
 	_wall_jump_pending = true
+
+## Leaving a wall run leaps off the wall's side; a wall kick turns and dives away from the wall.
+## Falls back to the shared wall-jump clip when the Mixamo wall moves are missing.
+func _pick_wall_jump_clip() -> StringName:
+	var clip: StringName = MIXAMO_WALL_KICK
+	if _movement.last_wall_jump_from_run:
+		var wall_on_left := _movement.global_transform.basis.x.dot(_movement.last_wall_jump_normal) > 0.0
+		clip = MIXAMO_WALL_JUMP[wall_on_left]
+	return clip if _source_player.has_animation(clip) else _wall_jump_animation
 
 func _on_air_jump_started() -> void:
 	var abilities := get_node_or_null(ability_controller_path) as AbilityController
@@ -436,6 +464,7 @@ func _on_air_jump_started() -> void:
 	if not played and DOUBLE_JUMP_CLIPS.has(element_id):
 		played = play_action(DOUBLE_JUMP_CLIPS[element_id], 1.0, true)
 	if not played and not play_action(FRONT_FLIP, FRONT_FLIP_SPEED, true):
+		_wall_jump_clip = _wall_jump_animation
 		_wall_jump_pending = true
 	_squash(Vector3(0.85, 1.18, 0.85), 0.22)
 	Sound.play(DOUBLE_JUMP_SOUNDS.get(element_id, &"double_jump"), _movement.global_position, -3.0)
@@ -748,7 +777,8 @@ func _register_mixamo_clips(source_player: AnimationPlayer) -> void:
 	if player != null:
 		for clip_name in player.get_animation_list():
 			var clip := player.get_animation(clip_name).duplicate() as Animation
-			clip.loop_mode = Animation.LOOP_LINEAR if String(clip_name).begins_with("Idle_") else Animation.LOOP_NONE
+			var looped := String(clip_name).begins_with("Idle_") or String(clip_name).begins_with("WallRun_")
+			clip.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			library.add_animation(clip_name, clip)
 	instance.free()
 	source_player.add_animation_library(MIXAMO_LIBRARY, library)
@@ -1162,10 +1192,14 @@ func _setup_animation_tree() -> void:
 	state_machine.add_node(STATE_JUMP_START, _animation_node("Jump_Start"))
 	state_machine.add_node(STATE_JUMP, _animation_node("Jump"))
 	state_machine.add_node(STATE_JUMP_LAND, _animation_node("Jump_Land"))
-	# No dedicated wall-run clip is present in UAL1_Standard.glb; use forward jog as a placeholder.
-	_wall_run_node = _animation_node(&"wallrun/WallRun_L" if _has_wall_run_clips else &"Jog_Fwd")
+	# Mixamo wall run first, then the older "wallrun" loops, else forward jog as a placeholder.
+	var wall_run_clip: StringName = &"wallrun/WallRun_L" if _has_wall_run_clips else &"Jog_Fwd"
+	if _source_player.has_animation(MIXAMO_WALL_RUN[true]):
+		wall_run_clip = MIXAMO_WALL_RUN[true]
+	_wall_run_node = _animation_node(wall_run_clip)
 	state_machine.add_node(STATE_WALL_RUN, _wall_run_node)
-	state_machine.add_node(STATE_WALL_JUMP, _animation_node(_wall_jump_animation))
+	_wall_jump_node = _animation_node(_wall_jump_animation)
+	state_machine.add_node(STATE_WALL_JUMP, _wall_jump_node)
 	var roll_tree := AnimationNodeBlendTree.new()
 	var roll_time_scale := AnimationNodeTimeScale.new()
 	roll_tree.add_node("RollAnimation", _animation_node("Roll"), Vector2(-180.0, 0.0))

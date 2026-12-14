@@ -72,6 +72,8 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export_range(1.0, 20.0, 0.1) var wall_jump_upward_force: float = 10.0
 @export_range(1.0, 20.0, 0.1) var wall_jump_outward_force: float = 7.0
 @export_range(0.0, 1.0, 0.01) var wall_reattachment_delay: float = 0.3
+## How long a wall kick keeps the fighter facing away from the wall (the stick may still point at it).
+@export_range(0.0, 1.5, 0.05) var wall_kick_facing_seconds: float = 0.5
 
 @export_group("Air Traits")
 @export_range(1.0, 20.0, 0.1) var air_jump_velocity: float = 10.5
@@ -1152,6 +1154,11 @@ func _find_side_wall() -> Dictionary:
 func get_wall_run_normal() -> Vector3:
 	return _wall_normal
 
+## Set by the latest wall jump (read by the animation rig on wall_jump_started): whether it
+## left a wall run (else it was a wall kick), and the wall's normal at that moment.
+var last_wall_jump_from_run: bool = false
+var last_wall_jump_normal: Vector3 = Vector3.ZERO
+
 ## Jump pressed in the air next to any wall (facing it included): kick off it, up and away.
 func _try_wall_kick() -> bool:
 	var forward := -global_transform.basis.z.normalized()
@@ -1169,8 +1176,10 @@ func _try_wall_kick() -> bool:
 	_last_kick_normal = normal
 	_wall_normal = normal
 	_perform_wall_jump()
-	# Turn away from the wall so the next wall (or the fight) is ahead.
+	# Turn away from the wall so the next wall (or the fight) is ahead, and keep facing that way
+	# for the push-off even while the stick still points at the wall.
 	rotation.y = atan2(-normal.x, -normal.z)
+	face_direction(normal, wall_kick_facing_seconds)
 	return true
 
 # --- Surface cling (Shadow Meld on walls) --------------------------------------------
@@ -1284,6 +1293,8 @@ func _apply_wall_run_movement(delta: float) -> void:
 		_detach_from_wall(true)
 
 func _perform_wall_jump() -> void:
+	last_wall_jump_from_run = movement_mode == MovementMode.WALL_RUN
+	last_wall_jump_normal = _wall_normal
 	var tangent_momentum := Vector3(velocity.x, 0.0, velocity.z).slide(_wall_normal)
 	velocity.x = tangent_momentum.x + _wall_normal.x * wall_jump_outward_force
 	velocity.z = tangent_momentum.z + _wall_normal.z * wall_jump_outward_force

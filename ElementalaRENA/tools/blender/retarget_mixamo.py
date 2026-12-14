@@ -11,11 +11,12 @@ Clips come from mixamo.com (free with an Adobe account; usable in games, not red
 Clips whose FBX isn't in the source folder are kept from the existing combat_moves.glb, so new clips
 can be added without the old raw downloads (they aren't kept, see the licence note above).
 """
+import math
 import os
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 ROOT = "E:/Godot/ElementalaRENA"
 UAL = ROOT + "/assets/animations/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb"
@@ -52,9 +53,22 @@ CLIPS = {
     "DJ_air": ("Stylish Flip.fbx", False, "AIR"),
     "DJ_lightning": ("Spin Flip Kick.fbx", False, "AIR"),
     "DJ_shadow": ("Macaco Side.fbx", False, "AIR"),
+    # Wall moves (2026-12-13, owner): a looping wall run cut from one full stride of "Diagonal Wall Run"
+    # (wall on the fighter's left; mirrored for the right), the leap off the wall from "Wall Run"
+    # (Wall Run To Jump Pose), and "Jump From Wall" turned around so the push-off dives forward
+    # (the game turns a wall-kicking fighter away from the wall).
+    # Optional 4th item: {"mirror": swap left/right, "turn": face the clip the other way,
+    # "unspin": cancel the body's turning so the hips face forward on every frame}.
+    "WallRun_L": ("Diagonal Wall Run.fbx", False, "WALLRUN"),
+    "WallRun_R": ("Diagonal Wall Run.fbx", False, "WALLRUN", {"mirror": True}),
+    "WallJump_L": ("Wall Run.fbx", False, "WALLJUMP"),
+    "WallJump_R": ("Wall Run.fbx", False, "WALLJUMP", {"mirror": True}),
+    # The source spins ~150 degrees off the wall; "unspin" keeps the hips facing forward so the
+    # in-game turn (and the held facing) isn't doubled by a spin in the clip.
+    "WallKick": ("Jump From Wall.fbx", False, "WALLKICK", {"unspin": True}),
 }
 # Hand-picked frame windows (first, last) for clips whose strike isn't a kick.
-WINDOWS = {"PALM": (64, 94)}
+WINDOWS = {"PALM": (64, 94), "WALLRUN": (7, 23), "WALLJUMP": (19, 29), "WALLKICK": (7, 39)}
 SIDES = {"Left": "l", "Right": "r"}
 MAP = {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03", "Neck": "neck_01", "Head": "Head"}
 for side, s in SIDES.items():
@@ -139,7 +153,18 @@ def strike_frame(arm, names, start: int, end: int) -> int:
     return best
 
 
-for clip, (file_name, keep_vertical, trim) in CLIPS.items():
+def mirrored(name: str) -> str:
+    """UAL bone name on the other side (thigh_l <-> thigh_r)."""
+    if name.endswith("_l"):
+        return name[:-2] + "_r"
+    if name.endswith("_r"):
+        return name[:-2] + "_l"
+    return name
+
+
+for clip, spec in CLIPS.items():
+    file_name, keep_vertical, trim = spec[:3]
+    options = spec[3] if len(spec) > 3 else {}
     if not os.path.exists(os.path.join(SOURCE, file_name)):
         continue
     before = set(bpy.data.objects)
@@ -165,15 +190,27 @@ for clip, (file_name, keep_vertical, trim) in CLIPS.items():
         print("TRIM", clip, "strike at", peak, "->", start, end)
     angle = forward_of(source, names["foot_l"], names["foot_r"], names["ball_l"], names["ball_r"]).to_2d().angle_signed(
         forward_of(target, "foot_l", "foot_r", "ball_l", "ball_r").to_2d())
-    source.rotation_euler.z -= angle
+    source.rotation_euler.z -= angle + (math.pi if options.get("turn") else 0.0)
     bpy.context.view_layer.update()
+    mirror = options.get("mirror", False)
+    if mirror:
+        # Each bone follows its opposite-side source bone, reflected across the body's side plane.
+        names = {name: names[mirrored(name)] for name in names if mirrored(name) in names}
+        side_axis = forward_of(target, "foot_l", "foot_r", "ball_l", "ball_r").cross(Vector((0.0, 0.0, 1.0))).normalized()
     leg_ratio = rest_world(target, "pelvis").translation.z / max(rest_world(source, names["pelvis"]).translation.z, 1e-4)
     action = bpy.data.actions.new(clip)
     action.use_fake_user = True
     target.animation_data.action = action
     order = [b.name for b in target.data.bones]  # parents before children
+    target_hips = rest_world(target, "thigh_r").translation - rest_world(target, "thigh_l").translation
+    target_facing = Vector((0.0, 0.0, 1.0)).cross(target_hips).to_2d()
     for frame in range(start, end + 1):
         bpy.context.scene.frame_set(frame)
+        unspin = Quaternion()
+        if options.get("unspin"):
+            hips = (source.matrix_world @ source.pose.bones[names["thigh_r"]].matrix).translation                 - (source.matrix_world @ source.pose.bones[names["thigh_l"]].matrix).translation
+            facing = Vector((0.0, 0.0, 1.0)).cross(hips).to_2d()
+            unspin = Quaternion(Vector((0.0, 0.0, 1.0)), -facing.angle_signed(target_facing))
         for name in order:
             src_name = names.get(name)
             if src_name is None:
@@ -181,7 +218,11 @@ for clip, (file_name, keep_vertical, trim) in CLIPS.items():
             target_bone = target.pose.bones[name]
             src_pose = source.matrix_world @ source.pose.bones[src_name].matrix
             delta = src_pose.to_quaternion() @ rest_world(source, src_name).to_quaternion().inverted()
-            world_rot = delta @ rest_world(target, name).to_quaternion()
+            if mirror:
+                axis = Vector((delta.x, delta.y, delta.z))
+                axis = 2.0 * axis.dot(side_axis) * side_axis - axis
+                delta = Quaternion((delta.w, axis.x, axis.y, axis.z))
+            world_rot = unspin @ delta @ rest_world(target, name).to_quaternion()
             bpy.context.view_layer.update()
             head = (target.matrix_world @ target_bone.matrix).translation
             if name == "pelvis":

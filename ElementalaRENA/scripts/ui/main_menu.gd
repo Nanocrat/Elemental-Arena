@@ -1,25 +1,23 @@
 class_name MainMenu
 extends Node3D
 ## Front end in the owner's concept style (Documentation: Menu UI Design), over the live
-## valley at dusk. Main menu (crimson) → element select (the chosen fighter alone on a stage
-## that represents them, ShowcaseStage; drag or the right stick turns them) → match setup →
-## fight, or the online lobby. Also credits and settings.
+## valley at dusk. Main menu (crimson) → element select (2D splash art, ElementSelectScreen /
+## SplashArt, drawn over everything 3D) → match setup (the chosen fighter alone on a stage that
+## represents them, ShowcaseStage) → fight, or the online lobby. Also credits and settings.
 
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap", &"mixamo/PalmStrike"]
-const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"whip_crack"]
+const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"shadow_whoosh"]
 const VERSION_TEXT: String = "v0.8  ·  online alpha"
 const TAGLINE: String = "FIGHT.  MASTER.  DOMINATE."
 ## Camera shots per screen: [position, look-at point].
 const SHOT_MAIN: Array[Vector3] = [Vector3(-7.0, 2.6, 4.0), Vector3(3.5, 8.5, -40.0)]
-## Element select: the camera is shifted (h_offset) so the fighter sits in the stage area left
-## of the detail panel (ShowcaseStage gives the shot itself).
+## Element select / match setup: the camera is shifted (h_offset) so the fighter sits left of
+## the panels (ShowcaseStage gives the shot itself). The fighter is staged during element select
+## too (hidden under the splash) so match setup opens on them at once.
 const SELECT_SHIFT: float = 1.4
-## Turning the showcase fighter: radians per dragged pixel, and per second of right stick.
-const DRAG_TURN: float = 0.012
-const STICK_TURN: float = 3.0
 const CREDITS: Array[String] = ["ELEMENTAL ARENA", "", "Game design and development — Osama",
 	"Fighters, arenas, bending animations and effects — made in Blender for Elemental Arena",
 	"Sound effects — generated for Elemental Arena", "",
@@ -38,8 +36,6 @@ var _shift: float = 0.0
 var _fighters: Array[CharacterMovement] = []
 var _aura: OmniLight3D
 var _stage: ShowcaseStage
-## Showcase fighter turn added by dragging (reset on each new pick).
-var _yaw_offset: float = 0.0
 var _shown: int = -1
 var _ui: Control
 var _main_screen: Control
@@ -82,16 +78,7 @@ func _process(delta: float) -> void:
 	_camera.look_at(_look, Vector3.UP)
 	_camera.h_offset = lerpf(_camera.h_offset, _shift, blend)
 	if _shown >= 0:
-		if _select_screen.visible:
-			_yaw_offset += Input.get_axis(&"look_left", &"look_right") * STICK_TURN * delta
-		_fighters[_shown].rotation.y = ShowcaseStage.facing_yaw(_shown) + _yaw_offset
-
-## Element select's drag on the stage turns the fighter.
-func turn_fighter(pixels: float) -> void:
-	_yaw_offset += pixels * DRAG_TURN
-
-func get_yaw_offset() -> float:
-	return _yaw_offset
+		_fighters[_shown].rotation.y = ShowcaseStage.facing_yaw(_shown)
 
 # --- Backdrop ---------------------------------------------------------------------------
 
@@ -183,8 +170,6 @@ func _build_ui() -> void:
 		else:
 			_show(Screen.SETUP))
 	_select_screen.back.connect(func() -> void: _show(Screen.MAIN))
-	_select_screen.turn.connect(turn_fighter)
-	_select_screen.stage_clicked.connect(func() -> void: _on_element_changed(MatchSettings.player_element, true))
 	_ui.add_child(_select_screen)
 	_setup_screen = MatchSetupScreen.new()
 	_setup_screen.fight.connect(_on_fight)
@@ -344,7 +329,6 @@ func _show(target: Screen) -> void:
 	_aura.visible = on_stage
 	if on_stage:
 		if _shown != MatchSettings.player_element:
-			_yaw_offset = 0.0
 			_stage_fighter(MatchSettings.player_element)
 	else:
 		for fighter in _fighters:
@@ -377,7 +361,6 @@ func _on_fight() -> void:
 ## let them show off.
 func _on_element_changed(index: int, celebrate: bool) -> void:
 	if (screen == Screen.SELECT or screen == Screen.SETUP) and index != _shown:
-		_yaw_offset = 0.0
 		_stage_fighter(index)
 	var fighter := _fighters[index]
 	var color := UiKit.menu_accent(index)

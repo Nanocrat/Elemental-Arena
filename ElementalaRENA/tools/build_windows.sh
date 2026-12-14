@@ -7,7 +7,7 @@
 # Once Godot's export templates are installed, `godot --export-release "Windows Desktop"`
 # makes a smaller single-exe build instead.
 set -euo pipefail
-GODOT_GUI="${1:-/c/Users/celci/Desktop/Godot_v4.4-stable_win64.exe}"
+GODOT_GUI="${1:-/c/Users/celci/Desktop/Godot Engine/Godot_v4.4-stable_win64.exe}"
 GODOT_CONSOLE="${GODOT_GUI%.exe}_console.exe"
 cd "$(dirname "$0")/.."
 OUT=build/ElementalArena
@@ -15,6 +15,8 @@ rm -rf "$OUT" build/ElementalArena.zip
 mkdir -p "$OUT"
 "$GODOT_CONSOLE" --headless --export-pack "Windows Desktop" "$OUT/ElementalArena.pck"
 cp "$GODOT_GUI" "$OUT/ElementalArena.exe"
+# Swap the stock Godot icon in the copied runtime for the game icon (tools/make_game_icon.py).
+python tools/set_exe_icon.py "$OUT/ElementalArena.exe" icon.ico
 cat > "$OUT/README.txt" <<'TXT'
 ELEMENTAL ARENA
 ===============
