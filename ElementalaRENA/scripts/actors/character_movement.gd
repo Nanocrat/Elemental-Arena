@@ -23,6 +23,8 @@ signal skidded(old_direction: Vector3)
 signal dodged(style: StringName)
 ## A dash (dodge, roll, dash ability) ran its course; the animation hands back to running.
 signal dash_finished(style: StringName)
+## A grapple rope let go (jumped off, timed out, staggered or released by the ability).
+signal rope_ended
 
 const NET_GROUNDED: int = 1
 const NET_SKATING: int = 2
@@ -34,6 +36,7 @@ const NET_LYING: int = 64
 const NET_GETTING_UP: int = 128
 const NET_LAUNCHED: int = 256
 const NET_WALL_SPLAT: int = 512
+const NET_RAILING: int = 1024
 ## Online: true on a fighter another peer controls. Its state is streamed in, not simulated.
 var net_puppet: bool = false
 var net_flags: int = NET_GROUNDED
@@ -90,6 +93,18 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export_range(0.5, 30.0, 0.5) var ice_glide_deceleration: float = 4.0
 @export_group("Hit Reaction")
 @export_range(0.0, 40.0, 0.5) var stagger_ground_friction: float = 9.0
+@export_group("Rope")
+## Steel's Grapple (D56, swing rework 2026-12-17): a real pendulum. The rope keeps its length
+## (no reeling), gravity pulls harder while swinging so arcs are quick, the stick pumps the swing,
+## and letting go flings him on: up by `rope_release_lift` plus `rope_release_carry` of his speed,
+## forward by `rope_release_boost` of it.
+@export var rope_pump_acceleration: float = 22.0
+@export var rope_gravity_scale: float = 1.35
+@export var rope_min_length: float = 2.5
+@export var rope_max_speed: float = 34.0
+@export var rope_release_lift: float = 4.0
+@export var rope_release_carry: float = 0.15
+@export var rope_release_boost: float = 0.2
 
 ## Set from the active element (ElementDefinition.air_jumps / can_levitate).
 var max_air_jumps: int = 0
@@ -104,6 +119,8 @@ var can_ice_skate: bool = false
 var can_ice_rail: bool = false
 ## Element traits (Air is floaty).
 var gravity_scale: float = 1.0
+## Steel (Momentum): in the air, speed above the normal run speed bleeds off only slowly.
+var keep_air_momentum: bool = false
 var air_control: float = 1.0
 @export_group("Ice Rail")
 @export_range(0.5, 15.0, 0.25) var ice_rail_climb_speed: float = 6.0
@@ -111,6 +128,10 @@ var ice_rail_max_seconds: float = 4.0
 ## Ice rail energy: drains this many seconds per second while railing, refills slowly on the ground.
 @export_range(0.5, 4.0, 0.05) var ice_rail_drain_rate: float = 1.6
 @export_range(0.05, 2.0, 0.05) var ice_rail_regen_rate: float = 0.45
+## Highest a fighter can rise above the ground beneath (jumps, launches, swings, rails).
+@export var flight_ceiling: float = 14.0
+## Skating on the ground also spends the ice gauge, at this fraction of the rail's drain rate.
+@export_range(0.0, 1.0, 0.05) var ice_skate_drain_fraction: float = 0.25
 var _railing: bool = false
 var _rail_energy: float = 4.0
 var _descend_held: bool = false
@@ -251,6 +272,7 @@ func apply_element_traits(element: ElementDefinition) -> void:
 	can_ice_skate = element.can_ice_skate if element != null else false
 	can_ice_rail = element.can_ice_rail if element != null else false
 	gravity_scale = element.gravity_scale if element != null else 1.0
+	keep_air_momentum = element.keep_air_momentum if element != null else false
 	air_control = element.air_control if element != null else 1.0
 	levitate_max_seconds = element.levitate_seconds if element != null else 2.5
 	ice_rail_max_seconds = element.ice_rail_seconds if element != null else 4.0
@@ -476,7 +498,15 @@ func set_descend_held(held: bool) -> void:
 	_descend_held = held and not _input_locked
 
 func is_rail_skating() -> bool:
-	return _railing
+	return net_flags & NET_RAILING != 0 if net_puppet else _railing
+
+## Online puppets don't run physics: lay (or finish) the rider's ice track from the streamed rail flag.
+func update_puppet_track() -> void:
+	if is_rail_skating():
+		_lay_track()
+	elif is_instance_valid(_rail_track):
+		_rail_track.finish()
+		_rail_track = null
 
 func get_rail_fraction() -> float:
 	return clampf(_rail_energy / maxf(ice_rail_max_seconds, 0.01), 0.0, 1.0)
@@ -553,6 +583,109 @@ func _apply_hold(delta: float) -> void:
 	velocity.z = velocity.z * 0.35 + to_center.z * 1.4
 	velocity.y = clampf((_hold_height - global_position.y) * 3.0, -5.0, 5.0)
 
+## Steel's Grapple (D56): swinging on a rope tied to `_rope_anchor`. The fighter falls as normal
+## but can't get further from the anchor than the rope; the stick pumps the swing. Jump lets go
+## with momentum (and the air jump back); any stagger cuts the rope. Only the fighter's own
+## machine swings (online puppets just follow the synced position).
+var _rope_active: bool = false
+var _rope_anchor: Vector3 = Vector3.ZERO
+var _rope_length: float = 0.0
+var _rope_left: float = 0.0
+const ROPE_HAND_HEIGHT: float = 1.3
+
+func attach_rope(anchor: Vector3, seconds: float) -> void:
+	if net_puppet or _input_locked or is_frozen():
+		return
+	if movement_mode != MovementMode.NORMAL:
+		end_movement_ability()
+	_rope_active = true
+	_rope_anchor = anchor
+	var hand := global_position + Vector3.UP * ROPE_HAND_HEIGHT
+	_rope_length = maxf(hand.distance_to(anchor), rope_min_length)
+	_rope_left = seconds
+	if is_on_floor():
+		# First swing off the ground: a shorter rope and a hop toward the anchor start the arc.
+		_rope_length = maxf(_rope_length * 0.85, rope_min_length)
+		var toward := anchor - global_position
+		toward.y = 0.0
+		if toward.length_squared() > 0.01:
+			velocity += toward.normalized() * 6.0
+		velocity.y = maxf(velocity.y, 8.0)
+
+## Lets go of the rope; with `fling` the swing's momentum carries on (plus a little lift).
+func release_rope(fling: bool = true) -> void:
+	if not _rope_active:
+		return
+	_rope_active = false
+	if fling:
+		var speed := velocity.length()
+		var planar := Vector3(velocity.x, 0.0, velocity.z)
+		if planar.length_squared() > 0.01:
+			velocity += planar.normalized() * speed * rope_release_boost
+		velocity.y = maxf(velocity.y, 0.0) + rope_release_lift + speed * rope_release_carry
+		_air_jumps_left = max_air_jumps
+	rope_ended.emit()
+
+## Steel's Tether (D56): leashed to `anchor`, the fighter can't get further than `length` from it
+## for `seconds` (moving outward is cancelled; being knocked outward snaps them back). Only the
+## fighter's own machine applies it, like hold_aloft.
+var _leash_left: float = 0.0
+var _leash_anchor: Vector3 = Vector3.ZERO
+var _leash_length: float = 0.0
+
+func leash_to(anchor: Vector3, length: float, seconds: float) -> void:
+	if net_puppet:
+		return
+	_leash_anchor = anchor
+	_leash_length = length
+	_leash_left = seconds
+
+func release_leash() -> void:
+	_leash_left = 0.0
+
+func is_leashed() -> bool:
+	return _leash_left > 0.0
+
+func get_leash_anchor() -> Vector3:
+	return _leash_anchor
+
+func _apply_leash(delta: float) -> void:
+	_leash_left -= delta
+	var offset := global_position - _leash_anchor
+	offset.y = 0.0
+	var distance := offset.length()
+	if distance <= _leash_length or distance < 0.01:
+		return
+	var outward := offset / distance
+	var radial := velocity.dot(outward)
+	if radial > 0.0:
+		velocity -= outward * radial
+	velocity -= outward * (distance - _leash_length) * 10.0
+
+func is_roped() -> bool:
+	return _rope_active
+
+func get_rope_anchor() -> Vector3:
+	return _rope_anchor
+
+func _apply_rope(delta: float) -> void:
+	_rope_left -= delta
+	if _rope_left <= 0.0:
+		release_rope(true)
+		return
+	velocity += _requested_direction * rope_pump_acceleration * delta
+	velocity.y -= gravity_strength * (rope_gravity_scale - 1.0) * delta
+	var offset := global_position + Vector3.UP * ROPE_HAND_HEIGHT - _rope_anchor
+	var distance := offset.length()
+	if distance > _rope_length and distance > 0.01:
+		var outward := offset / distance
+		var radial := velocity.dot(outward)
+		if radial > 0.0:
+			velocity -= outward * radial
+		velocity -= outward * (distance - _rope_length) * 8.0
+	if velocity.length() > rope_max_speed:
+		velocity = velocity.normalized() * rope_max_speed
+
 func is_skating() -> bool:
 	return net_flags & NET_SKATING != 0 if net_puppet else _skating
 
@@ -583,6 +716,8 @@ func get_net_flags() -> int:
 		flags |= NET_LAUNCHED
 	if _wall_splat_left > 0.0:
 		flags |= NET_WALL_SPLAT
+	if _railing:
+		flags |= NET_RAILING
 	return flags
 
 ## Sliding on ice momentum after letting go of sprint.
@@ -637,6 +772,9 @@ func is_sprint_active() -> bool:
 
 func jump() -> void:
 	if _input_locked or is_frozen():
+		return
+	if _rope_active:
+		release_rope(true)
 		return
 	if _launched and try_air_recover():
 		return
@@ -721,6 +859,41 @@ func request_dash(direction: Vector3, speed: float, duration: float, exit_speed:
 	_wall_normal = Vector3.ZERO
 	movement_mode = MovementMode.DASH
 
+## A dash along a full 3D direction (Steel's Rail Ride, Magnet Lunge, Grapple onto an enemy): the
+## fighter flies straight there, gravity off, for `duration`.
+var _zip_vertical: float = 0.0
+var _zipping: bool = false
+
+func request_zip(direction: Vector3, speed: float, duration: float, exit_speed: float = -1.0) -> void:
+	if direction.is_zero_approx():
+		return
+	direction = direction.normalized()
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	var planar_speed := speed * flat.length()
+	if flat.length_squared() < 0.0001:
+		flat = -global_transform.basis.z   # straight up or down: no planar travel
+		planar_speed = 0.001
+	request_dash(flat, planar_speed, duration, exit_speed)
+	if movement_mode == MovementMode.DASH:
+		_zipping = true
+		_zip_vertical = direction.y * speed
+		dash_style = &"zip"
+
+## Ends a zip early (arrived): back to normal movement at the zip's exit speed, no slide.
+func stop_zip() -> void:
+	if not is_zipping():
+		return
+	end_movement_ability()
+	var planar := Vector2(velocity.x, velocity.z)
+	if planar.length() > _dash_exit_speed:
+		planar = planar.normalized() * _dash_exit_speed
+		velocity.x = planar.x
+		velocity.z = planar.y
+	velocity.y = minf(velocity.y, 0.0)
+
+func is_zipping() -> bool:
+	return _zipping and movement_mode == MovementMode.DASH
+
 func begin_ice_skate(duration: float) -> void:
 	if duration <= 0.0:
 		end_movement_ability()
@@ -732,6 +905,7 @@ func begin_ice_skate(duration: float) -> void:
 	movement_mode = MovementMode.ICE_SKATE
 
 func end_movement_ability() -> void:
+	_zipping = false
 	movement_mode = MovementMode.NORMAL
 	_dash_time_left = 0.0
 	_skate_time_left = 0.0
@@ -771,7 +945,9 @@ func _physics_process(delta: float) -> void:
 		_air_jumps_left = max_air_jumps
 		_levitating = false
 		_levitate_energy = minf(_levitate_energy + levitate_regen_per_second * delta, levitate_max_seconds)
-		if not _railing:
+		if _skating and can_ice_rail and not _railing:
+			_rail_energy = maxf(_rail_energy - ice_rail_drain_rate * ice_skate_drain_fraction * delta, 0.0)
+		elif not _railing:
 			_rail_energy = minf(_rail_energy + ice_rail_regen_rate * delta, ice_rail_max_seconds)
 		if not _was_grounded:
 			var fall := maxf(-_last_vertical_speed, 0.0)
@@ -782,6 +958,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_coyote_time_left = maxf(_coyote_time_left - delta, 0.0)
 	_was_grounded = grounded
+	if _rope_active and (_stagger_left > 0.0 or _input_locked or is_frozen() or movement_mode != MovementMode.NORMAL):
+		release_rope(false)
 
 	_facing_time_left = maxf(_facing_time_left - delta, 0.0)
 	var facing_target := _facing_direction if _facing_time_left > 0.0 else _requested_direction
@@ -797,13 +975,13 @@ func _physics_process(delta: float) -> void:
 		elif not _refresh_cling(grounded):
 			end_cling()
 			velocity = Vector3.UP * cling_ledge_hop - _cling_normal * 3.0
-	elif cling_enabled and movement_mode == MovementMode.NORMAL and _requested_direction.length_squared() > 0.01:
+	elif cling_enabled and not _rope_active and movement_mode == MovementMode.NORMAL and _requested_direction.length_squared() > 0.01:
 		_try_start_cling()
 	# Dash and skating take priority. Wall runs only start in normal airborne movement.
 	if movement_mode == MovementMode.WALL_RUN:
 		if grounded or not _refresh_wall_run(delta):
 			_detach_from_wall(true)
-	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0 and not _railing:
+	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0 and not _railing and not _rope_active:
 		_try_start_wall_run()
 
 	_update_ice_rail(delta, grounded)
@@ -873,6 +1051,8 @@ func _physics_process(delta: float) -> void:
 	elif movement_mode == MovementMode.DASH and _dash_time_left > 0.0:
 		velocity.x = _dash_velocity.x
 		velocity.z = _dash_velocity.z
+		if _zipping:
+			velocity.y = _zip_vertical
 		_dash_time_left -= delta
 		if _dash_time_left <= 0.0:
 			var finished_style := dash_style
@@ -895,10 +1075,13 @@ func _physics_process(delta: float) -> void:
 		_apply_wall_run_movement(delta)
 	elif movement_mode == MovementMode.CLING:
 		_apply_cling(delta)
+	elif _rope_active:
+		_apply_rope(delta)
 	else:
 		var has_move_input := _requested_direction.length_squared() > 0.001
 		_update_skid(delta, grounded, has_move_input)
-		_skating = can_ice_skate and (grounded or _railing) and _sprint_active and has_move_input and not _input_locked
+		_skating = can_ice_skate and (grounded or _railing) and _sprint_active and has_move_input and not _input_locked \
+			and (_railing or not can_ice_rail or _rail_energy > 0.0)
 		if _skating:
 			_apply_ice_skate(delta)
 		else:
@@ -912,6 +1095,8 @@ func _physics_process(delta: float) -> void:
 			var rate := acceleration if has_move_input else deceleration
 			# Ice benders keep their momentum: bleed speed slowly instead of stopping dead.
 			var planar_speed := Vector2(velocity.x, velocity.z).length()
+			if keep_air_momentum and not grounded and planar_speed > target_speed + 0.5:
+				rate = 1.2
 			if can_ice_skate and grounded and planar_speed > target_speed + 0.5:
 				rate = ice_glide_deceleration
 				if has_move_input:
@@ -920,6 +1105,11 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
 	if _hold_left > 0.0:
 		_apply_hold(delta)
+	if _leash_left > 0.0:
+		_apply_leash(delta)
+	# Altitude cap (playtest 2026-12-19): nothing climbs more than flight_ceiling above the ground below.
+	if velocity.y > 0.0 and not grounded and _ground_distance(flight_ceiling) >= flight_ceiling:
+		velocity.y = 0.0
 	_last_vertical_speed = velocity.y
 	var planar_before := Vector2(velocity.x, velocity.z)
 	_step_up(delta)
@@ -1092,13 +1282,13 @@ func _update_ice_rail(delta: float, grounded: bool) -> void:
 	if not skating_now or _rail_energy <= 0.0 or _stagger_left > 0.0 or movement_mode != MovementMode.NORMAL or touched_ground:
 		_end_rail()
 
-## Distance to real ground (layer 1) below the feet, ignoring ice tracks.
-func _ground_distance() -> float:
+## Distance to real ground (layer 1) below the feet, ignoring ice tracks; INF past `reach`.
+func _ground_distance(reach: float = 3.0) -> float:
 	var world := get_world_3d()
 	if world == null:
 		return INF
 	var origin := global_position + Vector3.UP * 0.1
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 3.0, 1, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * reach, 1, [get_rid()])
 	var hit := world.direct_space_state.intersect_ray(query)
 	return INF if hit.is_empty() else origin.distance_to(hit.position) - 0.1
 

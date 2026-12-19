@@ -18,6 +18,7 @@ func _run() -> void:
 	await _test_wall_splat()
 	await _test_wall_move_animations()
 	await _test_skid_and_dodges()
+	await _test_flight_ceiling()
 	await _test_gale_spike()
 	await _test_frost_shatter()
 	await _test_ultimate_windup()
@@ -167,7 +168,9 @@ func _test_wall_move_animations() -> void:
 	var rig := body.get_node("VisualRig") as PlayerAnimationController
 	await _frames(10)
 	_check(rig._source_player.has_animation(&"mixamo/WallRun_L") and rig._source_player.has_animation(&"mixamo/WallKick"), "the Mixamo wall clips are registered")
-	_check(rig._source_player.get_animation(&"mixamo/WallRun_L").loop_mode == Animation.LOOP_LINEAR, "the wall-run clip loops")
+	var run_clip := rig._source_player.get_animation(&"mixamo/WallRun_L")
+	_check(run_clip.loop_mode == Animation.LOOP_NONE, "the wall-run clip plays once")
+	_check(is_equal_approx(body.wall_run_max_duration, run_clip.length), "a wall run lasts one clip (%.2f s)" % body.wall_run_max_duration)
 	body.global_position = Vector3(-0.55, 1.5, 0.0)
 	body.rotation.y = 0.0
 	body.velocity = Vector3(0.0, 2.0, -8.0)
@@ -179,6 +182,19 @@ func _test_wall_move_animations() -> void:
 	_check(body.movement_mode == CharacterMovement.MovementMode.WALL_RUN, "running along a wall in the air starts a wall run")
 	await _frames(3)
 	_check(rig._wall_run_node.animation == &"mixamo/WallRun_L", "a wall on the left plays WallRun_L (got %s)" % rig._wall_run_node.animation)
+	await _wait(body.wall_run_max_duration + 0.1)
+	_check(body.movement_mode != CharacterMovement.MovementMode.WALL_RUN, "the wall run ends when its clip does")
+	# Second run for the jump-off check.
+	await _wait(0.6)
+	body.global_position = Vector3(-0.55, 1.5, 0.0)
+	body.rotation.y = 0.0
+	body.velocity = Vector3(0.0, 2.0, -8.0)
+	body.set_move_direction(Vector3(0.0, 0.0, -1.0))
+	for index in range(30):
+		await _frames(1)
+		if body.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
+			break
+	await _frames(3)
 	body.jump()
 	await _frames(3)
 	_check(rig._wall_jump_node.animation == &"mixamo/WallJump_L", "jumping off it plays WallJump_L (got %s)" % rig._wall_jump_node.animation)
@@ -194,6 +210,27 @@ func _test_wall_move_animations() -> void:
 	await _frames(3)
 	_check(body.last_wall_jump_normal.z > 0.5 and not body.last_wall_jump_from_run, "jumping at a wall in front kicks off it")
 	_check(rig._wall_jump_node.animation == &"mixamo/WallKick", "the wall kick plays WallKick (got %s)" % rig._wall_jump_node.animation)
+	await _cleanup()
+
+func _test_flight_ceiling() -> void:
+	_make_world()
+	var body := _fighter(3, Vector3(0.0, 0.05, 0.0))
+	await _frames(10)
+	body.global_position = Vector3(0.0, body.flight_ceiling - 1.0, 0.0)
+	body.velocity = Vector3(0.0, 20.0, 0.0)
+	var top := 0.0
+	for index in range(40):
+		await _frames(1)
+		top = maxf(top, body.global_position.y)
+	_check(top < body.flight_ceiling + 0.5, "nothing climbs past the altitude cap (%.1f m, cap %.0f m)" % [top, body.flight_ceiling])
+	await _cleanup()
+	# Water's idle is the arms-folded UAL2 clip (playtest 2026-12-19).
+	_make_world()
+	var water := _fighter(1, Vector3(0.0, 0.05, 0.0))
+	await _frames(10)
+	var rig := water.get_node("VisualRig") as PlayerAnimationController
+	_check(rig.get_idle_clip() == &"ual2/Idle_FoldArms" and rig._source_player.get_animation(&"ual2/Idle_FoldArms").loop_mode == Animation.LOOP_LINEAR,
+		"Water idles in the looping Idle_FoldArms (got %s)" % rig.get_idle_clip())
 	await _cleanup()
 
 func _test_skid_and_dodges() -> void:

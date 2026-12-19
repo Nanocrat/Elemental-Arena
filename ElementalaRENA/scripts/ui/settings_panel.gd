@@ -3,7 +3,11 @@ extends PanelContainer
 ## Mouse/controller sensitivity, invert Y and field of view. Saved via MatchSettings.
 
 signal closed
+## In a match: UNSTUCK was pressed (ArenaMatch respawns the player after a countdown).
+signal unstuck_requested
 
+## Set before adding to the tree: shows the UNSTUCK button (only in a match).
+var show_unstuck: bool = false
 var _first_focus: Control
 
 func _ready() -> void:
@@ -13,6 +17,19 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
 	column.add_child(UiKit.header("Settings"))
+	# The name other players see online.
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	column.add_child(name_row)
+	name_row.add_child(UiKit.label("Player name", 18))
+	var name_field := LineEdit.new()
+	name_field.name = "PlayerName"
+	name_field.text = settings.player_name
+	name_field.max_length = MatchSettings.NAME_MAX_LENGTH
+	name_field.custom_minimum_size.x = 260
+	name_field.add_theme_font_size_override("font_size", 18)
+	name_field.text_changed.connect(func(text: String) -> void: settings.player_name = MatchSettings.clean_name(text))
+	name_row.add_child(name_field)
 	# Controls and audio on the left, graphics on the right (one tall column won't fit 720p).
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 28)
@@ -87,11 +104,23 @@ func _ready() -> void:
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.custom_minimum_size.x = 900
 	outer.add_child(controls)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	outer.add_child(bottom)
 	var back := PlateButton.new("BACK", UiKit.CRIMSON, 18)
 	back.custom_minimum_size = Vector2(200, 40)
 	back.pressed.connect(_close)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	outer.add_child(back)
+	bottom.add_child(back)
+	if show_unstuck:
+		var unstuck := PlateButton.new("UNSTUCK", UiKit.CRIMSON, 18)
+		unstuck.name = "Unstuck"
+		unstuck.custom_minimum_size = Vector2(200, 40)
+		unstuck.tooltip_text = "Stuck in the level? Respawn at your start point after a %d-second countdown." % int(ArenaMatch.UNSTUCK_SECONDS)
+		unstuck.pressed.connect(func() -> void:
+			_close()
+			unstuck_requested.emit())
+		bottom.add_child(unstuck)
+		bottom.add_child(UiKit.label("Stuck? Respawn at your start after %d s." % int(ArenaMatch.UNSTUCK_SECONDS), 14, Color(1, 1, 1, 0.6), 3))
 
 func open() -> void:
 	visible = true

@@ -25,6 +25,11 @@ var remote_fighter: CharacterMovement
 var all_fighters: Array[Node3D] = []
 var match_node: ArenaMatch
 
+const ENEMY_TAG: Color = Color(1.0, 0.42, 0.38)
+const ALLY_TAG: Color = Color(0.45, 0.75, 1.0)
+## Enemies wear the recoloured rival models (as AI rivals do, D32) so they stand out.
+const RIVAL_MODEL: String = "res://assets/characters/heroes/prototypes/%s_rival_proto.glb"
+
 func _ready() -> void:
 	var network := get_tree().root.get_node_or_null(^"Network")
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
@@ -38,10 +43,14 @@ func _ready() -> void:
 	var ids: Array[int] = network.call("get_peer_ids")
 	var local_id := multiplayer.get_unique_id()
 	var teams := bool(network.call("is_team_mode"))
+	var tags := NameTags.new()
 	for index in range(ids.size()):
 		var spawn: Array = SPAWNS[map_index][index % 2]
 		var element := int(network.call("round_element", ids[index], round_number))
-		var fighter := _spawn_fighter(ids[index], ids[index] == local_id, element, spawn[0], spawn[1])
+		var enemy := ids[index] != local_id and (not teams or int(network.call("side_of", ids[index])) != int(network.call("side_of", local_id)))
+		var fighter := _spawn_fighter(ids[index], ids[index] == local_id, element, spawn[0], spawn[1], enemy)
+		if ids[index] != local_id:
+			tags.add_tag(fighter, String(network.call("get_player_name", ids[index])), ENEMY_TAG if enemy else ALLY_TAG)
 		# Every player comes from the player scene (team 1): give each side its own team so they
 		# can hit each other (2 vs 2: the two teams; otherwise one per player).
 		HealthComponent.find_on(fighter).team_id = int(network.call("side_of", ids[index])) if teams else index + 1
@@ -61,14 +70,26 @@ func _ready() -> void:
 	match_node.player_path = NodePath("../" + String(local_fighter.name))
 	match_node.opponent_path = NodePath("../" + String(remote_fighter.name))
 	add_child(match_node)
+	var tag_layer := CanvasLayer.new()
+	tag_layer.name = "NameTags"
+	add_child(tag_layer)
+	tag_layer.add_child(tags)
 
 ## The peer that drives `fighter` (its multiplayer authority).
 static func peer_of(fighter: Node) -> int:
 	return fighter.get_multiplayer_authority() if fighter != null else 0
 
-func _spawn_fighter(peer_id: int, is_local: bool, element: int, position: Vector3, yaw: float) -> CharacterMovement:
+func _spawn_fighter(peer_id: int, is_local: bool, element: int, position: Vector3, yaw: float, enemy: bool = false) -> CharacterMovement:
 	var fighter := PLAYER_SCENE.instantiate() as CharacterMovement
 	fighter.name = "Fighter_%d" % peer_id
+	var visual := fighter.get_node_or_null("VisualRig") as PlayerAnimationController
+	if enemy and visual != null:
+		var models := visual.element_models.duplicate()
+		for element_id in MatchSettings.ELEMENT_IDS:
+			var path := RIVAL_MODEL % element_id
+			if ResourceLoader.exists(path):
+				models[element_id] = load(path)
+		visual.element_models = models
 	if not is_local:
 		# Someone else drives this one: no camera, no local input.
 		var rig := fighter.get_node_or_null("CameraRig")

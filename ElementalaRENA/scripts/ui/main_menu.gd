@@ -8,8 +8,8 @@ extends Node3D
 const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap", &"mixamo/PalmStrike"]
-const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"shadow_whoosh"]
+const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap", &"mixamo/PalmStrike", &"bend/bolt_throw"]
+const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"shadow_whoosh", &"blade_ring"]
 const VERSION_TEXT: String = "v0.8  ·  online alpha"
 const TAGLINE: String = "FIGHT.  MASTER.  DOMINATE."
 ## Camera shots per screen: [position, look-at point].
@@ -44,6 +44,8 @@ var _setup_screen: MatchSetupScreen
 var _credits_screen: Control
 var _settings_panel: SettingsPanel
 var _lobby_panel: OnlineLobbyPanel
+var _connect_panel: OnlineConnectPanel
+var _name_prompt: PanelContainer
 var _fade: ColorRect
 var _online_mode: bool = false
 ## TRAINING: element select goes straight into the training arena (no match setup).
@@ -65,6 +67,9 @@ func _ready() -> void:
 	_select_screen.select(MatchSettings.player_element, false)
 	_show(Screen.MAIN)
 	_camera.global_position = _shot[0]
+	# First launch: ask for the name other players will see online.
+	if MatchSettings.player_name.is_empty():
+		_open_name_prompt()
 	# Coming back from a dropped online match: say why.
 	var network := get_tree().root.get_node_or_null(^"Network")
 	if network != null and not String(network.get("last_end_reason")).is_empty():
@@ -167,13 +172,16 @@ func _build_ui() -> void:
 		if _training_mode:
 			MatchSettings.training_mode = true
 			_start_match()
+		elif _online_mode:
+			_open_lobby()
 		else:
 			_show(Screen.SETUP))
-	_select_screen.back.connect(func() -> void: _show(Screen.MAIN))
+	_select_screen.back.connect(_back_from_select)
+	_select_screen.stage_clicked.connect(func() -> void: _on_element_changed(MatchSettings.player_element, true))
 	_ui.add_child(_select_screen)
 	_setup_screen = MatchSetupScreen.new()
 	_setup_screen.fight.connect(_on_fight)
-	_setup_screen.back.connect(func() -> void: _show(Screen.SELECT))
+	_setup_screen.back.connect(_back_from_setup)
 	_ui.add_child(_setup_screen)
 	_credits_screen = _build_credits_screen()
 	_ui.add_child(_credits_screen)
@@ -188,7 +196,23 @@ func _build_ui() -> void:
 	_lobby_panel = OnlineLobbyPanel.new()
 	_lobby_panel.visible = false
 	overlay.add_child(_lobby_panel)
-	_lobby_panel.closed.connect(func() -> void: _show(Screen.SETUP))
+	_lobby_panel.closed.connect(func() -> void: _show(Screen.MAIN))
+	_lobby_panel.change_fighter.connect(func() -> void: _show(Screen.SELECT))
+	# PLAY ONLINE: Host → setup → select → lobby; Join → select → lobby (playtest 2026-12-19).
+	_connect_panel = OnlineConnectPanel.new()
+	_connect_panel.visible = false
+	overlay.add_child(_connect_panel)
+	_connect_panel.closed.connect(func() -> void: _show(Screen.MAIN))
+	_connect_panel.hosted.connect(func() -> void: _show(Screen.SETUP))
+	_connect_panel.joined.connect(func() -> void: _show(Screen.SELECT))
+	_name_prompt = _build_name_prompt()
+	_name_prompt.visible = false
+	overlay.add_child(_name_prompt)
+	Network.session_ended.connect(func(reason: String) -> void:
+		if _online_mode and (screen == Screen.SELECT or screen == Screen.SETUP):
+			_show(Screen.MAIN)
+			if not reason.is_empty():
+				_toast(reason))
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 1)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -232,8 +256,9 @@ func _build_main_screen() -> Control:
 	_online_button = _menu_entry(column, "PLAY ONLINE", func() -> void:
 		_online_mode = true
 		_training_mode = false
-		MatchSettings.game_mode = MatchSettings.GameMode.DUEL  # online is 1v1 only
-		_show(Screen.SELECT))
+		MatchSettings.game_mode = MatchSettings.GameMode.DUEL  # the lobby picks the online mode
+		_main_screen.visible = false
+		_connect_panel.open())
 	_menu_entry(column, "TRAINING", func() -> void:
 		_online_mode = false
 		_training_mode = true
@@ -308,8 +333,16 @@ func _build_credits_screen() -> Control:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		return
-	if _settings_panel.visible or _lobby_panel.visible:
+	if _settings_panel.visible or _lobby_panel.visible or _connect_panel.visible or _name_prompt.visible:
 		return  # those panels handle their own Back
+	if _online_mode and (screen == Screen.SELECT or screen == Screen.SETUP):
+		get_viewport().set_input_as_handled()
+		Sound.play(&"ui_click")
+		if screen == Screen.SELECT:
+			_back_from_select()
+		else:
+			_back_from_setup()
+		return
 	var previous := {Screen.SELECT: Screen.MAIN, Screen.SETUP: Screen.SELECT, Screen.CREDITS: Screen.MAIN}
 	if previous.has(screen):
 		get_viewport().set_input_as_handled()
@@ -321,6 +354,7 @@ func _show(target: Screen) -> void:
 	screen = target
 	_settings_panel.visible = false
 	_lobby_panel.visible = false
+	_connect_panel.visible = false
 	_main_screen.visible = target == Screen.MAIN
 	_select_screen.visible = target == Screen.SELECT
 	_setup_screen.visible = false
@@ -352,10 +386,73 @@ func _show(target: Screen) -> void:
 
 func _on_fight() -> void:
 	if _online_mode:
-		_setup_screen.visible = false
-		_lobby_panel.open()
+		_show(Screen.SELECT)   # the host picks a fighter after the map
 	else:
 		_start_match()
+
+func _open_lobby() -> void:
+	_select_screen.visible = false
+	_setup_screen.visible = false
+	_lobby_panel.open()
+
+## Back out of element select: online the host returns to match setup and a joiner leaves the
+## lobby; offline it's the main menu.
+func _back_from_select() -> void:
+	if _online_mode and bool(Network.is_host()):
+		_show(Screen.SETUP)
+	elif _online_mode:
+		Network.leave()
+		_show(Screen.MAIN)
+	else:
+		_show(Screen.MAIN)
+
+func _back_from_setup() -> void:
+	if _online_mode:
+		Network.leave()
+		_show(Screen.MAIN)
+	else:
+		_show(Screen.SELECT)
+
+## First launch: a small card asking for the player's name (Settings can change it later).
+func _build_name_prompt() -> PanelContainer:
+	var panel := UiKit.facet_panel()
+	panel.custom_minimum_size = Vector2(480, 0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	panel.add_child(column)
+	column.add_child(UiKit.header("Welcome"))
+	var hint := UiKit.label("What should other players call you online? You can change it later in Settings.", 16, Color(1, 1, 1, 0.75), 4)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 430
+	column.add_child(hint)
+	var field := LineEdit.new()
+	field.name = "NameField"
+	field.placeholder_text = "Your name"
+	field.max_length = MatchSettings.NAME_MAX_LENGTH
+	field.add_theme_font_size_override("font_size", 22)
+	column.add_child(field)
+	var confirm := PlateButton.new("CONTINUE", UiKit.CRIMSON, 21, true)
+	confirm.custom_minimum_size = Vector2(0, 50)
+	column.add_child(confirm)
+	var accept := func() -> void:
+		var chosen := MatchSettings.clean_name(field.text)
+		if chosen.is_empty():
+			field.placeholder_text = "Type a name first"
+			field.grab_focus()
+			return
+		MatchSettings.player_name = chosen
+		MatchSettings.save_settings()
+		Sound.play(&"ui_click")
+		_name_prompt.visible = false
+		_show(Screen.MAIN)
+	confirm.pressed.connect(accept)
+	field.text_submitted.connect(func(_text: String) -> void: accept.call())
+	return panel
+
+func _open_name_prompt() -> void:
+	_main_screen.visible = false
+	_name_prompt.visible = true
+	(_name_prompt.find_child("NameField", true, false) as LineEdit).grab_focus()
 
 ## The 3D side of element select: centre the camera on the chosen fighter, light them, and
 ## let them show off.
@@ -380,7 +477,7 @@ func _start_match() -> void:
 	var tween := create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tween.finished
-	get_tree().change_scene_to_file(MatchSettings.get_map_scene())
+	LoadingScreen.change_scene(MatchSettings.get_map_scene())
 
 # --- Widgets ----------------------------------------------------------------------------
 

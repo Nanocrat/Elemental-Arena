@@ -38,6 +38,18 @@ func _test_ui_kit() -> void:
 
 func _test_flow() -> void:
 	MatchSettings.player_element = 0
+	# No name yet: the first-launch prompt asks for one.
+	var saved_name := MatchSettings.player_name
+	MatchSettings.player_name = ""
+	var first := MAIN_MENU.instantiate() as MainMenu
+	add_child(first)
+	await _frames(3)
+	var prompt := first.find_child("NameField", true, false) as LineEdit
+	_check(prompt != null and prompt.is_visible_in_tree() and _focused(first) == "<none>" and first.get_viewport().gui_get_focus_owner() == prompt,
+		"first launch asks for a player name")
+	first.queue_free()
+	await _frames(2)
+	MatchSettings.player_name = saved_name if not saved_name.is_empty() else "Tester"
 	var menu := MAIN_MENU.instantiate() as MainMenu
 	add_child(menu)
 	await _frames(3)
@@ -54,37 +66,45 @@ func _test_flow() -> void:
 	_check(_focused(menu) == "FIRE", "the selected element's tile has focus")
 	_key(KEY_RIGHT)
 	await _frames(2)
-	_check(MatchSettings.player_element == 4 and select.accent == UiKit.menu_accent(4), "moving right walks the panels in screen order: Fire → Lightning, and recolours the screen")
+	_check(MatchSettings.player_element == 1 and select.accent == UiKit.menu_accent(1), "moving right selects Water and recolours the screen")
 	var names := select.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text)
-	_check(names.has("LIGHTNING") and names.has("Charge. Strike. Vanish."), "the bottom band shows Lightning")
+	_check(names.has("Water") and names.has("Flow. Turn. Drown."), "the detail panel shows Water")
 	select.tile(3).mouse_entered.emit()
 	await _frames(2)
-	_check(MatchSettings.player_element == 4 and _focused(menu) != "AIR", "hovering another panel doesn't change the pick or take focus")
-	select.tile(1).pressed.emit()
+	_check(MatchSettings.player_element == 1 and _focused(menu) != "AIR", "hovering another tile doesn't change the pick or take focus")
+	select.tile(4).pressed.emit()
 	await _frames(2)
-	_check(MatchSettings.player_element == 1, "clicking a panel selects it")
-	_check(select.tile(1).is_chosen() and not select.tile(4).is_chosen(), "and only the clicked panel is marked chosen")
+	_check(MatchSettings.player_element == 4, "clicking an element tile selects it")
+	_check(select.tile(4).is_chosen() and not select.tile(1).is_chosen(), "and only the clicked tile is marked chosen")
 	for index in range(select.plate_count()):
 		select.tile(index).mouse_entered.emit()
 	await _frames(2)
-	_check(MatchSettings.player_element == 1, "sweeping the mouse across every panel keeps the clicked fighter")
-	var lefts: Array = ElementSelectScreen.SCREEN_ORDER.map(func(i: int) -> float: return select.tile(i).position.x)
-	var ordered := true
-	for slot in range(1, lefts.size()):
-		ordered = ordered and lefts[slot] > lefts[slot - 1]
-	_check(ordered and select.tile(3).position.x <= 1.0, "panels sit in the artwork's order (Air first)")
-	var fire := select.tile(0)
-	_check(fire.call("_has_point", fire.size * 0.5) and not fire.call("_has_point", Vector2(2, 2)), "a panel only takes clicks inside its slant")
+	_check(MatchSettings.player_element == 4, "sweeping the mouse across every tile keeps the clicked fighter")
 	var stage := menu.get("_stage") as ShowcaseStage
 	var fighters: Array = menu.get("_fighters")
-	_check(int(menu.get("_shown")) == 1 and (fighters[1] as Node3D).visible and not (fighters[4] as Node3D).visible, "only the chosen fighter is staged underneath")
-	_check(stage.current_arena() == &"harbor", "Water's stage is the Frostbound Harbour")
+	_check(int(menu.get("_shown")) == 4 and (fighters[4] as Node3D).visible and not (fighters[3] as Node3D).visible, "only the chosen fighter stands on the stage")
+	_check(stage.current_arena() == &"valley", "Lightning's stage is in the valley (the storm at the arch)")
 	select.select(0, false)
 	await _frames(2)
 	_check(stage.current_arena() == &"caldera", "Fire's stage is the Cinder Caldera")
-	select.select(4, false)
+	select.select(1, false)
 	await _frames(2)
-	_check(stage.current_arena() == &"valley", "Lightning's stage is in the valley (the storm at the arch)")
+	_check(stage.current_arena() == &"harbor", "Water's stage is the Frostbound Harbour")
+	var splash := select.splash()
+	_check(splash.is_visible_in_tree() and splash.index == 1, "the splash shows the chosen fighter (Water)")
+	_check(splash.hero().texture != null and splash.hero().texture.resource_path.ends_with("splash/water.png"), "with Water's splash art")
+	var shown_clicks := [0]
+	select.stage_clicked.connect(func() -> void: shown_clicks[0] += 1)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = splash.hero().get_rect().get_center()
+	splash.call("_gui_input", click)
+	await _frames(2)
+	_check(shown_clicks[0] >= 1, "clicking the fighter makes them show off")
+	select.select(2, false)
+	await _frames(2)
+	_check(splash.index == 2 and splash.hero().texture.resource_path.ends_with("splash/earth.png"), "picking Earth swaps the splash art")
 	select.select(1, false)
 	await _frames(2)
 	_check(select.kit_tiles().size() >= 7, "the kit row shows every ability (%d)" % select.kit_tiles().size())
@@ -118,15 +138,32 @@ func _test_flow() -> void:
 	_check(MatchSettings.player_element == 1, "the element choice survives going back")
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	menu.call("_show", MainMenu.Screen.SELECT)
-	menu.set("_online_mode", true)
-	select.confirmed.emit()
+	# PLAY ONLINE: Host / Join first, then (host) setup → select → lobby.
+	menu.call("_show", MainMenu.Screen.MAIN)
 	await _frames(2)
-	_check(not (_all(setup, MatchSetupScreen.Picker)[0] as Control).visible and _focused(menu) == "LENGTH", "online setup hides Rival and Difficulty")
+	var online_button := _all(menu, PlateButton).filter(func(b: Node) -> bool: return (b as Button).text == "PLAY ONLINE")[0] as PlateButton
+	online_button.pressed.emit()
+	await _frames(2)
+	var connect := _all(menu, OnlineConnectPanel)[0] as OnlineConnectPanel
+	_check(connect.visible and connect.step == OnlineConnectPanel.Step.CHOICE and _focused(menu) == "HOST A MATCH", "PLAY ONLINE asks Host or Join")
+	connect.hosted.emit()
+	await _frames(2)
+	_check(menu.screen == MainMenu.Screen.SETUP and not (_all(setup, MatchSetupScreen.Picker)[0] as Control).visible and _focused(menu) == "LENGTH",
+		"hosting opens match setup (online: no Rival or Difficulty)")
 	setup.fight.emit()
 	await _frames(2)
-	var lobby := _all(menu, OnlineLobbyPanel)[0] as Control
-	_check(lobby.visible, "online CONTINUE opens the lobby")
+	_check(menu.screen == MainMenu.Screen.SELECT, "the host's CONTINUE goes on to element select")
+	select.confirmed.emit()
+	await _frames(2)
+	var lobby := _all(menu, OnlineLobbyPanel)[0] as OnlineLobbyPanel
+	_check(lobby.visible, "picking a fighter opens the lobby room")
+	lobby.change_fighter.emit()
+	await _frames(2)
+	_check(menu.screen == MainMenu.Screen.SELECT and not lobby.visible, "CHANGE FIGHTER goes back to element select")
+	connect.joined.emit()
+	await _frames(2)
+	_check(menu.screen == MainMenu.Screen.SELECT, "joining goes straight to element select")
+	menu.set("_online_mode", false)
 	menu.call("_show", MainMenu.Screen.CREDITS)
 	await _frames(2)
 	_check(_focused(menu) == "BACK", "credits opens with Back focused")

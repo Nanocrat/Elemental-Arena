@@ -13,6 +13,11 @@ var _movement: CharacterMovement
 var _warning: PlacementIndicator
 var danger_center: Vector3
 var danger_radius: float = 0.0
+## Held ultimates (ult_hold_max > 0): aiming and charging until release.
+var _holding: bool = false
+var _hold_time: float = 0.0
+## How charged the held ultimate was when it fired (ult_min_charge_scale..1).
+var charge_scale: float = 1.0
 
 func activate(aim: AimContext) -> bool:
 	_ult = definition as UltimateDefinition
@@ -22,9 +27,12 @@ func activate(aim: AimContext) -> bool:
 	_forward = _flat_aim(aim)
 	_movement = user as CharacterMovement
 	_casting_left = _ult.cast_seconds
+	_holding = _ult.ult_hold_max > 0.0
+	if _holding:
+		_casting_left = _ult.ult_hold_max
 	if _movement != null:
-		_movement.speed_multiplier = 0.0
-		_movement.face_direction(_forward, _ult.cast_seconds + 0.2)
+		_movement.speed_multiplier = 0.5 if _holding else 0.0
+		_movement.face_direction(_forward, _casting_left + 0.2)
 	# Gathering power: glow, rising particles, and a warning where it will land.
 	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 4.0, 7.0, _ult.cast_seconds)
 	Vfx.burst(user.global_position + Vector3.UP * 0.3, _ult.ult_color, 30, 3.0, 0.08, _ult.cast_seconds, 4.0, Vector3.UP, 30.0)
@@ -42,9 +50,47 @@ func _physics_process(delta: float) -> void:
 	if (_movement != null and _movement.is_knocked_down()) or (status != null and status.frozen_left > 0.0):
 		_interrupt()
 		return
+	if _holding:
+		_update_hold(delta)
+		return
 	_casting_left -= delta
 	if _casting_left <= 0.0:
 		_release_ultimate()
+
+## Held ultimate: follow the aim (the owner's crosshair; a puppet its synced facing; a bot its cast
+## aim), keep the aim line on it, and fire on its own at ult_hold_max.
+func _update_hold(delta: float) -> void:
+	_hold_time += delta
+	var provider := user.get_node_or_null("AimProvider") as AimProvider
+	if _movement != null and _movement.net_puppet:
+		var facing := -user.global_transform.basis.z
+		_aim = AimContext.new(user.global_position + Vector3.UP * 1.3, Vector3(facing.x, 0.0, facing.z).normalized())
+	elif provider != null and user.get_node_or_null("PlayerInput") != null:
+		_aim = provider.get_aim_context()
+	_forward = _flat_aim(_aim)
+	if _movement != null:
+		_movement.face_direction(_forward, 0.2)
+	if _warning != null and is_instance_valid(_warning):
+		_warning.place(user.global_position + _rod_direction(_aim) * _ult.ult_range, user.global_position)
+	if randf() < 0.3:
+		var hand := user.global_position + Vector3.UP * 1.5
+		LightningArc.strike(hand, hand + Vector3(randf_range(-1, 1), randf_range(0.0, 1.0), randf_range(-1, 1)).normalized() * lerpf(0.4, 1.2, _hold_fraction()), _ult.ult_color, 0.06, 0.02)
+	if _hold_time >= _ult.ult_hold_max:
+		release(null)
+
+func _hold_fraction() -> float:
+	return clampf(_hold_time / maxf(_ult.ult_hold_max, 0.01), 0.0, 1.0)
+
+## Letting go of a held ultimate fires it where it is aimed, scaled by the charge.
+func release(aim: AimContext) -> void:
+	if not _holding:
+		return
+	_holding = false
+	if aim != null:
+		_aim = aim
+		_forward = _flat_aim(aim)
+	charge_scale = lerpf(_ult.ult_min_charge_scale, 1.0, _hold_fraction())
+	_release_ultimate()
 
 func _show_warning() -> void:
 	var target := _aim_ground(_aim, _forward, 12.0)
@@ -117,6 +163,7 @@ func _release_ultimate() -> void:
 		UltimateDefinition.Style.LIGHTNING_ROD:
 			var bolt := LightningRodBolt.new()
 			bolt.setup(user, _ult, _rod_direction(_aim))
+			bolt.charge_scale = charge_scale
 			Vfx.scene_root().add_child(bolt)
 			bolt.global_position = user.global_position + Vector3.UP * 1.3 + _forward * 0.8
 		UltimateDefinition.Style.MASQUERADE:
@@ -350,6 +397,10 @@ class CrucibleEffect extends Node3D:
 		var abilities := _source.get_node_or_null("AbilityController") as AbilityController
 		if abilities != null:
 			abilities.cooldown_rate_bonus = _ult.ult_caster_buff if on else 1.0
+		# Crucible also speeds up his basic attacks (playtest 2026-12-19).
+		var combo := _source.get_node_or_null("BasicAttackComboController") as BasicAttackComboController
+		if combo != null:
+			combo.speed_scale = _ult.ult_attack_speed if on else 1.0
 
 	func _erupt() -> void:
 		_done = true
@@ -733,6 +784,7 @@ class LightningRodBolt extends Node3D:
 	var _direction: Vector3
 	var _travelled: float = 0.0
 	var _bolt: FlipbookFx
+	var charge_scale: float = 1.0
 
 	func setup(source: Node3D, ult: UltimateDefinition, direction: Vector3) -> void:
 		_source = source
@@ -772,6 +824,7 @@ class LightningRodBolt extends Node3D:
 		DamageService.apply_hit(target, _ult.ult_minor_damage, source, _direction, 1.5, 0.0, 0.2, _ult.ult_color, 0.8)
 		var mark := LightningRodMark.new()
 		mark.setup(source, target, _ult)
+		mark.charge_scale = charge_scale
 		get_parent().add_child(mark)
 		queue_free()
 
@@ -788,6 +841,8 @@ class LightningRodMark extends Node3D:
 	var _ult: UltimateDefinition
 	var _left: float = 0.0
 	var _damage_scale: float = 1.0
+	## How charged the held cast was (UltimateExecutor.charge_scale).
+	var charge_scale: float = 1.0
 	var _returned: bool = false
 	var _cloud: Node3D
 	var _marker: Node3D
@@ -887,7 +942,7 @@ class LightningRodMark extends Node3D:
 			# Returned to the caster: the hit is the victim's, so damage rules (teams) still apply.
 			var source: Node3D = _caster if not _returned else _victim
 			if is_instance_valid(source):
-				DamageService.apply_ability_hit(_target, _ult.ult_damage * _damage_scale, source, Vector3.ZERO, _ult, _ult.ult_color, 1.6)
+				DamageService.apply_ability_hit(_target, _ult.ult_damage * _damage_scale * charge_scale, source, Vector3.ZERO, _ult, _ult.ult_color, 1.6)
 		_fizzle()
 
 	func _fizzle() -> void:
@@ -913,6 +968,8 @@ class LightningRodMark extends Node3D:
 class MasqueradeEffect extends Node3D:
 	const SPREAD: float = 2.6
 	const COPY_TOUCH: float = 0.9
+	## What a telegraphed area or a non-melee close cast takes off a shade.
+	const ZONE_DAMAGE: float = 20.0
 	const META: StringName = &"masquerade_copies"
 	var _source: Node3D
 	var _ult: UltimateDefinition
@@ -922,6 +979,8 @@ class MasqueradeEffect extends Node3D:
 	var _copies: Array[Node3D] = []
 	var _enemy_abilities: Array[AbilityController] = []
 	var _ended: bool = false
+	## Danger zones that already hit a shade ("<shade id>:<zone id>"), so a lingering area hits once.
+	var _zone_hits: Dictionary = {}
 
 	func setup(source: Node3D, ult: UltimateDefinition, slot: int) -> void:
 		_source = source
@@ -964,7 +1023,7 @@ class MasqueradeEffect extends Node3D:
 				continue
 			var shade := MasqueradeShade.new()
 			shade.name = "MasqueradeCopy%d" % slot
-			shade.setup(_source, TAU * float(index) / float(maxi(_offsets.size() - 1, 1)) + 0.4, _ult.ult_color)
+			shade.setup(_source, TAU * float(index) / float(maxi(_offsets.size() - 1, 1)) + 0.4, _ult.ult_color, _ult.copy_health)
 			add_child(shade)
 			shade.global_transform = Transform3D(_source.global_basis, formation + _offsets[slot])
 			_copies.append(shade)
@@ -986,27 +1045,33 @@ class MasqueradeEffect extends Node3D:
 			if not is_instance_valid(copy):
 				_drop_copy(index)
 				continue
-			if _touched(copy):
-				_pop(index)
+			var touch := _touched(copy)
+			if touch > 0.0:
+				_damage_copy(index, touch)
 		if _age >= _ult.ult_duration:
 			_end(true)
 
-	func _touched(copy: Node3D) -> bool:
+	## Damage an enemy projectile or telegraphed area deals to `copy` this frame (0 = untouched).
+	func _touched(copy: Node3D) -> float:
 		for node in get_tree().get_nodes_in_group(ElementalProjectile.GROUP):
 			var projectile := node as ElementalProjectile
 			if projectile == null or projectile.get_owner_node() == _source:
 				continue
 			if projectile.global_position.distance_to(copy.global_position + Vector3.UP) <= COPY_TOUCH:
 				projectile.queue_free()
-				return true
+				return maxf(projectile.get_damage(), 1.0)
 		for node in get_tree().get_nodes_in_group(&"danger_zone"):
 			var radius: float = node.get("danger_radius")
 			if radius <= 0.0 or node.get("user") == _source:
 				continue
+			var key := "%d:%d" % [copy.get_instance_id(), node.get_instance_id()]
+			if _zone_hits.has(key):
+				continue
 			var centre: Vector3 = node.get("danger_center")
 			if UltimateExecutor._planar_distance(centre, copy.global_position) <= radius:
-				return true
-		return false
+				_zone_hits[key] = true
+				return ZONE_DAMAGE
+		return 0.0
 
 	## An enemy's swing or close cast that reaches a copy pops it.
 	func _on_enemy_ability(ability: AbilityDefinition, caster: Node3D) -> void:
@@ -1028,7 +1093,19 @@ class MasqueradeEffect extends Node3D:
 				continue
 			if melee == null and ability.projectile_scene != null:
 				continue   # projectiles get their own touch check
+			_damage_copy(index, melee.melee_damage if melee != null else ZONE_DAMAGE)
+
+	## A hit wears down a shade; at zero it pops.
+	func _damage_copy(index: int, amount: float) -> void:
+		var shade := _copies[index] as MasqueradeShade
+		if shade == null:
 			_pop(index)
+			return
+		shade.health -= amount
+		if shade.health <= 0.0:
+			_pop(index)
+		else:
+			ShadowFx.puff(shade.global_position + Vector3.UP, 10)
 
 	func _pop(index: int) -> void:
 		var copy := _copies[index]

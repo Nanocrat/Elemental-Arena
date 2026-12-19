@@ -22,6 +22,7 @@ const STAGES: Array = [
 	[&"valley", Vector2(-24.0, -27.0), Vector2(0.45, 1.0), &"breeze"],
 	[&"valley", Vector2(14.0, 8.0), Vector2(0.15, 1.0), &"storm"],
 	[&"valley", Vector2(0.0, -25.0), Vector2(0.0, 1.0), &"night"],
+	[&"stone", Vector2(4.0, -3.0), Vector2(-0.3, 1.0), &"dust"],
 ]
 const CAMERA_DISTANCE: float = 5.4
 const CAMERA_HEIGHT: float = 1.55

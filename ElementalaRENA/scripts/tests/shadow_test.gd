@@ -518,9 +518,15 @@ func _test_masquerade() -> void:
 		var swing := MeleeAttackDefinition.new()
 		swing.attack_range = 2.0
 		swing.cone_half_angle_degrees = 60.0
+		swing.melee_damage = ult.copy_health * 0.6
 		masquerade._on_enemy_ability(swing, rival)
 		await get_tree().physics_frame
-		_check(masquerade.get_copies().size() == ult.copy_count - 1, "a swing that reaches a copy pops it")
+		_check(masquerade.get_copies().size() == ult.copy_count and (copy as MasqueradeShade).health < ult.copy_health,
+			"a swing wears a shade down without popping it (%.0f / %.0f)" % [(copy as MasqueradeShade).health, ult.copy_health])
+		_check((copy as MasqueradeShade).get_bar_fraction() < 1.0, "and its health bar drops")
+		masquerade._on_enemy_ability(swing, rival)
+		await get_tree().physics_frame
+		_check(masquerade.get_copies().size() == ult.copy_count - 1, "a second swing pops it")
 	DamageService.apply_damage(player, 3.0, rival)
 	await get_tree().create_timer(0.2).timeout
 	_check(_masquerade(parts[0]) == null and not player.has_meta(UltimateExecutor.MasqueradeEffect.META), "a hit on the real Shadow ends it")

@@ -30,6 +30,10 @@ var _definition: AbilityDefinition
 var _launched: bool = true
 var _excepted_bodies: Array[PhysicsBody3D] = []
 
+## The damage this projectile deals on a direct hit.
+func get_damage() -> float:
+	return _damage
+
 func get_owner_node() -> Node3D:
 	return _owner_node if is_instance_valid(_owner_node) else null
 

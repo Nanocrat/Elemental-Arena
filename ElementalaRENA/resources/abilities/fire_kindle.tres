@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="KindleDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/kindle_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/kindle_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"c"
+display_name = "Kindle"
+description = "Heat yourself up for 2 seconds, then for 6 seconds your attacks and abilities cost no heat and deal 25% more damage."
+behavior_type = 0
+cooldown_seconds = 18.0
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.4
+cast_full_body = false
+cast_sound = &""
+hit_color = Color(1, 0.5, 0.15, 1)
+ai_min_range = 0.0
+ai_max_range = 12.0
+ai_use_chance = 0.2
+ai_max_health_fraction = 1.0
+allowed_while_overheated = true
+warmup_seconds = 2.0
+buff_seconds = 6.0
+damage_bonus = 1.25

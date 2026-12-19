@@ -88,7 +88,7 @@ func _exit_tree() -> void:
 const ONLINE_DUEL_SCENE: String = "res://scenes/arenas/online_duel.tscn"
 const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
 
-## peer_id -> { "element": int }
+## peer_id -> { "element": int, "name": String }
 var players: Dictionary = {}
 var in_match: bool = false
 ## Tests set this so the round starts without the 3-2-1 countdown.
@@ -130,7 +130,7 @@ func host(port: int = DEFAULT_PORT) -> Error:
 	if error != OK:
 		return error
 	multiplayer.multiplayer_peer = peer
-	players = {1: {"element": _local_element()}}
+	players = {1: {"element": _local_element(), "name": _local_name()}}
 	lobby_changed.emit()
 	_start_upnp(port)
 	return OK
@@ -169,13 +169,21 @@ func update_local_element() -> void:
 	if not is_online():
 		return
 	if multiplayer.is_server():
-		players[1] = {"element": _local_element()}
+		players[1] = {"element": _local_element(), "name": _local_name()}
 		_broadcast_lobby()
 	else:
-		_register.rpc_id(1, _local_element())
+		_register.rpc_id(1, _local_element(), _local_name())
 
 func get_element(peer_id: int) -> int:
 	return int(players.get(peer_id, {}).get("element", 0))
+
+## The name a peer chose ("Player <n>" if they gave none).
+func get_player_name(peer_id: int) -> String:
+	var chosen := str(players.get(peer_id, {}).get("name", ""))
+	if not chosen.is_empty():
+		return chosen
+	var ids := get_peer_ids()
+	return "Player %d" % (ids.find(peer_id) + 1 if ids.has(peer_id) else peer_id)
 
 ## Sorted ids: index 0 is the host, so every peer agrees on spawn points.
 func get_peer_ids() -> Array[int]:
@@ -378,15 +386,16 @@ func _do_rematch() -> void:
 	if settings != null:
 		settings.call("start_new_match")
 	get_tree().paused = false
-	get_tree().change_scene_to_file(ONLINE_DUEL_SCENE)
+	LoadingScreen.change_scene(ONLINE_DUEL_SCENE)
 
 # --- RPCs -------------------------------------------------------------------------------
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register(element: int) -> void:
+func _register(element: int, player_name: String = "") -> void:
 	if not multiplayer.is_server():
 		return
-	players[multiplayer.get_remote_sender_id()] = {"element": clampi(element, 0, MatchSettings.ELEMENT_IDS.size() - 1)}
+	players[multiplayer.get_remote_sender_id()] = {"element": clampi(element, 0, MatchSettings.ELEMENT_IDS.size() - 1),
+		"name": MatchSettings.clean_name(player_name)}
 	_broadcast_lobby()
 
 @rpc("authority", "call_remote", "reliable")
@@ -413,7 +422,7 @@ func _begin_match(map_index: int, rounds_to_win: int, lobby: Dictionary, match_m
 		settings.call("start_new_match")
 	in_match = true
 	get_tree().paused = false
-	get_tree().change_scene_to_file(ONLINE_DUEL_SCENE)
+	LoadingScreen.change_scene(ONLINE_DUEL_SCENE)
 
 # --- Connection events ------------------------------------------------------------------
 
@@ -463,7 +472,7 @@ func can_rematch() -> bool:
 
 func _on_connected_to_server() -> void:
 	connection_succeeded.emit()
-	_register.rpc_id(1, _local_element())
+	_register.rpc_id(1, _local_element(), _local_name())
 
 func _on_connection_failed() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -484,11 +493,15 @@ func _end_match(reason: String) -> void:
 		feel.call("reset_time")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if get_tree().current_scene != null and get_tree().current_scene.scene_file_path == ONLINE_DUEL_SCENE:
-		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+		LoadingScreen.change_scene(MAIN_MENU_SCENE)
 
 func _local_element() -> int:
 	var settings := _settings()
 	return int(settings.get("player_element")) if settings != null else 0
+
+func _local_name() -> String:
+	var settings := _settings()
+	return MatchSettings.clean_name(str(settings.get("player_name"))) if settings != null else ""
 
 func _settings() -> Node:
 	return get_tree().root.get_node_or_null(^"MatchSettings")

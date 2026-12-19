@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_1.tres" id="3_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_2.tres" id="4_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_3.tres" id="5_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_shrapnel_fan.tres" id="6_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_wrecking_swing.tres" id="7_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_razor_orbit.tres" id="8_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_anvil_drop.tres" id="9_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_tether.tres" id="10_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_grapple.tres" id="11_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_forge_wheel.tres" id="12_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_momentum_strike.tres" id="13_ext"]
+
+[resource]
+script = ExtResource("1_script")
+hit_flash = 0.1
+hit_shake_scale = 1.2
+element_id = &"steel"
+display_name = "Steel"
+work_in_progress = true
+air_jumps = 1
+abilities = Array[ExtResource("2_ext")]([ExtResource("3_ext"), ExtResource("4_ext"), ExtResource("5_ext"), ExtResource("6_ext"), ExtResource("7_ext"), ExtResource("8_ext"), ExtResource("9_ext"), ExtResource("10_ext"), ExtResource("11_ext"), ExtResource("12_ext"), ExtResource("13_ext")])
+motto = "Swing. Wreck. Crash."
+menu_description = "Swing across the arena on your grapple, tie rivals to the walls and hit hardest at full speed."
+stat_offense = 6
+stat_defense = 4
+stat_range = 5
+stat_mobility = 10
+stat_control = 5
+passive_name = "Momentum"
+passive_description = "Your hits deal up to 50% more damage the faster you're moving (full at swing speed). In the air you keep your speed."
+momentum_bonus = 0.5
+momentum_full_speed = 24.0
+keep_air_momentum = true
+gauge_name = "Momentum"
+gauge_source = 4
+gauge_rate = 1.0

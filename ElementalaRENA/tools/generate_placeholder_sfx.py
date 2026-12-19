@@ -314,6 +314,28 @@ def zap(rng):
     return mix(gain(buzz, 0.5), gain(sizzle, 1.1), gain(crackles(d, rng, 260, 0.002, 6000), 1.3))
 
 
+def blade_ring(rng):
+    """Steel: a drawn blade - a bright inharmonic ring with a scrape on the front."""
+    d = 0.7
+    n = int(SR * d)
+    base = rng.uniform(1150, 1350)
+    ring = mix(*[gain(apply(tone(d, base * r), envelope(n, 0.002, 0.18 + 0.12 * i)), g)
+                 for i, (r, g) in enumerate([(1.0, 0.5), (2.76, 0.3), (5.4, 0.18), (8.93, 0.1)])])
+    scrape = apply(bandpass(noise(d, rng), 5200, 3.0), envelope(n, 0.01, 0.07))
+    return mix(ring, gain(scrape, 0.8))
+
+
+def metal_impact(rng):
+    """Steel hit: a clang (low inharmonic partials) over a hard knock."""
+    d = 0.55
+    n = int(SR * d)
+    base = rng.uniform(310, 380)
+    clang = mix(*[gain(apply(tone(d, base * r), envelope(n, 0.001, 0.12 + 0.06 * i)), g)
+                  for i, (r, g) in enumerate([(1.0, 0.55), (1.59, 0.4), (2.14, 0.3), (2.92, 0.2)])])
+    knock = apply(lowpass(noise(d, rng), 1800), envelope(n, 0.0005, 0.03))
+    return mix(clang, gain(knock, 1.0), gain(thump(d, 140, 60, 0.08), 0.6))
+
+
 def thunder(rng):
     """A sharp crack followed by a long rolling rumble."""
     d = 1.6
@@ -500,6 +522,8 @@ SOUNDS = {
     "air_impact": (air_impact, 2, 0.8),
     "shadow_impact": (shadow_impact, 2, 0.85),
     "shadow_whoosh": (shadow_whoosh, 2, 0.7),
+    "blade_ring": (blade_ring, 2, 0.75),
+    "metal_impact": (metal_impact, 2, 0.85),
     "land": (land, 2, 0.7),
     "footstep": (footstep, 4, 0.5),
     "overheat": (overheat, 1, 0.95),

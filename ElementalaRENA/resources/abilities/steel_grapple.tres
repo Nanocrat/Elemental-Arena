@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/grapple_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"rmb"
+display_name = "Grapple"
+description = "Hold to swing from a surface above and ahead (or a magnetic spike in the open), let go to fling. Tap to zip exactly where you aim. Aim at an enemy to pull yourself to them. Spins a lasso first; 1 charge, 5 s cooldown."
+behavior_type = 1
+cooldown_seconds = 5.0
+cast_animation = &"bend/bolt_throw"
+cast_animation_speed = 1.5
+cast_full_body = false
+impact_seconds = -1.0
+cast_sound = &""
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 8.0
+ai_max_range = 22.0
+ai_use_chance = 0.25
+reach = 25.0
+travel_speed = 30.0
+rope_seconds = 5.0
+tap_seconds = 0.2
+spike_ahead = 8.0
+spike_height = 9.0
+hook_damage = 4.0
+max_charges = 1
+refill_on_landing = false

@@ -9,7 +9,7 @@
 [ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
 [ext_resource type="Resource" uid="uid://7n17tpyh2k5k" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
 [ext_resource type="Resource" uid="uid://d0a7f1757gh88" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
-[ext_resource type="Resource" uid="uid://cjdo28j8jnrtd" path="res://resources/abilities/fire_meteor.tres" id="10_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire_kindle.tres" id="10_ability"]
 [ext_resource type="Resource" path="res://resources/abilities/fire_crucible.tres" id="ult_fire"]
 
 [ext_resource type="Resource" path="res://resources/abilities/fire_blazing_orb.tres" id="rmb_fire"]

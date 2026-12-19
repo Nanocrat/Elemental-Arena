@@ -7,6 +7,8 @@ extends Resource
 @export var abilities: Array[AbilityDefinition] = []
 
 @export_group("Menu")
+## Shows a WORK IN PROGRESS badge on element select (a fighter still being built, e.g. Steel).
+@export var work_in_progress: bool = false
 ## Three-beat motto under the name on element select ("Burn. Break. Overwhelm.").
 @export var motto: String = ""
 ## One or two sentences on how the element plays, for the select screen.
@@ -85,6 +87,13 @@ extends Resource
 ## Seconds after a Fade before a dodge can Fade again (dodges in between are ordinary dodges).
 @export var fade_cooldown: float = 0.0
 
+@export_group("Momentum")
+## Steel's passive (rework 2026-12-17): his hits deal up to momentum_bonus more damage, scaling with
+## his speed up to momentum_full_speed (m/s); in the air he keeps his speed (CharacterMovement).
+@export_range(0.0, 2.0, 0.05) var momentum_bonus: float = 0.0
+@export var momentum_full_speed: float = 24.0
+@export var keep_air_momentum: bool = false
+
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
 @export var uses_heat: bool = false
@@ -124,7 +133,8 @@ extends Resource
 ## fighter's verb, spent on its signature effect, never needed for basic attacks.
 ## Shadow's Umbra (damage dealt -> Meld time), Earth's Fortitude (damage taken -> armour),
 ## Lightning's Charge (running -> Rail Shot power).
-enum GaugeSource { NONE, DAMAGE_DEALT, DAMAGE_TAKEN, MOVING }
+## SPEED (Steel's Momentum) is a live readout: the gauge shows current speed / momentum_full_speed.
+enum GaugeSource { NONE, DAMAGE_DEALT, DAMAGE_TAKEN, MOVING, SPEED }
 @export var gauge_name: String = ""
 @export var gauge_source: GaugeSource = GaugeSource.NONE
 ## Gauge per point of damage (DAMAGE_*) or per second at speed (MOVING).

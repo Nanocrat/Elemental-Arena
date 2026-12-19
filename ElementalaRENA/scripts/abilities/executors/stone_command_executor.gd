@@ -111,7 +111,9 @@ func _stone_in_path() -> Node3D:
 		var stone := node as Node3D
 		if stone == null or stone == _wall or stone.is_queued_for_deletion():
 			continue
-		var stone_points: Array[Vector3] = (stone as StoneWall).footprint_points() if stone is StoneWall else [stone.global_position + Vector3.UP]
+		var stone_points: Array[Vector3] = [stone.global_position + Vector3.UP]
+		if stone is StoneWall:
+			stone_points = (stone as StoneWall).footprint_points()
 		for mine in _wall.footprint_points():
 			for theirs in stone_points:
 				var gap := theirs - mine

@@ -298,7 +298,7 @@ func _build_panel() -> Control:
 	var behaviour := OptionButton.new()
 	for entry in BEHAVIOURS:
 		behaviour.add_item(entry)
-	rival_behaviour = clampi(MatchSettings.ai_difficulty, 0, 2)
+	rival_behaviour = 3 # training opens with the rival standing still (playtest 2026-12-19)
 	behaviour.selected = rival_behaviour
 	behaviour.item_selected.connect(set_rival_behaviour)
 	column.add_child(_row("Behaviour", behaviour))

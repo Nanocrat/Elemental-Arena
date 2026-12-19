@@ -8,6 +8,7 @@ flipbooks. Shapes are drawn at 2x and filtered down; nothing touches the image e
   air        a scuff: crescent gust strokes swept around the centre
   lightning  a burn star: thin forks burnt outward from a small scorch
   shadow     an ink splat: a blot with drips and spatters
+  steel      blade gouges: a few long straight cuts crossing a small dent, with chips
 
 Run:  python tools/generate_world_marks.py [out_dir] [preview_path]
       (default assets/vfx/marks/ and build/vfx_preview/world_marks.png)
@@ -28,7 +29,7 @@ BIG = SIZE * SS
 C = BIG / 2
 # Preview tints only; the game tints in ElementFx.MARK_COLORS.
 TINTS = {"fire": (40, 22, 14), "water": (90, 170, 230), "earth": (70, 52, 36),
-         "air": (225, 240, 245), "lightning": (45, 38, 70), "shadow": (45, 15, 70)}
+         "air": (225, 240, 245), "lightning": (45, 38, 70), "shadow": (45, 15, 70), "steel": (36, 40, 50)}
 
 
 def blob(draw, cx, cy, radius, rng, points=22, wobble=0.22, fill=255):
@@ -122,7 +123,25 @@ def shadow(draw, rng):
         draw.ellipse([x - s, y - s, x + s, y + s], fill=255)
 
 
-DRAW = {"fire": fire, "water": water, "earth": earth, "air": air, "lightning": lightning, "shadow": shadow}
+def steel(draw, rng):
+    blob(draw, C, C, BIG * 0.06, rng, 10, 0.2, fill=220)
+    for i in range(4):
+        a = math.pi * i / 4 + rng.uniform(-0.2, 0.2)
+        half = BIG * rng.uniform(0.28, 0.38)
+        dx, dy = math.cos(a), math.sin(a)
+        ox, oy = -dy * BIG * rng.uniform(-0.05, 0.05), dx * BIG * rng.uniform(-0.05, 0.05)
+        w = BIG * rng.uniform(0.012, 0.022)
+        # A tapered cut: wide in the middle, pointed at both ends.
+        draw.polygon([(C + ox - dx * half, C + oy - dy * half), (C + ox - dy * w, C + oy + dx * w),
+                      (C + ox + dx * half, C + oy + dy * half), (C + ox + dy * w, C + oy - dx * w)], fill=255)
+    for _ in range(10):
+        a, d = rng.uniform(0, math.tau), BIG * rng.uniform(0.12, 0.3)
+        s = BIG * rng.uniform(0.006, 0.014)
+        x, y = C + math.cos(a) * d, C + math.sin(a) * d
+        draw.polygon([(x, y - s), (x + s, y), (x, y + s), (x - s, y)], fill=230)
+
+
+DRAW = {"fire": fire, "water": water, "earth": earth, "air": air, "lightning": lightning, "shadow": shadow, "steel": steel}
 
 
 def make(element):
@@ -144,13 +163,13 @@ def main():
     preview = sys.argv[2] if len(sys.argv) > 2 else PREVIEW
     os.makedirs(out, exist_ok=True)
     os.makedirs(os.path.dirname(preview), exist_ok=True)
-    sheet = Image.new("RGBA", (SIZE * 3, SIZE * 2), (128, 122, 108, 255))
+    sheet = Image.new("RGBA", (SIZE * 4, SIZE * 2), (128, 122, 108, 255))
     for i, element in enumerate(DRAW):
         image = make(element)
         image.save(os.path.join(out, f"{element}_mark.png"))
         tinted = Image.new("RGBA", (SIZE, SIZE), TINTS[element] + (255,))
         tinted.putalpha(image.getchannel("A"))
-        sheet.alpha_composite(tinted, ((i % 3) * SIZE, (i // 3) * SIZE))
+        sheet.alpha_composite(tinted, ((i % 4) * SIZE, (i // 4) * SIZE))
     sheet.convert("RGB").save(preview)
     print("wrote", out, "and", preview)
 

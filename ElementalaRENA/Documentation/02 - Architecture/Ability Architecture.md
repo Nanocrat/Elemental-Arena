@@ -6,3 +6,9 @@
 - **Loadouts**: `resources/actors/<element>_loadout.tres`. Basic combos: `resources/abilities/<element>_basic_combo.tres` via `BasicAttackComboController`.
 
 Inventory → [[Resource Inventory]]. How-to → [[Add an Ability]]. Icons → [[Ability Icons]].
+
+## Stances (forms, D56; unused since D57)
+A slot can have more than one version: `AbilityDefinition.form` (empty = base). While `AbilityController.form` is set (Steel's Forged Blade used `&"sword"` until D57 removed it; no kit uses forms now), `get_ability(id)` returns that form's version if there is one, else the base. Each version keeps its own cooldown (key `id@form`), so a stance is a burst window. The HUD refreshes slots every frame, so icons follow the form automatically. Changing the loadout resets the form. See [[Steel Design]].
+
+## Charges back on landing (D57)
+`AbilityDefinition.refill_on_landing`: the controller refills every charge of that ability when the fighter lands (Steel's Grapple, so swings chain in the air).

@@ -15,6 +15,9 @@ signal ultimate_charge_changed(charge: float, maximum: float)
 ## Pressed again while still active (e.g. detonating Ball Lightning); mirrored online.
 signal ability_recast(ability_id: StringName, aim: AimContext)
 signal ultimate_cast(ability: AbilityDefinition)
+## The stance changed (Steel's Forged Blade: &"sword"; empty = base kit). Slots now resolve to
+## that form's variants, so the HUD refreshes its icons.
+signal form_changed(form: StringName)
 
 const ULTIMATE_ID: StringName = &"x"
 ## Meter gained per point of damage dealt / taken, and per second of fighting.
@@ -34,6 +37,9 @@ var _charges: Dictionary = {}
 @export var loadout: AbilityLoadout:
 	set(value):
 		loadout = value
+		if not form.is_empty():
+			form = &""
+			form_changed.emit(form)
 		_apply_element_traits()
 		loadout_changed.emit(get_element())
 @export var user_path: NodePath = NodePath("..")
@@ -44,6 +50,8 @@ var _user: Node3D
 ## Remaining cooldown per ability slot, in "base" seconds; heat makes it drain faster.
 var _cooldown_left: Dictionary = {}
 var heat: float = 0.0
+## Fire's Kindle buff: nothing he casts or lands adds heat while this is on.
+var heat_free: bool = false
 ## The fighter's signature gauge (ElementDefinition "Signature Gauge"), 0-GAUGE_MAX.
 const GAUGE_MAX: float = 100.0
 var gauge: float = 0.0
@@ -55,6 +63,8 @@ var _active_executors: Dictionary = {}
 var _activating_ids: Dictionary = {}
 var _finished_during_activation: Dictionary = {}
 var _remote_cast: bool = false
+## Active stance (see AbilityDefinition.form); empty = the base kit.
+var form: StringName = &""
 ## Game time (GameClock ms) before which a dodge does not Fade.
 var _next_fade_msec: int = 0
 
@@ -64,6 +74,7 @@ func _ready() -> void:
 	var movement := _user as CharacterMovement
 	if movement != null:
 		movement.dodged.connect(_on_dodged)
+		movement.landed.connect(_on_landed)
 
 ## Shadow's Fade: a dodge leaves the bender half-invisible for a moment, at most once per
 ## `fade_cooldown`; the dodges in between are plain dodges.
@@ -73,6 +84,13 @@ func _on_dodged(_style: StringName) -> void:
 		return
 	_next_fade_msec = GameClock.now_msec() + int(element.fade_cooldown * 1000.0)
 	ShadowFx.fade(_user, element.fade_seconds)
+
+## Abilities with refill_on_landing get every charge back on touching down.
+func _on_landed(_fall_speed: float) -> void:
+	for ability in get_abilities():
+		if ability.refill_on_landing:
+			_charges.erase(ability.ability_id)
+			_cooldown_left.erase(_slot_key(ability.ability_id))
 
 ## True when the next dodge will Fade (always false for elements without Fade).
 func is_fade_ready() -> bool:
@@ -167,7 +185,14 @@ func is_armored() -> bool:
 	return _user != null and GameClock.now_msec() < int(_user.get_meta(&"armor_until", 0))
 
 func _update_gauge(delta: float) -> void:
-	if not uses_gauge() or get_element().gauge_source != ElementDefinition.GaugeSource.MOVING:
+	if not uses_gauge():
+		return
+	if get_element().gauge_source == ElementDefinition.GaugeSource.SPEED:
+		var body := _user as CharacterMovement
+		if body != null:
+			gauge = GAUGE_MAX * clampf(body.velocity.length() / maxf(get_element().momentum_full_speed, 0.1), 0.0, 1.0)
+		return
+	if get_element().gauge_source != ElementDefinition.GaugeSource.MOVING:
 		return
 	var movement := _user as CharacterMovement
 	if movement != null and Vector2(movement.velocity.x, movement.velocity.z).length() > GAUGE_MOVING_SPEED:
@@ -194,7 +219,7 @@ func get_cooldown_rate() -> float:
 	return (1.0 + get_element().heat_cooldown_bonus * get_heat_fraction()) * cooldown_rate_bonus
 
 func add_heat(amount: float) -> void:
-	if amount <= 0.0 or not uses_heat() or is_overheated():
+	if amount <= 0.0 or not uses_heat() or is_overheated() or heat_free:
 		return
 	var element := get_element()
 	heat = minf(heat + amount, element.heat_max)
@@ -320,7 +345,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		if get_charges(ability_id) <= 0:
 			ability_rejected.emit(definition, &"cooldown")
 			return false
-	elif float(_cooldown_left.get(ability_id, 0.0)) > 0.0:
+	elif float(_cooldown_left.get(_slot_key(ability_id), 0.0)) > 0.0:
 		ability_rejected.emit(definition, &"cooldown")
 		return false
 	if ability_id == ULTIMATE_ID and not _remote_cast and not is_ultimate_ready():
@@ -358,7 +383,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		if not _cooldown_left.has(ability_id) and definition.cooldown_seconds > 0.0:
 			_cooldown_left[ability_id] = definition.cooldown_seconds
 	elif definition.cooldown_seconds > 0.0:
-		_cooldown_left[ability_id] = definition.cooldown_seconds
+		_cooldown_left[_slot_key(ability_id)] = definition.cooldown_seconds
 	_face_aim(aim)
 	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
 	add_heat(definition.heat_cost)
@@ -392,7 +417,7 @@ func _play_cast_fx(ability_id: StringName, definition: AbilityDefinition) -> voi
 		Sound.play(ELEMENT_CAST_SOUNDS.get(element.element_id, &""), _user.global_position + Vector3.UP, -8.0)
 
 const ELEMENT_CAST_SOUNDS: Dictionary = {&"fire": &"fire_burst", &"water": &"water_splash", &"earth": &"stone_slide",
-	&"air": &"wind_gust", &"lightning": &"zap", &"shadow": &"shadow_whoosh"}
+	&"air": &"wind_gust", &"lightning": &"zap", &"shadow": &"shadow_whoosh", &"steel": &"blade_ring"}
 
 ## Charges ready to use (for single-charge abilities: 1 when ready, else 0).
 func get_charges(ability_id: StringName) -> int:
@@ -405,7 +430,7 @@ func get_charges(ability_id: StringName) -> int:
 
 ## Seconds until the next charge is back (multi-charge abilities), else the cooldown.
 func get_recharge_remaining(ability_id: StringName) -> float:
-	return float(_cooldown_left.get(ability_id, 0.0)) / get_cooldown_rate()
+	return float(_cooldown_left.get(_slot_key(ability_id), 0.0)) / get_cooldown_rate()
 
 func _recharge(ability_id: StringName) -> void:
 	var definition := _find_ability(ability_id)
@@ -433,7 +458,30 @@ func get_cooldown_remaining(ability_id: StringName) -> float:
 	var definition := _find_ability(ability_id)
 	if definition != null and definition.max_charges > 1 and get_charges(ability_id) > 0:
 		return 0.0
-	return float(_cooldown_left.get(ability_id, 0.0)) / get_cooldown_rate()
+	return float(_cooldown_left.get(_slot_key(ability_id), 0.0)) / get_cooldown_rate()
+
+## Starts (or replaces) the cooldown of the slot's current version (Forged Blade starts its own
+## when the stance ends rather than when it is drawn).
+func set_cooldown(ability_id: StringName, seconds: float) -> void:
+	if seconds > 0.0:
+		_cooldown_left[_slot_key(ability_id)] = seconds
+	else:
+		_cooldown_left.erase(_slot_key(ability_id))
+
+## Enters a stance (&"sword") or returns to the base kit (&""). Slots resolve to that form's
+## variants from now on; executors already running keep going.
+func set_form(value: StringName) -> void:
+	if value == form:
+		return
+	form = value
+	form_changed.emit(form)
+
+## Cooldown key of a slot: form variants keep their own cooldowns ("q@sword").
+func _slot_key(ability_id: StringName) -> StringName:
+	var definition := _find_ability(ability_id)
+	if definition == null or definition.form.is_empty():
+		return ability_id
+	return StringName("%s@%s" % [ability_id, definition.form])
 
 func reset_cooldowns() -> void:
 	_cooldown_left.clear()
@@ -479,7 +527,9 @@ func add_ultimate_charge(amount: float) -> void:
 
 func set_ultimate_charge(value: float) -> void:
 	value = clampf(value, 0.0, ULTIMATE_MAX)
-	if is_equal_approx(value, ultimate_charge):
+	# Exact compare: is_equal_approx's tolerance (~0.001 at 100) swallowed the last top-up when the
+	# meter sat a hair under full, leaving it stuck at 99% for good.
+	if value == ultimate_charge:
 		return
 	ultimate_charge = value
 	ultimate_charge_changed.emit(ultimate_charge, ULTIMATE_MAX)
@@ -517,8 +567,14 @@ func _stop_movement_if_needed(definition: AbilityDefinition) -> void:
 	if movement != null:
 		movement.end_movement_ability()
 
+## The slot's version for the active form, else its base version.
 func _find_ability(ability_id: StringName) -> AbilityDefinition:
+	var base: AbilityDefinition
 	for ability in get_abilities():
-		if ability.ability_id == ability_id:
+		if ability.ability_id != ability_id:
+			continue
+		if ability.form == form:
 			return ability
-	return null
+		if ability.form.is_empty():
+			base = ability
+	return base

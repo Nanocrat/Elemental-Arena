@@ -266,8 +266,14 @@ func _test_lightning_rod() -> void:
 	var ult := abilities.get_ability(&"x") as UltimateDefinition
 	_check(ult != null and ult.style == UltimateDefinition.Style.LIGHTNING_ROD, "Lightning's ultimate is Lightning Rod")
 	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
+	_check(ult.ult_hold_max > 0.0, "Lightning Rod is held to aim and charge")
 	_check(abilities.begin_ability(&"x", _aim_at(player, rival)), "Lightning Rod cast")
-	await get_tree().create_timer(ult.cast_seconds + 0.5).timeout
+	await get_tree().create_timer(0.3).timeout
+	_check(_rod_mark(parts[0]) == null and not parts[0].get_tree().current_scene.find_children("*", "PlacementIndicator", true, false).is_empty(),
+		"while held nothing fires and its aim line is shown")
+	await get_tree().create_timer(ult.ult_hold_max - 0.4).timeout
+	abilities.release_ability(&"x", _aim_at(player, rival))
+	await get_tree().create_timer(0.5).timeout
 	var mark := _rod_mark(parts[0])
 	_check(mark != null and mark.get_target() == rival, "the bolt marks the rival as a lightning rod")
 	var marked := health.maximum_health - health.current_health
@@ -282,14 +288,18 @@ func _test_lightning_rod() -> void:
 	await get_tree().create_timer(0.5).timeout
 	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)
 	abilities.begin_ability(&"x", _aim_at(player, rival))
-	await get_tree().create_timer(ult.cast_seconds + 0.5).timeout
+	await get_tree().create_timer(0.1).timeout
+	abilities.release_ability(&"x", _aim_at(player, rival))
+	await get_tree().create_timer(0.5).timeout
 	DamageService.apply_damage(player, 3.0, rival)
 	await get_tree().physics_frame
 	mark = _rod_mark(parts[0])
 	_check(mark != null and mark.get_target() == player, "a hit on Lightning sends the charge back to him")
 	await get_tree().create_timer(ult.ult_duration + 0.3).timeout
 	var back := own.maximum_health - own.current_health - 3.0 * (abilities.get_element().damage_taken if abilities.get_element() != null else 1.0)
-	_check(back >= ult.ult_damage * 0.4 and back <= ult.ult_damage * 0.75, "and it strikes him at half strength (%.0f)" % back)
+	# A quick release (barely charged) and sent back: half of ult_min_charge_scale-ish.
+	var expected := ult.ult_damage * 0.5 * ult.ult_min_charge_scale * abilities.get_element().damage_taken
+	_check(back >= expected * 0.8 and back <= expected * 1.5, "and it strikes him at half strength, scaled by the short charge (%.0f, ~%.0f)" % [back, expected])
 	_check(health.maximum_health - health.current_health < 20.0, "while the rival is spared")
 	var kit := load("res://resources/elements/lightning.tres") as ElementDefinition
 	_check(kit.gauge_rate <= 10.0, "Charge refills slower (%.0f/s, full in %.0f s of running)" % [kit.gauge_rate, AbilityController.GAUGE_MAX / kit.gauge_rate])

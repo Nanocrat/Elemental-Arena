@@ -28,6 +28,14 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if listen_for_player_input and event.is_action_pressed("basic_attack"):
 		request_attack()
+	elif listen_for_player_input and event.is_action_released("basic_attack"):
+		release_attack()
+
+## Letting go of the click fires a held air attack (Steel's Momentum Strike).
+func release_attack() -> void:
+	var held := combo_definition.air_charge_attack if combo_definition != null else null
+	if held != null and ability_controller != null and aim_provider != null:
+		ability_controller.release_ability(held.ability_id, aim_provider.get_aim_context())
 
 func _process(delta: float) -> void:
 	advance_time(delta)
@@ -60,6 +68,11 @@ func request_attack() -> bool:
 		return false
 	if _next_index > 0 and _time_since_last_attack > _combo_reset_time():
 		_next_index = 0
+	var held := combo_definition.air_charge_attack
+	var body := get_parent() as CharacterMovement
+	if held != null and body != null and ability_controller != null and aim_provider != null \
+			and (not body.is_on_floor() or body.is_roped()):
+		return ability_controller.begin_ability(held.ability_id, aim_provider.get_aim_context())
 	return _start_next_attack()
 
 func get_next_combo_index() -> int:

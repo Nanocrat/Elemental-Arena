@@ -103,6 +103,7 @@ func _ready() -> void:
 		if _opponent_abilities != null:
 			_opponent_abilities.set_ultimate_charge(float(_settings.get("rival_ultimate_charge")))
 	_training = not online and _settings != null and bool(_settings.get("training_mode"))
+	_player_spawn = player.global_position
 	_build_hud()
 	_build_pause_menu()
 	if _mode == MatchSettings.GameMode.KING_OF_THE_HILL:
@@ -631,7 +632,7 @@ func _reload_arena() -> void:
 	# Only change scenes when this arena *is* the running scene (not when embedded in a test).
 	if not _is_scene_root_match():
 		return
-	get_tree().reload_current_scene()
+	LoadingScreen.reload_current()
 
 func _is_scene_root_match() -> bool:
 	var scene := get_tree().current_scene
@@ -649,7 +650,7 @@ func _go_to_main_menu() -> void:
 		if network != null:
 			network.call("leave")
 	if scene_root:
-		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+		LoadingScreen.change_scene(MAIN_MENU_SCENE)
 
 func _rematch() -> void:
 	get_tree().paused = false
@@ -808,9 +809,42 @@ func set_paused(paused: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 ## The end screen always keeps the cursor free: nothing may capture it while REMATCH is up.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if state == State.MATCH_OVER and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_update_unstuck(delta)
+
+# --- Unstuck (playtest 2026-12-19) ------------------------------------------------------
+
+const UNSTUCK_SECONDS: float = 3.0
+## Where the player started this round (Unstuck puts them back here).
+var _player_spawn: Vector3
+## Seconds until the Unstuck respawn; negative = none pending.
+var unstuck_left: float = -1.0
+
+## Settings → UNSTUCK: after a short countdown the player is put back at their spawn point.
+func request_unstuck() -> void:
+	if state != State.FIGHTING or not _player_health.is_alive() or unstuck_left >= 0.0:
+		return
+	unstuck_left = UNSTUCK_SECONDS
+	set_paused(false)
+
+func _update_unstuck(delta: float) -> void:
+	if unstuck_left < 0.0 or get_tree().paused:
+		return
+	if state != State.FIGHTING or not _player_health.is_alive():
+		unstuck_left = -1.0
+		_sub_message.visible = false
+		return
+	unstuck_left -= delta
+	_sub_message.text = "Unstuck in %d…" % ceili(maxf(unstuck_left, 0.0))
+	_sub_message.visible = true
+	if unstuck_left <= 0.0:
+		unstuck_left = -1.0
+		_sub_message.visible = false
+		player.velocity = Vector3.ZERO
+		player.global_position = _player_spawn
+		Vfx.burst(_player_spawn + Vector3.UP, Color(0.85, 0.9, 1.0), 24, 4.0, 0.08, 0.4, 0.0, Vector3.UP, 120.0)
 
 func _build_pause_menu() -> void:
 	_pause_layer = CanvasLayer.new()
@@ -862,6 +896,8 @@ func _build_pause_menu() -> void:
 		_pause_menu.visible = true
 		(_pause_menu.find_child("MoveList", true, false) as Button).grab_focus())
 	_settings_panel = SettingsPanel.new()
+	_settings_panel.show_unstuck = true
+	_settings_panel.unstuck_requested.connect(request_unstuck)
 	_settings_panel.visible = false
 	center.add_child(_settings_panel)
 	_settings_panel.closed.connect(func() -> void:

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/tether_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"c"
+display_name = "Tether"
+description = "Fire a cable at an enemy: they are tied to the nearest wall or pillar for 4 s (6). Swing through the cable to clothesline them into it (10)."
+behavior_type = 1
+cooldown_seconds = 12.0
+cast_animation = &"bend/whip_crack_r"
+cast_animation_speed = 1.2
+cast_full_body = false
+impact_seconds = -1.0
+cast_sound = &"whip_crack"
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.3
+reach = 18.0
+cable_speed = 45.0
+latch_radius = 1.6
+anchor_search = 9.0
+tether_seconds = 4.0
+tether_damage = 6.0
+clothesline_speed = 10.0
+clothesline_damage = 10.0
+clothesline_force = 13.0
+hitstun_seconds = 0.2

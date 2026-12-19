@@ -41,6 +41,10 @@ func _trial(element: int) -> void:
 	var before := abilities.ultimate_charge
 	DamageService.apply_damage(rival, 20.0, player)
 	_check(abilities.ultimate_charge > before + 2.0, "%s gains meter from dealing damage" % NAMES[element])
+	# A hair under full (float rounding) must still top up to ready, not stick at 99%.
+	abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX - 0.0004)
+	abilities.add_ultimate_charge(0.008)
+	_check(abilities.is_ultimate_ready(), "%s meter fills from a hair under full (%.4f)" % [NAMES[element], abilities.ultimate_charge])
 	# Fire's ring and Water's flood are centred on the caster, so the rival stands close for those.
 	var gap: float = [1.5, 6.0, 9.0, 9.0][element]
 	player.global_position = Vector3(0.0, 0.05, 4.0)
@@ -69,10 +73,12 @@ func _crucible(player: CharacterMovement, rival: CharacterMovement, abilities: A
 	var health := HealthComponent.find_on(rival)
 	await get_tree().create_timer(ult.cast_seconds + ult.ult_windup + 0.5).timeout
 	_check(abilities.cooldown_rate_bonus > 1.4, "Crucible: Fire's cooldowns run faster inside the ring (x%.2f)" % abilities.cooldown_rate_bonus)
+	var combo := player.get_node("BasicAttackComboController") as BasicAttackComboController
+	_check(combo.speed_scale > 1.2, "Crucible: and his basic attacks are faster (x%.2f)" % combo.speed_scale)
 	await get_tree().create_timer(ult.ult_duration).timeout
 	var taken := health.maximum_health - health.current_health
 	_check(taken >= ult.ult_damage * 0.8, "Crucible: the closed ring erupts on a rival left inside (%.0f)" % taken)
-	_check(is_equal_approx(abilities.cooldown_rate_bonus, 1.0), "Crucible: the cooldown boost ends with the ring")
+	_check(is_equal_approx(abilities.cooldown_rate_bonus, 1.0) and is_equal_approx(combo.speed_scale, 1.0), "Crucible: the cooldown and attack-speed boosts end with the ring")
 	# A second ring: a rival standing where the flames pass is burned and thrown out.
 	health.reset_to_full()
 	player.global_position = Vector3(0.0, 0.05, 4.0)

@@ -49,6 +49,15 @@ enum Style {
 @export var ult_end_radius: float = 2.5
 ## Crucible: the caster's cooldown rate inside the ring. High Tide: the caster's surf speed.
 @export var ult_caster_buff: float = 1.5
+## Crucible: basic-attack speed multiplier for the caster inside the ring.
+@export var ult_attack_speed: float = 1.35
 ## Masquerade: copies made. Eclipse damage without enough Dread.
 @export var copy_count: int = 3
+## Held ultimates (Lightning Rod, playtest 2026-12-19): hold the key up to this long to aim and charge
+## (its aim line shows to everyone), release to fire. 0 = cast on press as before.
+@export var ult_hold_max: float = 0.0
+## A held ultimate released at once deals this fraction of its damage; a full charge deals all of it.
+@export var ult_min_charge_scale: float = 0.5
+## Masquerade: each shade's own health (playtest 2026-12-19: shades take a few hits, with overhead bars).
+@export var copy_health: float = 40.0
 @export var eclipse_weak_damage: float = 12.0

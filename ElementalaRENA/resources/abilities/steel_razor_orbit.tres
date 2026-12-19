@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/razor_orbit_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"r"
+display_name = "Razor Orbit"
+description = "Four blades circle you for 4 s, cutting anyone close (5). Each blocks one projectile. Your planted blades nearby join in. Press again to launch them all where you aim (6 each)."
+behavior_type = 1
+cooldown_seconds = 10.0
+cast_animation = &"bend/whip_sweep_l"
+cast_animation_speed = 1.4
+cast_full_body = false
+impact_seconds = -1.0
+cast_sound = &""
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.1
+plant_seconds = 6.0

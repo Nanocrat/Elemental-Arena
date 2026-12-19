@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="MeleeAttackDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/melee_attack_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/melee/melee_ability_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+attack_range = 6.0
+hit_radius = 0.7
+cone_half_angle_degrees = 18
+startup_seconds = 0.1
+active_seconds = 0.14
+strike_height = 1.1
+melee_collision_mask = 1
+melee_damage = 10.0
+effect_color = Color(0.62, 0.8, 1, 0.85)
+effect_style = 0
+trail_bones = PackedStringArray("hand_r")
+arc_width = 0.26
+effect_intensity = 1.4
+ability_id = &"steel_basic_3"
+display_name = "Chain Blade 3"
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_ext")
+cast_animation = &"bend/whip_crack_r"
+cast_animation_speed = 1.2
+cast_full_body = false
+impact_seconds = 0.15
+cast_sound = &"whip_crack"
+cast_sound_volume_db = -10.0
+basic_attack = true
+hit_feel = 1.6
+hit_color = Color(0.62, 0.8, 1, 1)

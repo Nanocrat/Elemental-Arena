@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/anvil_drop_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"f"
+display_name = "Anvil Drop"
+description = "A steel anvil slams down where you aim after a short warning (18, knockdown) and stands for 5 s as cover and a grapple point. From the air you ride it down, harder the faster you were going."
+behavior_type = 1
+cooldown_seconds = 9.0
+placement_range = 18.0
+placement_radius = 2.5
+cast_animation = &"bend/overhead_slam"
+cast_animation_speed = 1.2
+cast_full_body = false
+impact_seconds = -1.0
+cast_sound = &""
+knockback_force = 6.0
+knockup_force = 6.0
+hitstun_seconds = 0.4
+knockdown_seconds = 0.8
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.1

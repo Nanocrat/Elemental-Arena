@@ -32,6 +32,14 @@ func _run() -> void:
 	var rival := arena.get_node("AIFighter") as CharacterMovement
 	player.get_node("PlayerInput").set_process(false)
 	_check(match_node.state == ArenaMatch.State.FIGHTING, "no countdown: fighting straight away")
+	# Unstuck (playtest 2026-12-19): back to the start point after a countdown.
+	var start := player.global_position
+	player.global_position = start + Vector3(6.0, 0.0, 6.0)
+	match_node.request_unstuck()
+	await get_tree().create_timer(ArenaMatch.UNSTUCK_SECONDS * 0.5).timeout
+	_check(player.global_position.distance_to(start) > 3.0 and match_node.unstuck_left > 0.0, "Unstuck counts down first")
+	await get_tree().create_timer(ArenaMatch.UNSTUCK_SECONDS * 0.5 + 0.3).timeout
+	_check(player.global_position.distance_to(start) < 1.5, "then puts the player back at their start (%.1f m off)" % player.global_position.distance_to(start))
 	var panel: TrainingPanel = null
 	for child in match_node.get_children():
 		if child is TrainingPanel:
@@ -46,7 +54,8 @@ func _run() -> void:
 	_check(player.get_node("PlayerInput").is_processing_unhandled_input(), "closing gives input back")
 	player.get_node("PlayerInput").set_process(false)
 
-	# Rival behaviour: stand still.
+	# Rival behaviour: training opens with it standing still (playtest 2026-12-19).
+	_check(panel.rival_behaviour == 3 and not (rival.get_node("AIFighterBrain") as AIFighterBrain).active, "training starts with the rival standing still")
 	panel.set_rival_behaviour(3)
 	await get_tree().process_frame
 	var brain := rival.get_node("AIFighterBrain") as AIFighterBrain

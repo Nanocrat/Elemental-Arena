@@ -1,23 +1,24 @@
 # Elements
 
-Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shadow. Data: `resources/elements/<id>.tres` (`ElementDefinition`: traits, passive, `damage_taken`, burn, static).
+Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shadow, steel. Data: `resources/elements/<id>.tres` (`ElementDefinition`: traits, passive, `damage_taken`, burn, static).
 
 | Element | Abilities in loadout (order as in `<id>_loadout.tres`) | Ultimate |
 |---|---|---|
-| Fire | Dragon's Breath (Q), Flame Dash (E), Inferno Vortex (R), **Heat Vent (F)**, Meteor (C), Blazing Orb (RMB) | **Crucible** (was Sunfall) |
+| Fire | Dragon's Breath (Q), Flame Dash (E), Inferno Vortex (R), **Heat Vent (F)**, **Kindle (C)** (2 s warm-up, then 6 s no heat + 25% damage; replaced Meteor, D59), Blazing Orb (RMB) | **Crucible** (was Sunfall; +35% attack speed inside, D59) |
 | Water | Riptide Lash (Q), **Tidal Surf (E)**, Geyser (R), **Frostbind (F)**, Tidal Mend (C), Ice Snipe (RMB, hold to draw + zoom; full draw 35 dmg) | **High Tide** (was Tidal Wave) |
 | Earth | Stone Wall (Q), **Pillar Leap (E)**, Seismic Slam (R), **Sinkhole (F)**, **Stone Command (C)**, Boulder Shield (RMB) | Fault Line |
 | Air | Gale Burst (Q), Gust Dash (E), Cyclone (R), Updraft (F), Wind Barrier (C), Vacuum (RMB) | **Typhoon** (was Eye of the Storm) |
 | Lightning | Ball Lightning, Blink (2 charges), Thunderclap, Counter Surge, Overcharge, Rail Shot | **Lightning Rod** (was Thunderstorm) |
 | Shadow | Dusk Blades (Q), Shadow Meld (E), Grasping Dark (R), Dread Mark (F), Shadow Double (C), Hungering Dark (RMB) | **Masquerade** (was Nightfall) |
+| Steel | Shrapnel Fan (Q), Wrecking Swing (E), Razor Orbit (R), Anvil Drop (F), Tether (C), Grapple (RMB, hold-to-swing; 1 charge, 5 s, lasso wind-up, D59); airborne left click = held **Momentum Strike** | The Forge Wheel (placeholder; Hammer Throw next) |
 
 **Ultimates (D44, every one has a tell and an answer; details in [[Session - 2026-12-11 - Ultimate Rework]]):** `UltimateExecutor` effect classes.
 - Crucible (`CrucibleEffect`): 0.8 s glowing circle r 9, then a flame ring; standing in the flames 25 + thrown out (1 s per target); Fire inside x1.6 cooldowns; shrinks to 2.5 m over 6 s and erupts for 45.
 - High Tide (`HighTideEffect`): flood r 13, 0.5 m deep; enemies wade (`water_surface_y`), Wet, model sunk 0.32 m (`CharacterMovement.set_visual_offset`); Water surfs x1.35, lifted; last 1.5 s frost; then grounded enemies in it are frozen 1.8 s + 45.
 - Fault Line: spires are `StaticBody3D`s standing 6 s (wall-splat surfaces).
 - Typhoon: forms 0.8 s (no pull), then `CharacterMovement.hold_aloft` (not stunned); a hit on Air frees a target (no slam); Air's air jumps refill inside; the slam goes the way Air faces.
-- Lightning Rod (`LightningRodBolt`/`LightningRodMark`): 38 m/s bolt (8) marks; 3 s charge then 85; hitting Lightning returns it at half (once); a roof overhead takes the strike.
-- Masquerade (`MasqueradeEffect`): 3 `MasqueradeShade`s (no shadow, own animation via `PlayerAnimationController.make_animated_copy`) fight on their own at 20% of Shadow's auto damage, no stun, adding Dread (D45); real Shadow takes a slot from the aim; swings/projectiles/areas pop shades, a hit on Shadow ends it; after 5 s the shades crash in and the Eclipse fires (80 with 4+ Dread, else 25). AI picks one (`AIFighterBrain._see_through_masquerade`).
+- Lightning Rod (`LightningRodBolt`/`LightningRodMark`): held up to 1.5 s to aim and charge (aim line shown to all; 50-100% damage, D59), then a 38 m/s bolt (8) marks; 3 s charge then 85; hitting Lightning returns it at half (once); a roof overhead takes the strike.
+- Masquerade (`MasqueradeEffect`): 3 `MasqueradeShade`s (40 HP each and an overhead bar, D59) (no shadow, own animation via `PlayerAnimationController.make_animated_copy`) fight on their own at 20% of Shadow's auto damage, no stun, adding Dread (D45); real Shadow takes a slot from the aim; swings/projectiles/areas pop shades, a hit on Shadow ends it; after 5 s the shades crash in and the Eclipse fires (80 with 4+ Dread, else 25). AI picks one (`AIFighterBrain._see_through_masquerade`).
 
 **Autos (D45):** `AutoAim.assist` (called by `BasicAttackComboController`) nudges every auto onto an enemy within 25° of the aim unless they're dodging (DASH or untargetable); projectile autos (Air/Fire/Lightning) get only a light assist (D46): 8° cone, full to 12 m fading by 20 m, launch bent halfway, 35°/s curve until the target dodges. Shadow autos stun 0.45 s (kick: 5 knockback, 0.3 s) and Shadow takes x1.4 damage (D46). Fire/Lightning/Air auto `projectile_scale` ~1.4x (D45).
 
@@ -82,3 +83,7 @@ Every fighter now follows [[Roster Design Philosophy]]: free autos, E = movement
 - **AI timing moves** (D32, `AIFighterBrain._special_moves`, `_try_guard`): Lightning Counter Surge against an incoming swing, Blink to close a gap over 14 m or escape when hurt, Earth Stone Command when its wall lies between it and the target, any held guard (Boulder Shield) against incoming shots. Targeting sticks to the current target and favours weakened enemies; badly hurt bots in team modes fall back to a teammate.
 - **AI (D33)**: bots double-jump (`_double_jump`), lead moving targets (`AIAimProvider.lead_factor`), close in when a short-range ability is ready (`_preferred_range`), back away from the last seen spot when blinded; Air keeps to kick range. Air autos 5 / 5.5 / 7.5 (bullet radius 0.24).
 - **Tuning (D34)**: damage taken Lightning 1.2, Earth 0.95 (plus half knockback and armour), Water/Air 0.95, Fire/Shadow 1.0; Fire autos 7/8/10. Bots follow through combos (`combo_follow_through`).
+
+## Steel (D56, 2026-12-15; swing rework D57, 2026-12-17; E/R/F rework D58, 2026-12-19)
+Key 7. Full kit, numbers and counterplay: [[Steel Design]]. Passive Momentum (hits +up to 50 % with speed, keeps air speed). Data: `resources/elements/steel.tres`, `resources/abilities/steel_*.tres` (`SteelDefinition`); executors and helpers listed in [[Steel Design]] → Implementation map.
+- Verified by: `steel_test`.

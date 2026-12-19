@@ -35,6 +35,11 @@ static func _charge_gauge(node: Node, amount: float, dealt: bool) -> void:
 	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController if fighter != null else null
 	if abilities == null:
 		return
+	# Online the host applies all damage; a fighter owned by another peer keeps its gauge there.
+	var sync := fighter.get_node_or_null("NetSync") as NetworkFighterSync
+	if fighter.net_puppet and sync != null:
+		sync.send_gauge_damage(amount, dealt)
+		return
 	if dealt:
 		abilities.add_gauge_for_damage_dealt(amount)
 	else:
@@ -112,6 +117,13 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		return false
 	var tree := Engine.get_main_loop() as SceneTree
 	var network := tree.root.get_node_or_null(^"Network") if tree != null else null
+	# Momentum (Steel) is decided on the attacker's machine; a hit the host replays is already scaled.
+	if network == null or not bool(network.get("applying_remote_hit")):
+		amount *= momentum_scale(source)
+		# Self-buffs on the attacker (Fire's Kindle).
+		var buffed := find_movement(source)
+		if buffed != null:
+			amount *= float(buffed.get_meta(&"damage_dealt_bonus", 1.0))
 	var struck := HealthComponent.find_on(target)
 	if struck != null and is_structure(struck.get_parent()):
 		# A prop: plain damage only (no counters, guards, statuses or knockback), routed online like any hit.
@@ -249,7 +261,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	return true
 
 const ELEMENT_IMPACT_SOUNDS: Dictionary = {&"fire": &"fire_impact", &"water": &"water_impact", &"earth": &"rock_crack",
-	&"air": &"air_impact", &"lightning": &"zap", &"shadow": &"shadow_impact"}
+	&"air": &"air_impact", &"lightning": &"zap", &"shadow": &"shadow_impact", &"steel": &"metal_impact"}
 
 ## Water: every hit soaks the target (see ElementDefinition "Wet").
 static func _apply_wet(target: Node, source: Node) -> void:
@@ -312,6 +324,17 @@ static func _apply_dread(target: Node, source: Node) -> void:
 	var health := HealthComponent.find_on(target)
 	if health != null and health.is_alive():
 		StatusEffects.for_target(health.get_parent()).add_dread(element.dread_per_hit, element)
+
+## Steel's Momentum: the damage multiplier for a hit from `source`, 1 + momentum_bonus scaled by
+## the attacker's speed (full at momentum_full_speed). 1 for everyone else.
+static func momentum_scale(source: Node) -> float:
+	var body := find_movement(source) if source != null else null
+	if body == null:
+		return 1.0
+	var element := _element_of(body)
+	if element == null or element.momentum_bonus <= 0.0:
+		return 1.0
+	return 1.0 + element.momentum_bonus * clampf(body.velocity.length() / maxf(element.momentum_full_speed, 0.1), 0.0, 1.0)
 
 static func _element_of(node: Node) -> ElementDefinition:
 	if node == null:

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/shrapnel_fan_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"q"
+display_name = "Shrapnel Fan"
+description = "Throw a fan of five blades (6 each). They plant where they stop and stay for 6 s: ride to them, recall them, launch them."
+behavior_type = 1
+cooldown_seconds = 7.0
+cast_animation = &"bend/whip_sweep_r"
+cast_animation_speed = 1.4
+cast_full_body = false
+impact_seconds = 0.12
+cast_sound = &""
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 2.0
+ai_max_range = 16.0
+ai_use_chance = 0.35
+projectile_damage = 6.0
+projectile_speed = 32.0
+projectile_lifetime = 0.6
+projectile_spawn_height = 1.3
+projectile_spawn_distance = 0.9
+blade_count = 5
+fan_degrees = 40.0
+plant_seconds = 6.0
+knockback_force = 1.5
+hitstun_seconds = 0.1

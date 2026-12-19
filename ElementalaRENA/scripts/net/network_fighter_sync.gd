@@ -61,7 +61,11 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server() and abilities != null:
 		# The host owns everyone's ultimate meter.
 		_charge_send_left -= delta
-		if _charge_send_left <= 0.0 and absf(abilities.ultimate_charge - _charge_sent) >= 0.5:
+		# Reaching full (or empty) always goes out, even under the 0.5 step: otherwise a client could
+		# be left on 99.x while the host's meter sat at 100.
+		var charge := abilities.ultimate_charge
+		var at_end := (charge >= AbilityController.ULTIMATE_MAX or charge <= 0.0) and charge != _charge_sent
+		if _charge_send_left <= 0.0 and (absf(charge - _charge_sent) >= 0.5 or at_end):
 			_charge_send_left = 0.2
 			_charge_sent = abilities.ultimate_charge
 			_charge.rpc(_charge_sent)
@@ -88,6 +92,7 @@ func _physics_process(delta: float) -> void:
 		fighter.global_position = fighter.global_position.lerp(predicted, minf(delta * 20.0, 1.0))
 	fighter.rotation.y = lerp_angle(fighter.rotation.y, _target_yaw, minf(delta * 16.0, 1.0))
 	fighter.velocity = _target_velocity
+	fighter.update_puppet_track()
 
 # --- Owner -> everyone ------------------------------------------------------------------
 
@@ -189,6 +194,20 @@ func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback:
 	DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
 	network.set("applying_remote_hit", false)
 
+## Host: this fighter (owned by another peer) dealt or took damage that fills a signature
+## gauge (Shadow's Umbra, Earth's Fortitude); its owner keeps the real gauge.
+func send_gauge_damage(amount: float, dealt: bool) -> void:
+	_gauge_damage.rpc_id(get_multiplayer_authority(), amount, dealt)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _gauge_damage(amount: float, dealt: bool) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or abilities == null:
+		return
+	if dealt:
+		abilities.add_gauge_for_damage_dealt(amount)
+	else:
+		abilities.add_gauge_for_damage_taken(amount)
+
 ## Someone hit this (puppet) fighter during Counter Surge: its owner performs the counter.
 func request_counter(attacker: Node3D) -> void:
 	_counter.rpc_id(get_multiplayer_authority(), attacker.get_path())
@@ -213,7 +232,8 @@ func _status(kind: StringName, seconds: float) -> void:
 		return
 	StatusEffects.for_target(fighter).apply_networked(kind, seconds)
 
-@rpc("any_peer", "call_remote", "unreliable_ordered")
+## Reliable: at most 5 a second, and a dropped "full" packet would leave the client's meter short.
+@rpc("any_peer", "call_remote", "reliable")
 func _charge(value: float) -> void:
 	if multiplayer.get_remote_sender_id() == 1 and abilities != null:
 		abilities.set_ultimate_charge(value)

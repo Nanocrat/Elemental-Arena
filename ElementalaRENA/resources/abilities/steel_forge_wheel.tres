@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SteelDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/steel_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/forge_wheel_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"x"
+display_name = "The Forge Wheel"
+description = "Twelve blades ring your target and close in over 4 s. Touching one: 30 and thrown out. Still inside at the end: 80. Any hit knocks a blade out."
+behavior_type = 1
+cooldown_seconds = 0.0
+cast_animation = &"bend/ult_gather"
+cast_animation_speed = 1.0
+cast_full_body = true
+impact_seconds = -1.0
+cast_sound = &"thunder"
+hit_color = Color(0.62, 0.8, 1, 1)
+impact_color = Color(0.62, 0.8, 1, 1)
+steel_color = Color(0.62, 0.8, 1, 1)
+ai_min_range = 0.0
+ai_max_range = 20.0
+ai_use_chance = 0.5
+blade_count = 12
+wheel_range = 30.0
+wheel_radius = 7.0
+wheel_final_radius = 1.6
+wheel_form_seconds = 0.8
+wheel_close_seconds = 4.0
+wheel_cross_damage = 30.0
+wheel_crush_damage = 80.0

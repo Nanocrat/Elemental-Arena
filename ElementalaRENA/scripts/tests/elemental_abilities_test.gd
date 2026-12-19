@@ -108,8 +108,8 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 	if ability is HealDefinition:
 		await _test_heal(world, player, ability)
 		return
-	if ability is GuardDefinition:
-		world.queue_free()  # defensive, no damage to check
+	if ability is GuardDefinition or ability is KindleDefinition:
+		world.queue_free()  # defensive / self-buff, no damage to check (Kindle: roster_test)
 		return
 	if ability is StoneCommandDefinition:
 		world.queue_free()  # needs a Stone Wall to move: covered by roster_test
@@ -168,6 +168,9 @@ func _test_ice_rail() -> void:
 	water.set_move_direction(Vector3.FORWARD)
 	water.set_sprint_active(true)
 	await _wait(0.8)
+	var skate_fraction := water.get_rail_fraction()
+	print("  Ice gauge after 0.8 s of skating: %.3f" % skate_fraction)
+	_check(skate_fraction < 0.995 and skate_fraction > 0.85, "skating spends a little of the ice gauge (much slower than a rail)")
 	var ground_y := water.global_position.y
 	water.jump()
 	await _wait(1.2)
@@ -193,6 +196,17 @@ func _test_ice_rail() -> void:
 			break
 	water.set_descend_held(false)
 	_check(landed and water.global_position.y - ground_y < 0.6, "holding Dodge dives back down to the ground")
+	# Online puppet: no physics, only the streamed rail flag; it must still draw the track.
+	var before_tracks := get_children().filter(func(n: Node) -> bool: return n is IceTrack).size()
+	water.set_physics_process(false)
+	water.net_puppet = true
+	water.net_flags = CharacterMovement.NET_RAILING
+	for step in range(6):
+		water.global_position += Vector3(0.0, 0.3, -0.6)
+		water.update_puppet_track()
+	var puppet_tracks := get_children().filter(func(n: Node) -> bool: return n is IceTrack)
+	_check(puppet_tracks.size() > before_tracks and (puppet_tracks[-1] as Node).get_child_count() > 2,
+		"a remote Water rider's rail flag lays the ice track on other machines")
 	await _cleanup()
 
 func _test_air_featherweight() -> void:
@@ -398,7 +412,7 @@ func _test_wall_blocks_projectiles() -> void:
 	await _wait(0.5)
 	var walls := get_children().filter(func(n: Node) -> bool: return n is StoneWall)
 	_check(walls.size() == 1 and walls[0] is StaticBody3D, "a solid wall exists (and is wall-runnable)")
-	_check((earth.get_node("AbilityController") as AbilityController).get_ability(&"q").wall_lifetime == 0.0, "stone walls are permanent")
+	_check((earth.get_node("AbilityController") as AbilityController).get_ability(&"q").wall_lifetime == 15.0, "stone walls last 15 s")
 	# The rival fires a fire bolt back at the caster: the wall must absorb it.
 	var brain := target.get_node("AIFighterBrain") as AIFighterBrain
 	brain.select_element(AIFighterBrain.ElementChoice.FIRE)

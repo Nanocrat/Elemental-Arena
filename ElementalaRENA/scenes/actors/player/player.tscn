@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_movement.gd" id="1_movement"]
 [ext_resource type="Script" path="res://scripts/actors/player_input.gd" id="2_input"]
@@ -26,6 +26,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/lightning_fighter_proto.glb" id="34_lightning_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/shadow_fighter_proto.glb" id="35_shadow_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/steel_fighter_proto.glb" id="36_steel_model"]
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.42
 height = 1.8
@@ -47,7 +48,8 @@ element_models = {
 &"earth": ExtResource("32_earth_model"),
 &"air": ExtResource("33_air_model"),
 &"lightning": ExtResource("34_lightning_model"),
-&"shadow": ExtResource("35_shadow_model")
+&"shadow": ExtResource("35_shadow_model"),
+&"steel": ExtResource("36_steel_model")
 }
 character_scene = ExtResource("11_character")
 animation_source_scene = ExtResource("12_animation_source")

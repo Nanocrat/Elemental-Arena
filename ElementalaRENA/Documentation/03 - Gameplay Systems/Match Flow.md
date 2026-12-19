@@ -1,6 +1,6 @@
 # Match Flow
 
-`ArenaMatch` (`scripts/arena/arena_match.gd`): countdown → fight → slow-motion K.O. → round result → match end (Victory/Defeat, Rematch, Main Menu); pause menu on Esc. Rounds reload the scene; score lives in MatchSettings. Online: round-ready handshake and rematch votes via Network.
+`ArenaMatch` (`scripts/arena/arena_match.gd`): countdown → fight → slow-motion K.O. → round result → match end (Victory/Defeat, Rematch, Main Menu); pause menu on Esc. Rounds reload the scene (behind the `LoadingScreen` autoload, D55); score lives in MatchSettings. Online: round-ready handshake and rematch votes via Network.
 Menu options (`MatchSettings`): game mode, player element, rival element (or random), difficulty (Easy/Normal/Hard), map, rounds to win, mid-fight element switching.
 
 ## Game modes (2026-12-10, D30)

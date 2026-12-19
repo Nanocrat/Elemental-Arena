@@ -11,6 +11,9 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var behavior_type: BehaviorType = BehaviorType.PROJECTILE
 @export_range(0.0, 300.0, 0.1, "or_greater") var cooldown_seconds: float = 1.0
 @export var executor_scene: PackedScene
+## Stance this version of the slot belongs to (Steel's &"sword"); empty = the base kit. A form
+## variant shares the slot id with its base move and replaces it while the stance is active.
+@export var form: StringName = &""
 
 @export_group("Animation")
 ## Clip on the character's AnimationPlayer (UAL1 names, or "ual2/<clip>"). Empty = generic cast.
@@ -106,6 +109,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_group("")
 ## Charges: cast this many times back to back; each recharges over cooldown_seconds.
 @export_range(1, 5, 1) var max_charges: int = 1
+## All charges come back the moment the fighter lands (Steel's Grapple, so swings chain).
+@export var refill_on_landing: bool = false
 ## Extra Static stacks this adds on a hit (on top of the element's per-hit stacks).
 @export var extra_static_stacks: int = 0
 ## Projectiles: after a direct hit, jump to this many more nearby enemies.

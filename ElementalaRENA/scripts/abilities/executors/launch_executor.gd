@@ -69,8 +69,13 @@ func _takeoff_effects(feet: Vector3) -> void:
 	if feel != null:
 		feel.call("shake", 0.3, feet)
 
-## A stone column that rises under the caster and stays as terrain for a while.
+## A stone column that rises under the caster and stays as terrain for a while. It stands on the
+## ground below the caster (cast mid-air it used to hang in the air at their feet); none over a pit.
 func _raise_pillar(feet: Vector3) -> void:
+	var ground := CombatQuery.ground_below(user, feet, user, 0.5, 40.0)
+	if ground.is_empty():
+		return
+	feet = ground.position as Vector3
 	var height := _launch.pillar_height
 	var body := StonePillar.new()
 	body.setup(height)

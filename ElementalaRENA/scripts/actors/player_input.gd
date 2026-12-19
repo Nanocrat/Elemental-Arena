@@ -83,6 +83,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_element(4)
 	elif event.is_action_pressed("element_shadow"):
 		_select_element(5)
+	elif event.is_action_pressed("element_steel"):
+		_select_element(6)
 	elif _handle_ability_event(event):
 		return
 	elif movement != null and event.is_action_pressed("jump"):
@@ -116,7 +118,9 @@ func _press_ability(ability_id: StringName) -> void:
 	var ability := ability_controller.get_ability(ability_id)
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	var quick := settings != null and bool(settings.get("quick_cast"))
-	if ability == null or ability.placement_range <= 0.0 or quick or not _can_cast_now(ability_id):
+	# Held ultimates aim themselves while the key is down (UltimateExecutor), so they start on the press.
+	var held := ability is UltimateDefinition and (ability as UltimateDefinition).ult_hold_max > 0.0
+	if ability == null or ability.placement_range <= 0.0 or quick or held or not _can_cast_now(ability_id):
 		use_ability(ability_id)
 		return
 	_placing = ability_id
@@ -171,7 +175,7 @@ func _cancel_placement() -> void:
 	_indicator = null
 
 func _is_element_event(event: InputEvent) -> bool:
-	for action in ["element_fire", "element_water", "element_earth", "element_air", "element_lightning", "element_shadow"]:
+	for action in ["element_fire", "element_water", "element_earth", "element_air", "element_lightning", "element_shadow", "element_steel"]:
 		if event.is_action_pressed(action):
 			return true
 	return false

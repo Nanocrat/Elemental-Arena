@@ -10,10 +10,12 @@ extends RefCounted
 ## Each element's colour for flares and glows (bright) and for ground marks (the decal tint).
 const FLARE_COLORS: Dictionary = {
 	&"fire": Color(1.0, 0.5, 0.15), &"water": Color(0.35, 0.75, 1.0), &"earth": Color(0.8, 0.62, 0.38),
-	&"air": Color(0.85, 0.97, 1.0), &"lightning": Color(0.62, 0.6, 1.0), &"shadow": Color(0.62, 0.3, 0.95)}
+	&"air": Color(0.85, 0.97, 1.0), &"lightning": Color(0.62, 0.6, 1.0), &"shadow": Color(0.62, 0.3, 0.95),
+	&"steel": Color(0.62, 0.8, 1.0)}
 const MARK_COLORS: Dictionary = {
 	&"fire": Color(0.09, 0.05, 0.03, 0.85), &"water": Color(0.45, 0.72, 0.95, 0.6), &"earth": Color(0.2, 0.14, 0.09, 0.85),
-	&"air": Color(0.92, 0.97, 1.0, 0.55), &"lightning": Color(0.12, 0.1, 0.2, 0.85), &"shadow": Color(0.16, 0.05, 0.26, 0.85)}
+	&"air": Color(0.92, 0.97, 1.0, 0.55), &"lightning": Color(0.12, 0.1, 0.2, 0.85), &"shadow": Color(0.16, 0.05, 0.26, 0.85),
+	&"steel": Color(0.14, 0.16, 0.2, 0.8)}
 ## Marks that glow faintly (embers, charge, ink); the rest are flat stains.
 const MARK_GLOW: Dictionary = {&"fire": 0.35, &"lightning": 0.3, &"shadow": 0.25}
 const MARK_PATH: String = "res://assets/vfx/marks/%s_mark.png"

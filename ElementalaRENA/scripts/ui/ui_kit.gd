@@ -9,8 +9,8 @@ const PANEL_EDGE: Color = Color(0.95, 0.75, 0.42, 0.35)
 const ACCENT: Color = Color(1.0, 0.78, 0.4)
 const TEXT: Color = Color(0.94, 0.94, 0.96)
 const TEXT_DIM: Color = Color(0.66, 0.69, 0.76)
-const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow"]
-const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.45, 0.15), Color(0.25, 0.7, 1.0), Color(0.72, 0.56, 0.34), Color(0.78, 0.93, 0.98), Color(0.68, 0.6, 1.0), Color(0.6, 0.3, 0.92)]
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow", &"steel"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.45, 0.15), Color(0.25, 0.7, 1.0), Color(0.72, 0.56, 0.34), Color(0.78, 0.93, 0.98), Color(0.68, 0.6, 1.0), Color(0.6, 0.3, 0.92), Color(0.62, 0.74, 0.88)]
 
 static var _display: Font
 static var _body: Font
@@ -193,7 +193,7 @@ const CRIMSON: Color = Color(0.86, 0.16, 0.2)
 const SLATE: Color = Color(0.085, 0.08, 0.11, 0.94)
 const SLATE_EDGE: Color = Color(0.32, 0.3, 0.38, 0.9)
 ## Menu accents in MatchSettings.ELEMENT_IDS order (deeper than ELEMENT_COLORS, which the HUD uses).
-const MENU_ACCENTS: Array[Color] = [Color(0.86, 0.16, 0.2), Color(0.2, 0.56, 0.9), Color(0.78, 0.55, 0.18), Color(0.76, 0.9, 0.95), Color(0.6, 0.52, 1.0), Color(0.5, 0.22, 0.78)]
+const MENU_ACCENTS: Array[Color] = [Color(0.86, 0.16, 0.2), Color(0.2, 0.56, 0.9), Color(0.78, 0.55, 0.18), Color(0.76, 0.9, 0.95), Color(0.6, 0.52, 1.0), Color(0.5, 0.22, 0.78), Color(0.42, 0.55, 0.72)]
 
 static var _title: Font
 
@@ -345,6 +345,14 @@ static func draw_emblem(canvas: CanvasItem, element_id: StringName, center: Vect
 			canvas.draw_colored_polygon(PackedVector2Array([
 				center + Vector2(radius * 0.3, -radius * 0.8), center + Vector2(radius * 0.47, -radius * 0.45),
 				center + Vector2(radius * 0.18, -radius * 0.5)]), color.lightened(0.5))
+		&"steel":
+			# A greatsword point-down over a magnet arc.
+			canvas.draw_arc(center + Vector2(0, radius * 0.25), radius * 0.62, PI * 0.05, PI * 0.95, 16, Color(color, 0.55), radius * 0.14, true)
+			canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(-radius * 0.14, -radius * 0.55), center + Vector2(radius * 0.14, -radius * 0.55),
+				center + Vector2(radius * 0.11, radius * 0.6), center + Vector2(0, radius * 0.95), center + Vector2(-radius * 0.11, radius * 0.6)]), color)
+			canvas.draw_line(center + Vector2(0, -radius * 0.5), center + Vector2(0, radius * 0.75), color.lightened(0.6), radius * 0.05, true)
+			canvas.draw_rect(Rect2(center + Vector2(-radius * 0.45, -radius * 0.62), Vector2(radius * 0.9, radius * 0.14)), color.darkened(0.2))
+			canvas.draw_rect(Rect2(center + Vector2(-radius * 0.06, -radius * 0.95), Vector2(radius * 0.12, radius * 0.34)), color.darkened(0.45))
 		&"shadow":
 			# An eclipse: a dark disc sliding over a bright crescent, with a faint corona.
 			canvas.draw_circle(center, radius * 0.78, Color(color, 0.25))
@@ -411,6 +419,13 @@ static func glyph_for(ability: AbilityDefinition) -> StringName:
 		if exe.begins_with("counter"):
 			return &"counter"
 		return &"power"
+	if ability is SteelDefinition and ability.executor_scene != null:
+		const STEEL_GLYPHS: Dictionary = {"shrapnel": &"burst", "wrecking": &"roller", "razor": &"swirl", "anvil": &"rock",
+			"tether": &"chain", "grapple": &"dash", "forge": &"ultimate"}
+		var steel_exe := ability.executor_scene.resource_path.get_file()
+		for prefix in STEEL_GLYPHS:
+			if steel_exe.begins_with(prefix):
+				return STEEL_GLYPHS[prefix]
 	if ability is ChargeShotDefinition:
 		return &"charge"
 	if ability is GuardDefinition:

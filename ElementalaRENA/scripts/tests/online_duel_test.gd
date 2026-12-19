@@ -40,8 +40,11 @@ func _run() -> void:
 	get_tree().quit(0 if _failures == 0 else 1)
 
 func _run_host() -> void:
+	MatchSettings.player_name = "HostTester"
 	_check(Network.host(PORT) == OK, "host opens port %d" % PORT)
 	_check(await _wait_until(func() -> bool: return Network.players.size() == 2), "client joins the lobby")
+	var client_id := Network.get_peer_ids()[1]
+	_check(await _wait_until(func() -> bool: return Network.get_player_name(client_id) == "ClientTester"), "the client's name reaches the host's lobby")
 	_check(Network.can_start(), "host can start with two players")
 	await _seconds(0.3)
 	Network.start_match()
@@ -80,6 +83,7 @@ func _run_host() -> void:
 
 func _run_client() -> void:
 	MatchSettings.player_element = 0
+	MatchSettings.player_name = "ClientTester"
 	var connected := false
 	for attempt in range(20):
 		if Network.join("127.0.0.1", PORT) == OK and await _wait_until(func() -> bool: return Network.players.size() == 2, 2.0):
@@ -94,6 +98,12 @@ func _run_client() -> void:
 	var them := duel.remote_fighter
 	_check(me.name != "Fighter_1" and them.name == "Fighter_1", "client drives its own fighter, host's is Fighter_1")
 	_check(them.net_puppet and not me.net_puppet, "host's fighter is a puppet on the client")
+	_check(Network.get_player_name(1) == "HostTester", "the host's name reaches the client")
+	var tags := duel.find_children("*", "NameTags", true, false)
+	_check(not tags.is_empty() and ((tags[0] as NameTags).entries.size() == 1) and String((tags[0] as NameTags).entries[0][1]) == "HostTester",
+		"the host's name floats over their fighter")
+	var model_scene := (them.get_node("VisualRig") as PlayerAnimationController).element_models.get(&"fire") as PackedScene
+	_check(model_scene != null and model_scene.resource_path.contains("_rival_"), "the enemy wears the recoloured rival model")
 	me.global_position = Vector3(0.0, 0.1, -3.0)
 	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, 3.0)) < 1.0), "host's teleport shows up on the client")
 	var their_health := HealthComponent.find_on(them)
@@ -145,6 +155,7 @@ func _client_shadow_phase() -> void:
 	_check(await _wait_until(func() -> bool:
 		var status := them.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.dread_stacks >= 1), "the host's Dread count shows on the client")
+	_check(await _wait_until(func() -> bool: return abilities.gauge > 0.0), "the client's Umbra fills from damage the host resolved")
 	await _seconds(1.2)
 	var spot := them.global_position + Vector3(0.0, 0.0, -1.6)
 	_check(abilities.begin_ability(&"c", _ground_aim(me, spot)), "client summons its Shadow Double by the host")

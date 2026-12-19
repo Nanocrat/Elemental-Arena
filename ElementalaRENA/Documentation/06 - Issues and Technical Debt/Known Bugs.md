@@ -2,6 +2,7 @@
 
 | Issue | Evidence | Status |
 |---|---|---|
+| `steel_test` "the ride-down slam hits the enemy below" failed 5 runs in a row alone, then passed in the full run (Steel ends 1.6 m up, sliding off something, not on the floor) | test runs, 2026-12-19 (playtest batch) | Flaky. Also failed with the new altitude cap disabled and the batch doesn't touch Anvil Drop, so it came from earlier uncommitted work. Not investigated |
 | `duel_ai_test` failed once in a full run, then passed twice | test runs, 2026-12-07 | Cause unknown (AI-vs-AI randomness suspected, unconfirmed) |
 | `basic_attack_combo_test` "long wait permits a new combo" failed once in a full run, then passed 5/5 alone | test runs, 2026-12-11 | The test mixes hand-advanced combo time with real-time waits (0.4 s for the strike-frame release); likely a timing race under load. Map-independent (loads only the player) |
 | `ai_behaviour_test` "alert AI dodges an incoming bolt" failed once in the 2026-12-11 full run (after autos moved to strike-frame release), then passed 4 reruns | test runs, 2026-12-11 | Cause unknown (AI dodge randomness suspected; the bolt now leaves ~0.36 s after the cast). 2026-12-12: one cause found (with homing autos, the AI's 25% double-jump evade got followed); the AI now rolls from homing shots, 6/6 passes |

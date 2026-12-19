@@ -23,6 +23,7 @@ func _run() -> void:
 	await _test_earth()
 	await _test_air()
 	await _test_lightning_and_fire()
+	await _test_kindle()
 	_test_budgets()
 	await _test_fresh_dodge()
 	_test_double_jumps()
@@ -268,6 +269,36 @@ func _test_lightning_and_fire() -> void:
 	await _close(parts)
 
 ## The approved budgets: five stats summing to 30 for every fighter.
+## Fire's Kindle (C, playtest 2026-12-19): warm up, then no heat and +25% damage for 6 s.
+func _test_kindle() -> void:
+	var parts := await _arena(FIRE, EARTH)
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	var abilities := player.get_node("AbilityController") as AbilityController
+	var kindle := abilities.get_ability(&"c") as KindleDefinition
+	_check(kindle != null and kindle.display_name == "Kindle", "Fire C is Kindle (Meteor is gone)")
+	if kindle == null:
+		await _close(parts)
+		return
+	var health := HealthComponent.find_on(rival)
+	var before := health.current_health
+	DamageService.apply_hit(rival, 10.0, player, Vector3.FORWARD)
+	var plain := before - health.current_health
+	_check(abilities.begin_ability(&"c", AimContext.new(player.global_position, Vector3.FORWARD)), "Kindle casts")
+	await get_tree().create_timer(kindle.warmup_seconds * 0.5).timeout
+	_check(not abilities.heat_free, "nothing yet while he heats up")
+	await get_tree().create_timer(kindle.warmup_seconds * 0.5 + 0.2).timeout
+	abilities.heat = 0.0
+	abilities.add_heat(40.0)
+	_check(abilities.heat_free and is_zero_approx(abilities.heat), "after the warm-up nothing adds heat")
+	before = health.current_health
+	DamageService.apply_hit(rival, 10.0, player, Vector3.FORWARD)
+	var boosted := before - health.current_health
+	_check(is_equal_approx(boosted, plain * kindle.damage_bonus), "and he hits 25%% harder (%.1f vs %.1f)" % [boosted, plain])
+	await get_tree().create_timer(kindle.buff_seconds).timeout
+	_check(not abilities.heat_free and not player.has_meta(&"damage_dealt_bonus"), "the buff ends after 6 s")
+	await _close(parts)
+
 func _test_budgets() -> void:
 	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[index]) as ElementDefinition
@@ -386,6 +417,18 @@ func _test_stone_command() -> void:
 	abilities.release_ability(&"c", _aim_at(player, rival))
 	await get_tree().create_timer(0.8).timeout
 	_check(health.current_health < health.maximum_health and (not is_instance_valid(pillar) or pillar.is_queued_for_deletion()), "a shoved pillar crashes into the rival")
+	# Cast mid-air, the pillar still stands on the ground (it used to hang at his feet).
+	abilities.reset_cooldowns()
+	rival.global_position = Vector3(20.0, 0.05, 20.0)
+	player.global_position = Vector3(6.0, 4.0, 4.0)
+	await get_tree().physics_frame
+	abilities.begin_ability(&"e", aim)
+	await get_tree().create_timer(0.5).timeout
+	var air_pillar: StonePillar = null
+	for node in get_tree().get_nodes_in_group(StoneWall.BREAKABLE_GROUP):
+		if node is StonePillar and not node.is_queued_for_deletion() and absf((node as Node3D).global_position.x - 6.0) < 1.5:
+			air_pillar = node
+	_check(air_pillar != null and air_pillar.global_position.y < 0.2, "a pillar cast mid-air stands on the ground (base at %.1f m)" % (air_pillar.global_position.y if air_pillar != null else -1.0))
 	await _close(parts)
 
 func _test_updraft_blast() -> void:

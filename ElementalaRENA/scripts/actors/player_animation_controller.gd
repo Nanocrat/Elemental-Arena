@@ -30,7 +30,7 @@ const UAL2_LIBRARY_NAME: StringName = &"ual2"
 const UAL2_WALL_JUMP_CLIP: StringName = &"NinjaJump_Start"
 const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 ## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
-const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle"]
+const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle", &"Idle_FoldArms"]
 const STATE_KNOCKDOWN: StringName = &"Knockdown"
 ## Original bending moves keyed in Blender (tools/blender/build_bending_anims.py), played as "bend/<move>".
 const BENDING_SOURCE: String = "res://assets/animations/bending/bending_moves.glb"
@@ -129,6 +129,8 @@ var _ice_spray: CPUParticles3D
 var _step_distance: float = 0.0
 var _last_step_position: Vector3
 var _levitate_loop: AudioStreamPlayer3D
+## Wind while Steel swings on his rope.
+var _rope_loop: AudioStreamPlayer3D
 var _skate_loop: AudioStreamPlayer3D
 var _was_rolling: bool = false
 @export_group("Feel")
@@ -218,6 +220,9 @@ func _ready() -> void:
 	_register_bending_moves(source_player)
 	_has_wall_run_clips = _register_wall_run_clips(source_player)
 	_register_mixamo_clips(source_player)
+	# Wall-run "stamina": the run ends as the clip does, instead of looping it.
+	if _movement != null and source_player.has_animation(MIXAMO_WALL_RUN[true]):
+		_movement.wall_run_max_duration = source_player.get_animation(MIXAMO_WALL_RUN[true]).length
 	if _register_ual2_clips(source_player):
 		_wall_jump_animation = UAL2_WALL_JUMP_PATH
 	else:
@@ -337,7 +342,8 @@ func _physics_process(_delta: float) -> void:
 		if _ice_spray != null:
 			_ice_spray.emitting = true
 		return
-	if _movement.is_levitating():
+	# Steel's rope swing borrows the floating pose (arms out, legs loose) until it has its own clip.
+	if _movement.is_levitating() or _movement.is_roped():
 		_was_airborne = true
 		if current_state != STATE_LEVITATE:
 			_playback.travel(STATE_LEVITATE)
@@ -488,7 +494,7 @@ const MIXAMO_DOUBLE_JUMPS: Dictionary = {&"water": [&"mixamo/DJ_water", 1.8], &"
 		&"air": [&"mixamo/DJ_air", 1.6], &"lightning": [&"mixamo/DJ_lightning", 1.4], &"shadow": [&"mixamo/DJ_shadow", 1.0]}
 ## Each element's double-jump sound (Fire's comes from its flame boost).
 const DOUBLE_JUMP_SOUNDS: Dictionary = {&"water": &"water_splash", &"earth": &"rock_crack", &"air": &"wind_gust",
-		&"lightning": &"zap", &"shadow": &"shadow_whoosh"}
+		&"lightning": &"zap", &"shadow": &"shadow_whoosh", &"steel": &"blade_ring"}
 ## Fallback double-jump clips keyed in tools/blender/build_bending_anims.py.
 const DOUBLE_JUMP_CLIPS: Dictionary = {&"water": &"bend/dj_water", &"earth": &"bend/dj_earth", &"air": &"bend/dj_air",
 		&"lightning": &"bend/dj_lightning", &"shadow": &"bend/dj_shadow"}
@@ -575,6 +581,7 @@ func _update_movement_audio() -> void:
 		_step_distance = 0.0
 	_last_step_position = position
 	_levitate_loop = _toggle_loop(_levitate_loop, _movement.is_levitating(), &"levitate_loop", -6.0)
+	_rope_loop = _toggle_loop(_rope_loop, _movement.is_roped(), &"cyclone_loop", -10.0)
 	_skate_loop = _toggle_loop(_skate_loop, skating, &"ice_skate_loop", -8.0)
 
 func _toggle_loop(player: AudioStreamPlayer3D, active: bool, sound: StringName, volume_db: float) -> AudioStreamPlayer3D:
@@ -777,7 +784,8 @@ func _register_mixamo_clips(source_player: AnimationPlayer) -> void:
 	if player != null:
 		for clip_name in player.get_animation_list():
 			var clip := player.get_animation(clip_name).duplicate() as Animation
-			var looped := String(clip_name).begins_with("Idle_") or String(clip_name).begins_with("WallRun_")
+			# The wall run plays once: it lasts exactly one clip (playtest 2026-12-19), see below.
+			var looped := String(clip_name).begins_with("Idle_")
 			clip.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			library.add_animation(clip_name, clip)
 	instance.free()
@@ -826,7 +834,11 @@ func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 		if not ual2_player.has_animation(clip_name):
 			push_warning("UAL2 source is missing clip '%s'." % clip_name)
 			continue
-		var clip_error: Error = library.add_animation(clip_name, ual2_player.get_animation(clip_name))
+		var clip := ual2_player.get_animation(clip_name)
+		if String(clip_name).begins_with("Idle_"):
+			clip = clip.duplicate() as Animation
+			clip.loop_mode = Animation.LOOP_LINEAR
+		var clip_error: Error = library.add_animation(clip_name, clip)
 		if clip_error != OK:
 			push_warning("Could not add UAL2 clip '%s': %s" % [clip_name, error_string(clip_error)])
 	var library_error: Error = source_player.add_animation_library(UAL2_LIBRARY_NAME, library)
@@ -952,7 +964,12 @@ func make_animated_copy() -> Array:
 func get_idle_clip() -> StringName:
 	return _idle_for(_model_element)
 
+## Elements whose idle comes from another library (playtest 2026-12-19: Water folds her arms).
+const IDLE_OVERRIDES: Dictionary = {&"water": &"ual2/Idle_FoldArms"}
+
 func _idle_for(element_id: StringName) -> StringName:
+	if IDLE_OVERRIDES.has(element_id) and _source_player != null and _source_player.has_animation(IDLE_OVERRIDES[element_id]):
+		return IDLE_OVERRIDES[element_id]
 	var clip := StringName("mixamo/Idle_%s" % element_id)
 	return clip if _source_player != null and _source_player.has_animation(clip) else &"Idle"
 

@@ -55,3 +55,17 @@ func _draw() -> void:
 		if _targets_player(fighter):
 			var tip := point + Vector2(0.0, -6.0)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-7, -9), tip + Vector2(7, -9)]), Color(1.0, 0.25, 0.2))
+	# Masquerade shades carry a bar like their Shadow's (it starts at his health).
+	for node in get_tree().get_nodes_in_group(&"masquerade_shades"):
+		var shade := node as MasqueradeShade
+		if shade == null or not is_instance_valid(shade.get_shadow()) or shade.get_shadow() == _match.player:
+			continue
+		var head := shade.global_position + Vector3.UP * HEAD_HEIGHT
+		if camera.is_position_behind(head) or camera.global_position.distance_to(head) > MAX_DISTANCE:
+			continue
+		var point := camera.unproject_position(head)
+		var team := SquadPlates.ALLY_COLOR if _match.is_ally(shade.get_shadow()) else SquadPlates.ENEMY_COLOR
+		var bar := Rect2(point - Vector2(BAR_SIZE.x * 0.5, 0.0), BAR_SIZE)
+		draw_rect(bar.grow(1.5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * shade.get_bar_fraction(), bar.size.y)), Color(team, 0.95))
+		draw_rect(bar.grow(1.5), Color(team.lightened(0.3), 0.8), false, 1.0)

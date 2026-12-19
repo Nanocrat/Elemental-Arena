@@ -8,7 +8,7 @@ extends Node
 ## (4) spaces, strafes and attacks. Difficulty scales reaction speed, accuracy, aggression and how
 ## often the smarter behaviours kick in.
 
-enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR, LIGHTNING, SHADOW }
+enum ElementChoice { RANDOM, FIRE, WATER, EARTH, AIR, LIGHTNING, SHADOW, STEEL }
 enum Difficulty { EASY, NORMAL, HARD }
 
 const FIGHTER_GROUP: StringName = &"fighters"
@@ -460,6 +460,9 @@ func _estimated_damage(ability: AbilityDefinition) -> float:
 
 # --- Element tactics --------------------------------------------------------------------
 
+## Steel: when the AI lets go of its current swing (GameClock ms).
+var _steel_release_at: int = 0
+
 func _element_tactics(distance: float, toward: Vector3) -> void:
 	if randf() >= tactic_chance:
 		return
@@ -483,6 +486,29 @@ func _element_tactics(distance: float, toward: Vector3) -> void:
 				movement.set_move_direction(toward)
 				movement.set_sprint_active(true)
 				_hold_jump(0.6)
+		&"steel":
+			# Steel (E/R/F rework 2026-12-19): let go of a swing after a moment (the fling); go
+			# Wrecking Swing when a swing carries him near the target (or roll into a close one);
+			# Razor Orbit up close, launching the blades once the target backs off; Anvil Drop on a
+			# target at range, or ride it down onto a close one from the air.
+			var aim := aim_provider.get_aim_context()
+			if movement.is_roped():
+				if GameClock.now_msec() >= _steel_release_at:
+					ability_controller.release_ability(&"rmb", aim)
+			else:
+				_steel_release_at = GameClock.now_msec() + int(randf_range(0.7, 1.2) * 1000.0)
+			if ability_controller.can_recast(&"r") and distance > 5.0 and distance < 16.0:
+				ability_controller.begin_ability(&"r", aim)
+			elif movement.is_roped() and distance < 9.0 and _ability_ready(&"e"):
+				ability_controller.begin_ability(&"e", aim)
+			elif movement.is_on_floor() and distance < 4.5 and _ability_ready(&"e"):
+				ability_controller.begin_ability(&"e", aim)
+			elif not movement.is_on_floor() and not movement.is_roped() and distance < 6.0 and _ability_ready(&"f"):
+				ability_controller.begin_ability(&"f", aim)
+			elif movement.is_on_floor() and distance > 5.0 and distance < 16.0 and _ability_ready(&"f"):
+				ability_controller.begin_ability(&"f", aim)
+			elif distance < 4.0 and _ability_ready(&"r"):
+				ability_controller.begin_ability(&"r", aim)
 		&"shadow":
 			# Hurt and pressed: swap into the Shadow Double (or drop one on the enemy to blind them).
 			if hurt and distance < 5.0 and ability_controller.get_ability(&"c") != null:

@@ -28,3 +28,13 @@
 - **Mixamo clips:** autos now land on the measured strike frame (`impact_seconds`, D36); abilities other than autos still fire on their own timers. Re-run `tools/strike_frames/measure_strike_frames.tscn -- --write` after changing an auto's clip (it resaves the `.tres`: restore the header `uid` afterwards). Clip speeds are hand-set in the ability `.tres`. Raw Mixamo FBXs must not be committed (licence: use in games, no raw redistribution).
 - **Shadow (D19):** menu stat values are drafts and all numbers are untuned (needs hand-play); the double mirrors a melee swing at the moment it's cast, not on the strike frame; Hungering Dark only swallows `ElementalProjectile`s (not Ball Lightning, whips or beams).
 - **Sounds (D53):** every sound is our own generated one (`tools/generate_placeholder_sfx.py`); music folder is empty. `tools/audio/build_sfx.py` (CC0 rebuild, D36) is unused now.
+
+## Steel (D56, 2026-12-15)
+- Steel shows a WORK IN PROGRESS badge on element select (`ElementDefinition.work_in_progress`); turn it off when the kit is final.
+- **Steel model is a restyle of Earth's body** (2026-12-17, [[Hero Models]]): same silhouette apart from the blade bandolier; not seen in game by the owner yet. No splash art (`assets/ui/splash/steel.png` missing; the select screen shows no portrait), no painted ability icons (HUD uses glyphs), no hit flipbook (`Vfx.ELEMENT_TINTS` has no steel entry), no own double-jump clip.
+- **Rope swing has no animation of its own:** Steel borrows the floating (levitate) pose while roped; online puppets don't show it (`is_roped` is local). The rope, hook and Tether cable are procedural (a glowing cylinder + the Shard art).
+- **Unused stance mechanism** (D57): `AbilityDefinition.form`, `AbilityController.form/set_form/set_cooldown/_slot_key` stayed when the sword stance was cut; remove it if no other fighter uses stances.
+- **Tether online:** the leash is applied by the victim's own machine from the replayed cast, so a cable that latches on one machine but misses on another (lag) disagrees.
+- **Online:** planted blades and the Forge Wheel's blades exist separately on every machine (built from the replayed casts); a Forge Wheel blade breaks only on the machine where the hit on it resolves. Rope swinging is local to the owner (puppets follow the synced position). Not covered by the online tests beyond the ultimate smoke cast.
+- Tuning is prototype (not hand-played, not in `pacing_sim` yet).
+

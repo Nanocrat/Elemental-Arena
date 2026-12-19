@@ -3,7 +3,8 @@ extends Node3D
 ## One of Masquerade's copies (D45): looks exactly like Shadow (no ground shadow, the tell),
 ## runs at the nearest enemy on its own, surrounds them and throws Shadow's palm / elbow / kick
 ## string at DAMAGE_SCALE of his damage (no stun; the hits still add Dread for the Eclipse).
-## MasqueradeEffect owns it: pops it when hit and sends it crashing in at the end.
+## MasqueradeEffect owns it: hits wear down its own health (OverheadBars draws it), at zero it
+## pops; at the end it crashes in.
 
 const DAMAGE_SCALE: float = 0.2
 const RUN_SPEED: float = 6.2
@@ -25,10 +26,14 @@ var _locked_left: float = 0.0
 var _pending_strike: float = -1.0
 var _next_attack: int = 0
 var _prey: Node3D
+var max_health: float = 40.0
+var health: float = 40.0
 
 ## `angle` spreads the shades around their prey so they surround it instead of stacking.
-func setup(shadow: Node3D, angle: float, color: Color) -> void:
+func setup(shadow: Node3D, angle: float, color: Color, hit_points: float = 40.0) -> void:
 	_shadow = shadow
+	max_health = hit_points
+	health = hit_points
 	_angle = angle
 	_color = color
 	var combo := shadow.get_node_or_null("BasicAttackComboController") as BasicAttackComboController
@@ -38,6 +43,7 @@ func setup(shadow: Node3D, angle: float, color: Color) -> void:
 				_attacks.append(attack as MeleeAttackDefinition)
 
 func _ready() -> void:
+	add_to_group(&"masquerade_shades")
 	var rig := _shadow.get_node_or_null("VisualRig") as PlayerAnimationController if is_instance_valid(_shadow) else null
 	var parts: Array = rig.make_animated_copy() if rig != null else []
 	if parts.is_empty():
@@ -139,3 +145,14 @@ func _nearest_enemy() -> Node3D:
 			best_distance = distance
 			best = body
 	return best
+
+## The Shadow this shade copies.
+func get_shadow() -> Node3D:
+	return _shadow
+
+## Health the overhead bar shows: the real Shadow's, worn down by the hits this shade took,
+## so a fresh shade's bar matches his.
+func get_bar_fraction() -> float:
+	var real := HealthComponent.find_on(_shadow) if is_instance_valid(_shadow) else null
+	var base := real.current_health / maxf(real.maximum_health, 1.0) if real != null else 1.0
+	return clampf(base * health / maxf(max_health, 1.0), 0.0, 1.0)

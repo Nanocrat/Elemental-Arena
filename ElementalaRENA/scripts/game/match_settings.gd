@@ -7,9 +7,9 @@ signal settings_changed
 const SETTINGS_PATH: String = "user://settings.cfg"
 ## Every playable element, in menu order. Each id has resources/elements/<id>.tres,
 ## resources/actors/<id>_loadout.tres and resources/abilities/<id>_basic_combo.tres.
-const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow"]
-const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning", "Shadow"]
-const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0), Color(0.55, 0.25, 0.85)]
+const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow", &"steel"]
+const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning", "Shadow", "Steel"]
+const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0), Color(0.55, 0.25, 0.85), Color(0.6, 0.7, 0.84)]
 
 static func element_loadout(index: int) -> AbilityLoadout:
 	return load("res://resources/actors/%s_loadout.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as AbilityLoadout
@@ -50,7 +50,7 @@ const MODE_HINTS: Array[String] = ["One on one: knock your rival out.", "Four fi
 	"A new element for both of you every round. Adapt.",
 	"Beat a rival of every element in a row. One loss ends the run."]
 ## Gauntlet: one stage per element; health you end a stage with carries over, plus this much healed.
-const GAUNTLET_STAGES: int = 6
+const GAUNTLET_STAGES: int = 7
 const GAUNTLET_HEAL: float = 0.35
 ## Fighters in a free-for-all (you + bots).
 const FFA_FIGHTERS: int = 4
@@ -141,6 +141,10 @@ var field_of_view: float = 75.0
 var invert_y: bool = false
 ## Cast placed abilities instantly at the crosshair instead of hold-to-aim.
 var quick_cast: bool = false
+## The name other players see online (asked for on first launch; editable in Settings).
+var player_name: String = ""
+## Longest name allowed (also enforced by the host on what clients send).
+const NAME_MAX_LENGTH: int = 16
 var master_volume: float = 0.9
 var music_volume: float = 0.6
 var sfx_volume: float = 0.85
@@ -347,6 +351,7 @@ func load_settings() -> void:
 	controller_look_speed = float(config.get_value("controls", "controller_look_speed", controller_look_speed))
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
 	quick_cast = bool(config.get_value("controls", "quick_cast", quick_cast))
+	player_name = clean_name(str(config.get_value("profile", "name", player_name)))
 	field_of_view = float(config.get_value("video", "field_of_view", field_of_view))
 	master_volume = float(config.get_value("audio", "master", master_volume))
 	music_volume = float(config.get_value("audio", "music", music_volume))
@@ -369,6 +374,7 @@ func save_settings() -> void:
 	config.set_value("controls", "controller_look_speed", controller_look_speed)
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("controls", "quick_cast", quick_cast)
+	config.set_value("profile", "name", player_name)
 	config.set_value("video", "field_of_view", field_of_view)
 	config.set_value("audio", "master", master_volume)
 	config.set_value("audio", "music", music_volume)
@@ -384,3 +390,8 @@ func save_settings() -> void:
 	config.set_value("input", "pad_bindings", pad_bindings)
 	config.save(SETTINGS_PATH)
 	settings_changed.emit()
+
+## A display name made safe: trimmed, single line, at most NAME_MAX_LENGTH characters.
+static func clean_name(text: String) -> String:
+	var single := text.replace(char(10), " ").replace(char(13), " ").replace(char(9), " ").strip_edges()
+	return single.substr(0, NAME_MAX_LENGTH)
