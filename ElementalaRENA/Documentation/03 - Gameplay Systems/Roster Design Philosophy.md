@@ -23,7 +23,7 @@ These come from the games we looked at: League of Legends' class framework, Over
 | Target | Value | Why |
 |---|---|---|
 | Round length, even skill | **60-90 s** | Long enough for a few neutral → punish cycles; fighting-game rounds run on a 99 s timer |
-| Basic combo (no resources) | **≤ 10% HP** | Autos open; they don't kill |
+| Basic combo (no resources) | **≤ 10% HP** (Steel's greatsword ≤ 20%, D61: slow, heavy swings) | Autos open; they don't kill |
 | Full combo with cooldowns, no ultimate | **20-25% HP** | ~4 good punishes win a round |
 | Landed ultimate | **25-35% HP** | Must feel decisive; it's rarer now |
 | Ultimates per round | **about 1 per fighter, late in the round** | Charge carries over between rounds |

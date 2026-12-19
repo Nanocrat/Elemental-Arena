@@ -8,7 +8,7 @@ His hits deal up to **+50 %** damage, scaling with his speed (full at 24 m/s, ro
 ## Kit
 | Slot | Move | What it does |
 |---|---|---|
-| Autos | Chain Blade | 7 / 7 / 10; the third hit reaches ~6 m (Momentum makes swinging autos hit hard) |
+| Autos | Greatsword (D61) | Slow and heavy: 13 / 15 / 24, landing ~0.36 / 0.39 / 0.42 s after the click, 0.8 / 0.85 / 1.25 s per swing, reach 3.4 / 3.4 / 4 m, the third pushes (auto knockback 6). Momentum still scales them. The sword rides his back and is drawn into the right hand for each swing (1.6 s) |
 | Q | Shrapnel Fan | 5 blades in a 40° fan (6 each); they plant where they stop for 6 s; blades stuck high in walls are Grapple anchors |
 | E | Wrecking Swing | On a rope: a spinning steel ball for the rest of the swing and 0.6 s after the fling (max 3.5 s); anyone within 1.7 m while he moves ≥9 m/s takes 8 (Momentum scales it) and is knocked along his path, once per cast. Off the rope: a 0.35 s rolling dash (18 m/s) that hits the same way. CD 8 |
 | R | Razor Orbit | 4 blades circle him (r 1.8 m) for 4 s: 5 per cut, each enemy at most every 0.5 s; each blade stops one enemy projectile; his planted blades within 6 m join (max 8). Press again: launch the rest at the aim (piercing, 6 each). CD 10 |
@@ -30,6 +30,7 @@ His hits deal up to **+50 %** damage, scaling with his speed (full at 24 m/s, ro
 
 ## Implementation map
 - Executors: `scripts/abilities/executors/{shrapnel_fan,wrecking_swing,razor_orbit,anvil_drop,tether,grapple,forge_wheel}_executor.gd`, helpers `steel_moves.gd`.
+- Greatsword: `SteelGreatsword` (`scripts/vfx/steel_greatsword.gd`), added by `PlayerAnimationController` next to `HeatAura`. It shows the "Greatsword" of `steel_props.glb` on `spine_03` (slung) or `hand_r` (drawn), switched by `ability_started` (basic attacks and `steel_air_strike`), so online puppets draw it too. Swings come from Mixamo's Great Sword Pack: `mixamo/GS_SlashQuick` (1.25×), `GS_Attack` (1.1×), `GS_SlashWide` (1.6×, ends in a ground slam). `GS_SlashStep` and `GS_HighSpin` are also baked, unused.
 - Anvil art: object `Anvil` in `steel_props.glb` (154 tris, approved 2026-12-19), built by `tools/blender/build_steel_props.py` (`--anvil` renders its preview); dark `AnvilIron` body, toon-shaded without rim light (`SteelShard.make_prop(name, rim)`) so its flat faces don't wash white. Solid box 2 × 1.3 × 1 m.
 - Movement: `attach_rope` / `release_rope` / `is_roped`, `leash_to` / `release_leash` / `get_leash_anchor`, `request_zip` / `stop_zip`, `keep_air_momentum`.
 - Charges back on landing: `AbilityDefinition.refill_on_landing` (AbilityController listens to `landed`).

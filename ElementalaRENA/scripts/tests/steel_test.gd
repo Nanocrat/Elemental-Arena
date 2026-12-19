@@ -16,6 +16,7 @@ func _ready() -> void:
 func _run() -> void:
 	_test_kit()
 	await _test_momentum()
+	await _test_greatsword()
 	await _test_fan_and_planting()
 	await _test_razor_orbit()
 	await _test_grapple()
@@ -116,6 +117,31 @@ func _test_momentum() -> void:
 	var fast := before - _health(rival).current_health
 	_check(is_equal_approx(fast, still * 1.5), "at full speed hits deal 50%% more (%.1f vs %.1f)" % [fast, still])
 	player.velocity = Vector3.ZERO
+	await _close(parts)
+
+## Greatsword autos: the sword rides his back, is drawn for a swing, hits late and hard, then goes back.
+func _test_greatsword() -> void:
+	var parts := await _arena()
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	var sword := player.get_node("SteelGreatsword") as SteelGreatsword
+	await get_tree().process_frame
+	_check(sword._sword != null and sword._sword.visible and not sword.is_drawn(), "the greatsword is slung on his back")
+	rival.global_position = player.global_position + Vector3(0.0, 0.0, -2.2)
+	player.look_at(rival.global_position, Vector3.UP)
+	player.velocity = Vector3.ZERO
+	var before := _health(rival).current_health
+	var combo := player.get_node("BasicAttackComboController") as BasicAttackComboController
+	_check(combo.request_attack(), "the first greatsword swing starts")
+	await get_tree().process_frame
+	_check(sword.is_drawn(), "the swing draws the greatsword into his hand")
+	await get_tree().create_timer(0.25).timeout
+	_check(is_equal_approx(_health(rival).current_health, before), "the heavy swing hasn't landed after 0.25 s (slow wind-up)")
+	await get_tree().create_timer(0.45).timeout
+	var dealt := before - _health(rival).current_health
+	_check(dealt >= 12.0, "the first swing hits hard (%.1f, Chain Blade did 7)" % dealt)
+	await get_tree().create_timer(SteelGreatsword.HOLD_SECONDS + 0.3).timeout
+	_check(not sword.is_drawn(), "the greatsword goes back on his back after the swings")
 	await _close(parts)
 
 func _test_grapple() -> void:

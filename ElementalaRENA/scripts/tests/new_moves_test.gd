@@ -377,7 +377,9 @@ func _test_pacing_rules() -> void:
 		var total := 0.0
 		for attack in combo.attacks:
 			total += _attack_damage(attack)
-		_check(total > 0.0 and total <= 28.0 + 0.01, "%s: a full 3-hit combo deals at most 10%% of 280 HP (%.1f)" % [element.display_name, total])
+		# D61: Steel's greatsword is the one exception (owner: "slow but it attacks hard"), capped at 20 %.
+		var cap := 56.0 if element.element_id == &"steel" else 28.0
+		_check(total > 0.0 and total <= cap + 0.01, "%s: a full 3-hit combo deals at most %d%% of 280 HP (%.1f)" % [element.display_name, roundi(cap / 2.8), total])
 		_check(combo.duration_for(2) >= 0.7, "%s: the finisher has a real recovery (%.2f s)" % [element.display_name, combo.duration_for(2)])
 	var lightning := load("res://resources/elements/lightning.tres") as ElementDefinition
 	_check(lightning.dodge_charges == 1, "Lightning has one dodge charge")

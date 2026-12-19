@@ -66,6 +66,13 @@ CLIPS = {
     # The source spins ~150 degrees off the wall; "unspin" keeps the hips facing forward so the
     # in-game turn (and the held facing) isn't doubled by a spin in the clip.
     "WallKick": ("Jump From Wall.fbx", False, "WALLKICK", {"unspin": True}),
+    # Steel's greatsword (2026-12-19, D61): candidates from Mixamo's Great Sword Pack, exported for
+    # X Bot without skin; files renamed gs_*.fbx (several pack clips share the name "great sword slash").
+    "GS_SlashQuick": ("gs_slash_quick.fbx", True, None),
+    "GS_Attack": ("gs_attack.fbx", True, None),
+    "GS_SlashWide": ("gs_slash_wide.fbx", True, None),
+    "GS_SlashStep": ("gs_slash_step.fbx", True, None),
+    "GS_HighSpin": ("gs_high_spin.fbx", True, None),
 }
 # Hand-picked frame windows (first, last) for clips whose strike isn't a kick.
 WINDOWS = {"PALM": (64, 94), "WALLRUN": (7, 23), "WALLJUMP": (19, 29), "WALLKICK": (7, 39)}

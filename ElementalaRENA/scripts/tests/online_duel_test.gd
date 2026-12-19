@@ -78,6 +78,7 @@ func _run_host() -> void:
 	_check(await _wait_for_rematch(duel), "both rematch votes restart the duel")
 	await _host_shadow_phase()
 	await _host_stone_phase()
+	await _host_steel_phase()
 	# Wait for the client to finish its own checks and disconnect.
 	await _wait_until(func() -> bool: return Network.players.size() < 2 or not Network.is_online())
 
@@ -124,6 +125,7 @@ func _run_client() -> void:
 	_check(await _wait_for_rematch(duel), "rematch restarts on the client too")
 	await _client_shadow_phase()
 	await _client_stone_phase()
+	await _client_steel_phase()
 	await _seconds(0.3)
 
 ## Rematch duel: the client plays Shadow against the host's fighter.
@@ -187,6 +189,25 @@ func _client_stone_phase() -> void:
 	_check(await _wait_until(func() -> bool:
 		var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1")
 		return wall == null or wall.is_queued_for_deletion()), "the host smashing it breaks it on the client too")
+
+## The host (as Steel) swings its greatsword: the client's puppet must draw it too, then sheathe it.
+func _host_steel_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	(me.get_node("PlayerInput") as PlayerInput).select_element(6)
+	await _seconds(1.0)
+	var combo := me.get_node("BasicAttackComboController") as BasicAttackComboController
+	_check(combo.request_attack(), "host swings Steel's greatsword")
+	await _seconds(3.0)
+
+func _client_steel_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var them := duel.remote_fighter
+	var rig := them.get_node("VisualRig") as PlayerAnimationController
+	var sword := them.get_node("SteelGreatsword") as SteelGreatsword
+	_check(await _wait_until(func() -> bool: return rig.get_model_element() == &"steel"), "the host's switch to Steel shows on the client")
+	_check(await _wait_until(func() -> bool: return sword.is_drawn()), "the host's greatsword swing draws the sword on the client's puppet")
+	_check(await _wait_until(func() -> bool: return not sword.is_drawn()), "and it goes back on the puppet's back after")
 
 func _ground_aim(caster: Node3D, point: Vector3) -> AimContext:
 	var origin := caster.global_position + Vector3.UP * 1.3

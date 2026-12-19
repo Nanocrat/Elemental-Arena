@@ -30,7 +30,7 @@ const UAL2_LIBRARY_NAME: StringName = &"ual2"
 const UAL2_WALL_JUMP_CLIP: StringName = &"NinjaJump_Start"
 const UAL2_WALL_JUMP_PATH: StringName = &"ual2/NinjaJump_Start"
 ## Extra UAL2 clips copied into the UAL1 player so abilities can reference "ual2/<clip>".
-const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle", &"Idle_FoldArms"]
+const UAL2_EXTRA_CLIPS: Array[StringName] = [&"NinjaJump_Start", &"NinjaJump_Idle", &"Melee_Hook", &"OverhandThrow", &"Hit_Knockback", &"LayToIdle", &"Idle_FoldArms", &"Sword_Regular_A", &"Sword_Regular_B", &"Sword_Regular_C", &"Sword_Heavy_Combo"]
 const STATE_KNOCKDOWN: StringName = &"Knockdown"
 ## Original bending moves keyed in Blender (tools/blender/build_bending_anims.py), played as "bend/<move>".
 const BENDING_SOURCE: String = "res://assets/animations/bending/bending_moves.glb"
@@ -164,6 +164,12 @@ func _ready() -> void:
 	heat_aura.abilities = get_node_or_null(ability_controller_path) as AbilityController
 	heat_aura.rig = self
 	_movement.add_child.call_deferred(heat_aura)
+	# Steel's greatsword: on his back, drawn for his swings — see SteelGreatsword.
+	var greatsword := SteelGreatsword.new()
+	greatsword.name = "SteelGreatsword"
+	greatsword.abilities = heat_aura.abilities
+	greatsword.rig = self
+	_movement.add_child.call_deferred(greatsword)
 	_movement.knocked_back.connect(func(impulse: Vector3) -> void:
 		_last_knock_impulse = impulse
 		_last_knock_time = GameClock.now_msec())
