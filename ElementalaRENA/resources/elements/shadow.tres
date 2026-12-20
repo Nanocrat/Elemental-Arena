@@ -40,3 +40,4 @@ gauge_name = "Umbra"
 gauge_source = 1
 gauge_rate = 2.5
 stat_control = 6
+alt_palettes = Array[Dictionary]([{"SF_Cloth_Violet": Color(0.722, 0.366, 0.372, 1), "SF_Gem": Color(1, 0.629, 0.626, 1), "face_iris_air": Color(0.931, 0.506, 0.513, 1), "SF_Hair_Tip": Color(0.843, 0.437, 0.45, 1)}, {"SF_Cloth_Violet": Color(0.366, 0.722, 0.716, 1), "SF_Gem": Color(0.626, 0.997, 1, 1), "face_iris_air": Color(0.506, 0.931, 0.924, 1), "SF_Hair_Tip": Color(0.437, 0.843, 0.83, 1)}, {"SF_Cloth_Violet": Color(1, 0.98, 0.926, 1), "SF_Gem": Color(1, 0.986, 0.944, 1), "face_iris_air": Color(1, 0.982, 0.932, 1), "SF_Hair_Tip": Color(1, 0.98, 0.928, 1), "SF_Cloth_Mask": Color(0.8, 0.78, 0.74, 1), "SF_Cloth_Ink": Color(0.55, 0.53, 0.5, 1), "SF_Cloth_Black": Color(0.35, 0.34, 0.33, 1)}])

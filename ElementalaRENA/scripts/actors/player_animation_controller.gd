@@ -110,12 +110,25 @@ var _wall_jump_node: AnimationNodeAnimation
 var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
+## The full-body clip playing now: one of two slots ("a"/"b") behind a crossfade, so a full-body
+## move fired while another is still playing blends over it instead of snapping (greatsword chains).
 var _full_clip: AnimationNodeAnimation
+var _full_slots: Array[AnimationNodeAnimation] = []
+var _full_slot: int = 0
+## Ground-blend jog node: Steel's drawn greatsword swaps it (and the idle) for the sword stance.
+var _jog_node: AnimationNodeAnimation
+var _sword_stance: bool = false
+const SWORD_IDLE: StringName = &"mixamo/GS_Idle"
+const SWORD_RUN: StringName = &"mixamo/GS_Run"
+## Mixamo clips that loop besides the "Idle_*" ones.
+const LOOPED_MIXAMO: Array[StringName] = [&"GS_Idle", &"GS_Run"]
 var _dead: bool = false
 var _target_skeleton: Skeleton3D
 var _character_root: Node3D
 var _retarget_modifier: RetargetModifier3D
 var _model_element: StringName = &""
+## Colour shown (see set_palette).
+var palette: int = 0
 var _character_meshes: Array[MeshInstance3D] = []
 var _flash_material: StandardMaterial3D
 var _levitate_particles: CPUParticles3D
@@ -201,6 +214,7 @@ func _ready() -> void:
 		_model_element = start_element.element_id
 	var character_root := start_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
+	_recolour(character_root)
 	ToonStyle.apply(character_root, 0.0026)
 	GroundDecal.keep_off(character_root)
 	add_child(character_root)
@@ -791,7 +805,7 @@ func _register_mixamo_clips(source_player: AnimationPlayer) -> void:
 		for clip_name in player.get_animation_list():
 			var clip := player.get_animation(clip_name).duplicate() as Animation
 			# The wall run plays once: it lasts exactly one clip (playtest 2026-12-19), see below.
-			var looped := String(clip_name).begins_with("Idle_")
+			var looped := String(clip_name).begins_with("Idle_") or clip_name in LOOPED_MIXAMO
 			clip.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 			library.add_animation(clip_name, clip)
 	instance.free()
@@ -863,9 +877,16 @@ func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool
 		push_warning("Action animation '%s' not found." % animation_name)
 		return false
 	if full_body:
+		var chained := bool(_animation_tree.get("parameters/FullAction/active"))
+		if chained:
+			_full_slot = 1 - _full_slot   # crossfade from the clip still playing
+		_full_clip = _full_slots[_full_slot]
 		_full_clip.animation = animation_name
-		_animation_tree.set("parameters/FullSpeed/scale", maxf(speed, 0.05))
-		_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		var slot_name := "a" if _full_slot == 0 else "b"
+		_animation_tree.set("parameters/FullSpeed_%s/scale" % slot_name, maxf(speed, 0.05))
+		_animation_tree.set("parameters/FullSwitch/transition_request", slot_name)
+		if not chained:
+			_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	else:
 		_action_clip.animation = animation_name
 		_animation_tree.set("parameters/ActionSpeed/scale", maxf(speed, 0.05))
@@ -951,6 +972,7 @@ func make_animated_copy() -> Array:
 	if mannequin != null:
 		mannequin.visible = false
 	var model := scene.instantiate() as Node3D
+	_recolour(model)
 	ToonStyle.apply(model, 0.0026)
 	GroundDecal.keep_off(model)
 	root.add_child(model)
@@ -967,6 +989,20 @@ func make_animated_copy() -> Array:
 	return [root, player]
 
 ## The idle clip this fighter stands in.
+## Steel's drawn greatsword: idle and jog in Mixamo's two-handed sword stance (the swings start and
+## end in it), back to the element's own idle and jog when sheathed.
+func set_sword_stance(on: bool) -> void:
+	if _idle_node == null or _jog_node == null or on == _sword_stance:
+		return
+	if on and not (_source_player.has_animation(SWORD_IDLE) and _source_player.has_animation(SWORD_RUN)):
+		return
+	_sword_stance = on
+	_idle_node.animation = SWORD_IDLE if on else _idle_for(_model_element)
+	_jog_node.animation = SWORD_RUN if on else &"Jog_Fwd"
+
+func is_sword_stance() -> bool:
+	return _sword_stance
+
 func get_idle_clip() -> StringName:
 	return _idle_for(_model_element)
 
@@ -989,6 +1025,44 @@ func apply_element_model(element_id: StringName) -> void:
 	_model_element = element_id
 	_swap_character(scene)
 
+## Shows colour `index` (0 = the model's own colours, n = the element's alt_palettes[n - 1]),
+## kept across element changes. Rebuilds the current model when the rig is already built.
+func set_palette(index: int) -> void:
+	if index == palette:
+		return
+	palette = index
+	if _retarget_modifier != null and element_models.has(_model_element):
+		_swap_character(element_models[_model_element])
+
+## Recoloured copies of model materials, per source material and palette (shared by instances).
+static var _palette_materials: Dictionary = {}
+
+## Gives a freshly instanced model the current palette's colours (before ToonStyle converts it).
+func _recolour(root: Node) -> void:
+	if palette <= 0 or _model_element.is_empty():
+		return
+	var element := load("res://resources/elements/%s.tres" % _model_element) as ElementDefinition
+	if element == null or palette > element.alt_palettes.size():
+		return
+	var colours: Dictionary = element.alt_palettes[palette - 1]
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		for surface in range(mesh.mesh.get_surface_count()):
+			var source := mesh.get_active_material(surface) as BaseMaterial3D
+			if source == null or not colours.has(source.resource_name):
+				continue
+			var key := "%d:%s:%d" % [source.get_instance_id(), _model_element, palette]
+			if not _palette_materials.has(key):
+				var copy := source.duplicate() as BaseMaterial3D
+				copy.resource_name = source.resource_name   # ToonStyle reads face_* names
+				copy.albedo_color = colours[source.resource_name]
+				if copy.emission_enabled:
+					copy.emission = colours[source.resource_name]
+				_palette_materials[key] = copy
+			mesh.set_surface_override_material(surface, _palette_materials[key])
+
 func _swap_character(scene: PackedScene) -> void:
 	var new_root := scene.instantiate() as Node3D
 	var new_skeleton: Skeleton3D = null
@@ -1000,6 +1074,7 @@ func _swap_character(scene: PackedScene) -> void:
 			new_root.free()
 		return
 	new_root.name = "CharacterModel"
+	_recolour(new_root)
 	# Cel-shaded with an ink outline: the game's illustrated look.
 	ToonStyle.apply(new_root, 0.0026)
 	GroundDecal.keep_off(new_root)
@@ -1027,6 +1102,10 @@ func _tint_mesh(mesh: MeshInstance3D, tint: Color) -> void:
 func get_model_element() -> StringName:
 	return _model_element
 
+## The visible model's skeleton (retargeted from the hidden animation source; swaps with the model).
+func get_model_skeleton() -> Skeleton3D:
+	return _target_skeleton
+
 ## Moves every skinned mesh from a rigged scene onto our animated skeleton (same bone names).
 func _attach_skinned_meshes(scene: PackedScene) -> Array[MeshInstance3D]:
 	var attached: Array[MeshInstance3D] = []
@@ -1051,6 +1130,9 @@ func _connect_combat_signals() -> void:
 		ability_controller.loadout_changed.connect(func(element: ElementDefinition) -> void:
 			var element_id: StringName = element.element_id if element != null else &""
 			apply_element_model(element_id)
+			_sword_stance = false
+			if _jog_node != null:
+				_jog_node.animation = &"Jog_Fwd"
 			if _idle_node != null:
 				_idle_node.animation = _idle_for(element_id))
 	var health := get_node_or_null(health_path) as HealthComponent
@@ -1204,7 +1286,8 @@ func _setup_animation_tree() -> void:
 	_idle_node = _animation_node(_idle_for(_model_element))
 	ground_blend.add_blend_point(_idle_node, 0.0)
 	ground_blend.add_blend_point(_animation_node("Walk"), 0.33)
-	ground_blend.add_blend_point(_animation_node("Jog_Fwd"), jog_speed_fraction)
+	_jog_node = _animation_node("Jog_Fwd")
+	ground_blend.add_blend_point(_jog_node, jog_speed_fraction)
 	ground_blend.add_blend_point(_animation_node("Sprint"), 1.0)
 	var ground_tree := AnimationNodeBlendTree.new()
 	ground_tree.add_node("Blend", ground_blend, Vector2(-200.0, 0.0))
@@ -1278,17 +1361,28 @@ func _setup_animation_tree() -> void:
 	root_tree.connect_node("ActionSpeed", 0, "ActionClip")
 	root_tree.connect_node("Action", 0, "Locomotion")
 	root_tree.connect_node("Action", 1, "ActionSpeed")
-	# Full-body layer on top (no bone filter) for moves that need the legs.
-	_full_clip = _animation_node(&"Idle")
-	root_tree.add_node("FullClip", _full_clip, Vector2(0.0, 200.0))
-	root_tree.add_node("FullSpeed", AnimationNodeTimeScale.new(), Vector2(200.0, 200.0))
+	# Full-body layer on top (no bone filter) for moves that need the legs: two clip slots behind a
+	# crossfade (see play_action) feeding one one-shot.
+	var full_switch := AnimationNodeTransition.new()
+	full_switch.xfade_time = 0.15
+	for index in 2:
+		var slot_name := "a" if index == 0 else "b"
+		var clip := _animation_node(&"Idle")
+		_full_slots.append(clip)
+		full_switch.add_input(slot_name)
+		root_tree.add_node("FullClip_" + slot_name, clip, Vector2(-200.0, 200.0 + 120.0 * index))
+		root_tree.add_node("FullSpeed_" + slot_name, AnimationNodeTimeScale.new(), Vector2(0.0, 200.0 + 120.0 * index))
+		root_tree.connect_node("FullSpeed_" + slot_name, 0, "FullClip_" + slot_name)
+	_full_clip = _full_slots[0]
+	root_tree.add_node("FullSwitch", full_switch, Vector2(200.0, 200.0))
+	root_tree.connect_node("FullSwitch", 0, "FullSpeed_a")
+	root_tree.connect_node("FullSwitch", 1, "FullSpeed_b")
 	var full_action := AnimationNodeOneShot.new()
 	full_action.fadein_time = 0.08
 	full_action.fadeout_time = 0.2
 	root_tree.add_node("FullAction", full_action, Vector2(400.0, 0.0))
-	root_tree.connect_node("FullSpeed", 0, "FullClip")
 	root_tree.connect_node("FullAction", 0, "Action")
-	root_tree.connect_node("FullAction", 1, "FullSpeed")
+	root_tree.connect_node("FullAction", 1, "FullSwitch")
 	root_tree.connect_node("output", 0, "FullAction")
 
 	_animation_tree = AnimationTree.new()

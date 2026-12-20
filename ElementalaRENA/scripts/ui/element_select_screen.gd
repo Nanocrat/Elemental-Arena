@@ -5,11 +5,13 @@ extends Control
 ## Six portrait cards along the bottom (the fighter's art on an accent gradient, the name, an
 ## accent bar and a small diamond that light up for the pick); a detail panel (name, motto,
 ## description, five ten-segment stats, the kit as a row of HUD-style ability tiles whose name
-## and description show on hover or focus); SELECT and BACK. Clicking the fighter emits
+## and description show on hover or focus); a COLOUR row of swatches above SELECT (the fighter's
+## alternate colours, owner 2026-12-19: the splash, cards and 3D fighter follow); SELECT and BACK. Clicking the fighter emits
 ## `stage_clicked` (they show off). MainMenu still stages the 3D fighter underneath for the
 ## match setup screen.
 
 signal element_changed(index: int, celebrate: bool)
+signal palette_changed(colour: int)
 signal confirmed
 signal back
 signal stage_clicked
@@ -41,6 +43,7 @@ var _ability_name: Label
 var _ability_text: Label
 var _select_button: PlateButton
 var _back_button: PlateButton
+var _swatches: Array[Swatch] = []
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +83,7 @@ func _init() -> void:
 	_select_button.offset_bottom = -44
 	_select_button.pressed.connect(func() -> void: confirmed.emit())
 	add_child(_select_button)
+	_build_swatches()
 	_back_button = PlateButton.new("BACK", UiKit.CRIMSON, 15)
 	_back_button.custom_minimum_size = Vector2(130, 34)
 	_back_button.position = Vector2(30, 66)
@@ -164,6 +168,44 @@ func _build_panel() -> void:
 	_ability_text.custom_minimum_size = Vector2(334, 54)
 	column.add_child(_ability_text)
 
+## COLOUR label and one swatch per colour, right-aligned just above SELECT.
+func _build_swatches() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.anchor_left = 1.0
+	row.anchor_right = 1.0
+	row.anchor_top = 1.0
+	row.anchor_bottom = 1.0
+	row.offset_left = -430
+	row.offset_right = -44
+	row.offset_top = -148
+	row.offset_bottom = -106
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	var label := UiKit.label("COLOUR", 11, UiKit.TEXT_DIM, 0)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	for colour in range(4):
+		var swatch := Swatch.new(colour)
+		swatch.pressed.connect(set_palette.bind(colour))
+		row.add_child(swatch)
+		_swatches.append(swatch)
+
+## Pick colour `colour` of the current fighter: stored for the match; the splash, cards and
+## swatches follow, and MainMenu recolours the 3D fighter (palette_changed).
+func set_palette(colour: int) -> void:
+	MatchSettings.player_palette = colour
+	for swatch in _swatches:
+		swatch.set_chosen(swatch.colour == colour)
+	for tile_index in range(_tiles.size()):
+		_tiles[tile_index].set_art(SplashArt.art(tile_index, colour))
+	_splash.show_element(selected, false, colour)
+	palette_changed.emit(colour)
+
+func swatches() -> Array[Swatch]:
+	return _swatches
+
 ## Left/right walk the element tiles; down from any tile reaches SELECT, up the kit.
 func _wire_focus() -> void:
 	ready.connect(func() -> void:
@@ -219,7 +261,14 @@ func select(index: int, celebrate: bool) -> void:
 	_ability_name.text = "PASSIVE  ·  %s" % element.passive_name.to_upper()
 	_ability_text.text = element.passive_description
 	_select_button.accent = accent
-	_splash.show_element(index, celebrate)
+	var colours := element.alt_palettes.size() + 1
+	if MatchSettings.player_palette >= colours:
+		MatchSettings.player_palette = 0
+	for swatch in _swatches:
+		swatch.visible = swatch.colour < colours
+		swatch.set_colours(element, index)
+		swatch.set_chosen(swatch.colour == MatchSettings.player_palette)
+	_splash.show_element(index, celebrate, MatchSettings.player_palette)
 	element_changed.emit(index, celebrate)
 
 func _show_ability(ability: AbilityDefinition) -> void:
@@ -268,6 +317,9 @@ class ElementTile extends Button:
 	var _element_id: StringName
 	var _color: Color
 	var _art: Texture2D
+	## Where the figure starts in the art (fraction of its height): splashes can carry empty space
+	## above the fighter (Steel's lounge), the card crops from the figure, not the image.
+	var _art_top: float = 0.0
 	var _chosen: bool = false
 	var _hovered: bool = false
 	var _pulse: float = 0.0
@@ -279,8 +331,7 @@ class ElementTile extends Button:
 		_index = index
 		_element_id = MatchSettings.ELEMENT_IDS[index]
 		_color = UiKit.menu_accent(index)
-		var art_path := "res://assets/ui/splash/%s.png" % _element_id
-		_art = load(art_path) as Texture2D if ResourceLoader.exists(art_path) else null
+		set_art(SplashArt.art(index, MatchSettings.player_palette))
 		var element := load("res://resources/elements/%s.tres" % _element_id) as ElementDefinition
 		_wip = element != null and element.work_in_progress
 		text = MatchSettings.ELEMENT_NAMES[index].to_upper()
@@ -310,6 +361,19 @@ class ElementTile extends Button:
 	func is_chosen() -> bool:
 		return _chosen
 
+	## The splash the card crops (follows the picked colour).
+	func set_art(texture: Texture2D) -> void:
+		_art = texture
+		_art_top = 0.0
+		if texture != null:
+			var image := texture.get_image()
+			if image != null and image.get_height() > 0:
+				_art_top = float(image.get_used_rect().position.y) / image.get_height()
+		queue_redraw()
+
+	func art() -> Texture2D:
+		return _art
+
 	func _process(delta: float) -> void:
 		var target := 1.0 if _chosen else (0.4 if (_hovered or has_focus()) else 0.0)
 		if not is_equal_approx(_glow, target):
@@ -331,7 +395,7 @@ class ElementTile extends Button:
 		if _art != null:
 			var art_height := box.size.y * ART_ZOOM
 			var art_width := art_height * _art.get_width() / _art.get_height()
-			var art := Rect2(Vector2(box.get_center().x - art_width * 0.5, box.position.y + box.size.y * ART_TOP), Vector2(art_width, art_height))
+			var art := Rect2(Vector2(box.get_center().x - art_width * 0.5, box.position.y + box.size.y * ART_TOP - art_height * _art_top), Vector2(art_width, art_height))
 			var shown := art.intersection(box)
 			var texel := Vector2(_art.get_size()) / art.size
 			var source := Rect2((shown.position - art.position) * texel, shown.size * texel)
@@ -360,6 +424,70 @@ class ElementTile extends Button:
 		ring.set_border_width_all(int(width))
 		ring.set_corner_radius_all(int(_style.corner_radius_top_left + width))
 		draw_style_box(ring, rect)
+
+
+## One colour in the COLOUR row: a small rounded tile split diagonally into the colour's two
+## most vivid hues (colour 0: the fighter's accent); the picked one is ringed and raised.
+class Swatch extends Button:
+	const SIZE: float = 30.0
+	var colour: int
+	var _main: Color = Color.GRAY
+	var _second: Color = Color.DIM_GRAY
+	var _chosen: bool = false
+
+	func _init(index: int) -> void:
+		colour = index
+		text = "COLOUR %d" % (index + 1)
+		clip_text = true   # the (invisible) text names it for focus code and tests; no width from it
+		custom_minimum_size = Vector2(SIZE + 6.0, SIZE + 8.0)
+		focus_mode = Control.FOCUS_ALL
+		flat = true
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			add_theme_stylebox_override(state, empty)
+		for color_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			add_theme_color_override(color_name, Color.TRANSPARENT)
+		pressed.connect(func() -> void: Sound.play(&"ui_click"))
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	## Takes the two most vivid colours of this palette (the accent and its shade for colour 0).
+	func set_colours(element: ElementDefinition, element_index: int) -> void:
+		var accent := UiKit.menu_accent(element_index)
+		if colour == 0 or colour > element.alt_palettes.size():
+			_main = accent
+			_second = accent.darkened(0.45)
+		else:
+			var vivid: Array = element.alt_palettes[colour - 1].values()
+			vivid.sort_custom(func(a: Color, b: Color) -> bool: return a.s * a.v > b.s * b.v)
+			_main = vivid[0]
+			_second = vivid[mini(1, vivid.size() - 1)]
+		queue_redraw()
+
+	func set_chosen(on: bool) -> void:
+		_chosen = on
+		queue_redraw()
+
+	func is_chosen() -> bool:
+		return _chosen
+
+	func _draw() -> void:
+		var lit := _chosen or has_focus() or is_hovered()
+		var box := Rect2(Vector2(3.0, 5.0 - (3.0 if _chosen else 0.0)), Vector2(SIZE, SIZE))
+		var style := ElementSelectScreen.tile_style()
+		style.set_corner_radius_all(6)
+		style.bg_color = _second
+		draw_style_box(style, box)
+		draw_colored_polygon([box.position + Vector2(3, 3), Vector2(box.end.x - 3, box.position.y + 3), Vector2(box.position.x + 3, box.end.y - 3)], _main)
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.border_color = Color.WHITE if _chosen else Color(1, 1, 1, 0.4 if lit else 0.15)
+		ring.set_border_width_all(2 if _chosen else 1)
+		ring.set_corner_radius_all(7)
+		draw_style_box(ring, box.grow(2.0 if _chosen else 0.0))
 
 
 ## One move in the kit row, drawn like the HUD's ability tile: icon on a dark rounded tile, an

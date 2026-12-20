@@ -205,6 +205,10 @@ var dodge_reference: Vector3 = Vector3.ZERO
 ## Temporary slow from statuses (quicksand): movement speed multiplier and how long it lasts.
 var _slow_factor: float = 1.0
 var _slow_left: float = 0.0
+## Heavy swings carry the fighter along with the clip's footwork (MeleeAttackDefinition.swing_travel):
+## a planar velocity added to normal ground/air movement, and how long it lasts.
+var _carry_velocity: Vector3 = Vector3.ZERO
+var _carry_left: float = 0.0
 ## Set every physics frame by a WaterZone the fighter is standing in (-INF when on land).
 var water_surface_y: float = -INF
 @export_group("Water")
@@ -292,6 +296,7 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 	if net_puppet:
 		remote_hit.emit(impulse, stun, 0.0)
 		return
+	_carry_left = 0.0
 	end_movement_ability()
 	_end_rail()
 	_levitating = false
@@ -468,6 +473,14 @@ func apply_slow(factor: float, seconds: float) -> void:
 		return
 	_slow_factor = minf(_slow_factor, factor) if _slow_left > 0.0 else factor
 	_slow_left = maxf(_slow_left, seconds)
+
+## Moves the fighter along `planar_velocity` for `seconds` on top of their own movement (a swing's
+## step forward). Knockback cancels it.
+func carry(planar_velocity: Vector3, seconds: float) -> void:
+	if net_puppet:
+		return
+	_carry_velocity = Vector3(planar_velocity.x, 0.0, planar_velocity.z)
+	_carry_left = seconds
 
 ## Online: show another player's dodge on their puppet (mode, style and the dodged signal),
 ## then hand back to running like a real dash ending.
@@ -923,6 +936,7 @@ func _physics_process(delta: float) -> void:
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	_carry_left = maxf(_carry_left - delta, 0.0)
 	_knockdown_immune_left = maxf(_knockdown_immune_left - delta, 0.0)
 	_wakeup_cooldown_left = maxf(_wakeup_cooldown_left - delta, 0.0)
 	_skid_cooldown = maxf(_skid_cooldown - delta, 0.0)
@@ -1093,6 +1107,9 @@ func _physics_process(delta: float) -> void:
 			var target_velocity := _requested_direction * target_speed
 			var deceleration := ground_deceleration if grounded else air_deceleration
 			var rate := acceleration if has_move_input else deceleration
+			if _carry_left > 0.0 and _skid_left <= 0.0:
+				target_velocity += _carry_velocity
+				rate = acceleration
 			# Ice benders keep their momentum: bleed speed slowly instead of stopping dead.
 			var planar_speed := Vector2(velocity.x, velocity.z).length()
 			if keep_air_momentum and not grounded and planar_speed > target_speed + 0.5:

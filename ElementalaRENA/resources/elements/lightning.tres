@@ -44,3 +44,4 @@ gauge_name = "Charge"
 gauge_source = 3
 gauge_rate = 8.0
 stat_control = 4
+alt_palettes = Array[Dictionary]([{"LF_Metal_Gold": Color(0.381, 0.896, 0.788, 1), "LF_Spark": Color(1, 0.485, 0.753, 1), "face_iris_lightning": Color(0.906, 0.713, 0.485, 1), "LF_Hair_Spark": Color(1, 0.537, 0.785, 1), "LF_Armor_Steel": Color(0.506, 0.293, 0.307, 1), "LF_Cloth_Violet": Color(0.65, 0.495, 0.272, 1)}, {"LF_Metal_Gold": Color(0.896, 0.381, 0.833, 1), "LF_Spark": Color(0.581, 1, 0.485, 1), "face_iris_lightning": Color(0.485, 0.906, 0.854, 1), "LF_Hair_Spark": Color(0.631, 1, 0.537, 1), "LF_Armor_Steel": Color(0.293, 0.506, 0.35, 1), "LF_Cloth_Violet": Color(0.272, 0.65, 0.621, 1)}, {"LF_Metal_Gold": Color(0.92, 0.9, 0.85, 1), "LF_Spark": Color(1, 0.762, 0.691, 1), "face_iris_lightning": Color(0.918, 1, 0.721, 1), "LF_Hair_Spark": Color(1, 0.782, 0.722, 1), "LF_Armor_Steel": Color(0.608, 0.559, 0.454, 1), "LF_Cloth_Violet": Color(0.687, 0.78, 0.508, 1)}])

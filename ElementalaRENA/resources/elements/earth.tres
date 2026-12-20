@@ -52,3 +52,4 @@ gauge_name = "Fortitude"
 gauge_source = 2
 gauge_rate = 1.4
 stat_control = 7
+alt_palettes = Array[Dictionary]([{"EF_Cloth_Brown": Color(0.554, 0.26, 0.358, 1), "face_iris_earth": Color(1, 0.981, 0.513, 1), "EF_Gem_Earth": Color(1, 0.55, 0.15, 1), "EF_Cloth_Forest": Color(0.539, 0.678, 0.321, 1), "EF_Cloth_Olive": Color(0.512, 0.38, 0.314, 1)}, {"EF_Metal_Gold": Color(0.75, 0.42, 0.2, 1), "EF_Cloth_Brown": Color(0.158, 0.123, 0.126, 1), "face_iris_earth": Color(0.282, 0.294, 0.234, 1), "EF_Gem_Earth": Color(1, 0.45, 0.1, 1), "EF_Cloth_Forest": Color(0.167, 0.194, 0.151, 1), "EF_Cloth_Olive": Color(0.146, 0.136, 0.123, 1)}, {"EF_Cloth_Brown": Color(0.238, 0.396, 0.278, 1), "face_iris_earth": Color(0.467, 0.589, 0.735, 1), "EF_Gem_Earth": Color(0.3, 0.95, 0.85, 1), "EF_Cloth_Forest": Color(0.293, 0.298, 0.485, 1), "EF_Cloth_Olive": Color(0.26, 0.366, 0.357, 1)}])

@@ -1,6 +1,6 @@
 extends Node
 ## Captures the element select screen to build/select/: the intro mid-rise, then per fighter
-## just after picking (shine, burst) and settled. Needs a window (no --headless):
+## just after picking (shine, burst) and settled, then the last fighter in each colour. Needs a window (no --headless):
 ## $GV --path . res://tools/select_capture/select_capture.tscn
 
 const MAIN_MENU: PackedScene = preload("res://scenes/ui/main_menu.tscn")
@@ -22,6 +22,12 @@ func _ready() -> void:
 		await _shot("select_%d_%s_pick.png" % [index + 1, MatchSettings.ELEMENT_IDS[index]])
 		await get_tree().create_timer(1.5).timeout
 		await _shot("select_%d_%s.png" % [index + 1, MatchSettings.ELEMENT_IDS[index]])
+	# The last fighter in every colour (COLOUR swatches).
+	for colour in range(1, select.swatches().size()):
+		select.set_palette(colour)
+		await get_tree().create_timer(0.6).timeout
+		await _shot("select_colour_%d.png" % colour)
+	select.set_palette(0)
 	get_tree().quit(0)
 
 func _shot(file_name: String) -> void:

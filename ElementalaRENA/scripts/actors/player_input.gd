@@ -35,6 +35,10 @@ func _ready() -> void:
 		health.depleted.connect(_on_depleted)
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	_select_element(int(settings.call("player_round_element")) if settings != null else 0)
+	# Our own fighter wears the colour picked on element select (online puppets keep colour 0).
+	var rig := get_parent().get_node_or_null("VisualRig") as PlayerAnimationController
+	if rig != null and settings != null and is_multiplayer_authority():
+		rig.set_palette(int(settings.get("player_palette")))
 
 ## Ability being aimed with hold-to-place (empty when none) and its ground marker.
 var _placing: StringName = &""

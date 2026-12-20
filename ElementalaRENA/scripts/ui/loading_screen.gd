@@ -129,7 +129,7 @@ func _populate(to_menu: bool, reload: bool) -> void:
 	_progress = 0.0
 	var element := clampi(MatchSettings.player_round_element(), 0, MatchSettings.ELEMENT_IDS.size() - 1)
 	_splash.index = -1   # always slide the art in
-	_splash.show_element(element, false)
+	_splash.show_element(element, false, MatchSettings.player_palette)
 	var accent := UiKit.menu_accent(element)
 	_card.visible = not to_menu
 	_status.text = "RETURNING TO MENU" if to_menu else "LOADING"

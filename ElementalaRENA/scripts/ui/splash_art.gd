@@ -8,8 +8,8 @@ extends Control
 ## their art in; `show_element(..., true)` punches it (the "show off"). Clicking the fighter
 ## emits `clicked`.
 ##
-## Art: assets/ui/splash/<element id>.png, transparent cutouts with a ≥24 px clear border (the
-## current ones are stand-ins rendered in-engine; see tools/splash_capture).
+## Art: assets/ui/splash/<element id>.png (colour 0) and <element id>_alt<n>.png (colour n),
+## transparent cutouts with a ≥24 px clear border, rendered in-engine by tools/splash_capture.
 
 signal clicked
 
@@ -26,9 +26,9 @@ const SHADOW_OFFSET: Vector2 = Vector2(0.012, 0.01)
 const SWEEP: PackedVector2Array = [Vector2(0, 0.3), Vector2(0.08, 0.12), Vector2(0.3, 0.18), Vector2(0.52, 0), Vector2(0.78, 0.1), Vector2(1, 0.04), Vector2(0.96, 0.7), Vector2(0.7, 0.92), Vector2(0.44, 0.8), Vector2(0.2, 1), Vector2(0.04, 0.84)]
 
 var index: int = -1
+var palette: int = 0
 var accent: Color = UiKit.CRIMSON
 
-var _textures: Array[Texture2D] = []
 var _hero: TextureRect
 var _shadow: TextureRect
 var _name: Label
@@ -42,9 +42,6 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	clip_contents = true
-	for element_id in MatchSettings.ELEMENT_IDS:
-		var splash_path := "res://assets/ui/splash/%s.png" % element_id
-		_textures.append(load(splash_path) as Texture2D if ResourceLoader.exists(splash_path) else null)
 	_shadow = _art_rect(true)
 	_hero = _art_rect(false)
 	var plate := VBoxContainer.new()
@@ -94,14 +91,24 @@ func _art_rect(silhouette: bool) -> TextureRect:
 	add_child(rect)
 	return rect
 
-## Shows fighter `element_index`; a new pick slides in, `celebrate` punches the art.
-func show_element(element_index: int, celebrate: bool) -> void:
+## A fighter's splash in colour `colour` (colour 0's art when that colour has none; null if neither exists).
+static func art(element_index: int, colour: int) -> Texture2D:
+	var base := "res://assets/ui/splash/%s" % MatchSettings.ELEMENT_IDS[element_index]
+	var path := "%s_alt%d.png" % [base, colour]
+	if colour <= 0 or not ResourceLoader.exists(path):
+		path = base + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+## Shows fighter `element_index` in colour `colour`; a new pick slides in (a new colour just swaps
+## the art), `celebrate` punches the art.
+func show_element(element_index: int, celebrate: bool, colour: int = 0) -> void:
 	var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[element_index]) as ElementDefinition
 	var changed := element_index != index
 	index = element_index
+	palette = colour
 	accent = UiKit.menu_accent(element_index)
-	_hero.texture = _textures[element_index]
-	_shadow.texture = _textures[element_index]
+	_hero.texture = art(element_index, colour)
+	_shadow.texture = _hero.texture
 	(_shadow.material as ShaderMaterial).set_shader_parameter("fill", Color(accent.darkened(0.35), 0.85))
 	_name.text = element.display_name.to_upper()
 	_motto.text = element.motto

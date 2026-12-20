@@ -32,6 +32,7 @@ func _spawn_arena() -> Node:
 func _test_countdown_and_knockout() -> void:
 	MatchSettings.rounds_to_win = 2
 	MatchSettings.rival_element = 2
+	MatchSettings.player_palette = 3
 	MatchSettings.start_new_match()
 	var arena := _spawn_arena()
 	await get_tree().physics_frame
@@ -41,6 +42,9 @@ func _test_countdown_and_knockout() -> void:
 	var abilities := player.get_node("AbilityController") as AbilityController
 	_check(match_node.state == ArenaMatch.State.COUNTDOWN, "a round starts with a countdown")
 	_check(player.is_input_locked() and not abilities.begin_ability(&"q", AimContext.new()), "fighters are locked during the countdown")
+	_check((player.get_node("VisualRig") as PlayerAnimationController).palette == 3 and (ai.get_node("VisualRig") as PlayerAnimationController).palette == 0,
+		"the player wears the colour picked on element select; the rival keeps its own")
+	MatchSettings.player_palette = 0
 	var rival_element := (ai.get_node("AbilityController") as AbilityController).get_element()
 	_check(rival_element != null and rival_element.element_id == &"earth", "the rival uses the element picked on the title screen")
 	await get_tree().create_timer(4.3 + VersusBanner.SHOW_SECONDS).timeout   # round 1 opens with the versus intro

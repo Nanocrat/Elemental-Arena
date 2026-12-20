@@ -105,8 +105,29 @@ func _test_flow() -> void:
 	select.select(2, false)
 	await _frames(2)
 	_check(splash.index == 2 and splash.hero().texture.resource_path.ends_with("splash/earth.png"), "picking Earth swaps the splash art")
+	# Alternate colours (owner 2026-12-19): one swatch per colour; splash, cards and 3D fighter follow.
+	_check(select.swatches().size() == 4 and select.swatches()[0].is_chosen(), "four colour swatches, the first picked")
+	select.swatches()[2].pressed.emit()
+	await _frames(2)
+	_check(MatchSettings.player_palette == 2 and select.swatches()[2].is_chosen() and not select.swatches()[0].is_chosen(), "clicking a swatch picks that colour")
+	_check(splash.hero().texture.resource_path.ends_with("splash/earth_alt2.png") and select.tile(2).art().resource_path.ends_with("splash/earth_alt2.png"),
+		"the splash and the card show that colour")
+	var earth_rig := (fighters[2] as Node).get_node("VisualRig") as PlayerAnimationController
+	var earth := load("res://resources/elements/earth.tres") as ElementDefinition
+	var cloth: Color = earth.alt_palettes[1]["EF_Cloth_Forest"]
+	var worn := earth_rig.find_children("*", "MeshInstance3D", true, false).any(func(mesh: MeshInstance3D) -> bool:
+		for surface in range(mesh.get_surface_override_material_count()):
+			var toon := mesh.get_surface_override_material(surface) as ShaderMaterial
+			if toon != null and toon.get_shader_parameter("albedo") == cloth:
+				return true
+		return false)
+	_check(earth_rig.palette == 2 and worn, "the 3D fighter wears it (tunic recoloured)")
 	select.select(1, false)
 	await _frames(2)
+	_check(MatchSettings.player_palette == 2 and splash.hero().texture.resource_path.ends_with("splash/water_alt2.png"), "the colour carries over to the next fighter")
+	select.set_palette(0)
+	await _frames(2)
+	_check(splash.hero().texture.resource_path.ends_with("splash/water.png"), "colour 1 is the default art")
 	_check(select.kit_tiles().size() >= 7, "the kit row shows every ability (%d)" % select.kit_tiles().size())
 	_key(KEY_ESCAPE)
 	await _frames(2)

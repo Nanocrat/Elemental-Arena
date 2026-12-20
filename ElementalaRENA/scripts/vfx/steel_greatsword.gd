@@ -1,31 +1,78 @@
 class_name SteelGreatsword
 extends Node3D
-## Steel's greatsword (the "Greatsword" of steel_props.glb). Slung across his back; drawn for his
-## basic attacks and the airborne Momentum Strike, sheathed again shortly after. Drawn, it follows
-## both hands: the Mixamo swings are two-handed, so with both palms on the hilt the grip sits
-## between them and the blade runs from the left hand out through the right.
-## Driven only by `ability_started`, which also fires for online puppets, so every peer shows it.
+## Steel's greatsword (the "Greatsword" of steel_props.glb), wielded the way Mixamo's Great Sword
+## Pack moves (D61):
+##  - Sheathed: slung down his back from behind the right shoulder (where the pack's draw grabs it).
+##  - Drawn by his basic attacks and the airborne Momentum Strike: the rig switches to the pack's
+##    two-handed sword stance (idle + run), and the sword is held rigidly in his right fist along the
+##    stance's hilt line (see GRIP_*), so it follows the clip's swings exactly.
+##  - After HOLD_SECONDS without a swing he sheathes it: the pack's draw played backwards
+##    (`mixamo/GS_Sheath`); the sword moves to his back on the frame his hand reaches the shoulder.
+## Driven only by `ability_started` (fires for online puppets too) and local timers, so every peer
+## shows the same thing without extra network traffic.
 
 var abilities: AbilityController
 var rig: PlayerAnimationController
 
-## How long the sword stays in hand after the last swing.
-const HOLD_SECONDS: float = 1.6
-## One-handed grip (right hand, bone space): blade out past the thumb, edge forward.
-var hand_transform: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, deg_to_rad(90.0))), Vector3(0.0, 0.08, 0.0))
-## Across the back (spine_03 space: +X = his left, +Y = up, -Z = behind him): grip over the right
-## shoulder, blade flat against the back, point down past the left hip.
-var back_transform: Transform3D = _back_slung(Vector3(0.55, -0.83, 0.0), Vector3(-0.2, 0.25, -0.2))
+## Out of combat this long after the last swing, he puts the sword away.
+const HOLD_SECONDS: float = 3.0
+const SHEATH_CLIP: StringName = &"mixamo/GS_Sheath"
+const SHEATH_SPEED: float = 1.3
+## GS_Sheath is 40 frames at 30 fps; the hand lets go behind the shoulder at frame 24.
+const SHEATH_LENGTH: float = 40.0 / 30.0
+const SHEATH_RELEASE: float = 24.0 / 30.0
+## Hand-offs glide instead of jumping: back -> hands over DRAW_GLIDE seconds when drawn; hands ->
+## back over the last SHEATH_GLIDE (clip seconds) before the sheath's release frame.
+const DRAW_GLIDE: float = 0.15
+const SHEATH_GLIDE: float = 0.3
+## The left hand lets go of the grip over this long (clip seconds) at the start of the sheath.
+const SHEATH_LET_GO: float = 0.25
 
-## Palms closer than the first value: fully two-handed; farther than the second: one-handed.
-const TWO_HANDS: Vector2 = Vector2(0.3, 0.5)
+## Grip in the right hand (hand_r space of the visible model). GRIP_AXIS is the blade direction: the
+## hilt line from the left fist through the right one, measured on the original Mixamo X Bot data
+## (where the hands aren't distorted by retargeting), averaged over all eight greatsword clips (they
+## agree within ~8 deg), and carried into Steel's hand frame by matching his hand rotations to the
+## X Bot's frame by frame. It reproduces the sword in Mixamo's own previews of the pack. GRIP_FIST
+## is the right fist's centre on Steel's model; the fist sits GRIP_ALONG above the middle of the
+## grip, next to the guard. The sword is rigid in that hand (in the pack the left hand slides along
+## the hilt, so aiming between both fists made it wobble).
+const GRIP_FIST: Vector3 = Vector3(-0.03, 0.10, 0.0)
+const GRIP_AXIS: Vector3 = Vector3(-0.193, 0.657, 0.729)
+const GRIP_ALONG: float = 0.06
+var hand_transform: Transform3D = _grip()
+## On the back (spine_03 space: +X = his left, +Y = up, -Z = behind him): hilt behind the right
+## shoulder, blade steep down the back (tip behind the left calf), held clear of the back and the
+## kasa's brim.
+var back_transform: Transform3D = _back_slung(Vector3(0.32, -0.95, 0.0), Vector3(-0.17, 0.3, -0.3))
 
+## Blade trail: the band swept between these two points along the blade (sword space, metres from
+## the grip) over the last TRAIL_SECONDS (by time, so it looks the same at any frame rate). It
+## only shows while the tip moves faster than
+## TRAIL_SPEED.x (full at .y, m/s): the clips' strikes run 35-50 m/s, their wind-ups under 25, so
+## only the blows leave a trail.
+const TRAIL_SECONDS: float = 0.14
+const TRAIL_BASE: float = 0.45
+const TRAIL_TIP: float = 1.6
+const TRAIL_SPEED: Vector2 = Vector2(24.0, 38.0)
+const TRAIL_COLOR: Color = Color(0.86, 0.95, 1.0)
+
+enum State { SHEATHED, DRAWN, SHEATHING }
+var _state: State = State.SHEATHED
 var _skeleton: Skeleton3D
 var _back: BoneAttachment3D
 var _bone_r: int = -1
-var _bone_l: int = -1
 var _sword: Node3D
 var _held_left: float = 0.0
+var _sheath_time: float = 0.0
+var _draw_from: Transform3D
+var _draw_left: float = 0.0
+## Trail samples, newest last: [blade base, tip, strength 0-1, time (s)].
+var _trail: Array = []
+var _trail_tip: Vector3
+var _trail_mesh: ImmediateMesh
+var _trail_clock: float = 0.0
+## Keeps his left fist on the grip while the sword is in his hands (see GreatswordGripIK).
+var _grip_ik: GreatswordGripIK
 
 func _ready() -> void:
 	if abilities != null:
@@ -36,68 +83,163 @@ func _process(delta: float) -> void:
 	if not is_steel:
 		if _sword != null and is_instance_valid(_sword):
 			_sword.visible = false
+		if _trail_mesh != null:
+			_trail_mesh.clear_surfaces()
+		if _grip_ik != null and is_instance_valid(_grip_ik):
+			_grip_ik.influence = 0.0
+		_state = State.SHEATHED
 		return
 	_ensure_attachments()
 	if _sword == null:
 		return
 	_sword.visible = true
-	_held_left = maxf(_held_left - delta, 0.0)
-	if (_held_left > 0.0) != is_drawn():
-		_set_drawn(_held_left > 0.0)
+	_update_trail(delta)
+	_draw_left = maxf(_draw_left - delta, 0.0)
+	if _grip_ik != null and is_instance_valid(_grip_ik):
+		_grip_ik.influence = _left_hand_weight()
+	match _state:
+		State.DRAWN:
+			_held_left -= delta
+			if _held_left <= 0.0:
+				_start_sheath()
+		State.SHEATHING:
+			_sheath_time += delta * SHEATH_SPEED
+			if is_drawn() and _sheath_time >= SHEATH_RELEASE:
+				_put_on_back()
+			if _sheath_time >= SHEATH_LENGTH:
+				_state = State.SHEATHED
+				rig.set_sword_stance(false)
 
+## How firmly the left hand is on the grip: fades in with the draw glide, out as the sheath starts.
+func _left_hand_weight() -> float:
+	match _state:
+		State.DRAWN:
+			return 1.0 - _draw_left / DRAW_GLIDE
+		State.SHEATHING:
+			return clampf(1.0 - _sheath_time / SHEATH_LET_GO, 0.0, 1.0)
+	return 0.0
+
+## True while the sword is in his hands (drawn, or sheathing before the hand lets go).
 func is_drawn() -> bool:
 	return _sword != null and is_instance_valid(_sword) and _sword.get_parent() == self
 
-## Drawn: a child of this node, placed from the hand bones every pose update (`_follow_hands`).
-func _set_drawn(drawn: bool) -> void:
-	_sword.reparent(self if drawn else _back, false)
-	if drawn:
-		_follow_hands()
-	else:
-		_sword.transform = back_transform
+func is_sheathing() -> bool:
+	return _state == State.SHEATHING
 
+func _on_ability_started(ability: AbilityDefinition) -> void:
+	if ability == null or not (ability.basic_attack or ability.ability_id == &"steel_air_strike"):
+		return
+	_held_left = HOLD_SECONDS
+	_state = State.DRAWN
+	if rig != null:
+		rig.set_sword_stance(true)
+	if _sword != null and is_instance_valid(_sword) and not is_drawn():
+		_draw_from = _sword.global_transform
+		_draw_left = DRAW_GLIDE
+		_sword.reparent(self, false)
+		_follow_hands()
+
+func _start_sheath() -> void:
+	_state = State.SHEATHING
+	_sheath_time = 0.0
+	if rig == null or not rig.play_action(SHEATH_CLIP, SHEATH_SPEED, false):
+		_put_on_back()   # no clip: just put it away
+		_state = State.SHEATHED
+		if rig != null:
+			rig.set_sword_stance(false)
+
+func _put_on_back() -> void:
+	_sword.reparent(_back, false)
+	_sword.transform = back_transform
+
+## Drawn: placed from the hand bones on every pose update (a child of this node, not of a bone
+## attachment, so nothing overwrites it afterwards).
 func _follow_hands() -> void:
 	if not is_drawn() or _skeleton == null or not is_instance_valid(_skeleton):
 		return
-	var right := _skeleton.global_transform * _skeleton.get_bone_global_pose(_bone_r)
-	var left := _skeleton.global_transform * _skeleton.get_bone_global_pose(_bone_l)
-	var one_hand := right * hand_transform
-	var right_palm := one_hand.origin
-	var left_palm := left * hand_transform.origin
-	var both := clampf((TWO_HANDS.y - right_palm.distance_to(left_palm)) / (TWO_HANDS.y - TWO_HANDS.x), 0.0, 1.0)
-	var blade := one_hand.basis.y.normalized()
-	var along := blade.slerp((right_palm - left_palm).normalized(), both)
-	var turned := Basis(Quaternion(blade, along)) * one_hand.basis
-	_sword.global_transform = Transform3D(turned, right_palm.lerp((right_palm + left_palm) * 0.5, both))
+	var target := sword_in_hands()
+	if _state == State.SHEATHING:
+		var toward_back := clampf((_sheath_time - (SHEATH_RELEASE - SHEATH_GLIDE)) / SHEATH_GLIDE, 0.0, 1.0)
+		target = target.interpolate_with(_back.global_transform * back_transform, toward_back)
+	elif _draw_left > 0.0:
+		target = _draw_from.interpolate_with(target, 1.0 - _draw_left / DRAW_GLIDE)
+	_sword.global_transform = target
 
-func _on_ability_started(ability: AbilityDefinition) -> void:
-	if ability != null and (ability.basic_attack or ability.ability_id == &"steel_air_strike"):
-		_held_left = HOLD_SECONDS
-		if _sword != null and is_instance_valid(_sword) and not is_drawn():
-			_set_drawn(true)
+## Where the sword sits for the current pose of his right hand.
+func sword_in_hands() -> Transform3D:
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bone_r) * hand_transform
+
+## Samples the blade each frame and rebuilds the trail ribbon (thin, faded tail; bright at the blade).
+func _update_trail(delta: float) -> void:
+	if _trail_mesh == null:
+		_trail_mesh = ImmediateMesh.new()
+		var instance := MeshInstance3D.new()
+		instance.name = "BladeTrail"
+		instance.top_level = true
+		instance.mesh = _trail_mesh
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.vertex_color_use_as_albedo = true
+		instance.material_override = material
+		add_child(instance)
+		instance.global_transform = Transform3D.IDENTITY
+	var blade := _sword.global_transform
+	var tip := blade * Vector3(0.0, TRAIL_TIP, 0.0)
+	var speed := tip.distance_to(_trail_tip) / maxf(delta, 0.001)
+	_trail_tip = tip
+	_trail_clock += delta
+	if is_drawn() and _state == State.DRAWN and _draw_left <= 0.0:
+		_trail.append([blade * Vector3(0.0, TRAIL_BASE, 0.0), tip, clampf(inverse_lerp(TRAIL_SPEED.x, TRAIL_SPEED.y, speed), 0.0, 1.0), _trail_clock])
+	while not _trail.is_empty() and _trail_clock - float(_trail[0][3]) > TRAIL_SECONDS:
+		_trail.pop_front()
+	_trail_mesh.clear_surfaces()
+	if _trail.size() < 2:
+		return
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in range(_trail.size() - 1):
+		var a: Array = _trail[index]
+		var b: Array = _trail[index + 1]
+		var color_a := Color(TRAIL_COLOR, a[2] * 0.9 * (1.0 - (_trail_clock - float(a[3])) / TRAIL_SECONDS))
+		var color_b := Color(TRAIL_COLOR, b[2] * 0.9 * (1.0 - (_trail_clock - float(b[3])) / TRAIL_SECONDS))
+		for corner in [[a, 0, color_a], [a, 1, color_a], [b, 1, color_b], [a, 0, color_a], [b, 1, color_b], [b, 0, color_b]]:
+			_trail_mesh.surface_set_color(corner[2])
+			_trail_mesh.surface_add_vertex((corner[0] as Array)[corner[1]])
+	_trail_mesh.surface_end()
 
 ## The sword rides the bones of whichever model is showing (models swap on element change).
 func _ensure_attachments() -> void:
 	if _skeleton != null and is_instance_valid(_skeleton) and is_instance_valid(_sword):
 		return
 	_skeleton = null
-	var skeletons := rig.find_children("*", "Skeleton3D", true, false)
-	if skeletons.is_empty():
-		return
-	var skeleton := skeletons[0] as Skeleton3D
-	if skeleton.find_bone("hand_r") < 0 or skeleton.find_bone("hand_l") < 0 or skeleton.find_bone("spine_03") < 0:
+	# The visible model's skeleton, not the hidden animation source: their hands sit ~7 cm apart.
+	var skeleton := rig.get_model_skeleton()
+	if skeleton == null or skeleton.find_bone("hand_r") < 0 or skeleton.find_bone("spine_03") < 0:
 		return
 	_skeleton = skeleton
 	_bone_r = skeleton.find_bone("hand_r")
-	_bone_l = skeleton.find_bone("hand_l")
 	_back = _attach(&"spine_03")
 	skeleton.skeleton_updated.connect(_follow_hands)
+	_grip_ik = GreatswordGripIK.new()
+	_grip_ik.name = "GreatswordGripIK"
+	_grip_ik.sword = self
+	_grip_ik.influence = 0.0
+	skeleton.add_child(_grip_ik)
 	_sword = SteelShard.make_prop("Greatsword")
 	if _sword == null:
 		return
 	_sword.name = "Greatsword"
+	_state = State.SHEATHED
 	_back.add_child(_sword)
 	_sword.transform = back_transform
+
+## GRIP_* as a transform: blade (+Y) along the hilt line, edge (+X) facing where the fingers point.
+static func _grip() -> Transform3D:
+	var blade := GRIP_AXIS.normalized()
+	var edge := (Vector3.UP - blade * blade.dot(Vector3.UP)).normalized()
+	return Transform3D(Basis(edge, blade, edge.cross(blade)), GRIP_FIST - blade * GRIP_ALONG)
 
 static func _back_slung(blade: Vector3, grip: Vector3) -> Transform3D:
 	var along := blade.normalized()

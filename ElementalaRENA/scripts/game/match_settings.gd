@@ -23,6 +23,9 @@ const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res:
 
 # --- Match setup (title screen) ---
 var player_element: int = 0
+## Colour picked on element select (0 = default; see ElementDefinition.alt_palettes), kept when
+## the element changes. Only the player's own fighter wears it (rivals use their own models).
+var player_palette: int = 0
 ## -1 = random each match.
 var rival_element: int = RANDOM_ELEMENT
 var rounds_to_win: int = 2

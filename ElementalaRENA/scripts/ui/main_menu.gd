@@ -146,6 +146,7 @@ func _stage_fighter(index: int) -> void:
 		_park(fighter)
 	var shot := _stage.show_element(index, UiKit.menu_accent(index))
 	var fighter := _fighters[index]
+	(fighter.get_node("VisualRig") as PlayerAnimationController).set_palette(MatchSettings.player_palette)
 	fighter.process_mode = Node.PROCESS_MODE_INHERIT
 	fighter.global_position = (shot[0] as Vector3) + Vector3.UP * 0.05
 	fighter.velocity = Vector3.ZERO
@@ -168,6 +169,9 @@ func _build_ui() -> void:
 	_ui.add_child(_main_screen)
 	_select_screen = ElementSelectScreen.new()
 	_select_screen.element_changed.connect(_on_element_changed)
+	_select_screen.palette_changed.connect(func(colour: int) -> void:
+		if _shown >= 0:
+			(_fighters[_shown].get_node("VisualRig") as PlayerAnimationController).set_palette(colour))
 	_select_screen.confirmed.connect(func() -> void:
 		if _training_mode:
 			MatchSettings.training_mode = true

@@ -17,6 +17,7 @@ func _run() -> void:
 	_test_kit()
 	await _test_momentum()
 	await _test_greatsword()
+	await _test_greatsword_flow()
 	await _test_fan_and_planting()
 	await _test_razor_orbit()
 	await _test_grapple()
@@ -140,8 +141,38 @@ func _test_greatsword() -> void:
 	await get_tree().create_timer(0.45).timeout
 	var dealt := before - _health(rival).current_health
 	_check(dealt >= 12.0, "the first swing hits hard (%.1f, Chain Blade did 7)" % dealt)
+	_check(player.get_node("VisualRig").is_sword_stance(), "drawn, he stands in the two-handed sword stance")
 	await get_tree().create_timer(SteelGreatsword.HOLD_SECONDS + 0.3).timeout
-	_check(not sword.is_drawn(), "the greatsword goes back on his back after the swings")
+	_check(sword.is_sheathing(), "after a few seconds without swinging he sheathes it (reversed draw)")
+	await get_tree().create_timer(SteelGreatsword.SHEATH_LENGTH / SteelGreatsword.SHEATH_SPEED).timeout
+	_check(not sword.is_drawn() and not player.get_node("VisualRig").is_sword_stance(), "the greatsword is back on his back and the stance ends")
+	var model := (player.get_node("VisualRig") as PlayerAnimationController).get_model_skeleton()
+	_check(is_zero_approx((model.get_node("GreatswordGripIK") as GreatswordGripIK).influence), "sheathed, his left hand is free again")
+	await _close(parts)
+
+## D63: the sword sits in the visible model's right fist, a swing at nobody carries him forward with
+## the clip's footwork, and the blade draws its own trail instead of the generic melee arc.
+func _test_greatsword_flow() -> void:
+	var parts := await _arena()
+	var player := parts[1] as CharacterMovement
+	var rival := parts[2] as CharacterMovement
+	rival.global_position = player.global_position + Vector3(30.0, 0.0, 0.0)   # nobody to stop short of
+	var sword := player.get_node("SteelGreatsword") as SteelGreatsword
+	var rig := player.get_node("VisualRig") as PlayerAnimationController
+	var combo := player.get_node("BasicAttackComboController") as BasicAttackComboController
+	var start := player.global_position
+	_check(combo.request_attack(), "a greatsword swing at nobody starts")
+	await get_tree().process_frame
+	_check(find_child("MeleeArc", true, false) == null and get_tree().current_scene.find_child("MeleeArc", true, false) == null, "the greatsword draws no generic melee arc")
+	await get_tree().create_timer(0.4).timeout
+	var skeleton := rig.get_model_skeleton()
+	var hand := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_r"))
+	_check(sword.is_drawn() and sword._sword.global_position.distance_to(hand.origin) < 0.2, "the greatsword is held in the visible model's right fist (%.2f m)" % sword._sword.global_position.distance_to(hand.origin))
+	var grip_ik := skeleton.get_node_or_null("GreatswordGripIK") as GreatswordGripIK
+	_check(grip_ik != null and grip_ik.influence > 0.9, "his left hand is held on the grip while the sword is drawn")
+	await get_tree().create_timer(0.5).timeout
+	var moved := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
+	_check(moved > 0.5 and moved < 1.2, "the swing carries him forward with its footwork (%.2f m of 0.8)" % moved)
 	await _close(parts)
 
 func _test_grapple() -> void:

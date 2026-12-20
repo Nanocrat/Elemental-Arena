@@ -27,18 +27,41 @@ func activate(aim: AimContext) -> bool:
 		_forward.y = 0.0
 	_forward = _forward.normalized()
 	_step_in(aim)
+	if _attack.self_slow_seconds > 0.0 and user is CharacterMovement:
+		(user as CharacterMovement).apply_slow(_attack.self_slow_factor, _attack.self_slow_seconds)
+		_carry_forward(aim)
 	_collect_excluded_rids(user)
 	if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
 		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _startup + _attack.active_seconds + 0.08, _attack.effect_color)
-	else:
+	elif _attack.effect_style == MeleeAttackDefinition.EffectStyle.ARC:
 		_spawn_melee_arc()
 	return true
+
+## Steps along with the swing clip (swing_travel), but never closer to the aimed enemy than the
+## stop distance (after whatever the step-in already closes).
+func _carry_forward(aim: AimContext) -> void:
+	var travel := _attack.swing_travel
+	var target := aim.hit_node as CharacterMovement   # an enemy, not whatever the aim ray hit
+	if target != null:
+		var offset := target.global_position - user.global_position
+		offset.y = 0.0
+		var room := offset.length() - _stop_distance()
+		if _step_left > 0.0:
+			room -= STEP_IN_SPEED * STEP_IN_SECONDS
+		travel = minf(travel, maxf(room, 0.0))
+	if travel > 0.01:
+		(user as CharacterMovement).carry(_forward * travel / _attack.self_slow_seconds, _attack.self_slow_seconds)
 
 ## The small step a melee auto takes toward the enemy AutoAim picked (D45): speed, longest
 ## duration, and how close it stops.
 const STEP_IN_SPEED: float = 8.0
 const STEP_IN_SECONDS: float = 0.22
 const STEP_IN_STOP: float = 1.5
+
+## How close a step stops: STEP_IN_STOP, or half the reach for heavy weapon swings (swing_travel), so
+## a greatsword isn't swung from inside the enemy.
+func _stop_distance() -> float:
+	return maxf(STEP_IN_STOP, _attack.attack_range * 0.5) if _attack.swing_travel > 0.0 else STEP_IN_STOP
 var _step_target: Node3D
 var _step_left: float = 0.0
 
@@ -46,12 +69,12 @@ var _step_left: float = 0.0
 ## the fighter's face), and turn to face them, so palms connect instead of whiffing short.
 func _step_in(aim: AimContext) -> void:
 	var movement := user as CharacterMovement
-	var target := aim.hit_node as Node3D
+	var target := aim.hit_node as CharacterMovement   # an enemy, not whatever the aim ray hit
 	if not _attack.basic_attack or movement == null or movement.net_puppet or target == null or not movement.is_on_floor():
 		return
 	var offset := target.global_position - user.global_position
 	offset.y = 0.0
-	if offset.length() < STEP_IN_STOP or offset.length() > _attack.attack_range + AutoAim.EXTRA_REACH + 0.5:
+	if offset.length() < _stop_distance() or offset.length() > _attack.attack_range + AutoAim.EXTRA_REACH + 0.5:
 		return
 	_step_target = target
 	_step_left = STEP_IN_SECONDS
@@ -66,7 +89,7 @@ func _update_step(delta: float) -> void:
 		return
 	var offset := _step_target.global_position - user.global_position
 	offset.y = 0.0
-	if offset.length() <= STEP_IN_STOP:
+	if offset.length() <= _stop_distance():
 		_step_left = 0.0
 		return
 	var step := offset.normalized() * STEP_IN_SPEED

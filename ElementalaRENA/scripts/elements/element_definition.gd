@@ -20,6 +20,10 @@ extends Resource
 @export_range(1, 10, 1) var stat_mobility: int = 5
 ## Control (D22 budget axis): roots, freezes, launches, zoning. The five stats sum to 30.
 @export_range(1, 10, 1) var stat_control: int = 5
+## Alternate colours picked on element select (owner 2026-12-19). Colour 0 is the model's own;
+## colour n is entry n - 1 here: model material name -> albedo (sRGB). Unlisted materials keep
+## their colour. See PlayerAnimationController.set_palette.
+@export var alt_palettes: Array[Dictionary] = []
 
 @export_group("Movement Traits")
 ## Ground jump strength multiplier (Air's low gravity already makes its jumps much higher).
