@@ -27,9 +27,7 @@ func activate(aim: AimContext) -> bool:
 		_forward.y = 0.0
 	_forward = _forward.normalized()
 	_step_in(aim)
-	if _attack.self_slow_seconds > 0.0 and user is CharacterMovement:
-		(user as CharacterMovement).apply_slow(_attack.self_slow_factor, _attack.self_slow_seconds)
-		_carry_forward(aim)
+	begin_swing(_forward, _carry_room(aim))
 	_collect_excluded_rids(user)
 	if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
 		InkTrail.follow(_skeleton_of(user), _attack.trail_bones, _startup + _attack.active_seconds + 0.08, _attack.effect_color)
@@ -37,20 +35,18 @@ func activate(aim: AimContext) -> bool:
 		_spawn_melee_arc()
 	return true
 
-## Steps along with the swing clip (swing_travel), but never closer to the aimed enemy than the
-## stop distance (after whatever the step-in already closes).
-func _carry_forward(aim: AimContext) -> void:
-	var travel := _attack.swing_travel
+## How far the swing's footwork may carry the attacker: up to the stop distance from the aimed
+## enemy, after whatever the step-in already closes (no enemy: no limit).
+func _carry_room(aim: AimContext) -> float:
 	var target := aim.hit_node as CharacterMovement   # an enemy, not whatever the aim ray hit
-	if target != null:
-		var offset := target.global_position - user.global_position
-		offset.y = 0.0
-		var room := offset.length() - _stop_distance()
-		if _step_left > 0.0:
-			room -= STEP_IN_SPEED * STEP_IN_SECONDS
-		travel = minf(travel, maxf(room, 0.0))
-	if travel > 0.01:
-		(user as CharacterMovement).carry(_forward * travel / _attack.self_slow_seconds, _attack.self_slow_seconds)
+	if target == null:
+		return INF
+	var offset := target.global_position - user.global_position
+	offset.y = 0.0
+	var room := offset.length() - _stop_distance()
+	if _step_left > 0.0:
+		room -= STEP_IN_SPEED * STEP_IN_SECONDS
+	return room
 
 ## The small step a melee auto takes toward the enemy AutoAim picked (D45): speed, longest
 ## duration, and how close it stops.

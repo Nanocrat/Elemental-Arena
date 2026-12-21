@@ -89,7 +89,9 @@ func _test_kit() -> void:
 	_check(combo != null and combo.attacks.size() == 3 and combo.attacks.all(func(a: AbilityDefinition) -> bool: return a is MeleeAttackDefinition), "Shadow's palms are all melee")
 	_check(combo.attacks.all(func(a: AbilityDefinition) -> bool: return (a as MeleeAttackDefinition).effect_style == MeleeAttackDefinition.EffectStyle.INK and not (a as MeleeAttackDefinition).trail_bones.is_empty()),
 		"every hit draws ink trails (no generic arc)")
-	_check(combo.attacks[2].cast_animation == &"mixamo/HurricaneKick" and combo.attacks[2].cast_animation_speed >= 2.0, "the finisher is a sped-up Hurricane Kick")
+	# D64: one continuous Mixamo take (uppercut, rising strike, palm thrust), full body, chained.
+	_check(combo.attacks.all(func(a: AbilityDefinition) -> bool: return String(a.cast_animation).begins_with("mixamo/Shadow_Combo") and a.cast_full_body),
+		"the palms are one continuous full-body take")
 	_check(MatchSettings.element_loadout(SHADOW) != null, "Shadow's loadout loads")
 
 func _test_dread_and_fade() -> void:
@@ -583,6 +585,7 @@ func _test_palm_reach_and_feel() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_check(player.global_position.distance_to(start) > 0.4, "steps in toward them (%.2f m)" % player.global_position.distance_to(start))
 	_check(health.current_health < health.maximum_health, "and connects")
+	_check(not (player.get_node("VisualRig") as PlayerAnimationController).is_sword_stance(), "his autos don't put him in Steel's greatsword stance")
 	# D46: his string has light hitstun (just past the gap to his next blow) and the kick shoves a little.
 	var elbow := load("res://resources/abilities/shadow_basic_attack_2.tres") as MeleeAttackDefinition
 	var combo := load("res://resources/abilities/shadow_basic_combo.tres") as BasicAttackComboDefinition

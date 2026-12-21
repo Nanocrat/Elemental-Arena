@@ -45,6 +45,7 @@ func _run() -> void:
 	_check(path.size() >= 2 and path[path.size() - 1].distance_to(player.global_position) < 2.0, "a walkable path exists between the spawns (%d points)" % path.size())
 
 	# AI chases the player across the valley.
+	var ai_spawn := ai.global_position
 	brain.active = true
 	var start_distance := ai.global_position.distance_to(player.global_position)
 	await get_tree().create_timer(6.0).timeout
@@ -53,6 +54,9 @@ func _run() -> void:
 	_check(end_distance < start_distance - 8.0, "the AI makes its way toward the player")
 	brain.active = false
 	ai.set_move_direction(Vector3.ZERO)
+	# Back to its spawn: the chase can end in the lake, and the player dropped there below would land on its head.
+	ai.global_position = ai_spawn
+	ai.velocity = Vector3.ZERO
 
 	# Lake: Water benders stand on the surface, others wade (slowly).
 	var lake_point := Vector3(valley.lake_center.x, valley.water_level + 2.0, valley.lake_center.y)

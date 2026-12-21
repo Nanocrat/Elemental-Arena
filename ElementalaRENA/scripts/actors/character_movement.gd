@@ -205,7 +205,7 @@ var dodge_reference: Vector3 = Vector3.ZERO
 ## Temporary slow from statuses (quicksand): movement speed multiplier and how long it lasts.
 var _slow_factor: float = 1.0
 var _slow_left: float = 0.0
-## Heavy swings carry the fighter along with the clip's footwork (MeleeAttackDefinition.swing_travel):
+## Full-body strikes carry the fighter along with the clip's footwork (AbilityDefinition.swing_travel):
 ## a planar velocity added to normal ground/air movement, and how long it lasts.
 var _carry_velocity: Vector3 = Vector3.ZERO
 var _carry_left: float = 0.0

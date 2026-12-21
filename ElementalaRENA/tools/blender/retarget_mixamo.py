@@ -89,12 +89,19 @@ CLIPS = {
     # Sheath = "draw a great sword 1" + "2" (reach behind the right shoulder, then pull it over into
     # the stance) baked back to back and reversed. The hand lets go at the join (frame 24 of 40).
     "GS_Sheath": (("gs_draw_1.fbx", "gs_draw_2.fbx"), True, None, {"reverse": True}),
+    # Shadow's autos (2026-12-21, D64), cut like Steel's: each hit starts on a calm frame of one
+    # continuous take, "Uppercut Jab And Open Palm Strike Combo" (left uppercut, right rising strike,
+    # left palm thrust), and its clip runs 8 frames past the next hit's start, so a chained hit
+    # crossfades from the same pose. Source in the owner's Downloads/mixamo_fire_shadow.
+    "Shadow_Combo1": ("uppercut_jab_palm.fbx", True, "SHADOW1"),
+    "Shadow_Combo2": ("uppercut_jab_palm.fbx", True, "SHADOW2"),
+    "Shadow_Combo3": ("uppercut_jab_palm.fbx", True, "SHADOW3"),
     # Splash-art poses (single frame, never played in a match). Steel (2026-12-19): "Male Sitting Pose",
     # leaning back with the hands behind the head.
     "Pose_Lounge": ("lounge_pose.fbx", True, None),
 }
 # Hand-picked frame windows (first, last) for clips whose strike isn't a kick.
-WINDOWS = {"GSC1": (4, 44), "GSC2": (36, 70), "GSC3": (62, 107), "PALM": (64, 94), "WALLRUN": (7, 23), "WALLJUMP": (19, 29), "WALLKICK": (7, 39)}
+WINDOWS = {"SHADOW1": (12, 38), "SHADOW2": (30, 53), "SHADOW3": (45, 72), "GSC1": (4, 44), "GSC2": (36, 70), "GSC3": (62, 107), "PALM": (64, 94), "WALLRUN": (7, 23), "WALLJUMP": (19, 29), "WALLKICK": (7, 39)}
 SIDES = {"Left": "l", "Right": "r"}
 MAP = {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03", "Neck": "neck_01", "Head": "Head"}
 for side, s in SIDES.items():

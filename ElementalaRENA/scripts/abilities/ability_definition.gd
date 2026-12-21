@@ -26,6 +26,15 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## then, divided by cast_animation_speed. -1 = no sync (fires at once). Measured by
 ## tools/strike_frames/measure_strike_frames.tscn.
 @export var impact_seconds: float = -1.0
+## Full-body strikes (Steel's greatsword, Shadow's palms): the attacker moves at this
+## fraction of their speed for self_slow_seconds from the start, so the clip's feet don't slide
+## (1 = off).
+@export_range(0.1, 1.0, 0.05) var self_slow_factor: float = 1.0
+@export_range(0.0, 2.0, 0.05) var self_slow_seconds: float = 0.0
+## How far the clip's footwork steps forward (metres, measured on the source clip, whose
+## horizontal travel the retarget strips). The attacker is carried that far over
+## self_slow_seconds, so the feet plant instead of sliding; it stops short of the enemy.
+@export_range(0.0, 3.0, 0.05) var swing_travel: float = 0.0
 
 ## Sound played at the caster when the ability starts (see assets/audio/README.md).
 @export var cast_sound: StringName = &""

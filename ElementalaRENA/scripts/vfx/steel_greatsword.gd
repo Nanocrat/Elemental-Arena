@@ -79,8 +79,7 @@ func _ready() -> void:
 		abilities.ability_started.connect(_on_ability_started)
 
 func _process(delta: float) -> void:
-	var is_steel := rig != null and rig.get_model_element() == &"steel"
-	if not is_steel:
+	if not _is_steel():
 		if _sword != null and is_instance_valid(_sword):
 			_sword.visible = false
 		if _trail_mesh != null:
@@ -88,6 +87,8 @@ func _process(delta: float) -> void:
 		if _grip_ik != null and is_instance_valid(_grip_ik):
 			_grip_ik.influence = 0.0
 		_state = State.SHEATHED
+		if rig != null and rig.is_sword_stance():
+			rig.set_sword_stance(false)   # swapped off Steel mid-hold
 		return
 	_ensure_attachments()
 	if _sword == null:
@@ -126,8 +127,13 @@ func is_drawn() -> bool:
 func is_sheathing() -> bool:
 	return _state == State.SHEATHING
 
+func _is_steel() -> bool:
+	return rig != null and rig.get_model_element() == &"steel"
+
 func _on_ability_started(ability: AbilityDefinition) -> void:
-	if ability == null or not (ability.basic_attack or ability.ability_id == &"steel_air_strike"):
+	# Every fighter carries this node; only Steel draws (other elements' autos used to leave them
+	# in the greatsword stance).
+	if ability == null or not _is_steel() or not (ability.basic_attack or ability.ability_id == &"steel_air_strike"):
 		return
 	_held_left = HOLD_SECONDS
 	_state = State.DRAWN
