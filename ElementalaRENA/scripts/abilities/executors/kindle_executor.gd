@@ -8,22 +8,20 @@ var _kindle: KindleDefinition
 var _warmup_left: float = 0.0
 var _buff_left: float = 0.0
 var _buffing: bool = false
-var _light: OmniLight3D
-var _ember_left: float = 0.0
+## The gather glow at both hands (fire/kindle) during the warm-up, then the forearm flames
+## (fire/kindle_buff) for the buff.
+var _glow: Array[VfxPlayer] = []
+## Heat climbing the body while he breathes in (fire/kindle_gather).
+var _gather: VfxPlayer
 
 func activate(_aim: AimContext) -> bool:
 	_kindle = definition as KindleDefinition
 	if _kindle == null or user == null:
 		return false
 	_warmup_left = _kindle.warmup_seconds
-	_light = OmniLight3D.new()
-	_light.light_color = _kindle.kindle_color
-	_light.light_energy = 0.3
-	_light.omni_range = 3.5
-	_light.shadow_enabled = false
-	user.add_child(_light)
-	_light.position = Vector3.UP * 1.1
-	Sound.play(&"nova", user.global_position, -10.0)
+	_play_on_hands("fire/kindle")
+	_gather = VfxSpawner.play(VfxSpawner.load_recipe("fire/kindle_gather"), Transform3D.IDENTITY, 1.0, user)
+	Sound.play(&"fire_kindle", user.global_position, -5.0)
 	return true
 
 func _apply(on: bool) -> void:
@@ -42,32 +40,43 @@ func is_buffing() -> bool:
 func _physics_process(delta: float) -> void:
 	if _kindle == null or not is_instance_valid(user):
 		return
-	_ember_left -= delta
 	if _warmup_left > 0.0:
 		_warmup_left -= delta
 		var built := 1.0 - clampf(_warmup_left / maxf(_kindle.warmup_seconds, 0.01), 0.0, 1.0)
-		if is_instance_valid(_light):
-			_light.light_energy = lerpf(0.3, 2.2, built)
-		if _ember_left <= 0.0:
-			_ember_left = lerpf(0.2, 0.06, built)
-			Vfx.burst(user.global_position + Vector3.UP * 0.2, _kindle.kindle_color, 4 + int(built * 6), 2.5, 0.08, 0.5, 3.0, Vector3.UP, 35.0)
+		for player in _glow:
+			if is_instance_valid(player):
+				player.set_intensity(lerpf(0.4, 1.4, built))
 		if _warmup_left <= 0.0:
 			_apply(true)
 			_buff_left = _kindle.buff_seconds
-			FlipbookFx.play(&"heat_vent_ring", user.global_position, 4.0)
-			Sound.play(&"nova", user.global_position, -2.0)
+			_play_on_hands("fire/kindle_buff")
+			VfxSpawner.play_at("fire/kindle_burst", user.global_position, 1.0)
+			Sound.play(&"fire_kindle_burst", user.global_position, -2.0)
 		return
 	_buff_left -= delta
-	if _ember_left <= 0.0:
-		_ember_left = 0.1
-		Vfx.burst(user.global_position + Vector3.UP * randf_range(0.3, 1.6), _kindle.kindle_color, 5, 2.0, 0.09, 0.4, 4.0, Vector3.UP, 50.0)
 	if _buff_left <= 0.0:
 		_end()
 
+## Swaps whatever burns on the hands for `recipe_id` on hand_l and hand_r.
+func _play_on_hands(recipe_id: String) -> void:
+	_stop_glow()
+	for socket: StringName in [&"hand_l", &"hand_r"]:
+		var player := VfxSpawner.play_on(VfxSpawner.load_recipe(recipe_id), user, socket)
+		if player != null:
+			_glow.append(player)
+
+func _stop_glow() -> void:
+	for player in _glow:
+		if is_instance_valid(player):
+			player.stop(0.15)
+	_glow.clear()
+	if is_instance_valid(_gather):
+		_gather.stop(0.12)
+	_gather = null
+
 func _end() -> void:
 	_apply(false)
-	if is_instance_valid(_light):
-		_light.queue_free()
+	_stop_glow()
 	_kindle = null
 	finish()
 

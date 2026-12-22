@@ -84,9 +84,8 @@ func _sink() -> void:
 	if _rig != null:
 		_rig.visible = false
 	_puddle = _build_puddle()
-	ShadowFx.puff(user.global_position + Vector3.UP * 0.6, 24)
-	Vfx.ring(user.global_position, 1.4, _shadow.shadow_color, 0.3, 0.25)
-	Sound.play(&"wind_gust", user.global_position + Vector3.UP, -6.0, 0.3)
+	ShadowFx.puff(user.global_position + Vector3.UP * 0.6, 34)
+	Sound.play(&"shadow_cast", user.global_position + Vector3.UP, -6.0, 0.3)
 
 ## Rise: visible and hittable again, uppercut, exit pool.
 func _surface() -> void:
@@ -99,8 +98,7 @@ func _surface() -> void:
 		_emerge_from_wall(wall)
 	var spot := user.global_position
 	ShadowFx.puff(spot + Vector3.UP * 0.5, 30)
-	Vfx.burst(spot + Vector3.UP * 0.4, _shadow.shadow_color, 26, 7.0, 0.08, 0.35, -4.0, Vector3.UP, 30.0)
-	Sound.play(&"rock_crack", spot, -4.0, 0.2)
+	Sound.play(&"shadow_grasp", spot, -4.0, 0.2)
 	var rig := _rig as PlayerAnimationController
 	if rig != null:
 		rig.play_action(UPPERCUT_CLIP, 1.4, true)
@@ -124,7 +122,7 @@ static func uppercut(source: Node3D, spot: Vector3, shadow: ShadowDefinition, da
 		push.y = 0.0
 		DamageService.apply_ability_hit(target, shadow.uppercut_damage * damage_scale, source, push.normalized() if push.length_squared() > 0.01 else Vector3.ZERO,
 			shadow, shadow.shadow_color, 1.2)
-	Vfx.ring(spot, shadow.uppercut_radius, shadow.shadow_color, 0.35, 0.3)
+	VfxSpawner.play_at("shadow/uppercut", spot, shadow.uppercut_radius)
 
 func _restore() -> void:
 	_melded = false
@@ -159,43 +157,13 @@ static func _surface_basis(normal: Vector3) -> Basis:
 	var side := normal.cross(Vector3.UP).normalized()
 	return Basis(side, normal, side.cross(normal)).orthonormalized()
 
-## The puddle he travels as: an ink disc with violet wisps rising off it.
+## The puddle he travels as.
 func _build_puddle() -> Node3D:
 	var puddle := Node3D.new()
 	puddle.top_level = true
 	user.add_child(puddle)
 	puddle.global_position = user.global_position + Vector3.UP * 0.05
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.75
-	disc.bottom_radius = 0.75
-	disc.height = 0.02
-	disc.radial_segments = 20
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.015, 0.005, 0.03, 0.85)
-	disc.material = material
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = disc
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	puddle.add_child(mesh)
-	var wisps := CPUParticles3D.new()
-	wisps.amount = 20
-	wisps.lifetime = 0.7
-	wisps.local_coords = false
-	wisps.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	wisps.emission_ring_axis = Vector3.UP
-	wisps.emission_ring_radius = 0.7
-	wisps.emission_ring_inner_radius = 0.1
-	wisps.emission_ring_height = 0.02
-	wisps.direction = Vector3.UP
-	wisps.spread = 12.0
-	wisps.initial_velocity_min = 0.6
-	wisps.initial_velocity_max = 1.4
-	wisps.gravity = Vector3.ZERO
-	Vfx.style_glow_particles(wisps, _shadow.shadow_color, 0.05)
-	puddle.add_child(wisps)
-	wisps.emitting = true
+	VfxSpawner.play(VfxSpawner.load_recipe("shadow/pool"), Transform3D.IDENTITY, 0.75, puddle)
 	puddle.scale = Vector3(0.2, 1.0, 0.2)
 	puddle.create_tween().tween_property(puddle, "scale", Vector3.ONE, 0.15)
 	return puddle

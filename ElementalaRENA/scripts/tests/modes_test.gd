@@ -18,6 +18,7 @@ func _run() -> void:
 	await _test_teams(MatchSettings.GameMode.TEAMS_3V3, 6)
 	for map in [0, 1, 2, 3]:
 		await _test_other_map(map)
+	await _test_valley()
 	_test_draft_and_gauntlet_rules()
 	await _test_king_of_the_hill()
 	await _test_gauntlet_carry()
@@ -113,7 +114,7 @@ func _test_settings() -> void:
 	MatchSettings.training_mode = false
 
 ## Loads the mode's arena (no countdown, AI off) and returns [arena, match].
-func _arena(mode: int, map: int = MatchSettings.DOJO_MAP) -> Array:
+func _arena(mode: int, map: int = MatchSettings.DOJO_MAP, still: bool = false) -> Array:
 	MatchSettings.game_mode = mode
 	MatchSettings.map_index = map
 	MatchSettings.rounds_to_win = 2
@@ -121,8 +122,34 @@ func _arena(mode: int, map: int = MatchSettings.DOJO_MAP) -> Array:
 	var arena := (load(MatchSettings.get_map_scene()) as PackedScene).instantiate()
 	(arena.get_node("ArenaMatch") as ArenaMatch).countdown_enabled = false
 	add_child(arena)
+	for brain in arena.find_children("*", "AIFighterBrain", true, false) if still else []:
+		(brain as AIFighterBrain).active = false
 	await get_tree().create_timer(0.6).timeout
 	return [arena, arena.get_node("ArenaMatch")]
+
+## The Verdant Valley has its own spawns: every fighter starts apart, on dry ground, and the shrine is on land.
+func _test_valley() -> void:
+	for mode in [MatchSettings.GameMode.FFA, MatchSettings.GameMode.TEAMS_3V3, MatchSettings.GameMode.KING_OF_THE_HILL]:
+		var parts := await _arena(mode, 0, true)
+		var arena_match := parts[1] as ArenaMatch
+		var fighters := arena_match.fighters
+		var label := MatchSettings.MODE_NAMES[mode]
+		_check(fighters.size() == MatchSettings.fighter_count(), "%s in the valley has %d fighters" % [label, fighters.size()])
+		var closest := INF
+		for a in range(fighters.size()):
+			var fighter := fighters[a] as CharacterMovement
+			_check(fighter.is_on_floor() and not fighter.is_wading(), "%s stands on dry ground (%.1v)" % [fighter.name, fighter.global_position])
+			for b in range(a + 1, fighters.size()):
+				closest = minf(closest, fighter.global_position.distance_to(fighters[b].global_position))
+		_check(closest > 2.5, "and nobody starts on top of another (closest %.1f m)" % closest)
+		if mode == MatchSettings.GameMode.KING_OF_THE_HILL:
+			var hill := arena_match.get_hill().global_position
+			var player := arena_match.player as CharacterMovement
+			player.global_position = hill + Vector3.UP
+			player.velocity = Vector3.ZERO
+			await get_tree().create_timer(1.0).timeout
+			_check(player.is_on_floor() and not player.is_wading() and player.global_position.distance_to(hill) < 1.0, "you can stand dry on the shrine (%.1v)" % hill)
+		await _close(parts)
 
 func _close(parts: Array) -> void:
 	get_tree().paused = false

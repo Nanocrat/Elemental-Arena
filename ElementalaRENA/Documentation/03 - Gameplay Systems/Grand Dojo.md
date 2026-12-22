@@ -1,7 +1,15 @@
-# The Grand Dojo (planned map)
+# The Grand Dojo
 
 _Status 2026-12-10 (late): **lighting pass (stage 8) done**; art pass 2 integrated — layout v3 greybox + `dojo_art.glb` in game, `dojo_test` walks through the gate to the overlook. Earlier: **greybox in game (stages 3-4 done); architecture kit (stage 5) approved; kit, textures and props approved; **art integrated in game (stage 9)**; lighting pass (stage 8) still to do.** Layout approved with the owner decisions below._
 Art direction → [[Environment Art Direction]] (Grand Dojo theme sheet). Process → `environment-art` skill._
+
+## Rework v2 (2026-12-22, D79: this is map 4)
+Owner: cleaner, laid out like a real grand dojo, more detailed assets, Verdant Valley quality. The layout was approved from a drawn plan. **Everything below this section describes the old dojo (history).**
+- **Layout** (`tools/blender/grand_dojo_v2/layout.py`): flat 42 x 42 m floor, pillars every 6 m, tatami aisles, one gallery at +4.5 with two stairs, kamiza dais +1 in the north (shrine, gong, two guardians), open-timber roof with high windows, E/W training halls with 3 doors each. South: porch, gravel garden with pond and practice deck, gate, overlook. Gone: the raised floor, the second balcony tier and the +9 perch.
+- **Game:** `duel_dojo_v2.tscn`, `dojo_v2_environment.tscn`, `DojoV2Builder` (hazards inherited from `DojoBuilder`), `DojoArt` (extends `VerdantArt`: materials by name, plants, lamps, light shafts, reflection probes), `shaders/dojo/`.
+- **Rules:** `*_NoShadow` meshes cast no shadow, `ART_DecoSolid*` get collision, vertex colour r = tone and g b a = outline direction. The sun enters by the east windows, so the east roof slopes cast no shadow.
+- **Cost:** GPU 9-11 ms at 2558 x 1438, against 10-13 for the old dojo and 11-12.5 for Verdant Valley, measured back to back.
+- **Tests:** `dojo_test` (about 85 s).
 
 ## Purpose
 The first map built for the planned **free-for-all, 2v2 and 3v3** modes (up to 6 fighters), while still working for 1v1. Our 1v1 maps are about 60 m across (Caldera floor radius 30 m; Harbour box ±46 m), so the extra size here has to come from structure (balconies, corridors, side halls), not from a bigger empty floor.

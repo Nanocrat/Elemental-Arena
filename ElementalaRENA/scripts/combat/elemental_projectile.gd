@@ -4,20 +4,21 @@ extends CharacterBody3D
 
 const GROUP: StringName = &"elemental_projectiles"
 
-@export var impact_scale: float = 2.2
 @export var impact_sound: StringName = &""
-@export var impact_duration: float = 0.16
-## A FlipbookFx loop drawn as the projectile's look (its meshes and particle trail are hidden); empty = the scene's meshes.
-@export var flipbook: StringName = &""
-@export var flipbook_size: float = 0.9
-## A FlipbookFx one-shot played where it lands, instead of the glowing sphere and particle burst.
-@export var impact_flipbook: StringName = &""
-## Size of the drawn impact one-shot (x the projectile's scale).
-@export var drawn_impact_size: float = 1.3
-## A glow light carried with a drawn projectile (0 = none), so it lights up what it passes.
-@export var flipbook_glow_energy: float = 0.0
-@export var flipbook_glow_color: Color = Color(1.0, 0.55, 0.2)
-var _drawn: FlipbookFx
+## The painted recipe that draws the projectile (resources/vfx/<id>.tres). Its body is sized to the
+## hitbox (collider diameter, times the node's scale); the scene's own meshes are hidden.
+@export var vfx_recipe: StringName = &""
+## The recipe played where it bursts (times the node's scale).
+@export var impact_recipe: StringName = &""
+## Drawn for a splash explosion, sized to explosion_radius (authored at a 1 m radius); empty
+## keeps the element's plain ring and burst.
+@export var explosion_recipe: StringName = &""
+## A solid rock of this colour filling the hitbox (Earth's throws); transparent = none.
+@export var stone_color: Color = Color(0, 0, 0, 0)
+var _visual: VfxPlayer
+var _stone: Node3D
+## Where it was launched from (set on its first physics step, before it moves; tests).
+var start_position: Vector3 = Vector3.INF
 
 var _owner_node: Node3D
 var _damage: float = 25.0
@@ -113,36 +114,32 @@ func configure(
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	if flipbook != &"":
+	Vfx.glide(self)
+	if vfx_recipe != &"":
 		for child in get_children():
 			if child is Node3D and not child is CollisionShape3D:
 				(child as Node3D).visible = false
-		var spec: Array = FlipbookFx.EFFECTS.get(flipbook, [])
-		if not spec.is_empty() and spec[2] == FlipbookFx.Facing.BEAM:
-			# A drawn shape with a point (the ice spear) lies along its flight; `flipbook_size` is its length.
-			_drawn = FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size * 0.9, self, -global_basis.z * flipbook_size)
-		else:
-			FlipbookFx.play(flipbook, Vector3.ZERO, flipbook_size, self)
-		if flipbook_glow_energy > 0.0:
-			var glow := OmniLight3D.new()
-			glow.light_color = flipbook_glow_color
-			glow.light_energy = flipbook_glow_energy
-			glow.omni_range = 2.5 + flipbook_size
-			glow.shadow_enabled = false
-			add_child(glow)
+		_visual = VfxSpawner.play(VfxSpawner.load_recipe(String(vfx_recipe)), Transform3D.IDENTITY, hitbox_diameter(), self)
+	if stone_color.a > 0.0:
+		_stone = Node3D.new()
+		_stone.add_child(StoneArt.rock(Vector3.ONE * hitbox_diameter() * 1.1, stone_color, randi()))
+		add_child(_stone)
 	if is_instance_valid(_owner_node):
 		_add_owner_collision_exceptions(_owner_node)
 
 func _physics_process(delta: float) -> void:
 	if _spent or not _launched:
 		return
+	if start_position == Vector3.INF:
+		start_position = global_position
 	_age += delta
-	if is_instance_valid(_drawn) and velocity.length_squared() > 0.01:
-		_drawn.point_along(velocity)
+	if _stone != null:
+		_stone.rotate_object_local(Vector3.RIGHT, -delta * 9.0)
 	if _age >= _lifetime:
 		# Out of range: puff out rather than blink away.
-		if impact_flipbook != &"":
-			FlipbookFx.play(impact_flipbook, global_position, flipbook_size)
+		if impact_recipe != &"":
+			VfxSpawner.play_at(String(impact_recipe), global_position, scale.x * 0.6, -global_basis.z)
+			_release_visual()
 		else:
 			Vfx.burst(global_position, _impact_color, 10, 2.5, 0.09, 0.3, 1.0, Vector3.UP, 180.0)
 		queue_free()
@@ -230,10 +227,13 @@ func _explode(position: Vector3, direct: Node) -> void:
 			if target == direct:
 				continue
 			DamageService.apply_ability_hit(target, _definition.explosion_damage, owner_node, target.global_position - position, _definition, _impact_color)
-		Vfx.ring(position, _definition.explosion_radius * 1.3, _impact_color, 0.4, 0.4)
-		Vfx.burst(position + Vector3.UP * 0.3, _impact_color, 50, 11.0, 0.14, 0.6, 1.0, Vector3.UP, 85.0)
-		Vfx.flash_light(position + Vector3.UP, _impact_color, 7.0, _definition.explosion_radius * 3.0, 0.35)
-		Sound.play(&"nova", position, 3.0)
+		if explosion_recipe != &"":
+			VfxSpawner.play_at(String(explosion_recipe), position, _definition.explosion_radius)
+		else:
+			Vfx.ring(position, _definition.explosion_radius, _impact_color, 0.4)
+			VfxSpawner.play_at("%s/pop" % Vfx.element_for(_impact_color), position + Vector3.UP * 0.3, _definition.explosion_radius * 0.8)
+			Vfx.flash_light(position + Vector3.UP, _impact_color, 7.0, _definition.explosion_radius * 3.0, 0.35)
+		Sound.play(_definition.explosion_sound, position, 3.0)
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
 			feel.call("shake", 0.45, position)
@@ -247,43 +247,17 @@ func _explode(position: Vector3, direct: Node) -> void:
 			hazard.global_position = ground.position
 
 func _spawn_impact(impact_position: Vector3) -> void:
-	if impact_flipbook != &"":
-		_spawn_drawn_impact(impact_position)
+	if impact_recipe != &"":
+		VfxSpawner.play_at(String(impact_recipe), impact_position, scale.x, -global_basis.z)
+		_release_visual()
+		_impact_feedback(impact_position)
 		return
-	var effect := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.2
-	mesh.height = 0.4
-	effect.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = _impact_color
-	material.emission_enabled = true
-	material.emission = _impact_color
-	effect.material_override = material
-	get_tree().current_scene.add_child(effect)
-	effect.global_position = impact_position
-	var size := scale.x
-	Sound.play(impact_sound, impact_position, -4.0 + 4.0 * size)
-	if size >= 1.3:
-		Sound.play(&"boulder_impact", impact_position, 2.0)
-	Vfx.burst(impact_position, _impact_color, int(14 * size), 6.0 * size, 0.08 * size, 0.4, -9.0, Vector3.UP, 75.0)
-	Vfx.flash_light(impact_position, _impact_color, 3.0 * size, 5.0 * size, 0.18)
-	if size >= 1.3:
-		Vfx.ring(impact_position, 2.2 * size, _impact_color, 0.3)
-		var feel := get_tree().root.get_node_or_null(^"GameFeel")
-		if feel != null:
-			feel.call("shake", 0.25 * size, impact_position)
-	var tween := effect.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(effect, "scale", Vector3.ONE * impact_scale, impact_duration)
-	tween.tween_property(material, "albedo_color:a", 0.0, impact_duration)
-	tween.chain().tween_callback(effect.queue_free)
+	Vfx.burst(impact_position, _impact_color, 14, 6.0 * scale.x, 0.08, 0.4)
+	_impact_feedback(impact_position)
 
-## The drawn impact (impact_flipbook) with the same sound, light and shake as the procedural one.
-func _spawn_drawn_impact(impact_position: Vector3) -> void:
+## The burst's sound, light and (for big shots) shake.
+func _impact_feedback(impact_position: Vector3) -> void:
 	var size := scale.x
-	FlipbookFx.play(impact_flipbook, impact_position, drawn_impact_size * size)
 	Sound.play(impact_sound, impact_position, -4.0 + 4.0 * size)
 	if size >= 1.3:
 		Sound.play(&"boulder_impact", impact_position, 2.0)
@@ -292,3 +266,24 @@ func _spawn_drawn_impact(impact_position: Vector3) -> void:
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
 			feel.call("shake", 0.25 * size, impact_position)
+
+## The collider's diameter in local units (the recipe's body size; the node's scale applies on top).
+func hitbox_diameter() -> float:
+	for child in get_children():
+		var shape := child as CollisionShape3D
+		if shape != null and shape.shape is SphereShape3D:
+			return (shape.shape as SphereShape3D).radius * 2.0
+	return 0.5
+
+## Hands the recipe visual to the scene so its trail and embers fade out instead of vanishing
+## with the projectile.
+func _release_visual() -> void:
+	if not is_instance_valid(_visual):
+		return
+	var root := Vfx.scene_root()
+	var at := _visual.global_transform
+	remove_child(_visual)
+	root.add_child(_visual)
+	_visual.global_transform = at
+	_visual.stop(0.12)
+	_visual = null

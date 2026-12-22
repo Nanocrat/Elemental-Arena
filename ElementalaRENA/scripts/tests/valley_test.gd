@@ -229,9 +229,8 @@ func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: Char
 	var aim := AimContext.new(player.global_position + Vector3.UP * 1.3, (meadow - player.global_position - Vector3.UP * 1.0).normalized())
 	aim.target_position = meadow
 	aim.has_target_position = true
-	# Spreading is a dice roll; seed it so the test is repeatable.
-	var seeded := GrassFire.get_for(get_tree())
-	(seeded.get("_rng") as RandomNumberGenerator).seed = 20261207
+	# Spreading is a dice roll per cell and round; fix it so the test is repeatable.
+	GrassFire.get_for(get_tree()).spread_seed = 20261207
 	_check(abilities.begin_ability(&"q", aim), "Dragon's Breath fires on the meadow")
 	await get_tree().create_timer(1.6).timeout
 	var fire := get_tree().get_first_node_in_group(&"grass_fire") as GrassFire

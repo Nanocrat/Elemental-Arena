@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_erosion.gdshader" id="1"]
+[ext_resource type="GradientTexture1D" path="res://assets/vfx/shared/ramps/fire.tres" id="2"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/erode_wisps.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_a.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_b.png" id="5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/ramp = ExtResource("2")
+shader_parameter/mask_tex = ExtResource("3")
+shader_parameter/flow_a = ExtResource("4")
+shader_parameter/flow_b = ExtResource("5")
+shader_parameter/fresnel_power = 2.5
+shader_parameter/fresnel_alpha = 1.0
+shader_parameter/fresnel_value = 0.45
+shader_parameter/value_bias = 0.1
+shader_parameter/opacity = 0.85
+shader_parameter/edge_soft = 0.05
+shader_parameter/emission_boost = 1.0

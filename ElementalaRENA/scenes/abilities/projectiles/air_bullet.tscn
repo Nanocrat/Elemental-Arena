@@ -1,40 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/combat/elemental_projectile.gd" id="1_projectile"]
 
 [sub_resource type="SphereShape3D" id="Shape_air"]
 radius = 0.24
-
-[sub_resource type="StandardMaterial3D" id="Material_air"]
-albedo_color = Color(0.78, 0.96, 1, 1)
-roughness = 0.24
-emission_enabled = true
-emission = Color(0.56, 0.92, 1, 1)
-emission_energy_multiplier = 1.6
-
-[sub_resource type="SphereMesh" id="Mesh_air"]
-material = SubResource("Material_air")
-radius = 0.2
-height = 0.4
-radial_segments = 16
-rings = 8
-
-[sub_resource type="ParticleProcessMaterial" id="TrailProcess_air"]
-direction = Vector3(0, 0, 1)
-spread = 18.0
-initial_velocity_min = 0.2
-initial_velocity_max = 0.9
-gravity = Vector3(0, 0, 0)
-scale_min = 0.18
-scale_max = 0.38
-color = Color(0.72, 0.97, 1, 0.65)
-
-[sub_resource type="SphereMesh" id="TrailMesh_air"]
-material = SubResource("Material_air")
-radius = 0.075
-height = 0.15
-radial_segments = 8
-rings = 4
 
 [node name="AirBullet" type="CharacterBody3D"]
 collision_layer = 0
@@ -42,17 +11,8 @@ collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"wind_gust"
+vfx_recipe = &"air/bullet"
+impact_recipe = &"air/bullet_hit"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_air")
-
-[node name="Visual" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_air")
-
-[node name="Trail" type="GPUParticles3D" parent="."]
-amount = 14
-lifetime = 0.24
-process_material = SubResource("TrailProcess_air")
-draw_pass_1 = SubResource("TrailMesh_air")
-emitting = true
-local_coords = false

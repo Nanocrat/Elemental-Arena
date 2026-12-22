@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/frostbound_harbour_builder.gd" id="1_builder"]
+[ext_resource type="Shader" path="res://shaders/frostbound/sky.gdshader" id="2_sky"]
+[ext_resource type="Texture2D" path="res://assets/materials/textures/verdant_valley/verdant_noise.png" id="3_noise"]
+
+[sub_resource type="ShaderMaterial" id="Sky_material"]
+shader = ExtResource("2_sky")
+shader_parameter/valley_noise = ExtResource("3_noise")
+
+[sub_resource type="Sky" id="Sky_frostbound"]
+sky_material = SubResource("Sky_material")
+
+[sub_resource type="Environment" id="Environment_frostbound"]
+background_mode = 2
+sky = SubResource("Sky_frostbound")
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.60, 0.74, 1)
+ambient_light_energy = 0.95
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.6
+ssao_intensity = 2.2
+glow_enabled = true
+glow_intensity = 0.7
+glow_bloom = 0.0
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.46, 0.47, 0.57, 1)
+fog_density = 0.5
+fog_depth_begin = 35.0
+fog_depth_end = 260.0
+fog_depth_curve = 1.2
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.04
+adjustment_saturation = 1.05
+
+[node name="FrostboundArtEnvironment" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_frostbound")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.72, -0.427, 0.546, 0, 0.787, 0.616, -0.693, -0.4435, 0.567, 0, 20, 0)
+light_color = Color(1, 0.87, 0.74, 1)
+light_energy = 1.4
+shadow_enabled = true
+shadow_normal_bias = 2.0
+shadow_blur = 1.6
+directional_shadow_max_distance = 90.0
+
+[node name="Frostbound" type="Node3D" parent="."]
+script = ExtResource("1_builder")
+show_art = true

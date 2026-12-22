@@ -66,3 +66,27 @@ static func ground_below(world_node: Node3D, point: Vector3, exclude_root: Node 
 			return {}
 		return hit
 	return {}
+
+## The nearest living enemy anyone could plainly see, or null. For the camera and the fighters' own eyes: it skips
+## melded Shadows, and a Shadow among his Masquerade copies, so neither can give him away.
+static func nearest_visible_enemy(body: Node3D, reach: float) -> Node3D:
+	var found := visible_enemies(body, reach)
+	return null if found.is_empty() else found[0]
+
+## Every enemy nearest_visible_enemy could pick, nearest first.
+static func visible_enemies(body: Node3D, reach: float) -> Array[Node3D]:
+	var own := HealthComponent.find_on(body)
+	var found: Array[Node3D] = []
+	for node in body.get_tree().get_nodes_in_group(&"fighters"):
+		var other := node as Node3D
+		if other == null or other == body or DamageService.is_untargetable(other) or other.has_meta(UltimateExecutor.MasqueradeEffect.META):
+			continue
+		var health := HealthComponent.find_on(other)
+		if health == null or not health.is_alive() or (own != null and own.team_id != 0 and own.team_id == health.team_id):
+			continue
+		if other.global_position.distance_to(body.global_position) < reach:
+			found.append(other)
+	var here := body.global_position
+	found.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
+	return found

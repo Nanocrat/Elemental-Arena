@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/colosseum_builder.gd" id="1_builder"]
+
+[sub_resource type="Environment" id="Environment_colosseum"]
+background_mode = 1
+background_color = Color(0.62, 0.72, 0.86, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.72, 0.82, 1)
+ambient_light_energy = 0.8
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_enabled = true
+
+[node name="ColosseumEnvironment" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_colosseum")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.94, -0.297, 0.171, 0, 0.5, 0.866, -0.342, -0.814, 0.47, 0, 20, 0)
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="Colosseum" type="Node3D" parent="."]
+script = ExtResource("1_builder")

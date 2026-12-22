@@ -1,19 +1,16 @@
 class_name FighterStatusIndicator
 extends Node3D
 ## Floating status markers above a fighter's head, always turned to the camera:
-## a flickering fire orb while burning (left) and one violet orb per Static stack (right),
+## a small drawn flame while burning (left) and one spark ball per Static stack (right),
 ## filling up toward the discharge.
 
 const HEIGHT: float = 2.25
-const FIRE: Color = Color(1.0, 0.5, 0.12)
 const STATIC: Color = Color(0.72, 0.64, 1.0)
 
 var _fire: Node3D
-var _fire_core: MeshInstance3D
-var _static_orbs: Array[MeshInstance3D] = []
+var _static_orbs: Array[Node3D] = []
 var _static_count: int = 0
 var _static_max: int = 5
-var _time: float = 0.0
 var _arc_left: float = 0.0
 ## Shadow's Dread reuses the stack orbs, dark violet and without arcs.
 const DREAD: Color = Color(0.5, 0.18, 0.85)
@@ -37,6 +34,8 @@ func set_burning(on: bool) -> void:
 		return
 	_fire.visible = on
 	if on:
+		if _fire.get_child_count() == 0:
+			VfxSpawner.play(VfxSpawner.load_recipe("fire/burn_mark"), Transform3D.IDENTITY, 1.0, _fire)
 		_fire.scale = Vector3.ONE * 0.2
 		create_tween().tween_property(_fire, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -70,16 +69,12 @@ func pop_static() -> void:
 	_static_count = 0
 
 func _process(delta: float) -> void:
-	_time += delta
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
 		var to_camera := camera.global_position - global_position
 		to_camera.y = 0.0
 		if to_camera.length_squared() > 0.01:
 			global_basis = Basis.looking_at(-to_camera.normalized(), Vector3.UP)
-	if _fire.visible:
-		var flicker := 1.0 + 0.12 * sin(_time * 23.0) + 0.06 * sin(_time * 37.0)
-		_fire_core.scale = Vector3(1.0, 1.15, 1.0) * flicker
 	# The fuller the Static, the more the orbs jitter and arc to each other.
 	var tension := float(_static_count) / float(maxi(_static_max - 1, 1))
 	for index in range(_static_orbs.size()):
@@ -97,65 +92,17 @@ func _process(delta: float) -> void:
 func _static_slot(index: int) -> Vector3:
 	return Vector3(0.14 + index * 0.24, 0.0, 0.0)
 
-func _make_static_orb() -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.065
-	mesh.height = 0.13
-	mesh.radial_segments = 10
-	mesh.rings = 5
-	var tint := DREAD if _dread_mode else STATIC
-	var material := Vfx.glow_material(Color(tint, 1.0), 3.5, false)
-	material.no_depth_test = true
-	material.render_priority = 3
-	mesh.material = material
-	var orb := MeshInstance3D.new()
-	orb.mesh = mesh
-	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## A stack: a tiny spark ball (Static) or a drop of ink (Dread).
+func _make_static_orb() -> Node3D:
+	var orb := Node3D.new()
 	orb.visible = false
 	add_child(orb)
 	orb.position = _static_slot(_static_orbs.size())
-	# A faint halo makes each stack read from a distance.
-	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = 0.11
-	halo_mesh.height = 0.22
-	var halo_material := Vfx.glow_material(Color(tint, 0.35), 2.0)
-	halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	halo_material.no_depth_test = true
-	halo_mesh.material = halo_material
-	var halo := MeshInstance3D.new()
-	halo.mesh = halo_mesh
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	orb.add_child(halo)
+	VfxSpawner.play(VfxSpawner.load_recipe("shadow/stack" if _dread_mode else "lightning/stack"), Transform3D.IDENTITY, 1.0, orb)
 	return orb
 
 func _build_fire() -> void:
 	_fire = Node3D.new()
 	add_child(_fire)
-	_fire.position = Vector3(-0.2, 0.0, 0.0)
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.1
-	mesh.height = 0.2
-	var material := Vfx.glow_material(Color(1.0, 0.75, 0.35, 1.0), 4.0, false)
-	material.no_depth_test = true
-	material.render_priority = 3
-	mesh.material = material
-	_fire_core = MeshInstance3D.new()
-	_fire_core.mesh = mesh
-	_fire_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fire.add_child(_fire_core)
-	var flames := CPUParticles3D.new()
-	flames.amount = 14
-	flames.lifetime = 0.35
-	flames.local_coords = false
-	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	flames.emission_sphere_radius = 0.07
-	flames.direction = Vector3.UP
-	flames.spread = 20.0
-	flames.initial_velocity_min = 0.6
-	flames.initial_velocity_max = 1.2
-	flames.gravity = Vector3(0.0, 1.0, 0.0)
-	Vfx.style_glow_particles(flames, FIRE, 0.06)
-	(flames.mesh.surface_get_material(0) as StandardMaterial3D).no_depth_test = true
-	_fire.add_child(flames)
-	flames.emitting = true
+	_fire.position = Vector3(-0.22, -0.12, 0.0)
 	_fire.visible = false

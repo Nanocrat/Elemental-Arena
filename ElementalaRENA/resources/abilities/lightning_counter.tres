@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_ext")
 bolt_color = Color(0.7, 0.62, 1, 1)
 hit_color = Color(0.7, 0.62, 1, 1)

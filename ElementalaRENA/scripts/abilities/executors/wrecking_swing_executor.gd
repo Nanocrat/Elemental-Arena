@@ -1,11 +1,8 @@
 class_name WreckingSwingExecutor
 extends AbilityExecutor
-## Wrecking Swing (Steel E, 2026-12-19; replaces Reel). The payoff for swinging:
-## - On a rope: Steel becomes a spinning steel ball for the rest of the swing and
-##   `wreck_fling_seconds` after he lets go (at most `wreck_seconds`). Anyone he passes within
-##   `wreck_radius` while moving at `wreck_min_speed` or faster takes `wreck_damage` (Momentum scales
-##   it) and is knocked along his path. Each enemy is hit once per cast.
-## - Off the rope: a short rolling dash along his movement (or aim) that hits the same way.
+## Wrecking Swing (Steel E, 2026-12-19; a roll only since D65): a short rolling dash along his
+## movement (or aim) as a spinning steel ball. Anyone he passes within `wreck_radius` while moving at
+## `wreck_min_speed` or faster takes `wreck_damage` and is knocked along his path, once per cast.
 
 const SPIN_BLADES: int = 3
 const SPIN_RADIUS: float = 0.85
@@ -14,8 +11,6 @@ const SPIN_RATE: float = 14.0
 var _steel: SteelDefinition
 var _movement: CharacterMovement
 var _left: float = 0.0
-var _after_rope: float = -1.0
-var _dashing: bool = false
 var _spin: float = 0.0
 var _hit: Dictionary = {}
 var _blades: Array[Node3D] = []
@@ -26,19 +21,15 @@ func activate(aim: AimContext) -> bool:
 	_movement = user as CharacterMovement
 	if _steel == null or aim == null or _movement == null or not user.is_inside_tree():
 		return false
-	if _movement.is_roped():
-		_left = _steel.wreck_seconds
-	else:
-		var forward := _movement.get_move_direction()
-		if forward.is_zero_approx():
-			forward = aim.direction
-		forward.y = 0.0
-		forward = forward.normalized() if not forward.is_zero_approx() else -user.global_transform.basis.z
-		_movement.face_direction(forward, _steel.wreck_dash_seconds + 0.1)
-		_movement.request_dash(forward, _steel.wreck_dash_speed, _steel.wreck_dash_seconds, _movement.base_speed)
-		_movement.dash_style = &"roll"
-		_dashing = true
-		_left = _steel.wreck_dash_seconds + 0.15
+	var forward := _movement.get_move_direction()
+	if forward.is_zero_approx():
+		forward = aim.direction
+	forward.y = 0.0
+	forward = forward.normalized() if not forward.is_zero_approx() else -user.global_transform.basis.z
+	_movement.face_direction(forward, _steel.wreck_dash_seconds + 0.1)
+	_movement.request_dash(forward, _steel.wreck_dash_speed, _steel.wreck_dash_seconds, _movement.base_speed)
+	_movement.dash_style = &"roll"
+	_left = _steel.wreck_dash_seconds + 0.15
 	_build_ball()
 	Sound.play(&"blade_ring", user.global_position + Vector3.UP, -2.0, 0.1)
 	return true
@@ -50,17 +41,6 @@ func _physics_process(delta: float) -> void:
 		_end()
 		return
 	_left -= delta
-	if not _dashing:
-		# The ball lasts while he swings, plus a short window for the fling.
-		if _movement.is_roped():
-			_after_rope = -1.0
-		elif _after_rope < 0.0:
-			_after_rope = _steel.wreck_fling_seconds
-		else:
-			_after_rope -= delta
-			if _after_rope <= 0.0:
-				_end()
-				return
 	if _left <= 0.0:
 		_end()
 		return
@@ -79,7 +59,7 @@ func _strike() -> void:
 			continue
 		_hit[id] = true
 		var push := along if along.length_squared() > 0.01 else target.global_position - user.global_position
-		DamageService.apply_hit(target, _steel.wreck_damage, user, push, _steel.wreck_force, 4.0, 0.4, _steel.steel_color, 1.3)
+		DamageService.apply_hit(target, _steel.wreck_damage * damage_scale, user, push, _steel.wreck_force, 4.0, 0.4, _steel.steel_color, 1.3)
 		Vfx.burst(target.global_position + Vector3.UP, _steel.steel_color, 16, 6.0, 0.06, 0.35, -6.0, push.normalized(), 50.0)
 		Sound.play(&"metal_impact", target.global_position + Vector3.UP, 0.0, 0.1)
 
@@ -93,6 +73,7 @@ func _build_ball() -> void:
 		if blade == null:
 			break
 		blade.scale = Vector3.ONE * 1.6
+		Vfx.glide(blade)
 		root.add_child(blade)
 		_blades.append(blade)
 	_glow = OmniLight3D.new()
@@ -100,6 +81,7 @@ func _build_ball() -> void:
 	_glow.light_energy = 1.4
 	_glow.omni_range = 3.0
 	_glow.shadow_enabled = false
+	Vfx.glide(_glow)
 	root.add_child(_glow)
 	_update_ball(0.0)
 

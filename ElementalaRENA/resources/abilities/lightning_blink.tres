@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_ext")
 bolt_color = Color(0.7, 0.62, 1, 1)
 ability_id = &"e"
@@ -16,7 +17,7 @@ max_charges = 2
 cast_animation = &"bend/blink_land"
 cast_animation_speed = 1.2
 cast_full_body = true
-cast_sound = &"zap"
+cast_sound = &"lightning_blink"
 cast_sound_volume_db = 0.0
 blink_distance = 8.0
 afterimage_delay = 0.35

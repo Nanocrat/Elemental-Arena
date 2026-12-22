@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_u2knk"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_water_orb.tres" id="2_u2knk"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_water_spark.tres" id="3_m1cax"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_5y0kr"]
+
+[sub_resource type="Curve" id="Curve_08dab"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.85), 0.0, 0.0, 0, 0, Vector2(0.5, 1.15), 0.0, 0.0, 0, 0, Vector2(1, 0.85), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_5y0kr"]
+script = ExtResource("1_u2knk")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_u2knk")
+offset = Transform3D(0.575816, 0, 0, 0, 0.575816, 0, 0, 0, 0.575816, 0, 0, 0)
+start = 0.0
+life = 0.4
+scale_curve = SubResource("Curve_08dab")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(0.521, 0.58)
+faces_camera = true
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Gradient" id="Gradient_oovih"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_h27j2"]
+gradient = SubResource("Gradient_oovih")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_fuv7f"]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.42
+direction = Vector3(0, 0, 0)
+spread = 180.0
+initial_velocity_min = -1.4
+initial_velocity_max = -0.9
+gravity = Vector3(0, 0, 0)
+scale_min = 0.07
+scale_max = 0.14
+color_ramp = SubResource("GradientTexture1D_h27j2")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_h71n4"]
+script = ExtResource("1_u2knk")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("3_m1cax")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.35
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 8
+particle_process = SubResource("ParticleProcessMaterial_fuv7f")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.35
+explosiveness = 0.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_5y0kr")
+id = &"water/windup"
+layers = Array[ExtResource("1_u2knk")]([SubResource("Resource_5y0kr"), SubResource("Resource_h71n4")])
+life = 0.4
+loop = true

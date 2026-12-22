@@ -2,8 +2,8 @@ class_name RazorOrbitExecutor
 extends AbilityExecutor
 ## Razor Orbit (Steel R, 2026-12-19; replaces Polarity). `orbit_blades` blades circle Steel at
 ## `orbit_radius` for `orbit_seconds`:
-## - an enemy they touch takes `orbit_damage` (Momentum scales it; each enemy at most every
-##   `orbit_hit_interval`), so swinging through people with the orbit up shreds them;
+## - an enemy they touch takes `orbit_damage` (each enemy at most every
+##   `orbit_hit_interval`);
 ## - each blade stops one enemy projectile and is spent doing it;
 ## - his planted blades (Shrapnel Fan) within `orbit_join_radius` fly in and join, up to
 ##   `orbit_max_blades`;
@@ -59,7 +59,7 @@ func recast(aim: AimContext) -> void:
 			continue
 		var from := blade.global_position
 		var direction := (target - from).normalized() if aim != null and target.distance_to(from) > 0.5 else -user.global_transform.basis.z
-		SteelShard.throw(user, from, direction * LAUNCH_SPEED, LAUNCH_LIFE, _steel.orbit_launch_damage, _steel, _steel.plant_seconds, _steel.steel_color, true)
+		SteelShard.throw(user, from, direction * LAUNCH_SPEED, LAUNCH_LIFE, _steel.orbit_launch_damage * damage_scale, _steel, _steel.plant_seconds, _steel.steel_color, true)
 		blade.queue_free()
 	_blades.clear()
 	Sound.play(&"whip_crack", user.global_position + Vector3.UP, -2.0, 0.1)
@@ -88,6 +88,7 @@ func _add_blade(at: Vector3) -> void:
 	if root == null or blade == null:
 		return
 	blade.scale = Vector3.ONE * 1.4
+	Vfx.glide(blade)
 	root.add_child(blade)
 	blade.global_position = at
 	_blades.append(blade)
@@ -118,7 +119,7 @@ func _cut() -> void:
 			continue
 		_next_hit[id] = now + int(_steel.orbit_hit_interval * 1000.0)
 		var away := target.global_position - user.global_position
-		DamageService.apply_hit(target, _steel.orbit_damage, user, away, 2.0, 0.0, 0.15, _steel.steel_color, 0.8)
+		DamageService.apply_hit(target, _steel.orbit_damage * damage_scale, user, away, 2.0, 0.0, 0.15, _steel.steel_color, 0.8)
 		Vfx.burst(target.global_position + Vector3.UP, _steel.steel_color, 8, 4.0, 0.04, 0.25, 0.0, away.normalized(), 60.0)
 		Sound.play(&"metal_impact", target.global_position + Vector3.UP, -6.0, 0.15)
 

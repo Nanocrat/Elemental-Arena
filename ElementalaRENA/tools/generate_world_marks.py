@@ -19,7 +19,7 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, "..", "assets", "vfx", "marks")
@@ -108,17 +108,29 @@ def lightning(draw, rng):
 
 
 def shadow(draw, rng):
-    blob(draw, C, C, BIG * 0.22, rng, 24, 0.25)
-    for i in range(7):
-        a = math.tau * i / 7 + rng.uniform(-0.3, 0.3)
-        d0, d1 = BIG * 0.18, BIG * rng.uniform(0.3, 0.4)
-        draw.line([(C + math.cos(a) * d0, C + math.sin(a) * d0), (C + math.cos(a) * d1, C + math.sin(a) * d1)], fill=255, width=int(BIG * 0.03))
-        s = BIG * 0.03
-        x, y = C + math.cos(a) * d1, C + math.sin(a) * d1
+    """Ink: a heavy splat with long curling drips, satellite blots and fine spatter."""
+    blob(draw, C, C, BIG * 0.2, rng, 30, 0.3)
+    for _ in range(5):
+        a, d = rng.uniform(0, math.tau), BIG * rng.uniform(0.08, 0.16)
+        blob(draw, C + math.cos(a) * d, C + math.sin(a) * d, BIG * rng.uniform(0.07, 0.11), rng, 16, 0.3)
+    for i in range(9):
+        a = math.tau * i / 9 + rng.uniform(-0.25, 0.25)
+        x, y = C + math.cos(a) * BIG * 0.16, C + math.sin(a) * BIG * 0.16
+        length = BIG * rng.uniform(0.14, 0.27)
+        w = BIG * rng.uniform(0.018, 0.034)
+        bend = rng.uniform(-0.05, 0.05)
+        steps = 10
+        for k in range(steps):
+            t = (k + 1) / steps
+            a += bend
+            nx, ny = x + math.cos(a) * length / steps, y + math.sin(a) * length / steps
+            draw.line([(x, y), (nx, ny)], fill=255, width=max(2, int(w * (1 - 0.6 * t))))
+            x, y = nx, ny
+        s = w * rng.uniform(0.8, 1.3)
         draw.ellipse([x - s, y - s, x + s, y + s], fill=255)
-    for _ in range(12):
-        a, d = rng.uniform(0, math.tau), BIG * rng.uniform(0.3, 0.45)
-        s = BIG * rng.uniform(0.008, 0.02)
+    for _ in range(26):
+        a, d = rng.uniform(0, math.tau), BIG * rng.uniform(0.26, 0.47)
+        s = BIG * rng.uniform(0.005, 0.018)
         x, y = C + math.cos(a) * d, C + math.sin(a) * d
         draw.ellipse([x - s, y - s, x + s, y + s], fill=255)
 
@@ -144,18 +156,59 @@ def steel(draw, rng):
 DRAW = {"fire": fire, "water": water, "earth": earth, "air": air, "lightning": lightning, "shadow": shadow, "steel": steel}
 
 
+def fire_painted(rng):
+    """Fire's scorch is painted in colour (the game leaves it untinted): near-black char with a
+    browner burnt rim, glowing ember cracks through it; plus a glow map with only the cracks."""
+    alpha = Image.new("L", (BIG, BIG), 0)
+    fire(ImageDraw.Draw(alpha), rng)
+    alpha = alpha.point(lambda v: 255 if v >= 150 else v)  # the painted version keeps an opaque heart
+    ash = Image.new("L", (BIG, BIG), 0)
+    blob(ImageDraw.Draw(ash), C, C, BIG * 0.12, random.Random(7), 18, 0.2)
+    ash = ash.filter(ImageFilter.GaussianBlur(BIG * 0.03))
+    alpha = ImageChops.lighter(alpha, ash).filter(ImageFilter.GaussianBlur(1.2))
+    rim = alpha.filter(ImageFilter.GaussianBlur(BIG * 0.008))
+    char = Image.new("RGB", (BIG, BIG), (20, 11, 7))
+    brown = Image.new("RGB", (BIG, BIG), (62, 34, 18))
+    # A thin browner band where the burn fades out, char-black inside, grey ash at the heart.
+    edge = Image.eval(rim, lambda v: max(0, 255 - abs(v - 110) * 3) if v < 240 else 0)
+    color = Image.composite(brown, char, edge)
+    color = Image.composite(Image.new("RGB", (BIG, BIG), (58, 52, 48)), color, ash.point(lambda v: int(v * 0.8)))
+    cracks = Image.new("L", (BIG, BIG), 0)
+    crack_draw = ImageDraw.Draw(cracks)
+    for i in range(7):
+        a = math.tau * i / 7 + rng.uniform(-0.3, 0.3)
+        jag(crack_draw, C + math.cos(a) * BIG * 0.03, C + math.sin(a) * BIG * 0.03, a, BIG * rng.uniform(0.2, 0.3), BIG * 0.012, rng)
+    cracks = ImageChops.multiply(cracks, alpha)
+    hot = cracks.filter(ImageFilter.GaussianBlur(BIG * 0.004))
+    halo = cracks.filter(ImageFilter.GaussianBlur(BIG * 0.012))
+    ember = Image.new("RGB", (BIG, BIG), (255, 112, 26))
+    core = Image.new("RGB", (BIG, BIG), (255, 226, 140))
+    color = Image.composite(ember, color, halo.point(lambda v: min(255, v * 2)))
+    color = Image.composite(core, color, hot.point(lambda v: 255 if v > 120 else 0))
+    glow = Image.composite(core, Image.composite(ember, Image.new("RGB", (BIG, BIG), 0), halo.point(lambda v: min(255, v * 3))),
+                           hot.point(lambda v: 255 if v > 120 else 0))
+    return color, alpha, glow
+
+
 def make(element):
     rng = random.Random(sum(map(ord, element)))
-    alpha = Image.new("L", (BIG, BIG), 0)
-    DRAW[element](ImageDraw.Draw(alpha), rng)
-    alpha = alpha.filter(ImageFilter.GaussianBlur(1.2)).resize((SIZE, SIZE), Image.LANCZOS)
+    color, glow = None, None
+    if element == "fire":
+        color, alpha, glow = fire_painted(rng)
+        color = color.resize((SIZE, SIZE), Image.LANCZOS)
+        glow = glow.resize((SIZE, SIZE), Image.LANCZOS)
+    else:
+        alpha = Image.new("L", (BIG, BIG), 0)
+        DRAW[element](ImageDraw.Draw(alpha), rng)
+        alpha = alpha.filter(ImageFilter.GaussianBlur(1.2))
+    alpha = alpha.resize((SIZE, SIZE), Image.LANCZOS)
     # Clear the outer border so the decal never shows a hard edge.
     mask = Image.new("L", (SIZE, SIZE), 0)
     ImageDraw.Draw(mask).ellipse([6, 6, SIZE - 6, SIZE - 6], fill=255)
     alpha = Image.composite(alpha, Image.new("L", (SIZE, SIZE), 0), mask)
-    image = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 0))
+    image = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 0)) if color is None else color.convert("RGBA")
     image.putalpha(alpha)
-    return image
+    return image, glow
 
 
 def main():
@@ -165,10 +218,14 @@ def main():
     os.makedirs(os.path.dirname(preview), exist_ok=True)
     sheet = Image.new("RGBA", (SIZE * 4, SIZE * 2), (128, 122, 108, 255))
     for i, element in enumerate(DRAW):
-        image = make(element)
+        image, glow = make(element)
         image.save(os.path.join(out, f"{element}_mark.png"))
-        tinted = Image.new("RGBA", (SIZE, SIZE), TINTS[element] + (255,))
-        tinted.putalpha(image.getchannel("A"))
+        if glow is not None:
+            glow.save(os.path.join(out, f"{element}_mark_glow.png"))
+            tinted = image
+        else:
+            tinted = Image.new("RGBA", (SIZE, SIZE), TINTS[element] + (255,))
+            tinted.putalpha(image.getchannel("A"))
         sheet.alpha_composite(tinted, ((i % 4) * SIZE, (i // 4) * SIZE))
     sheet.convert("RGB").save(preview)
     print("wrote", out, "and", preview)

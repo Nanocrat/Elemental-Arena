@@ -1,0 +1,113 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_vd3g0"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_rim.tres" id="2_5wrpq"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_gather.tres" id="3_rg7ep"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_ring_wall.tres" id="4_u8eqo"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="5_68253"]
+
+[sub_resource type="Curve" id="Curve_tkhy5"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.75), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Resource" id="Resource_dfgw8"]
+script = ExtResource("1_vd3g0")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_5wrpq")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.06, 0)
+start = 0.0
+life = 0.8
+erosion_curve = SubResource("Curve_tkhy5")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_18ues"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.8, 0), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_xlxxn"]
+script = ExtResource("1_vd3g0")
+kind = 0
+role = 4
+mesh_name = &"Quad_Card"
+material = ExtResource("3_rg7ep")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.07, 0)
+start = 0.0
+life = 0.8
+erosion_curve = SubResource("Curve_18ues")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_5b6gn"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.7), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Resource" id="Resource_8ai6c"]
+script = ExtResource("1_vd3g0")
+kind = 0
+role = 2
+mesh_name = &"Column_Open"
+material = ExtResource("4_u8eqo")
+offset = Transform3D(2, 0, 0, 0, 0.09, 0, 0, 0, 2, 0, 0, 0)
+start = 0.25
+life = 0.55
+erosion_curve = SubResource("Curve_5b6gn")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("5_68253")
+id = &"fire/crucible_warn"
+layers = Array[ExtResource("1_vd3g0")]([SubResource("Resource_dfgw8"), SubResource("Resource_xlxxn"), SubResource("Resource_8ai6c")])
+life = 0.0
+loop = false

@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_r6mr3"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_lightning_wall.tres" id="2_0eq51"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_j8sna"]
+
+[sub_resource type="Curve" id="Curve_23133"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.45, 0.1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Curve" id="Curve_rle2d"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_fpck7"]
+script = ExtResource("1_r6mr3")
+kind = 0
+role = 1
+mesh_name = &"Column_Open"
+material = ExtResource("2_0eq51")
+offset = Transform3D(2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0)
+start = 0.0
+life = 0.7
+scale_curve = SubResource("Curve_rle2d")
+erosion_curve = SubResource("Curve_23133")
+spin_degrees_per_second = Vector3(0, 160, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_myll2"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.45, 0.15), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Curve" id="Curve_n6waq"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_567d7"]
+script = ExtResource("1_r6mr3")
+kind = 0
+role = 2
+mesh_name = &"Column_Open"
+material = ExtResource("2_0eq51")
+offset = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
+start = 0.03
+life = 0.6
+scale_curve = SubResource("Curve_n6waq")
+erosion_curve = SubResource("Curve_myll2")
+spin_degrees_per_second = Vector3(0, -240, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("3_j8sna")
+id = &"lightning/column"
+layers = Array[ExtResource("1_r6mr3")]([SubResource("Resource_fpck7"), SubResource("Resource_567d7")])
+life = 0.0
+loop = false

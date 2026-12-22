@@ -1,0 +1,39 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_erosion.gdshader" id="1_j5i4p"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_a.png" id="2_v70el"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_b.png" id="3_bfe4p"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/flame_licks.png" id="4_e54en"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/ramps/fire.tres" id="5_l0g7u"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_j5i4p")
+shader_parameter/billboard_mode = null
+shader_parameter/soft_distance = null
+shader_parameter/ramp = ExtResource("5_l0g7u")
+shader_parameter/mask_tex = ExtResource("4_e54en")
+shader_parameter/flow_a = ExtResource("2_v70el")
+shader_parameter/flow_b = ExtResource("3_bfe4p")
+shader_parameter/uv_scale = Vector2(4, 1)
+shader_parameter/mask_scale = Vector2(1.5, 1)
+shader_parameter/mask_speed = Vector2(0, -0.35)
+shader_parameter/flow_speed_a = Vector2(-0.9, 0)
+shader_parameter/flow_speed_b = Vector2(-1.6, 0.2)
+shader_parameter/erosion = null
+shader_parameter/edge_soft = 0.1
+shader_parameter/burn_width = 0.06
+shader_parameter/burn_color = Color(1, 0.97, 0.85, 1)
+shader_parameter/value_scale = 0.8
+shader_parameter/value_bias = -0.05
+shader_parameter/fresnel_power = null
+shader_parameter/fresnel_value = 0.3
+shader_parameter/fresnel_alpha = null
+shader_parameter/fade_u_start = null
+shader_parameter/fade_v = 0.3
+shader_parameter/opacity = 0.8
+shader_parameter/emission_boost = 1.0
+shader_parameter/wobble_amount = 0.0
+shader_parameter/wobble_speed = null
+shader_parameter/wobble_root_mask = null
+shader_parameter/particle_color_erosion = null

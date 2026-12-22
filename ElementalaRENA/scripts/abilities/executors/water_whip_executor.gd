@@ -58,6 +58,9 @@ func activate(aim: AimContext) -> bool:
 	_update(0.0)
 	return true
 
+func is_winding_up() -> bool:
+	return _whip != null and _time < _windup
+
 func _physics_process(delta: float) -> void:
 	advance(delta)
 
@@ -230,9 +233,7 @@ func _slam_impact() -> void:
 		var push := target.global_position - user.global_position
 		_strike_target(target, push, target.global_position + Vector3.UP)
 	Sound.play(&"water_splash", _slam_point, 2.0)
-	Vfx.ring(_slam_point, _whip.impact_radius * 1.25, _whip.effect_color, 0.4)
-	Vfx.burst(_slam_point + Vector3.UP * 0.2, _whip.effect_color, 42, 9.0, 0.1, 0.65, -16.0, Vector3.UP, 55.0)
-	Vfx.column(_slam_point, 0.55, 1.6, _whip.effect_color, 0.4)
+	FlipbookFx.play(&"tidal_crash", _slam_point + Vector3.UP * 0.35, _whip.impact_radius * 2.0)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.call("shake", 0.3, _slam_point)

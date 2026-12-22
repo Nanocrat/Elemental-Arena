@@ -9,6 +9,9 @@ const EXTENSIONS: Array[String] = ["wav", "ogg", "mp3"]
 const BUSES: Array[String] = ["Music", "SFX"]
 const POOL_3D: int = 32
 const POOL_2D: int = 12
+## Optional second music file (battle.ogg + battle_intensity.ogg), same length, faded in by set_music_intensity.
+const INTENSITY_SUFFIX: String = "_intensity"
+const SILENT_DB: float = -60.0
 
 var _library: Dictionary = {}     # base name -> Array[AudioStream]
 var _pool_3d: Array[AudioStreamPlayer3D] = []
@@ -17,6 +20,9 @@ var _next_3d: int = 0
 var _next_2d: int = 0
 var _music: AudioStreamPlayer
 var _music_name: String = ""
+var _music_layers: AudioStreamSynchronized   # null when the current track has no intensity file
+var _intensity: float = 0.0
+var _intensity_tween: Tween
 var _last_played: Dictionary = {}  # base name -> msec, to avoid machine-gun stacking
 
 func _ready() -> void:
@@ -102,17 +108,53 @@ func play_music(track: String, volume_db: float = -6.0) -> void:
 	if track == _music_name and _music.playing:
 		return
 	_music_name = track
+	_music_layers = null
 	var stream := _find_file(MUSIC_DIR, track)
 	if stream == null:
 		_music.stop()
 		return
 	_set_looping(stream)
-	_music.stream = stream
+	_music.stream = _add_intensity_layer(stream, _find_file(MUSIC_DIR, track + INTENSITY_SUFFIX))
 	_music.volume_db = volume_db
 	_music.play()
 
+## Fades the current track's intensity layer in (1) or out (0). A new track starts at 0.
+## Does nothing for a track without an intensity file.
+func set_music_intensity(amount: float, fade: float = 1.5) -> void:
+	if _music_layers == null:
+		return
+	if _intensity_tween != null:
+		_intensity_tween.kill()
+	amount = clampf(amount, 0.0, 1.0)
+	if fade <= 0.0:
+		_apply_intensity(amount)
+		return
+	_intensity_tween = create_tween()
+	_intensity_tween.tween_method(_apply_intensity, _intensity, amount, fade)
+
+func _apply_intensity(amount: float) -> void:
+	_intensity = amount
+	if _music_layers != null:
+		_music_layers.set_sync_stream_volume(1, maxf(linear_to_db(amount), SILENT_DB))
+
+## Joins a track and its intensity layer into one stream that keeps them sample-aligned.
+func _add_intensity_layer(base: AudioStream, layer: AudioStream) -> AudioStream:
+	if _intensity_tween != null:
+		_intensity_tween.kill()
+	_intensity = 0.0
+	if layer == null:
+		return base
+	_set_looping(layer)
+	_music_layers = AudioStreamSynchronized.new()
+	_music_layers.stream_count = 2
+	_music_layers.set_sync_stream(0, base)
+	_music_layers.set_sync_stream(1, layer)
+	_apply_intensity(0.0)
+	return _music_layers
+
 func stop_music() -> void:
 	_music_name = ""
+	_music_layers = null
 	_music.stop()
 
 ## Applies Master/Music/SFX volumes (0-1) from MatchSettings.
@@ -139,6 +181,11 @@ func _ensure_buses() -> void:
 		var index := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, bus_name)
 		AudioServer.set_bus_send(index, &"Master")
+	# Several big hits at once add up past full volume; the limiter keeps them from crackling.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -0.5
+		AudioServer.add_bus_effect(0, limiter)
 
 func _pick(sound: StringName) -> AudioStream:
 	var variants: Array = _library.get(String(sound), [])

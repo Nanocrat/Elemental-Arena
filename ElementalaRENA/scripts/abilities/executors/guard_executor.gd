@@ -110,44 +110,15 @@ func _build_shield() -> void:
 	_shield.top_level = true
 	user.add_child(_shield)
 	if _guard.look == GuardDefinition.Look.BOULDER:
-		var rock := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.7
-		mesh.height = 1.25
-		mesh.radial_segments = 7
-		mesh.rings = 4
-		mesh.material = Vfx.rock_material(_guard.guard_color)
-		rock.mesh = mesh
-		rock.rotation = Vector3(randf(), randf(), randf())
+		var rock := Node3D.new()
+		rock.add_child(StoneArt.rock(Vector3(1.5, 1.35, 1.2), _guard.guard_color, 0))
+		rock.rotation = Vector3(0.0, 0.0, randf_range(-0.3, 0.3))
 		_shield.add_child(rock)
 		rock.scale = Vector3(0.2, 0.2, 0.2)
 		rock.create_tween().tween_property(rock, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
-		# A curved, rippling disc of water with a bright rim.
-		var disc := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 1.0
-		mesh.height = 0.5
-		mesh.radial_segments = 24
-		mesh.rings = 8
-		var material := Vfx.glow_material(Color(_guard.guard_color, 0.42), 1.2)
-		mesh.material = material
-		disc.mesh = mesh
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.rotation.x = PI * 0.5
-		disc.scale = Vector3(1.1, 1.0, 1.35)
-		_shield.add_child(disc)
-		var rim := MeshInstance3D.new()
-		var rim_mesh := TorusMesh.new()
-		rim_mesh.inner_radius = 1.0
-		rim_mesh.outer_radius = 1.1
-		rim_mesh.rings = 32
-		rim_mesh.ring_segments = 6
-		rim_mesh.material = Vfx.glow_material(Color(0.8, 0.95, 1.0, 0.8), 2.0)
-		rim.mesh = rim_mesh
-		rim.rotation.x = PI * 0.5
-		rim.scale = Vector3(1.1, 1.0, 1.35)
-		_shield.add_child(rim)
+		# A standing wall of water with a foaming lip.
+		VfxSpawner.play(VfxSpawner.load_recipe("water/guard"), Transform3D.IDENTITY, 1.15, _shield)
 		_shield.scale = Vector3(0.1, 0.1, 0.1)
 		_shield.create_tween().tween_property(_shield, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -158,7 +129,7 @@ func _end() -> void:
 		user.remove_meta(GUARD_META)
 	if is_instance_valid(_shield):
 		if _guard.look == GuardDefinition.Look.WATER:
-			Vfx.burst(_shield.global_position, _guard.guard_color, 18, 4.0, 0.07, 0.4, -10.0, Vector3.DOWN, 80.0)
+			FlipbookFx.play(&"splash_hit", _shield.global_position, 2.2)
 		_shield.queue_free()
 	_guard = null
 	finish()

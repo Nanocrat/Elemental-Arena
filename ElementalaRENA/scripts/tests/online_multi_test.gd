@@ -68,7 +68,10 @@ func _run() -> void:
 	elif duel != null:
 		await _check_round_one(duel, mode)
 	print("[%s] online multi test %s." % [_role, "passed" if _failures == 0 else "FAILED (%d)" % _failures])
-	await _seconds(1.5)
+	# Leaving ends the match for whoever is still loading on a busy machine: clients linger, the host goes last.
+	await _seconds(6.0)
+	if _role == "host":
+		await _wait_until(func() -> bool: return Network.players.size() <= 1, 10.0)
 	Network.leave()
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -129,7 +132,15 @@ func _check_leaving(duel: OnlineDuel) -> void:
 		_check(true, "this player quits mid-round")
 		return
 	var start_count := duel.match_node.fighters.size()
+	var enemies := duel.match_node.get_node("HUD").find_child("Enemies", true, false) as SquadPlates
+	var leaver_plate := enemies.plate_of(duel.all_fighters[_players - 1]) if enemies != null else null
+	if leaver_plate != null:
+		await _wait_until(func() -> bool: return leaver_plate.shown_name() != "", 1.0)
+	var leaver_name := leaver_plate.shown_name() if leaver_plate != null else ""
 	_check(await _wait_until(func() -> bool: return duel.match_node.fighters.size() == start_count - 1), "the leaver's fighter drops out of the round on this machine")
+	if leaver_plate != null:
+		await _seconds(0.2)
+		_check(leaver_name != "" and leaver_plate.shown_name() == leaver_name, "their plate keeps their name (%s, was %s)" % [leaver_plate.shown_name(), leaver_name])
 	if _mode_name == "forfeit":
 		_check(await _wait_until(func() -> bool: return duel.match_node.state == ArenaMatch.State.MATCH_OVER), "the one left wins by forfeit")
 		var note := duel.match_node.find_child("Note", true, false) as Label
@@ -142,6 +153,7 @@ func _check_leaving(duel: OnlineDuel) -> void:
 	_check(duel.match_node.state == ArenaMatch.State.FIGHTING and get_tree().current_scene == duel, "everyone else keeps fighting")
 	# The host knocks out client2: only the host's side is left, so the round resolves for both.
 	if _role == "host":
+		await _seconds(1.5)   # client2 makes the check above a little later
 		for fighter in duel.match_node.fighters:
 			if OnlineDuel.peer_of(fighter) != 1:
 				DamageService.apply_damage(fighter, 5000.0, null)
@@ -203,6 +215,6 @@ func _seconds(seconds: float) -> void:
 func _check(condition: bool, label: String) -> void:
 	if not condition:
 		_failures += 1
-		print("[%s] FAIL %s" % [_role, label])
+		print("[%s] FAIL %5.1fs (left: %s) %s" % [_role, Time.get_ticks_msec() / 1000.0, Network.last_end_reason, label])
 	else:
-		print("[%s] ok   %s" % [_role, label])
+		print("[%s] ok   %5.1fs %s" % [_role, Time.get_ticks_msec() / 1000.0, label])

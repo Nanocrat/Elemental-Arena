@@ -115,6 +115,9 @@ func _end() -> void:
 	_bolt = null
 	finish()
 
+func is_charging() -> bool:
+	return not _fired
+
 func cancel() -> void:
 	if _bolt != null:
 		_end()

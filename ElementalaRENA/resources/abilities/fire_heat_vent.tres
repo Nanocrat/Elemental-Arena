@@ -5,14 +5,17 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_executor")
 ability_id = &"f"
 display_name = "Heat Vent"
 description = "Dump all your Heat in a ring of flame around you: up to 30 damage and a big shove at full Heat, a third of that when cold. Leaves you cool, and vents an overheat early."
 cooldown_seconds = 9.0
 cast_animation = &"bend/ult_gather"
-cast_animation_speed = 1.6
-cast_sound = &"nova"
+cast_start_seconds = 0.125
+cast_animation_speed = 2.0
+impact_seconds = 0.6
+cast_sound = &"fire_burst"
 cast_sound_volume_db = -8.0
 explosion_radius = 3.6
 explosion_damage = 30.0

@@ -16,6 +16,9 @@ func activate(aim: AimContext) -> bool:
 		return true
 	return _release(aim)
 
+func is_winding_up() -> bool:
+	return _pending_aim != null
+
 func _physics_process(delta: float) -> void:
 	if _pending_aim == null:
 		return
@@ -34,6 +37,10 @@ func _release(aim: AimContext) -> bool:
 	if projectile == null:
 		return false
 	var spawn_position := default_spawn_position(aim)
+	if definition.release_vfx != &"" and definition.spawn_socket != &"":
+		var burst := VfxSpawner.play_at(String(definition.release_vfx), spawn_position, 1.0, aim.direction)
+		if burst == null:
+			push_warning("release effect %s did not play" % definition.release_vfx)
 	get_tree().current_scene.add_child(projectile)
 	projectile.global_position = spawn_position
 	projectile.velocity = launch_velocity(spawn_position, aim)
@@ -77,6 +84,9 @@ func horizontal_aim_direction(aim: AimContext) -> Vector3:
 	return horizontal_direction.normalized()
 
 func default_spawn_position(aim: AimContext) -> Vector3:
+	if definition.spawn_socket != &"":
+		# From the striking hand or foot, so the shot leaves the limb that throws it.
+		return VfxSockets.position_of(user, definition.spawn_socket)
 	var spawn_position := user.global_position + Vector3.UP * definition.projectile_spawn_height
 	return spawn_position + horizontal_aim_direction(aim) * definition.projectile_spawn_distance
 

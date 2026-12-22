@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_0p6oh"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_ink_orb.tres" id="2_djb1d"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_wpirx"]
+
+[sub_resource type="Resource" id="Resource_7im05"]
+script = ExtResource("1_0p6oh")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_djb1d")
+offset = Transform3D(0.330579, 0, 0, 0, 0.330579, 0, 0, 0, 0.330579, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(0.605, 0.477)
+faces_camera = true
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("3_wpirx")
+id = &"shadow/stack"
+layers = Array[ExtResource("1_0p6oh")]([SubResource("Resource_7im05")])
+life = 0.5
+loop = true

@@ -20,7 +20,7 @@ var _flying: bool = true
 var _anchor: Vector3
 var _left: float = 0.0
 var _clothesline_ready: float = 0.0
-var _cable: MeshInstance3D
+var _cable: VfxPlayer
 var _stake: Node3D
 
 func activate(aim: AimContext) -> bool:
@@ -78,7 +78,7 @@ func _latch() -> void:
 	if target_body != null:
 		target_body.leash_to(_anchor, length, _steel.tether_seconds)
 	_left = _steel.tether_seconds
-	DamageService.apply_ability_hit(_target, _steel.tether_damage, user, Vector3.ZERO, _steel, _steel.steel_color)
+	DamageService.apply_ability_hit(_target, _steel.tether_damage * damage_scale, user, Vector3.ZERO, _steel, _steel.steel_color)
 	_stake = SteelShard.make_prop("Shard")
 	if _stake != null:
 		Vfx.scene_root().add_child(_stake)
@@ -120,33 +120,19 @@ func _hold(delta: float) -> void:
 		if me.distance_to(closest) < CLOTHESLINE_REACH:
 			_clothesline_ready = CLOTHESLINE_COOLDOWN
 			var toward := _anchor - _target.global_position
-			DamageService.apply_hit(_target, _steel.clothesline_damage, user, toward, _steel.clothesline_force, 3.0, 0.6,
+			DamageService.apply_hit(_target, _steel.clothesline_damage * damage_scale, user, toward, _steel.clothesline_force, 3.0, 0.6,
 				_steel.steel_color, 1.6)
 			Vfx.burst(closest, _steel.steel_color, 18, 6.0, 0.05, 0.3, 0.0, Vector3.UP, 180.0)
 			Sound.play(&"metal_impact", closest, 0.0, 0.1)
 	if _left <= 0.0:
 		_end()
 
-func _make_cable() -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.025
-	mesh.bottom_radius = 0.025
-	mesh.height = 1.0
-	mesh.radial_segments = 6
-	mesh.rings = 1
-	mesh.material = Vfx.glow_material(Color(_steel.steel_color, 0.95), 2.0, false)
-	var cable := MeshInstance3D.new()
-	cable.mesh = mesh
-	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Vfx.scene_root().add_child(cable)
-	return cable
+func _make_cable() -> VfxPlayer:
+	return VfxSpawner.play(VfxSpawner.load_recipe("steel/cable"), Transform3D(Basis(), _tip))
 
 func _set_cable(from: Vector3, to: Vector3) -> void:
-	if not is_instance_valid(_cable):
-		return
-	_cable.scale = Vector3.ONE
-	SteelMoves.orient_between(_cable, from, to)
-	_cable.scale = Vector3(1.0, maxf(from.distance_to(to), 0.01), 1.0)
+	if is_instance_valid(_cable):
+		_cable.global_transform = SteelMoves.span(from, to, 0.16)
 
 func _end() -> void:
 	if _steel == null:

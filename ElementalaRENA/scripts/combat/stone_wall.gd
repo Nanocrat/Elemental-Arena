@@ -143,7 +143,7 @@ func _on_rise() -> void:
 	for i in range(-2, 3):
 		var point := _ground_position + right * (_definition.wall_width * 0.22 * i)
 		Vfx.burst(point + Vector3.UP * 0.2, color, 8, 6.0, 0.16, 0.7, -14.0, Vector3.UP, 50.0, true)
-	Vfx.ring(_ground_position, _definition.wall_width * 0.6, color.lightened(0.35), 0.35)
+	VfxSpawner.play_at("earth/quake", _ground_position, _definition.wall_width * 0.55)
 	Sound.play(&"wall_rise", _ground_position + Vector3.UP, 3.0)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
@@ -161,37 +161,21 @@ func _on_rise() -> void:
 			var push := _facing * signf(away.dot(_facing) + 0.001)
 			DamageService.apply_hit(target, _definition.rise_damage, source, push, 7.0, 11.0, 0.5, color.lightened(0.3), 1.0)
 
+## Torn-up slabs of rock standing shoulder to shoulder, filling the wall's collider.
 func _build_visual(width: float, height: float, thickness: float) -> void:
-	var material := Vfx.rock_material(_definition.stone_color)
-	var dark := Vfx.rock_material(_definition.stone_color.darkened(0.2))
-	var main := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(width, height, thickness)
-	box.material = material
-	main.mesh = box
-	main.position = Vector3(0.0, height * 0.5, 0.0)
-	add_child(main)
-	# Jagged slabs so it reads as torn-up rock rather than a box.
+	var color := _definition.stone_color
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var slab_count := int(width / 0.9)
-	for index in range(slab_count):
-		var slab := MeshInstance3D.new()
-		var slab_mesh := BoxMesh.new()
-		var slab_height := rng.randf_range(0.5, 1.3)
-		slab_mesh.size = Vector3(rng.randf_range(0.7, 1.2), slab_height, thickness * rng.randf_range(1.05, 1.3))
-		slab_mesh.material = dark if index % 2 == 0 else material
-		slab.mesh = slab_mesh
-		var x := lerpf(-width * 0.5 + 0.4, width * 0.5 - 0.4, float(index) / maxf(float(slab_count - 1), 1.0))
-		slab.position = Vector3(x, height - 0.1 + slab_height * 0.3 * rng.randf(), 0.0)
-		slab.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.2, 0.2), rng.randf_range(-0.25, 0.25))
+	var slabs := maxi(int(width / 0.95), 2)
+	var step := width / float(slabs)
+	for index in range(slabs):
+		var tall := height * rng.randf_range(1.0, 1.16)
+		var slab := Node3D.new()
+		slab.add_child(StoneArt.rock(Vector3(step * 1.35, tall + 0.4, thickness * rng.randf_range(1.05, 1.3)), color.darkened(0.14 * float(index % 2)), 2 if index % 3 != 1 else 0))
+		slab.position = Vector3(-width * 0.5 + step * (index + 0.5), tall * 0.5 - 0.2, 0.0)
+		slab.rotation = Vector3(rng.randf_range(-0.05, 0.05), PI * float(index % 2), rng.randf_range(-0.07, 0.07))
 		add_child(slab)
-	for side in [-1.0, 1.0]:
-		var chunk := MeshInstance3D.new()
-		var chunk_mesh := BoxMesh.new()
-		chunk_mesh.size = Vector3(1.0, height * 0.6, thickness * 1.4)
-		chunk_mesh.material = dark
-		chunk.mesh = chunk_mesh
-		chunk.position = Vector3(side * width * 0.5, height * 0.3, 0.0)
-		chunk.rotation.z = side * -0.2
-		add_child(chunk)
+	for index in range(3):
+		var boulder := StoneArt.rock(Vector3(1.1, 0.7, thickness * 1.7), color.darkened(0.2), index)
+		boulder.position += Vector3(width * (index - 1) * 0.36, 0.25, 0.0)
+		add_child(boulder)

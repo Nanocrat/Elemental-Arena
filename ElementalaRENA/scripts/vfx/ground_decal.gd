@@ -26,5 +26,5 @@ static func make(texture: Texture2D, size: Vector2, color: Color, glow: float = 
 	decal.upper_fade = 0.05
 	decal.lower_fade = 0.05
 	decal.normal_fade = 0.25   # fades on near-vertical faces instead of smearing down walls
-	decal.cull_mask = 0xFFFFF & ~FIGHTER_LAYER
+	decal.cull_mask = 0xFFFFF & ~FIGHTER_LAYER & ~VfxPlayer.RENDER_LAYER   # nor on effect cards (it would show their quads)
 	return decal

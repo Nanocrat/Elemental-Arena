@@ -44,6 +44,7 @@ func setup(shadow: Node3D, angle: float, color: Color, hit_points: float = 40.0)
 
 func _ready() -> void:
 	add_to_group(&"masquerade_shades")
+	Vfx.glide(self)   # as smooth as the real Shadow, or his copies would give themselves away
 	var rig := _shadow.get_node_or_null("VisualRig") as PlayerAnimationController if is_instance_valid(_shadow) else null
 	var parts: Array = rig.make_animated_copy() if rig != null else []
 	if parts.is_empty():
@@ -125,7 +126,7 @@ func _strike() -> void:
 			continue
 		# A weak echo of his blow: little shove, no stun, still Shadow's hit (Dread).
 		DamageService.apply_hit(body, attack.melee_damage * DAMAGE_SCALE, _shadow, forward, 1.5, 0.0, 0.0, _color, 0.4)
-	Vfx.burst(global_position + Vector3.UP * 1.1 + forward * 0.9, _color, 8, 4.0, 0.06, 0.25, 0.0, forward, 35.0)
+	VfxSpawner.play_at("shadow/splash", global_position + Vector3.UP * 1.1 + forward * 0.9, 0.7, forward)
 
 func _face(direction: Vector3, delta: float) -> void:
 	var yaw := atan2(-direction.x, -direction.z)

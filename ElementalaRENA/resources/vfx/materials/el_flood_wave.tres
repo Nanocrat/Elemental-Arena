@@ -1,0 +1,37 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_paint.gdshader" id="1_khdwl"]
+[ext_resource type="Texture2D" path="res://resources/vfx/ramps/water.tres" id="2_xejwh"]
+[ext_resource type="Texture2D" path="res://assets/vfx/paint/surge_band.png" id="3_ffp50"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_khdwl")
+shader_parameter/billboard_mode = 0
+shader_parameter/soft_distance = 0.1
+shader_parameter/clear_view = 1.0
+shader_parameter/clear_margin = null
+shader_parameter/clear_self_margin = null
+shader_parameter/ramp = ExtResource("2_xejwh")
+shader_parameter/backing = Color(0.01, 0.05, 0.2, 0.7)
+shader_parameter/backing_width = null
+shader_parameter/halo = Color(0.15, 0.55, 1, 1)
+shader_parameter/halo_strength = 0.3
+shader_parameter/hot_boost = 1.25
+shader_parameter/opacity = null
+shader_parameter/edge_soft = null
+shader_parameter/heat_shift = null
+shader_parameter/dissolve_noise = null
+shader_parameter/sheet = ExtResource("3_ffp50")
+shader_parameter/grid = Vector2(8, 4)
+shader_parameter/fps = 18.0
+shader_parameter/looping = true
+shader_parameter/mapping = 1
+shader_parameter/repeat_around = 14.0
+shader_parameter/near_clear = 0.4
+shader_parameter/end_fade = null
+shader_parameter/along_flow = null
+shader_parameter/is_particle = null
+shader_parameter/lens_clear = null
+shader_parameter/sliver_width = null
+shader_parameter/pull = null

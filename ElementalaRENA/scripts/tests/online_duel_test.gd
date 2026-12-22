@@ -11,6 +11,8 @@ const PORT: int = 7791
 const TIMEOUT: float = 25.0
 
 var _role: String = "host"
+## Where the client connects (`--join-port=`: through tools/net_lag_proxy.py).
+var _join_port: int = PORT
 var _failures: int = 0
 
 func _ready() -> void:
@@ -23,7 +25,9 @@ func _ready() -> void:
 		return
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--role="):
-			_role = argument.trim_prefix("--role=")
+			_role = argument.trim_prefix("--role=").rstrip("2")
+		elif argument.begins_with("--join-port="):
+			_join_port = int(argument.trim_prefix("--join-port="))
 	_run.call_deferred()
 
 func _run() -> void:
@@ -35,6 +39,7 @@ func _run() -> void:
 		await _run_host()
 	else:
 		await _run_client()
+	print("[%s] suspicious messages logged: %s" % [_role, Network.suspicions])
 	print("[%s] online duel test %s." % [_role, "passed" if _failures == 0 else "FAILED (%d)" % _failures])
 	Network.leave()
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -60,15 +65,23 @@ func _run_host() -> void:
 	me.global_position = Vector3(0.0, 0.1, 3.0)
 	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, -3.0)) < 1.0), "client's teleport shows up on the host")
 	var my_health := HealthComponent.find_on(me)
+	var impacts_before := _hit_impacts()
 	_check(await _wait_until(func() -> bool: return them.get_node("NetSync").casts_received > 0), "client's cast is mirrored on the host")
 	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client's fireball damages the host (resolved on the host)")
 	_check(them.get_node("NetSync").hits_reported > 0, "the client's own machine decided that hit and reported it")
 	await _seconds(0.5)
+	_check(_hit_impacts() - impacts_before == 1, "the host shows the client's hit impact once (%d)" % (_hit_impacts() - impacts_before))
 	var their_health := HealthComponent.find_on(them)
 	var cast := _cast_at(me, them)
 	_check(cast, "host casts a fireball at the client")
 	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's fireball damages the client's fighter")
 	await _seconds(0.4)
+	# Holding a charge move must be visible to the client's off-screen warnings.
+	var abilities := me.get_node("AbilityController") as AbilityController
+	abilities.reset_cooldowns()
+	_check(_cast_at(me, them, &"rmb"), "host holds Blazing Orb")
+	await _seconds(0.8)
+	abilities.cancel_ability(&"rmb")
 	# Statuses and poses the host applies must show on the client.
 	StatusEffects.for_target(them).apply_freeze(1.2)
 	me.apply_knockdown(1.5)
@@ -85,9 +98,20 @@ func _run_host() -> void:
 func _run_client() -> void:
 	MatchSettings.player_element = 0
 	MatchSettings.player_name = "ClientTester"
+	# A client on another version is turned away with the reason, before the lobby.
+	var real_version := Network.version
+	Network.version = "old"
+	for attempt in range(20):
+		if Network.join("127.0.0.1", _join_port) == OK and await _wait_until(func() -> bool: return not Network.connect_error.is_empty(), 2.0):
+			break
+		await _seconds(0.5)
+	_check(Network.connect_error.contains(real_version) and Network.connect_error.contains("old"), "another version is refused, naming both versions")
+	await _seconds(0.1)
+	_check(not Network.is_online() and Network.players.is_empty(), "the refused client is disconnected")
+	Network.version = real_version
 	var connected := false
 	for attempt in range(20):
-		if Network.join("127.0.0.1", PORT) == OK and await _wait_until(func() -> bool: return Network.players.size() == 2, 2.0):
+		if Network.join("127.0.0.1", _join_port) == OK and await _wait_until(func() -> bool: return Network.players.size() == 2, 2.0):
 			connected = true
 			break
 		await _seconds(0.5)
@@ -103,19 +127,29 @@ func _run_client() -> void:
 	var tags := duel.find_children("*", "NameTags", true, false)
 	_check(not tags.is_empty() and ((tags[0] as NameTags).entries.size() == 1) and String((tags[0] as NameTags).entries[0][1]) == "HostTester",
 		"the host's name floats over their fighter")
+	var hud := duel.match_node.get_node("HUD") as MatchHud
+	_check(hud._opponent_plate.shown_name() == "HostTester", "and stands on their health plate")
+	_check((duel.get_node("NameTags") as CanvasLayer).layer < hud.layer, "names lie under the HUD, so the blind darkness covers them")
 	var model_scene := (them.get_node("VisualRig") as PlayerAnimationController).element_models.get(&"fire") as PackedScene
 	_check(model_scene != null and model_scene.resource_path.contains("_rival_"), "the enemy wears the recoloured rival model")
 	me.global_position = Vector3(0.0, 0.1, -3.0)
 	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, 3.0)) < 1.0), "host's teleport shows up on the client")
 	var their_health := HealthComponent.find_on(them)
 	var my_health := HealthComponent.find_on(me)
+	var impacts_before := _hit_impacts()
 	_check(_cast_at(me, them), "client casts a fireball at the host")
 	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's health drop reaches the client")
+	_check(_hit_impacts() - impacts_before == 1, "the client shows its own hit impact (%d)" % (_hit_impacts() - impacts_before))
+	impacts_before = _hit_impacts()
 	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client takes damage from the host's fireball")
+	_check(await _wait_until(func() -> bool: return _hit_impacts() > impacts_before), "the client shows the host's hit impact")
 	_check(await _wait_until(func() -> bool: return me.get_node("NetSync").hits_received > 0), "host forwards the knockback to the client")
 	_check(await _wait_until(func() -> bool:
 		var status := me.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.burning), "the host's Fire burn shows on the client's fighter")
+	_check(await _wait_until(func() -> bool:
+		var charging := (them.get_node("AbilityController") as AbilityController).get_charging_ability()
+		return charging != null and charging.ability_id == &"rmb"), "the client can tell that the host is charging Blazing Orb")
 	_check(await _wait_until(func() -> bool:
 		var status := me.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.frozen_left > 0.0 and me.is_staggered()), "a freeze the host applies locks the client's own fighter")
@@ -190,7 +224,8 @@ func _client_stone_phase() -> void:
 		var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1")
 		return wall == null or wall.is_queued_for_deletion()), "the host smashing it breaks it on the client too")
 
-## The host (as Steel) swings its greatsword: the client's puppet must draw it too, then sheathe it.
+## The host (as Steel) swings its greatsword, then throws it and flies to it: the client's puppet must
+## draw, sheathe, throw and follow too.
 func _host_steel_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
 	var me := duel.local_fighter
@@ -198,7 +233,20 @@ func _host_steel_phase() -> void:
 	await _seconds(1.0)
 	var combo := me.get_node("BasicAttackComboController") as BasicAttackComboController
 	_check(combo.request_attack(), "host swings Steel's greatsword")
-	await _seconds(3.0)
+	await _seconds(5.0)
+	var abilities := me.get_node("AbilityController") as AbilityController
+	for hit in range(3):
+		abilities.add_temper()
+	# Away from the rival: hitting them would drop the sword right here.
+	var away := me.global_position - duel.remote_fighter.global_position
+	away.y = 0.0
+	var spot := me.global_position + away.normalized() * 8.0
+	_check(abilities.begin_ability(&"rmb", _ground_aim(me, spot)), "host throws the greatsword")
+	await _seconds(1.0)
+	var from := me.global_position
+	_check(abilities.begin_ability(&"rmb", _ground_aim(me, spot)), "host flies to it")
+	await _seconds(2.0)
+	_check(me.global_position.distance_to(from) > 2.0, "and gets there (%.1f m, %s -> %s, rival %s)" % [me.global_position.distance_to(from), from, me.global_position, duel.remote_fighter.global_position])
 
 func _client_steel_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
@@ -208,6 +256,10 @@ func _client_steel_phase() -> void:
 	_check(await _wait_until(func() -> bool: return rig.get_model_element() == &"steel"), "the host's switch to Steel shows on the client")
 	_check(await _wait_until(func() -> bool: return sword.is_drawn()), "the host's greatsword swing draws the sword on the client's puppet")
 	_check(await _wait_until(func() -> bool: return not sword.is_drawn()), "and it goes back on the puppet's back after")
+	_check(await _wait_until(func() -> bool: return sword.is_thrown()), "the host's Sword Throw leaves the puppet empty-handed")
+	_check((them.get_node("AbilityController") as AbilityController).is_tempered(), "the client sees the host's blade tempered")
+	var from := them.global_position
+	_check(await _wait_until(func() -> bool: return not sword.is_thrown() and them.global_position.distance_to(from) > 4.0), "the puppet flies to the sword and has it back (thrown %s, moved %.1f m)" % [sword.is_thrown(), them.global_position.distance_to(from)])
 
 func _ground_aim(caster: Node3D, point: Vector3) -> AimContext:
 	var origin := caster.global_position + Vector3.UP * 1.3
@@ -224,11 +276,11 @@ func _wait_for_rematch(old_duel: OnlineDuel) -> bool:
 			return false
 		return scene.match_node.state == ArenaMatch.State.FIGHTING)
 
-func _cast_at(caster: CharacterMovement, target: CharacterMovement) -> bool:
+func _cast_at(caster: CharacterMovement, target: CharacterMovement, ability_id: StringName = &"fire_basic_1") -> bool:
 	var origin := caster.global_position + Vector3.UP * 1.3
 	var aim := AimContext.new(origin, (target.global_position + Vector3.UP * 1.0 - origin).normalized())
 	var abilities := caster.get_node("AbilityController") as AbilityController
-	return abilities.begin_ability(&"fire_basic_1", aim)
+	return abilities.begin_ability(ability_id, aim)
 
 func _wait_for_duel() -> OnlineDuel:
 	var found := await _wait_until(func() -> bool:
@@ -260,3 +312,10 @@ func _check(condition: bool, label: String) -> void:
 	else:
 		_failures += 1
 		print("[%s] FAIL %s" % [_role, label])
+
+## Hit impacts (any tier) this process has played.
+func _hit_impacts() -> int:
+	var total := 0
+	for id in HitFx.TIER_IDS:
+		total += int(VfxSpawner.play_counts.get(StringName(id), 0))
+	return total

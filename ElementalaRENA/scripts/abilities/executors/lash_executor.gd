@@ -11,8 +11,8 @@ var _phase: Phase = Phase.EXTEND
 var _hooked: Node3D
 var _hooked_body: CharacterMovement
 var _pull_time: float = 0.0
-var _whip: MeshInstance3D
-var _tip: MeshInstance3D
+var _whip: WaterWhipVisual
+var _tip: Node3D
 var _exclusions: Array[RID] = []
 
 func activate(aim: AimContext) -> bool:
@@ -118,36 +118,28 @@ func _splash(position: Vector3) -> void:
 	FlipbookFx.play(&"splash_hit", position, 1.8)
 
 func _build_visual() -> void:
-	var material := Vfx.glow_material(Color(_lash.lash_color, 0.85), 1.6)
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.07
-	cylinder.bottom_radius = 0.13
-	cylinder.height = 1.0
-	cylinder.radial_segments = 8
-	cylinder.material = material
-	_whip = MeshInstance3D.new()
-	_whip.mesh = cylinder
-	_whip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_whip = WaterWhipVisual.new(_lash.lash_color, 0.14)
 	get_tree().current_scene.add_child(_whip)
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.22
-	sphere.height = 0.44
-	sphere.material = material
-	_tip = MeshInstance3D.new()
-	_tip.mesh = sphere
+	# The head of the lash is as big as what it hooks.
+	_tip = Node3D.new()
+	Vfx.glide(_tip)
 	get_tree().current_scene.add_child(_tip)
+	VfxSpawner.play(VfxSpawner.load_recipe("water/orb"), Transform3D.IDENTITY, _lash.hook_radius * 1.2, _tip)
 	_update_visual(_hand())
 
 func _update_visual(origin: Vector3) -> void:
 	var length := maxf(_length, 0.05)
 	var tip := origin + _direction * length
-	var wobble := sin(Time.get_ticks_msec() * 0.03) * 0.04
-	var up := _direction
-	var side := up.cross(Vector3.UP if absf(up.y) < 0.95 else Vector3.FORWARD).normalized()
-	var forward := side.cross(up).normalized()
-	var basis := Basis(side * (1.0 + wobble), up * length, forward * (1.0 + wobble))
 	if is_instance_valid(_whip):
-		_whip.global_transform = Transform3D(basis, origin + _direction * length * 0.5)
+		# A slack ripple runs out along the water.
+		var side := _direction.cross(Vector3.UP if absf(_direction.y) < 0.95 else Vector3.FORWARD).normalized()
+		var points := PackedVector3Array()
+		var time := Time.get_ticks_msec() * 0.012
+		for index in range(17):
+			var along := index / 16.0
+			points.append(origin + _direction * length * along
+					+ (side * sin(along * 9.0 - time) + Vector3.UP * cos(along * 7.0 - time)) * 0.12 * sin(PI * along))
+		_whip.draw(points)
 	if is_instance_valid(_tip):
 		_tip.global_position = tip
 

@@ -5,12 +5,13 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_ext")
 ability_id = &"e"
 display_name = "Shadow Meld"
 description = "Sink into the ground as a shadow: you can't be hit or targeted and move faster, but can't attack. Umbra (filled by landing hits) sets how long: 0.8 s empty, 3 s full. Press E again to rise with an uppercut that launches nearby enemies and leaves a slowing pool."
 cooldown_seconds = 10.0
-cast_sound = &"wind_gust"
+cast_sound = &"shadow_cast"
 cast_sound_volume_db = -6.0
 meld_min_seconds = 0.8
 meld_max_seconds = 3.0

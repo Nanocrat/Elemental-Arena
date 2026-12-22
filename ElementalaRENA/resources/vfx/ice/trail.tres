@@ -1,0 +1,115 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_kpby0"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_frost_mist.tres" id="2_u468t"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_ice_spark.tres" id="3_eahq6"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_e7fvi"]
+
+[sub_resource type="Gradient" id="Gradient_wve4q"]
+offsets = PackedFloat32Array(0, 0.2, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_hwqmn"]
+gradient = SubResource("Gradient_wve4q")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_8is2r"]
+particle_flag_rotate_y = true
+emission_shape = 1
+emission_sphere_radius = 0.2
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.4
+angular_velocity_min = -15.0
+angular_velocity_max = 15.0
+gravity = Vector3(0, 0, 0)
+scale_min = 0.5
+scale_max = 0.9
+color_ramp = SubResource("GradientTexture1D_hwqmn")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_s71qh"]
+script = ExtResource("1_kpby0")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("2_u468t")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 8
+particle_process = SubResource("ParticleProcessMaterial_8is2r")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.5
+explosiveness = 0.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Gradient" id="Gradient_ir776"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_0qxeo"]
+gradient = SubResource("Gradient_ir776")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_h8n6u"]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.35
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.3
+initial_velocity_max = 1.2
+gravity = Vector3(0, -3, 0)
+scale_min = 0.12
+scale_max = 0.28
+color_ramp = SubResource("GradientTexture1D_0qxeo")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_we4ej"]
+script = ExtResource("1_kpby0")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("3_eahq6")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 14
+particle_process = SubResource("ParticleProcessMaterial_h8n6u")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.5
+explosiveness = 0.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_e7fvi")
+id = &"ice/trail"
+layers = Array[ExtResource("1_kpby0")]([SubResource("Resource_s71qh"), SubResource("Resource_we4ej")])
+life = 0.5
+loop = true

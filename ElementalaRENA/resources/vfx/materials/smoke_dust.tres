@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_toon_smoke.gdshader" id="1_xlwys"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/smoke_toon.png" id="2_o7kv8"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_xlwys")
+shader_parameter/billboard_mode = 1
+shader_parameter/soft_distance = null
+shader_parameter/sheet = ExtResource("2_o7kv8")
+shader_parameter/frames = null
+shader_parameter/use_particle_age = null
+shader_parameter/shadow_color = Color(0.35, 0.27, 0.19, 1)
+shader_parameter/mid_color = Color(0.55, 0.45, 0.33, 1)
+shader_parameter/lit_color = Color(0.76, 0.66, 0.5, 1)
+shader_parameter/erosion = null
+shader_parameter/edge_soft = null
+shader_parameter/opacity = null
+shader_parameter/emission_boost = 1.0

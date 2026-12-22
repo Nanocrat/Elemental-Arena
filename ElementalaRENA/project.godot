@@ -197,9 +197,32 @@ element_steel={
 
 3d/merge_rasterizer_cell_scale=0.001
 
+[physics]
+
+common/physics_interpolation=true
+
 [rendering]
 
 environment/defaults/default_clear_color=Color(0.047, 0.04, 0.063, 1)
 
 textures/default_filters/anisotropic_filtering_level=4
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+clear_view_self={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+clear_view_enemy_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+clear_view_enemy_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+clear_view_enemy_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

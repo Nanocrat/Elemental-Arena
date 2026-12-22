@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_gpyen"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_flame.tres" id="2_hppys"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_hnsf1"]
+
+[sub_resource type="Curve" id="Curve_tbfah"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.5, 1.06), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_w71dm"]
+script = ExtResource("1_gpyen")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_hppys")
+offset = Transform3D(0.566667, 0, 0, 0, 0.566667, 0, 0, 0, 0.566667, 0.0165067, 0.260667, 0.0112928)
+start = 0.0
+life = 0.6
+scale_curve = SubResource("Curve_tbfah")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(0.6, 0.912)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_uu4h5"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.5, 1.06), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_4w0by"]
+script = ExtResource("1_gpyen")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_hppys")
+offset = Transform3D(0.464667, 0, 0, 0, 0.464667, 0, 0, 0, 0.464667, -0.0165067, 0.213747, -0.0112928)
+start = 0.0
+life = 0.6
+scale_curve = SubResource("Curve_uu4h5")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(0.6, 0.912)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("3_hnsf1")
+id = &"fire/burn_mark"
+layers = Array[ExtResource("1_gpyen")]([SubResource("Resource_w71dm"), SubResource("Resource_4w0by")])
+life = 0.6
+loop = true

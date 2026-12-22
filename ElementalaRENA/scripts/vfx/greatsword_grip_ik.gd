@@ -15,6 +15,9 @@ const ALONG: Vector2 = Vector2(-0.12, -0.035)
 
 var _bones: PackedInt32Array = PackedInt32Array()
 var _fingers: PackedInt32Array = PackedInt32Array()
+## How firmly the hand holds on while the arm has room to reach across him (0..1).
+var _hold: float = 1.0
+const LET_GO_SECONDS: float = 0.1
 
 func _process_modification() -> void:
 	var skeleton := get_skeleton()
@@ -40,7 +43,12 @@ func _process_modification() -> void:
 	var on_blade := blade.affine_inverse() * fist
 	var target_fist := blade * Vector3(0.0, clampf(on_blade.y, ALONG.x, ALONG.y), 0.0)
 	var target := hand.origin + (target_fist - fist)   # wrist target: move the whole hand
-	target = hand.origin.lerp(target, influence)
+	# A hilt so far across that a straight arm would cut through him: the hand lets go until it comes back.
+	var spine := [skeleton.get_bone_global_pose(skeleton.find_bone(&"pelvis")).origin, skeleton.get_bone_global_pose(skeleton.find_bone(&"spine_03")).origin]
+	var crossing := Geometry3D.get_closest_points_between_segments(upper.origin, target, spine[0], spine[1])
+	var clear := crossing[0].distance_to(crossing[1]) > PoseSmoother.FOLDED_RADIUS
+	_hold = move_toward(_hold, 1.0 if clear else 0.0, get_process_delta_time() / LET_GO_SECONDS)
+	target = hand.origin.lerp(target, influence * _hold)
 	var shoulder := upper.origin
 	var elbow := lower.origin
 	var wrist := hand.origin
@@ -55,7 +63,9 @@ func _process_modification() -> void:
 		return
 	side = side.normalized()
 	var cos_a := clampf((l1 * l1 + reach * reach - l2 * l2) / (2.0 * l1 * reach), -1.0, 1.0)
-	var new_elbow := shoulder + (u * cos_a + side * sqrt(1.0 - cos_a * cos_a)) * l1
+	var bent := sqrt(1.0 - cos_a * cos_a) * l1
+	side = _clear_of_body(skeleton, shoulder + u * cos_a * l1, side, u, bent)
+	var new_elbow := shoulder + u * cos_a * l1 + side * bent
 	var new_wrist := shoulder + u * reach
 	var turn_upper := Quaternion((elbow - shoulder).normalized(), (new_elbow - shoulder).normalized())
 	var upper_basis := Basis(turn_upper) * upper.basis
@@ -66,3 +76,22 @@ func _process_modification() -> void:
 	skeleton.set_bone_pose_rotation(_bones[1], Quaternion((upper_basis.inverse() * lower_basis).orthonormalized()))
 	# The hand keeps its animated world rotation (the clip's grip on the hilt).
 	skeleton.set_bone_pose_rotation(_bones[2], Quaternion((lower_basis.inverse() * hand.basis).orthonormalized()))
+
+## Crossing swings put the elbow inside the chest: it swings round the arm's own line, the shorter way, until it
+## is as far from the spine as PoseSmoother keeps arms.
+func _clear_of_body(skeleton: Skeleton3D, middle: Vector3, side: Vector3, axis: Vector3, bent: float) -> Vector3:
+	var low := skeleton.get_bone_global_pose(skeleton.find_bone(&"pelvis")).origin
+	var high := skeleton.get_bone_global_pose(skeleton.find_bone(&"spine_03")).origin
+	var best := side
+	var most := 0.0
+	for step in range(13):
+		for way: float in [1.0, -1.0]:
+			var turned := side.rotated(axis, way * deg_to_rad(step * 7.5))
+			var elbow := middle + turned * bent
+			var room := elbow.distance_to(Geometry3D.get_closest_point_to_segment(elbow, low, high))
+			if room > most:
+				most = room
+				best = turned
+			if room >= PoseSmoother.BODY_RADIUS:
+				return turned
+	return best

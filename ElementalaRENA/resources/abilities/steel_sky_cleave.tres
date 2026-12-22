@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkyCleaveDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/sky_cleave_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/sky_cleave_executor.tscn" id="2_ext"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_ext")
+ability_id = &"steel_air_strike"
+display_name = "Sky Cleave"
+description = "In the air, hold left click to wind up a blow and release to lunge and slash: more damage the longer you charge."
+behavior_type = 0
+sword_move = true
+cooldown_seconds = 0.6
+cast_animation = &"bend/whip_crack_r"
+cast_animation_speed = 0.6
+cast_full_body = false
+cast_sound = &""
+knockback_force = 9.0
+knockup_force = 2.0
+hitstun_seconds = 0.4
+hit_color = Color(0.62, 0.8, 1, 1)
+ai_use_chance = 0.0
+ai_max_health_fraction = 1.0

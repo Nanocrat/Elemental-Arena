@@ -1,0 +1,226 @@
+{
+ "ball": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.379,
+  "loop": true,
+  "rows": 4,
+  "w": 0.371
+ },
+ "blast": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.746,
+  "loop": false,
+  "rows": 4,
+  "w": 0.789
+ },
+ "blast_b": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.616,
+  "loop": false,
+  "rows": 4,
+  "w": 0.613
+ },
+ "bolt": {
+  "aspect": 2.0,
+  "cols": 4,
+  "h": 0.648,
+  "loop": false,
+  "rows": 4,
+  "w": 0.984
+ },
+ "comet": {
+  "aspect": 2.0,
+  "cols": 8,
+  "h": 0.656,
+  "loop": true,
+  "rows": 4,
+  "w": 0.926
+ },
+ "cracks": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.906,
+  "loop": false,
+  "rows": 4,
+  "w": 0.832
+ },
+ "crystals": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.875,
+  "loop": false,
+  "rows": 4,
+  "w": 0.809
+ },
+ "flame": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.912,
+  "loop": true,
+  "rows": 4,
+  "w": 0.6
+ },
+ "flame_band": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.9,
+  "loop": true,
+  "rows": 4,
+  "w": 1.0
+ },
+ "gust": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.795,
+  "loop": false,
+  "rows": 4,
+  "w": 0.715
+ },
+ "ice_lance": {
+  "aspect": 2.0,
+  "cols": 4,
+  "h": 0.297,
+  "loop": false,
+  "rows": 4,
+  "w": 0.934
+ },
+ "ink_orb": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.477,
+  "loop": true,
+  "rows": 4,
+  "w": 0.605
+ },
+ "ink_pool": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.883,
+  "loop": true,
+  "rows": 4,
+  "w": 0.887
+ },
+ "ink_splat": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.576,
+  "loop": false,
+  "rows": 4,
+  "w": 0.605
+ },
+ "ink_splat_b": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.579,
+  "loop": false,
+  "rows": 4,
+  "w": 0.673
+ },
+ "ink_stroke": {
+  "aspect": 2.0,
+  "cols": 4,
+  "h": 0.506,
+  "loop": false,
+  "rows": 4,
+  "w": 0.819
+ },
+ "ink_tendril": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.811,
+  "loop": false,
+  "rows": 4,
+  "w": 0.859
+ },
+ "rocks": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.652,
+  "loop": false,
+  "rows": 4,
+  "w": 0.707
+ },
+ "shards": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.749,
+  "loop": false,
+  "rows": 4,
+  "w": 0.573
+ },
+ "smoke": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.742,
+  "loop": false,
+  "rows": 4,
+  "w": 0.672
+ },
+ "spark_ball": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.711,
+  "loop": true,
+  "rows": 4,
+  "w": 0.73
+ },
+ "splash": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.596,
+  "loop": false,
+  "rows": 4,
+  "w": 0.634
+ },
+ "surge_band": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.922,
+  "loop": true,
+  "rows": 4,
+  "w": 1.0
+ },
+ "water_orb": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.58,
+  "loop": true,
+  "rows": 4,
+  "w": 0.521
+ },
+ "water_pool": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.887,
+  "loop": true,
+  "rows": 4,
+  "w": 0.883
+ },
+ "wind_band": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.91,
+  "loop": true,
+  "rows": 4,
+  "w": 1.0
+ },
+ "wisp_band": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.887,
+  "loop": true,
+  "rows": 4,
+  "w": 1.0
+ },
+ "zap": {
+  "aspect": 1.0,
+  "cols": 4,
+  "h": 0.871,
+  "loop": false,
+  "rows": 4,
+  "w": 0.832
+ }
+}

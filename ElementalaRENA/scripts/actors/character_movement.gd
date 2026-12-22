@@ -23,8 +23,6 @@ signal skidded(old_direction: Vector3)
 signal dodged(style: StringName)
 ## A dash (dodge, roll, dash ability) ran its course; the animation hands back to running.
 signal dash_finished(style: StringName)
-## A grapple rope let go (jumped off, timed out, staggered or released by the ability).
-signal rope_ended
 
 const NET_GROUNDED: int = 1
 const NET_SKATING: int = 2
@@ -37,6 +35,7 @@ const NET_GETTING_UP: int = 128
 const NET_LAUNCHED: int = 256
 const NET_WALL_SPLAT: int = 512
 const NET_RAILING: int = 1024
+const NET_TEMPERED: int = 2048
 ## Online: true on a fighter another peer controls. Its state is streamed in, not simulated.
 var net_puppet: bool = false
 var net_flags: int = NET_GROUNDED
@@ -51,6 +50,15 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export var air_deceleration: float = 1.8
 @export var base_speed: float = 6.5
 @export var sprint_speed: float = 10.0
+## Backing away from aim_forward while still facing it: slower than running, so a real escape means turning (sprint) or dodging.
+@export var backpedal_speed: float = 4.2
+## Building up from a jog to a sprint takes a moment (m/s per second); turning and stopping stay sharp.
+@export var sprint_acceleration: float = 24.0
+## The body never swings round faster than this (radians per second).
+@export var max_turn_rate: float = 13.0
+## Standing still, the body lets the aim turn this far (radians) before it steps round to face it, at this rate.
+@export var stand_turn_angle: float = 1.3
+@export var stand_turn_rate: float = 6.0
 @export var jump_velocity: float = 12.0
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.14
@@ -93,22 +101,9 @@ enum MovementMode { NORMAL, DASH, ICE_SKATE, WALL_RUN, CLING }
 @export_range(0.5, 30.0, 0.5) var ice_glide_deceleration: float = 4.0
 @export_group("Hit Reaction")
 @export_range(0.0, 40.0, 0.5) var stagger_ground_friction: float = 9.0
-@export_group("Rope")
-## Steel's Grapple (D56, swing rework 2026-12-17): a real pendulum. The rope keeps its length
-## (no reeling), gravity pulls harder while swinging so arcs are quick, the stick pumps the swing,
-## and letting go flings him on: up by `rope_release_lift` plus `rope_release_carry` of his speed,
-## forward by `rope_release_boost` of it.
-@export var rope_pump_acceleration: float = 22.0
-@export var rope_gravity_scale: float = 1.35
-@export var rope_min_length: float = 2.5
-@export var rope_max_speed: float = 34.0
-@export var rope_release_lift: float = 4.0
-@export var rope_release_carry: float = 0.15
-@export var rope_release_boost: float = 0.2
-
 ## Set from the active element (ElementDefinition.air_jumps / can_levitate).
 var max_air_jumps: int = 0
-## Set by each air jump: true when the stick pointed back (against dodge_reference, the camera's
+## Set by each air jump: true when the stick pointed back (against aim_forward, the camera's
 ## forward), so the animation can flip backwards; `air_jump_forward` is that forward, flattened.
 var last_air_jump_backward: bool = false
 var air_jump_forward: Vector3 = Vector3.FORWARD
@@ -119,8 +114,8 @@ var can_ice_skate: bool = false
 var can_ice_rail: bool = false
 ## Element traits (Air is floaty).
 var gravity_scale: float = 1.0
-## Steel (Momentum): in the air, speed above the normal run speed bleeds off only slowly.
-var keep_air_momentum: bool = false
+## Steel's Temper is full (set by AbilityController, streamed so rivals see his blade glow).
+var tempered: bool = false
 var air_control: float = 1.0
 @export_group("Ice Rail")
 @export_range(0.5, 15.0, 0.25) var ice_rail_climb_speed: float = 6.0
@@ -200,8 +195,10 @@ var _skid_left: float = 0.0
 var _shove_left: float = 0.0
 var _skid_cooldown: float = 0.0
 var _dash_exit_speed: float = -1.0
-## Forward the player is aiming (camera); dodges pick their style relative to it.
-var dodge_reference: Vector3 = Vector3.ZERO
+## Where the fighter is aiming (the player's camera, the AI's target). While moving they face it: sideways is a
+## strafe, backwards a slower back run. Sprinting faces the way they run, whichever way that is. Dodges and air jumps are chosen relative to
+## it too. ZERO = no aim: they simply turn to the way they move.
+var aim_forward: Vector3 = Vector3.ZERO
 ## Temporary slow from statuses (quicksand): movement speed multiplier and how long it lasts.
 var _slow_factor: float = 1.0
 var _slow_left: float = 0.0
@@ -254,6 +251,8 @@ var _last_kick_normal: Vector3 = Vector3.ZERO
 var _input_locked: bool = false
 var _facing_direction: Vector3 = Vector3.ZERO
 var _facing_time_left: float = 0.0
+## Stepping round on the spot to face the aim.
+var _standing_turn: bool = false
 
 ## Seconds a used dodge takes to come back (element override or `dash_cooldown`).
 func get_dodge_cooldown_total() -> float:
@@ -276,7 +275,7 @@ func apply_element_traits(element: ElementDefinition) -> void:
 	can_ice_skate = element.can_ice_skate if element != null else false
 	can_ice_rail = element.can_ice_rail if element != null else false
 	gravity_scale = element.gravity_scale if element != null else 1.0
-	keep_air_momentum = element.keep_air_momentum if element != null else false
+	tempered = false
 	air_control = element.air_control if element != null else 1.0
 	levitate_max_seconds = element.levitate_seconds if element != null else 2.5
 	ice_rail_max_seconds = element.ice_rail_seconds if element != null else 4.0
@@ -474,6 +473,22 @@ func apply_slow(factor: float, seconds: float) -> void:
 	_slow_factor = minf(_slow_factor, factor) if _slow_left > 0.0 else factor
 	_slow_left = maxf(_slow_left, seconds)
 
+## A heavy swing's own slow, kept apart from slows others put on the fighter so cutting the swing ends only this.
+var _swing_factor: float = 1.0
+var _swing_left: float = 0.0
+
+func begin_swing(factor: float, seconds: float) -> void:
+	if net_puppet:
+		return
+	_swing_factor = factor
+	_swing_left = seconds
+
+func end_swing() -> void:
+	if _swing_left <= 0.0:
+		return
+	_swing_left = 0.0
+	_carry_left = 0.0
+
 ## Moves the fighter along `planar_velocity` for `seconds` on top of their own movement (a swing's
 ## step forward). Knockback cancels it.
 func carry(planar_velocity: Vector3, seconds: float) -> void:
@@ -596,49 +611,6 @@ func _apply_hold(delta: float) -> void:
 	velocity.z = velocity.z * 0.35 + to_center.z * 1.4
 	velocity.y = clampf((_hold_height - global_position.y) * 3.0, -5.0, 5.0)
 
-## Steel's Grapple (D56): swinging on a rope tied to `_rope_anchor`. The fighter falls as normal
-## but can't get further from the anchor than the rope; the stick pumps the swing. Jump lets go
-## with momentum (and the air jump back); any stagger cuts the rope. Only the fighter's own
-## machine swings (online puppets just follow the synced position).
-var _rope_active: bool = false
-var _rope_anchor: Vector3 = Vector3.ZERO
-var _rope_length: float = 0.0
-var _rope_left: float = 0.0
-const ROPE_HAND_HEIGHT: float = 1.3
-
-func attach_rope(anchor: Vector3, seconds: float) -> void:
-	if net_puppet or _input_locked or is_frozen():
-		return
-	if movement_mode != MovementMode.NORMAL:
-		end_movement_ability()
-	_rope_active = true
-	_rope_anchor = anchor
-	var hand := global_position + Vector3.UP * ROPE_HAND_HEIGHT
-	_rope_length = maxf(hand.distance_to(anchor), rope_min_length)
-	_rope_left = seconds
-	if is_on_floor():
-		# First swing off the ground: a shorter rope and a hop toward the anchor start the arc.
-		_rope_length = maxf(_rope_length * 0.85, rope_min_length)
-		var toward := anchor - global_position
-		toward.y = 0.0
-		if toward.length_squared() > 0.01:
-			velocity += toward.normalized() * 6.0
-		velocity.y = maxf(velocity.y, 8.0)
-
-## Lets go of the rope; with `fling` the swing's momentum carries on (plus a little lift).
-func release_rope(fling: bool = true) -> void:
-	if not _rope_active:
-		return
-	_rope_active = false
-	if fling:
-		var speed := velocity.length()
-		var planar := Vector3(velocity.x, 0.0, velocity.z)
-		if planar.length_squared() > 0.01:
-			velocity += planar.normalized() * speed * rope_release_boost
-		velocity.y = maxf(velocity.y, 0.0) + rope_release_lift + speed * rope_release_carry
-		_air_jumps_left = max_air_jumps
-	rope_ended.emit()
-
 ## Steel's Tether (D56): leashed to `anchor`, the fighter can't get further than `length` from it
 ## for `seconds` (moving outward is cancelled; being knocked outward snaps them back). Only the
 ## fighter's own machine applies it, like hold_aloft.
@@ -675,30 +647,6 @@ func _apply_leash(delta: float) -> void:
 		velocity -= outward * radial
 	velocity -= outward * (distance - _leash_length) * 10.0
 
-func is_roped() -> bool:
-	return _rope_active
-
-func get_rope_anchor() -> Vector3:
-	return _rope_anchor
-
-func _apply_rope(delta: float) -> void:
-	_rope_left -= delta
-	if _rope_left <= 0.0:
-		release_rope(true)
-		return
-	velocity += _requested_direction * rope_pump_acceleration * delta
-	velocity.y -= gravity_strength * (rope_gravity_scale - 1.0) * delta
-	var offset := global_position + Vector3.UP * ROPE_HAND_HEIGHT - _rope_anchor
-	var distance := offset.length()
-	if distance > _rope_length and distance > 0.01:
-		var outward := offset / distance
-		var radial := velocity.dot(outward)
-		if radial > 0.0:
-			velocity -= outward * radial
-		velocity -= outward * (distance - _rope_length) * 8.0
-	if velocity.length() > rope_max_speed:
-		velocity = velocity.normalized() * rope_max_speed
-
 func is_skating() -> bool:
 	return net_flags & NET_SKATING != 0 if net_puppet else _skating
 
@@ -731,6 +679,8 @@ func get_net_flags() -> int:
 		flags |= NET_WALL_SPLAT
 	if _railing:
 		flags |= NET_RAILING
+	if tempered:
+		flags |= NET_TEMPERED
 	return flags
 
 ## Sliding on ice momentum after letting go of sprint.
@@ -786,9 +736,6 @@ func is_sprint_active() -> bool:
 func jump() -> void:
 	if _input_locked or is_frozen():
 		return
-	if _rope_active:
-		release_rope(true)
-		return
 	if _launched and try_air_recover():
 		return
 	_jump_held = true
@@ -817,7 +764,7 @@ func dodge() -> void:
 		return
 	if _input_locked or _dodge_charges <= 0 or _wall_splat_left > 0.0:
 		return
-	var forward := dodge_reference
+	var forward := aim_forward
 	forward.y = 0.0
 	if forward.length_squared() < 0.01:
 		forward = -global_transform.basis.z
@@ -872,7 +819,7 @@ func request_dash(direction: Vector3, speed: float, duration: float, exit_speed:
 	_wall_normal = Vector3.ZERO
 	movement_mode = MovementMode.DASH
 
-## A dash along a full 3D direction (Steel's Rail Ride, Magnet Lunge, Grapple onto an enemy): the
+## A dash along a full 3D direction (Steel flying to his thrown sword, Anvil Drop's dive): the
 ## fighter flies straight there, gravity off, for `duration`.
 var _zip_vertical: float = 0.0
 var _zipping: bool = false
@@ -925,6 +872,9 @@ func end_movement_ability() -> void:
 	_wall_run_time_left = 0.0
 	_wall_normal = Vector3.ZERO
 
+func _ready() -> void:
+	Vfx.glide(self)   # what's attached to the body; the model glides by itself (PlayerAnimationController)
+
 func _physics_process(delta: float) -> void:
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
@@ -936,6 +886,7 @@ func _physics_process(delta: float) -> void:
 	_wall_reattach_left = maxf(_wall_reattach_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_slow_left = maxf(_slow_left - delta, 0.0)
+	_swing_left = maxf(_swing_left - delta, 0.0)
 	_carry_left = maxf(_carry_left - delta, 0.0)
 	_knockdown_immune_left = maxf(_knockdown_immune_left - delta, 0.0)
 	_wakeup_cooldown_left = maxf(_wakeup_cooldown_left - delta, 0.0)
@@ -972,15 +923,18 @@ func _physics_process(delta: float) -> void:
 	else:
 		_coyote_time_left = maxf(_coyote_time_left - delta, 0.0)
 	_was_grounded = grounded
-	if _rope_active and (_stagger_left > 0.0 or _input_locked or is_frozen() or movement_mode != MovementMode.NORMAL):
-		release_rope(false)
 
 	_facing_time_left = maxf(_facing_time_left - delta, 0.0)
 	var facing_target := _facing_direction if _facing_time_left > 0.0 else _requested_direction
+	if _facing_time_left <= 0.0 and _faces_aim():
+		facing_target = Vector3(aim_forward.x, 0.0, aim_forward.z)
 	if facing_target.length_squared() > 0.001 and _stagger_left <= 0.0:
 		var facing_angle := atan2(-facing_target.x, -facing_target.z)
 		var turn_rate := turn_speed * 2.0 if _facing_time_left > 0.0 else turn_speed
-		rotation.y = lerp_angle(rotation.y, facing_angle, minf(turn_rate * delta, 1.0))
+		var turn := angle_difference(rotation.y, facing_angle) * minf(turn_rate * delta, 1.0)
+		var limit := max_turn_rate * delta * (2.0 if _facing_time_left > 0.0 else 1.0)
+		rotation.y += clampf(turn, -limit, limit)
+	_turn_on_the_spot(delta, grounded and facing_target.length_squared() <= 0.001)
 
 	# Shadow Meld: cling to walls walked into; let go where the wall ends.
 	if movement_mode == MovementMode.CLING:
@@ -989,13 +943,13 @@ func _physics_process(delta: float) -> void:
 		elif not _refresh_cling(grounded):
 			end_cling()
 			velocity = Vector3.UP * cling_ledge_hop - _cling_normal * 3.0
-	elif cling_enabled and not _rope_active and movement_mode == MovementMode.NORMAL and _requested_direction.length_squared() > 0.01:
+	elif cling_enabled and movement_mode == MovementMode.NORMAL and _requested_direction.length_squared() > 0.01:
 		_try_start_cling()
 	# Dash and skating take priority. Wall runs only start in normal airborne movement.
 	if movement_mode == MovementMode.WALL_RUN:
 		if grounded or not _refresh_wall_run(delta):
 			_detach_from_wall(true)
-	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0 and not _railing and not _rope_active:
+	elif movement_mode == MovementMode.NORMAL and not grounded and _wall_reattach_left <= 0.0 and not _railing:
 		_try_start_wall_run()
 
 	_update_ice_rail(delta, grounded)
@@ -1089,8 +1043,6 @@ func _physics_process(delta: float) -> void:
 		_apply_wall_run_movement(delta)
 	elif movement_mode == MovementMode.CLING:
 		_apply_cling(delta)
-	elif _rope_active:
-		_apply_rope(delta)
 	else:
 		var has_move_input := _requested_direction.length_squared() > 0.001
 		_update_skid(delta, grounded, has_move_input)
@@ -1099,7 +1051,10 @@ func _physics_process(delta: float) -> void:
 		if _skating:
 			_apply_ice_skate(delta)
 		else:
-			var target_speed := (sprint_speed if _sprint_active else base_speed) * speed_multiplier * buff_speed_multiplier * _slow_factor
+			var target_speed := sprint_speed if _sprint_active else base_speed
+			if grounded and not _sprint_active:
+				target_speed = lerpf(target_speed, backpedal_speed, _backwardness())
+			target_speed *= speed_multiplier * buff_speed_multiplier * minf(_slow_factor, _swing_factor if _swing_left > 0.0 else 1.0)
 			if _skid_left > 0.0:
 				target_speed = 0.0
 			if _wading:
@@ -1112,12 +1067,13 @@ func _physics_process(delta: float) -> void:
 				rate = acceleration
 			# Ice benders keep their momentum: bleed speed slowly instead of stopping dead.
 			var planar_speed := Vector2(velocity.x, velocity.z).length()
-			if keep_air_momentum and not grounded and planar_speed > target_speed + 0.5:
-				rate = 1.2
 			if can_ice_skate and grounded and planar_speed > target_speed + 0.5:
 				rate = ice_glide_deceleration
 				if has_move_input:
 					_carve_toward(_requested_direction, delta)
+			elif grounded and _sprint_active and has_move_input and _carry_left <= 0.0 and planar_speed >= base_speed \
+					and planar_speed < target_speed and Vector3(velocity.x, 0.0, velocity.z).dot(_requested_direction) > planar_speed * 0.9:
+				rate = sprint_acceleration
 			velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
 			velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
 	if _hold_left > 0.0:
@@ -1135,6 +1091,17 @@ func _physics_process(delta: float) -> void:
 	_slide_off_heads()
 	if _railing:
 		_lay_track()
+
+## Standing with the aim well off to one side: step round until facing it.
+func _turn_on_the_spot(delta: float, standing: bool) -> void:
+	if not standing or _stagger_left > 0.0 or _input_locked or movement_mode != MovementMode.NORMAL or is_knocked_down() \
+			or _railing or Vector2(aim_forward.x, aim_forward.z).length_squared() < 0.01:
+		_standing_turn = false
+		return
+	var off := angle_difference(rotation.y, atan2(-aim_forward.x, -aim_forward.z))
+	_standing_turn = absf(off) > (0.03 if _standing_turn else stand_turn_angle)
+	if _standing_turn:
+		rotation.y += clampf(off, -stand_turn_rate * delta, stand_turn_rate * delta)
 
 ## Walking into a low ledge lifts the fighter onto it: blocked straight ahead by a face too steep to walk, free
 ## when raised by up to `step_height`, and there is level ground to stand on just past the edge.
@@ -1164,6 +1131,15 @@ func _step_up(delta: float) -> void:
 	var rise := step_height - landing.get_travel().length()
 	if rise > 0.02:
 		global_position.y += rise + 0.01
+		_stepped_up += rise + 0.01
+
+var _stepped_up: float = 0.0
+
+## Metres climbed onto ledges since last asked (the model eases up them; ramps need no easing).
+func take_step_up() -> float:
+	var climbed := _stepped_up
+	_stepped_up = 0.0
+	return climbed
 
 ## A launched fighter lands: a hard landing bounces and knocks down, a soft one lands on its feet.
 func _land_from_launch(fall_speed: float) -> void:
@@ -1237,6 +1213,8 @@ func _update_skid(delta: float, grounded: bool, has_input: bool) -> void:
 		return
 	if not grounded or not has_input or _skid_cooldown > 0.0 or can_ice_skate and _sprint_active:
 		return
+	if _faces_aim():
+		return   # strafing or stepping back: the body doesn't turn round, so there's nothing to plant for
 	var planar := Vector3(velocity.x, 0.0, velocity.z)
 	if planar.length() < base_speed * 0.85:
 		return
@@ -1246,6 +1224,21 @@ func _update_skid(delta: float, grounded: bool, has_input: bool) -> void:
 	_skid_cooldown = 0.45
 	face_direction(planar.normalized(), skid_seconds)
 	skidded.emit(planar.normalized())
+
+## How far the held direction points behind the aim: 0 forwards and sideways, 1 straight and diagonally back.
+func _backwardness() -> float:
+	var aim := Vector3(aim_forward.x, 0.0, aim_forward.z)
+	if aim.length_squared() < 0.01 or _requested_direction.length_squared() < 0.001:
+		return 0.0
+	return clampf(inverse_lerp(-0.2, -0.6, _requested_direction.dot(aim.normalized())), 0.0, 1.0)
+
+## Facing the aim while moving (strafing, backing away) instead of turning to the way they run, as a sprint does.
+func _faces_aim() -> bool:
+	if Vector2(aim_forward.x, aim_forward.z).length_squared() < 0.01 or _requested_direction.length_squared() < 0.001:
+		return false
+	if movement_mode != MovementMode.NORMAL or _railing or _skating:
+		return false
+	return not _sprint_active
 
 ## Skating carves: the velocity turns gradually toward the stick while speed builds up.
 func _apply_ice_skate(delta: float) -> void:
@@ -1320,7 +1313,7 @@ func _perform_air_jump() -> void:
 		velocity.x = _requested_direction.x * planar_speed
 		velocity.z = _requested_direction.z * planar_speed
 	_jump_buffer_left = 0.0
-	var forward := dodge_reference
+	var forward := aim_forward
 	forward.y = 0.0
 	if forward.length_squared() < 0.01:
 		forward = -global_transform.basis.z
@@ -1343,13 +1336,16 @@ func _try_start_wall_run() -> void:
 	if along_wall.length() < wall_run_input_threshold:
 		return
 	_wall_normal = normal
+	if aim_forward != Vector3.ZERO:
+		rotation.y = atan2(-along_wall.x, -along_wall.z)   # strafed onto it: turn to run along it
 	_wall_run_time_left = wall_run_max_duration
 	_air_jumps_left = max_air_jumps
 	movement_mode = MovementMode.WALL_RUN
 
 func _find_side_wall() -> Dictionary:
-	var side := global_transform.basis.x.normalized()
-	var forward := -global_transform.basis.z.normalized()
+	# Sides of the way they travel (a strafing fighter's body faces the aim instead).
+	var forward := _requested_direction if _requested_direction.length_squared() > 0.01 else -global_transform.basis.z.normalized()
+	var side := forward.cross(Vector3.UP).normalized()
 	# Straight out to each side, plus 45 degrees ahead so a wall met at an angle still catches.
 	var best: Dictionary = {}
 	for direction in [-side, side, (forward - side).normalized(), (forward + side).normalized()]:

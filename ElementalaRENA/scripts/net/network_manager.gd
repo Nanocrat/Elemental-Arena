@@ -95,13 +95,41 @@ var in_match: bool = false
 var skip_countdown: bool = false
 ## Host: peers whose arena has loaded for the round being started.
 var _round_ready: Dictionary = {}
+## Host: a player who hasn't loaded this long (seconds) after the host has is dropped, so one stuck
+## machine can't hold everyone up. Generous: slow disks take a while.
+var round_ready_timeout: float = 45.0
+## Counts round starts, so an old round's timeout does nothing.
+var _ready_round: int = 0
+## Ultimate charge carried into the next round, peer id -> charge (every round reloads the scene).
+var round_charges: Dictionary = {}
+## Set once a side won by forfeit, for an arena that was still loading when it happened.
+var forfeited: bool = false
+var forfeit_winner: int = -1
+## Host: clients' messages that look impossible, "<peer id> <what>" -> times seen. Only logged.
+var suspicions: Dictionary = {}
 var _rematch_votes: Dictionary = {}
 ## True while the host applies a hit a client reported (so it isn't routed again).
 var applying_remote_hit: bool = false
 ## Why the last online match ended early (shown once on the title screen).
 var last_end_reason: String = ""
+## The published version (`version.txt` beside the exe, written by tools/publish_update.sh);
+## "dev" for local builds. Only equal versions can play together.
+var version: String = _installed_version()
+## Why the last join was refused ("" = the host couldn't be reached).
+var connect_error: String = ""
+
+static func _installed_version() -> String:
+	var path := OS.get_executable_path().get_base_dir().path_join("version.txt")
+	return FileAccess.get_file_as_string(path).strip_edges() if FileAccess.file_exists(path) else "dev"
 
 func _ready() -> void:
+	# Versions are compared in the auth handshake: it runs before any RPC, so it still works when
+	# the RPC methods differ between versions.
+	var scene_multiplayer := multiplayer as SceneMultiplayer
+	scene_multiplayer.auth_callback = _on_version_received
+	scene_multiplayer.peer_authenticating.connect(func(id: int) -> void:
+		scene_multiplayer.send_auth(id, version.to_utf8_buffer()))
+	scene_multiplayer.peer_authentication_failed.connect(_on_version_unconfirmed)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -137,6 +165,7 @@ func host(port: int = DEFAULT_PORT) -> Error:
 
 func join(address: String, port: int = DEFAULT_PORT) -> Error:
 	leave()
+	connect_error = ""
 	var peer := ENetMultiplayerPeer.new()
 	var error := peer.create_client(address.strip_edges() if not address.strip_edges().is_empty() else "127.0.0.1", port)
 	if error != OK:
@@ -154,7 +183,7 @@ func leave(reason: String = "") -> void:
 	_stop_upnp()
 	players.clear()
 	in_match = false
-	_round_ready.clear()
+	_reset_match_state()
 	_rematch_votes.clear()
 	_scores.clear()
 	var settings := _settings()
@@ -265,7 +294,7 @@ func start_match() -> bool:
 # --- Round results (the host decides, D47) ----------------------------------------------
 
 ## Host only: a round was decided (`winner` side, -1 = nobody). Scores it and tells everyone.
-func report_round_end(winner: int, headline: String = "K.O.") -> void:
+func report_round_end(winner: int, headline: String = "KO") -> void:
 	if not is_host():
 		return
 	if winner >= 0:
@@ -305,11 +334,24 @@ func route_hit(target: Node, amount: float, source: Node, push: Vector3, knockba
 	var victim := health.get_parent() as Node3D
 	if victim == null:
 		return DamageService.ROUTE_DROP
-	sync.report_hit(victim, amount, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+	sync.report_hit(victim, amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, DamageService.pending_extra_static)
 	var feel_node := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel_node != null:
 		feel_node.call("on_hit", victim.global_position, amount, color, feel)
+		if feel > 0.0:
+			feel_node.call("report_hit_dealt", source, victim.global_position, amount)
 	return DamageService.ROUTE_SENT
+
+## Whether a hit route_hit dropped should still be shown here: a puppet's replayed hit on a client
+## (nothing else would show it). The host skips it, since the owner's report shows it once applied.
+func shows_dropped_hit(target: Node, source: Node) -> bool:
+	if not is_online() or multiplayer.is_server():
+		return false
+	var attacker := DamageService.find_movement(source)
+	if attacker == null or not attacker.net_puppet:
+		return false
+	var health := HealthComponent.find_on(target)
+	return health != null and health.is_alive() and DamageService.can_damage(source, health)
 
 ## A stone wall or pillar smashed on this machine breaks on every other one too (see StoneWall.smash).
 func broadcast_smash(stone: Node3D, victim: Node3D) -> void:
@@ -324,9 +366,22 @@ func _smash_rpc(stone_path: NodePath, victim_path: NodePath) -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
+	# Only stone that breaks, and only the sender's own fighter can have been slammed into it.
 	var stone := scene.get_node_or_null(stone_path) as Node3D
-	var victim := scene.get_node_or_null(victim_path) as Node3D if not victim_path.is_empty() else null
+	if stone == null or not stone.is_in_group(StoneWall.BREAKABLE_GROUP):
+		return
+	var victim := scene.get_node_or_null(victim_path) as CharacterMovement if not victim_path.is_empty() else null
+	if victim != null and victim.get_multiplayer_authority() != multiplayer.get_remote_sender_id():
+		victim = null
 	StoneWall.smash(stone, victim, true)
+
+## Host: a client did something that looks impossible. Logged, never refused: under lag honest
+## players can look odd too.
+func note_suspicious(peer_id: int, what: String, detail: String) -> void:
+	var key := "%d %s" % [peer_id, what]
+	suspicions[key] = int(suspicions.get(key, 0)) + 1
+	if int(suspicions[key]) == 1 or int(suspicions[key]) % 25 == 0:
+		push_warning("[net-check] suspicious %s from %s (%d), seen %d times: %s" % [what, get_player_name(peer_id), peer_id, suspicions[key], detail])
 
 # --- Rounds and rematches ---------------------------------------------------------------
 
@@ -345,10 +400,35 @@ func _round_ready_rpc() -> void:
 		_on_round_ready(multiplayer.get_remote_sender_id())
 
 func _on_round_ready(peer_id: int) -> void:
+	if not players.has(peer_id):
+		return
 	_round_ready[peer_id] = true
 	if _round_ready.size() >= players.size():
-		_round_ready.clear()
-		_start_round.rpc()
+		_start_ready_round()
+	elif peer_id == 1:
+		get_tree().create_timer(round_ready_timeout, true, false, true).timeout.connect(_drop_unready.bind(_ready_round))
+
+func _start_ready_round() -> void:
+	_round_ready.clear()
+	_ready_round += 1
+	_start_round.rpc()
+
+## Host: disconnects whoever still hasn't loaded `round_id`; the rest play on (or win by forfeit).
+func _drop_unready(round_id: int) -> void:
+	if round_id != _ready_round or not in_match or not is_host():
+		return
+	for id in get_peer_ids():
+		if not _round_ready.has(id):
+			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(id)
+
+## Forgets everything that belongs to one match.
+func _reset_match_state() -> void:
+	_round_ready.clear()
+	_ready_round += 1
+	round_charges.clear()
+	suspicions.clear()
+	forfeited = false
+	forfeit_winner = -1
 
 @rpc("authority", "call_local", "reliable")
 func _start_round() -> void:
@@ -372,7 +452,6 @@ func _on_rematch_vote(peer_id: int) -> void:
 	_rematch_status.rpc(_rematch_votes.size(), players.size())
 	if _rematch_votes.size() >= players.size() and can_rematch():
 		_rematch_votes.clear()
-		_round_ready.clear()
 		_scores.clear()
 		_do_rematch.rpc()
 
@@ -382,6 +461,7 @@ func _rematch_status(votes: int, needed: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _do_rematch() -> void:
+	_reset_match_state()
 	var settings := _settings()
 	if settings != null:
 		settings.call("start_new_match")
@@ -408,7 +488,7 @@ func _sync_lobby(lobby: Dictionary, lobby_mode: int = MatchSettings.GameMode.DUE
 func _begin_match(map_index: int, rounds_to_win: int, lobby: Dictionary, match_mode: int = MatchSettings.GameMode.DUEL) -> void:
 	players = lobby.duplicate(true)
 	mode = match_mode
-	_round_ready.clear()
+	_reset_match_state()
 	_rematch_votes.clear()
 	var settings := _settings()
 	if settings != null:
@@ -429,6 +509,26 @@ func _begin_match(map_index: int, rounds_to_win: int, lobby: Dictionary, match_m
 func _broadcast_lobby() -> void:
 	_sync_lobby.rpc(players, mode)
 	lobby_changed.emit()
+
+func _on_version_received(id: int, data: PackedByteArray) -> void:
+	var theirs := data.get_string_from_utf8().left(16)
+	if theirs == version:
+		(multiplayer as SceneMultiplayer).complete_auth(id)
+	elif id == 1:
+		_refuse_join("The host is on version %s and you are on version %s. Close the game and update through the launcher." % [theirs, version])
+	# The host just lets a mismatched peer time out: the peer has the host's version and leaves by itself.
+
+## The other side never confirmed its version (a build from before the check, or it dropped).
+func _on_version_unconfirmed(id: int) -> void:
+	if id == 1 and connect_error.is_empty():
+		_refuse_join("The host didn't confirm its version. Make sure you both have the latest update.")
+
+func _refuse_join(reason: String) -> void:
+	connect_error = reason
+	# Deferred: the connection can't be closed while it is being polled.
+	(func() -> void:
+		leave()
+		connection_failed.emit()).call_deferred()
 
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server() and in_match:
@@ -451,24 +551,31 @@ func _on_peer_disconnected(id: int) -> void:
 	player_left.emit(id)
 	if not multiplayer.is_server():
 		return
-	if not _round_ready.is_empty() and _round_ready.size() >= players.size():
-		_round_ready.clear()
-		_start_round.rpc()
+	var sides := _sides_left()
+	if sides.size() <= 1:
+		_forfeit.rpc(sides[0] if sides.size() == 1 else -1)
+	elif not _round_ready.is_empty() and _round_ready.size() >= players.size():
+		_start_ready_round()
 	if not _rematch_votes.is_empty():
 		_on_rematch_vote(-1)   # recount: the rest may all have voted already
-	var sides: Dictionary = {}
-	for peer in players:
-		sides[side_of(int(peer))] = true
-	if sides.size() <= 1:
-		_forfeit.rpc(int(sides.keys()[0]) if sides.size() == 1 else -1)
 
 @rpc("authority", "call_local", "reliable")
 func _forfeit(winner: int) -> void:
+	forfeited = true
+	forfeit_winner = winner
 	match_forfeited.emit(winner)
 
-## True when a rematch can still happen (at least two players left).
+## The sides that still have a player.
+func _sides_left() -> Array[int]:
+	var sides: Array[int] = []
+	for peer in get_peer_ids():
+		if not sides.has(side_of(peer)):
+			sides.append(side_of(peer))
+	return sides
+
+## True when a rematch can still happen (at least two sides left).
 func can_rematch() -> bool:
-	return players.size() >= 2
+	return _sides_left().size() >= 2
 
 func _on_connected_to_server() -> void:
 	connection_succeeded.emit()
@@ -480,10 +587,16 @@ func _on_connection_failed() -> void:
 
 func _on_server_disconnected() -> void:
 	if in_match:
-		_end_match("The host closed the match.")
+		_end_match("The host left, or the connection to them was lost.")
 	else:
 		leave("The host closed the lobby.")
 
+## Host: this round's arena loaded with nobody else left in the match (OnlineDuel).
+func finish_alone() -> void:
+	_end_match("Everyone else left: you win by forfeit.")
+
+## The online match is over early. If its arena is up it shows why and waits for the player;
+## otherwise (still loading) back to the menu, which shows `last_end_reason`.
 func _end_match(reason: String) -> void:
 	last_end_reason = reason
 	leave(reason)
@@ -492,7 +605,14 @@ func _end_match(reason: String) -> void:
 	if feel != null:
 		feel.call("reset_time")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if get_tree().current_scene != null and get_tree().current_scene.scene_file_path == ONLINE_DUEL_SCENE:
+	var duel := get_tree().current_scene as OnlineDuel
+	if duel != null and duel.match_node != null:
+		duel.match_node.show_host_left(reason)
+		return
+	# The loading screen ignores a second change while one is running, so let it finish.
+	if LoadingScreen.is_busy():
+		await LoadingScreen.finished
+	if not is_online() and get_tree().current_scene is OnlineDuel:
 		LoadingScreen.change_scene(MAIN_MENU_SCENE)
 
 func _local_element() -> int:

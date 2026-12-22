@@ -21,14 +21,15 @@ LIGHT = np.array([-0.6, 0.8])  # painted light direction: from the upper left
 
 # ------------------------------------------------------------------ building blocks
 
-def voronoi(n, gx, gy, rng):
-    """Tileable Voronoi over a gx x gy jittered grid: (cell value in -1..1, distance to cell edge in px)."""
+def voronoi(n, gx, gy, rng, aspect=1.0):
+    """Tileable Voronoi over a gx x gy jittered grid: (cell value in -1..1, distance to cell edge in px).
+    aspect < 1 stretches the cells along y (bark plates, wood)."""
     pts = rng.random((gy, gx, 2))
     vals = rng.uniform(-1, 1, (gy, gx))
     ys, xs = np.mgrid[0:n, 0:n].astype(np.float32) + 0.5
     X, Y = xs * gx / n, ys * gy / n
     ci, cj = np.floor(X).astype(int), np.floor(Y).astype(int)
-    sx, sy = n / gx, n / gy
+    sx, sy = n / gx, n / gy * aspect
     d1 = np.full((n, n), np.inf, np.float32)
     d2 = d1.copy()
     val = np.zeros((n, n), np.float32)

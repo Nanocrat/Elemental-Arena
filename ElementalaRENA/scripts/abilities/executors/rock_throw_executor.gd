@@ -36,6 +36,9 @@ func activate(aim: AimContext) -> bool:
 	Vfx.burst(Vector3(base.x, ground_y + 0.05, base.z), _rock.dust_color, int(8 * definition.projectile_scale), 4.0, 0.1 * definition.projectile_scale, 0.5, -12.0, Vector3.UP, 45.0, true)
 	return true
 
+func is_winding_up() -> bool:
+	return _projectile != null
+
 func _physics_process(delta: float) -> void:
 	if _projectile == null:
 		return

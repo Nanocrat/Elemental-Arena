@@ -8,29 +8,15 @@ const SEGMENT_LIFETIME: float = 5.0
 const WIDTH: float = 0.95
 const THICKNESS: float = 0.14
 
-static var _deck_material: StandardMaterial3D
-static var _rail_material: StandardMaterial3D
+static var _ice: Material
 
 var _last_point: Vector3
 var _has_point: bool = false
 var _segment_count: int = 0
 
 func _ready() -> void:
-	if _deck_material == null:
-		_deck_material = StandardMaterial3D.new()
-		_deck_material.albedo_color = Color(0.72, 0.9, 1.0, 0.75)
-		_deck_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_deck_material.roughness = 0.05
-		_deck_material.metallic = 0.25
-		_deck_material.emission_enabled = true
-		_deck_material.emission = Color(0.45, 0.75, 1.0)
-		_deck_material.emission_energy_multiplier = 0.35
-		_rail_material = StandardMaterial3D.new()
-		_rail_material.albedo_color = Color(0.88, 0.97, 1.0)
-		_rail_material.roughness = 0.1
-		_rail_material.emission_enabled = true
-		_rail_material.emission = Color(0.6, 0.9, 1.0)
-		_rail_material.emission_energy_multiplier = 0.9
+	if _ice == null:
+		_ice = load("res://resources/vfx/materials/el_toon_ice.tres") as Material
 
 ## Adds track from the previous point to `point` (the rider's feet).
 func add_point(point: Vector3) -> void:
@@ -65,22 +51,12 @@ func _build_segment(from: Vector3, to: Vector3) -> void:
 	# Water bot railing in the Grand Dojo that cost 80+ ms per physics step.)
 	var look := Node3D.new()
 	segment.add_child(look)
-	var deck := MeshInstance3D.new()
-	var deck_mesh := BoxMesh.new()
-	deck_mesh.size = box.size
-	deck_mesh.material = _deck_material
-	deck.mesh = deck_mesh
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	look.add_child(deck)
+	# Broken plates of ice with a raised ragged lip on both sides, inside the collider's width.
+	look.add_child(_plate(Vector3(WIDTH, THICKNESS, length * 1.15), _segment_count))
 	for side in [-1.0, 1.0]:
-		var rail := MeshInstance3D.new()
-		var rail_mesh := BoxMesh.new()
-		rail_mesh.size = Vector3(0.06, 0.08, length)
-		rail_mesh.material = _rail_material
-		rail.mesh = rail_mesh
-		rail.position = Vector3(side * WIDTH * 0.5, THICKNESS * 0.5 + 0.04, 0.0)
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		look.add_child(rail)
+		var lip := _plate(Vector3(0.12, 0.16, length * 1.1), _segment_count + 1)
+		lip.position += Vector3(side * WIDTH * 0.5, THICKNESS * 0.5, 0.0)
+		look.add_child(lip)
 	add_child(segment)
 	segment.global_transform = Transform3D(basis, centre)
 	_segment_count += 1
@@ -95,6 +71,11 @@ func _build_segment(from: Vector3, to: Vector3) -> void:
 	tween.tween_property(look, "scale", Vector3(0.05, 0.3, 1.0), 0.5).set_ease(Tween.EASE_IN)
 	tween.tween_callback(segment.queue_free)
 
+func _plate(size: Vector3, variant: int) -> MeshInstance3D:
+	var plate := StoneArt.fitted(StoneArt.CHUNKS[variant % 2], size, _ice)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return plate
+
 ## Rollercoaster strut from the track down to the ground (visual only).
 func _add_support(top: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
@@ -104,19 +85,14 @@ func _add_support(top: Vector3) -> void:
 	var height := top.y - (hit.position as Vector3).y
 	if height < 0.6:
 		return
-	var strut := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.05
-	mesh.bottom_radius = 0.09
-	mesh.height = height
-	mesh.radial_segments = 6
-	mesh.material = _rail_material
-	strut.mesh = mesh
+	var strut := StoneArt.fitted(&"Spike_Shard", Vector3(0.34, height, 0.34), _ice)
+	strut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(strut)
-	strut.global_position = (top + (hit.position as Vector3)) * 0.5
+	strut.global_position = hit.position
+	strut.position.y += height * 0.5
 	var tween := strut.create_tween()
 	tween.tween_interval(SEGMENT_LIFETIME + 0.1)
-	tween.tween_property(strut, "scale", Vector3(0.1, 1.0, 0.1), 0.5)
+	tween.tween_property(strut, "scale", strut.scale * Vector3(0.1, 1.0, 0.1), 0.5)
 	tween.tween_callback(strut.queue_free)
 
 ## Called when the rider leaves the rail; the node frees itself after the last segment melts.

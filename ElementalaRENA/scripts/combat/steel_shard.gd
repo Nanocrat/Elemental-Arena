@@ -1,7 +1,7 @@
 class_name SteelShard
 extends Node3D
 ## One of Steel's blades (D56). It flies (Shrapnel Fan, Blade Wave launches), plants where it stops
-## and stays for a while, then fades. Planted blades are Grapple anchors and join Razor Orbit. Each Steel fighter's planted blades are listed by
+## and stays for a while, then fades. Planted blades join Razor Orbit. Each Steel fighter's planted blades are listed by
 ## `planted_for` (oldest first); past MAX_PLANTED the oldest one goes.
 ## Every machine flies its own copy from the replayed cast (online), but only the copy whose hits
 ## DamageService routes counts, like any other projectile.
@@ -48,6 +48,7 @@ static func throw(fighter: Node3D, from: Vector3, initial_velocity: Vector3, lif
 	shard.pierce = piercing
 	shard._life = life
 	shard._plant_seconds = plant_seconds
+	Vfx.glide(shard)
 	root.add_child(shard)
 	shard.global_position = from
 	shard._face(initial_velocity)
@@ -165,7 +166,8 @@ func _fly(delta: float) -> void:
 
 ## Falls to the ground below and plants there (after hitting someone, or out of range).
 func _drop() -> void:
-	var ground := CombatQuery.ground_below(self, global_position + Vector3.UP * 0.3, owner_fighter, 0.3, 30.0, 0.1)
+	var thrower: Node3D = owner_fighter if is_instance_valid(owner_fighter) else null   # gone mid-throw
+	var ground := CombatQuery.ground_below(self, global_position + Vector3.UP * 0.3, thrower, 0.3, 30.0, 0.1)
 	if ground.is_empty():
 		consume()
 		return

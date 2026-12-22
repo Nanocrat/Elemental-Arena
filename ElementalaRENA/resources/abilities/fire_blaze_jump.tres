@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 launch_style = 0
 launch_forward = 11.0
 launch_up = 10.0
@@ -21,6 +22,7 @@ behavior_type = 3
 cooldown_seconds = 10.0
 executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/double_push"
+cast_start_seconds = 0.04
 cast_animation_speed = 1.4
 cast_full_body = false
 cast_sound = &"fire_burst"

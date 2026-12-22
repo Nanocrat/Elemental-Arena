@@ -12,6 +12,7 @@ description = "Drop a pocket of low pressure that drags enemies and projectiles 
 behavior_type = 0
 cooldown_seconds = 10.5
 cast_animation = &"bend/vacuum_cast"
+cast_start_seconds = 0.12
 cast_animation_speed = 1.0
 cast_full_body = false
 cast_sound = &"whoosh"

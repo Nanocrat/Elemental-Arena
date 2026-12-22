@@ -19,12 +19,12 @@
 [ext_resource type="Resource" path="res://resources/abilities/air_basic_combo.tres" id="17_air_combo"]
 [ext_resource type="Script" path="res://scripts/combat/health_component.gd" id="18_health"]
 
-[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/fire_fighter_proto.glb" id="30_fire_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/fire_fighter_hothead.glb" id="30_fire_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/water_fighter_proto.glb" id="31_water_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/earth_fighter_proto.glb" id="32_earth_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/air_fighter_proto.glb" id="33_air_model"]
 
-[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/lightning_fighter_proto.glb" id="34_lightning_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/lightning_fighter_v2.glb" id="34_lightning_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/shadow_fighter_proto.glb" id="35_shadow_model"]
 [ext_resource type="PackedScene" path="res://assets/characters/heroes/prototypes/steel_fighter_proto.glb" id="36_steel_model"]
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]

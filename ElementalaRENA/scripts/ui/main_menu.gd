@@ -1,19 +1,18 @@
 class_name MainMenu
 extends Node3D
 ## Front end in the owner's concept style (Documentation: Menu UI Design), over the live
-## valley at dusk. Main menu (crimson) → element select (2D splash art, ElementSelectScreen /
+## valley late in the day. Main menu (crimson) → element select (2D splash art, ElementSelectScreen /
 ## SplashArt, drawn over everything 3D) → match setup (the chosen fighter alone on a stage that
 ## represents them, ShowcaseStage) → fight, or the online lobby. Also credits and settings.
 
-const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/valley_environment.tscn")
+const ARENA_ENVIRONMENT: PackedScene = preload("res://scenes/arenas/verdant_art_environment.tscn")
 const SHOWCASE_FIGHTER: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 const CAST_CLIPS: Array[StringName] = [&"bend/palm_strike_r", &"bend/whip_crack_r", &"bend/earth_stomp", &"bend/spin_sweep", &"bend/thunder_clap", &"mixamo/PalmStrike", &"bend/bolt_throw"]
 const CAST_SOUNDS: Array[StringName] = [&"fire_burst", &"water_splash", &"rock_crack", &"wind_gust", &"zap", &"shadow_whoosh", &"blade_ring"]
-const VERSION_TEXT: String = "v0.8  ·  online alpha"
 const TAGLINE: String = "FIGHT.  MASTER.  DOMINATE."
 ## Camera shots per screen: [position, look-at point].
-const SHOT_MAIN: Array[Vector3] = [Vector3(-7.0, 2.6, 4.0), Vector3(3.5, 8.5, -40.0)]
+const SHOT_MAIN: Array[Vector3] = [Vector3(4.0, 2.4, 21.0), Vector3(-1.5, 5.6, -20.0)]
 ## Element select / match setup: the camera is shifted (h_offset) so the fighter sits left of
 ## the panels (ShowcaseStage gives the shot itself). The fighter is staged during element select
 ## too (hidden under the splash) so match setup opens on them at once.
@@ -90,11 +89,11 @@ func _process(delta: float) -> void:
 func _build_backdrop() -> void:
 	var environment := ARENA_ENVIRONMENT.instantiate() as Node3D
 	add_child(environment)
-	var extras := _dusk(environment)
+	(environment.get_node("Verdant") as VerdantValleyBuilder).stand_still(0.9)
 	_stage = ShowcaseStage.new()
 	_stage.name = "ShowcaseStage"
 	add_child(_stage)
-	_stage.setup(environment, extras)
+	_stage.setup(environment)
 	_camera = Camera3D.new()
 	_camera.fov = 50.0
 	_camera.current = true
@@ -118,22 +117,6 @@ func _build_backdrop() -> void:
 	_aura.light_energy = 2.4
 	_aura.omni_range = 4.5
 	add_child(_aura)
-
-## The valley scene itself is lit for dusk (violet sky, low warm sun), shared with the match;
-## the menu only adds the braziers' glow at the castle gate. Returns those lights (they belong
-## to the valley, so ShowcaseStage hides them on the other stages).
-func _dusk(_environment: Node) -> Array[Node3D]:
-	var lights: Array[Node3D] = []
-	# Braziers' glow at the castle gate (the light only; the castle kit supplies the stonework).
-	for side in [-1.0, 1.0]:
-		var glow := OmniLight3D.new()
-		glow.light_color = Color(1.0, 0.45, 0.2)
-		glow.light_energy = 3.0
-		glow.omni_range = 9.0
-		glow.position = Vector3(side * 5.0, 2.5, -27.0)
-		add_child(glow)
-		lights.append(glow)
-	return lights
 
 ## A fighter off stage: hidden and frozen (the arena under it may leave the tree).
 func _park(fighter: CharacterMovement) -> void:
@@ -281,12 +264,12 @@ func _build_main_screen() -> Control:
 	tagline.offset_top = 34
 	tagline.alignment = BoxContainer.ALIGNMENT_END
 	tagline.add_child(UiKit.Diamond.new(Color(UiKit.TEXT_DIM, 0.8), 5.0))
-	var tagline_text := UiKit.label(TAGLINE, 15, Color(0.8, 0.78, 0.85), 3)
+	var tagline_text := UiKit.label(TAGLINE, 15, Color(0.96, 0.95, 0.98), 6)
 	tagline_text.add_theme_font_override("font", UiKit.title_font())
 	tagline.add_child(tagline_text)
 	tagline.add_child(UiKit.Diamond.new(Color(UiKit.TEXT_DIM, 0.8), 5.0))
 	root.add_child(tagline)
-	var version := UiKit.label(VERSION_TEXT, 13, Color(UiKit.TEXT_DIM, 0.7), 0)
+	var version := UiKit.label("Version %s" % Network.version, 13, Color(UiKit.TEXT_DIM, 0.7), 0)
 	version.anchor_top = 1.0
 	version.anchor_bottom = 1.0
 	version.offset_left = 40

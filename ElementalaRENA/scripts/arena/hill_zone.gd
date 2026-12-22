@@ -87,7 +87,10 @@ func _physics_process(delta: float) -> void:
 	if contested:
 		color = Color(1.0, 1.0, 1.0)
 	elif holder != null:
-		color = MatchHud.PLAYER_GREEN if _ally_check.call(holder) else MatchHud.RIVAL_RED
+		var ally: bool = _ally_check.call(holder)
+		color = MatchHud.PLAYER_GREEN if ally else MatchHud.RIVAL_RED
+		if MatchSettings.team_marks:
+			color = SquadPlates.team_color(ally)
 		# Only count time while the fight is on (not during countdowns and K.O.s).
 		if active:
 			progress[holder] = minf(float(progress.get(holder, 0.0)) + delta / CAPTURE_SECONDS, 1.0)
@@ -105,36 +108,42 @@ func progress_of(fighter: Node3D) -> float:
 ## Top-centre meter under the score: your fill on the left (green), the best rival's on the right
 ## (red), "CONTESTED" when both of you stand in the circle.
 class HillMeter extends Control:
+	const BAR: Vector2 = Vector2(180, 18)
 	var zone: HillZone
 	var player: Node3D
-	const BAR: Vector2 = Vector2(180, 10)
+	## Yours paints from the middle to the left, the leading rival's to the right.
+	var _mine: InkBar = InkBar.new()
+	var _theirs: InkBar = InkBar.new()
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mine.mirrored = true
+		_theirs.stroke_seed = 3
+		for bar in [_mine, _theirs]:
+			bar.size = BAR
+			add_child(bar)
 
 	func _process(_delta: float) -> void:
+		var hud := get_parent() as MatchHud
+		if zone == null or hud == null:
+			return
+		var leader: Node3D = null
+		var best := 0.0
+		for fighter: Variant in zone.fighters:
+			if is_instance_valid(fighter) and fighter != player and zone.progress_of(fighter) >= best:
+				leader = fighter
+				best = zone.progress_of(fighter)
+		var middle := Vector2(get_viewport_rect().size.x * 0.5, 96.0)
+		_mine.position = middle + Vector2(-BAR.x - 12.0, 0.0)
+		_theirs.position = middle + Vector2(12.0, 0.0)
+		_mine.show_values(zone.progress_of(player), 0.0, 0.0, hud.pigment_of(player))
+		_theirs.show_values(best, 0.0, 0.0, hud.pigment_of(leader) if leader != null else InkKit.INK)
 		queue_redraw()
 
 	func _draw() -> void:
 		if zone == null:
 			return
-		var mine := zone.progress_of(player)
-		var theirs := 0.0
-		for fighter in zone.fighters:
-			if fighter != player:
-				theirs = maxf(theirs, zone.progress_of(fighter))
-		var centre := Vector2(get_viewport_rect().size.x * 0.5, 112.0)
-		var left := Rect2(centre + Vector2(-BAR.x - 14.0, 0.0), BAR)
-		var right := Rect2(centre + Vector2(14.0, 0.0), BAR)
-		for rect in [left, right]:
-			MatchHud.draw_round_rect(self, rect.grow(2.0), 4, MatchHud.TILE_BG)
-		# Your meter fills toward the middle from the left; the rival's from the right.
-		# Empty meters draw nothing (a zero-width rounded rect would still show a dot).
-		if mine > 0.01:
-			MatchHud.draw_round_rect(self, Rect2(left.position + Vector2(left.size.x * (1.0 - mine), 0.0), Vector2(left.size.x * mine, BAR.y)), 3, MatchHud.PLAYER_GREEN)
-		if theirs > 0.01:
-			MatchHud.draw_round_rect(self, Rect2(right.position, Vector2(right.size.x * theirs, BAR.y)), 3, MatchHud.RIVAL_RED)
-		var caption := "CONTESTED" if zone.contested else ("HOLDING THE SHRINE" if zone.holder == player else "SHRINE")
-		var color := Color.WHITE if zone.contested else (MatchHud.PLAYER_GREEN if zone.holder == player else UiKit.TEXT_DIM)
-		MatchHud.text(self, centre + Vector2(-150.0, 32.0), caption, 14, color, 300.0, HORIZONTAL_ALIGNMENT_CENTER)
+		var caption := "Contested" if zone.contested else ("You hold the shrine" if zone.holder == player else "Shrine")
+		InkKit.text(self, Vector2(get_viewport_rect().size.x * 0.5 - 150.0, 134.0), caption, 16, false, 300.0, HORIZONTAL_ALIGNMENT_CENTER,
+			InkKit.SEAL if zone.contested else InkKit.INK)

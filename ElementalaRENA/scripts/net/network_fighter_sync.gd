@@ -27,6 +27,42 @@ var _has_state: bool = false
 ## Seconds since the last state packet; puppets extrapolate only a short way past it.
 var _state_age: float = 0.0
 const MAX_EXTRAPOLATION: float = 0.1
+## The most one peer's message may do to a fighter: about twice the strongest move in the game
+## (push 24 m/s, Riptide Lash's reel; stun, freeze and knockdown 1.4 s).
+const MAX_PUSH: float = 48.0
+const MAX_LOCK_SECONDS: float = 3.0
+const MAX_FEEL: float = 3.0
+const MAX_EXTRA_STATIC: int = 4
+## Hits still count this long after their attacker fell: trades, and zones or ultimates it left
+## behind (the longest lasts 6 s), just as the host's own do.
+const FALLEN_HIT_GRACE_MSEC: int = 6500
+## Beyond these a client's casts and hits are logged (not refused), see Network.note_suspicious.
+const HIT_RATE_LIMIT: int = 40
+const COOLDOWN_SLACK_SECONDS: float = 1.5
+const CHARGE_SLACK: float = 5.0
+## Extra bits in the streamed flags, above CharacterMovement's NET_* ones: Fortitude armour, six bits
+## of time since the launch in 0.05 s steps, and a raised guard with its direction in 256 steps (the
+## body turns slower than the guard). Zero, so no extra bytes, unless launched or guarding.
+const NET_ARMORED: int = 4096
+const AIRTIME_SHIFT: int = 13
+const AIRTIME_MASK: int = 63
+const AIRTIME_STEP: float = 0.05
+const NET_GUARDING: int = 1 << 19
+const GUARD_YAW_SHIFT: int = 20
+const GUARD_YAW_MASK: int = 255
+## A puppet's armour outlasts its last packet by this much, so a lost packet doesn't drop it.
+const ARMOR_HOLD_MSEC: int = 250
+
+## Client: the host says `attacker` (null = nobody) dealt this fighter `amount` damage.
+signal damage_credited(amount: float, attacker: CharacterMovement)
+
+## Host: who dealt the damage being sent out (0 = nobody).
+var _damage_source_peer: int = 0
+## Host: when this fighter fell (GameClock ms).
+var _fell_msec: int = 0
+## Host: this second's hit reports from the owner.
+var _hit_window_msec: int = 0
+var _hits_in_window: int = 0
 ## Counts for tests and debugging.
 var states_received: int = 0
 var casts_received: int = 0
@@ -34,6 +70,7 @@ var hits_received: int = 0
 var hits_reported: int = 0
 
 func _ready() -> void:
+	process_physics_priority = -1   # move the puppet before its model notes where it is this tick
 	fighter = get_parent() as CharacterMovement
 	abilities = fighter.get_node_or_null("AbilityController") as AbilityController
 	health = HealthComponent.find_on(fighter)
@@ -49,13 +86,18 @@ func _ready() -> void:
 		if player_input != null:
 			player_input.element_changed.connect(_on_local_element_changed)
 		fighter.dodged.connect(func(style: StringName) -> void: _move_event.rpc(&"dodge", style))
+		var combo := fighter.get_node_or_null("BasicAttackComboController") as BasicAttackComboController
+		if combo != null:
+			combo.wind_up_cut.connect(func(ability_id: StringName) -> void: _move_event.rpc(&"cut", ability_id))
 		fighter.skidded.connect(func(direction: Vector3) -> void: _move_event.rpc(&"skid", &"", direction))
 	else:
 		fighter.net_puppet = true
 		fighter.set_physics_process(false)
 		fighter.remote_hit.connect(_on_puppet_hit)
 	if multiplayer.is_server() and health != null:
+		health.damaged.connect(_on_server_damaged)
 		health.health_changed.connect(_on_server_health_changed)
+		health.depleted.connect(func() -> void: _fell_msec = GameClock.now_msec())
 
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server() and abilities != null:
@@ -77,7 +119,7 @@ func _physics_process(delta: float) -> void:
 			var heat := 0.0
 			if abilities != null and abilities.uses_heat():
 				heat = -1.0 if abilities.is_overheated() else abilities.get_heat_fraction()
-			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, fighter.get_net_flags(), heat)
+			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, _pack_flags(), heat)
 		return
 	if not _has_state:
 		return
@@ -96,14 +138,44 @@ func _physics_process(delta: float) -> void:
 
 # --- Owner -> everyone ------------------------------------------------------------------
 
+## The fighter's flags plus what the host needs to weigh a hit on it: armour, guard, time in the air.
+func _pack_flags() -> int:
+	var flags := fighter.get_net_flags()
+	if abilities != null and abilities.is_armored():
+		flags |= NET_ARMORED
+	if fighter.has_meta(GuardExecutor.GUARD_META):
+		var forward: Vector3 = (fighter.get_meta(GuardExecutor.GUARD_META) as Dictionary)["forward"]
+		var turn := atan2(-forward.x, -forward.z) / TAU
+		flags |= NET_GUARDING | (roundi(turn * (GUARD_YAW_MASK + 1)) & GUARD_YAW_MASK) << GUARD_YAW_SHIFT
+	return flags | clampi(int(fighter.get_airtime() / AIRTIME_STEP), 0, AIRTIME_MASK) << AIRTIME_SHIFT
+
+## Puppet: the way its owner's guard points while one is up, else the way the body faces.
+func get_facing() -> Vector3:
+	if fighter.net_flags & NET_GUARDING == 0:
+		return -fighter.global_basis.z
+	var yaw := float(fighter.net_flags >> GUARD_YAW_SHIFT & GUARD_YAW_MASK) / (GUARD_YAW_MASK + 1) * TAU
+	return Vector3(-sin(yaw), 0.0, -cos(yaw))
+
+## Puppet: seconds since its owner was launched (0 when it isn't), like CharacterMovement.get_airtime.
+func get_airtime() -> float:
+	if not fighter.is_launched():
+		return 0.0
+	return float(fighter.net_flags >> AIRTIME_SHIFT & AIRTIME_MASK) * AIRTIME_STEP + minf(_state_age, MAX_EXTRAPOLATION)
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int, heat: float = 0.0) -> void:
+	if not position.is_finite() or not velocity.is_finite() or not is_finite(yaw + heat):
+		return
 	if abilities != null and abilities.uses_heat():
 		abilities.set_remote_heat(heat)
 	_target_position = position
 	_target_yaw = yaw
 	_target_velocity = velocity
 	fighter.net_flags = flags
+	if flags & NET_ARMORED != 0:
+		fighter.set_meta(&"armor_until", GameClock.now_msec() + ARMOR_HOLD_MSEC)
+	elif fighter.has_meta(&"armor_until"):
+		fighter.remove_meta(&"armor_until")
 	_has_state = true
 	_state_age = 0.0
 	states_received += 1
@@ -120,18 +192,32 @@ func _on_local_element_changed(element: ElementDefinition) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _cast(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
+	if not _is_aim_finite(origin, direction, target):
+		return
 	casts_received += 1
 	if abilities != null:
+		if multiplayer.is_server():
+			_check_cast(ability_id)
 		abilities.begin_remote_ability(ability_id, _aim(origin, direction, target, has_target))
+
+## Host: logs a replayed cast that doesn't fit this machine's own bookkeeping. It still plays: lag
+## and lost packets make honest casts look early.
+func _check_cast(ability_id: StringName) -> void:
+	var network := get_tree().root.get_node(^"Network")
+	var cooldown := abilities.get_cooldown_remaining(ability_id)
+	if cooldown > COOLDOWN_SLACK_SECONDS:
+		network.call("note_suspicious", get_multiplayer_authority(), "cast on cooldown", "%s, %.1f s left" % [ability_id, cooldown])
+	if ability_id == AbilityController.ULTIMATE_ID and abilities.ultimate_charge < AbilityController.ULTIMATE_MAX - CHARGE_SLACK:
+		network.call("note_suspicious", get_multiplayer_authority(), "ultimate without charge", "%.0f%%" % abilities.ultimate_charge)
 
 @rpc("authority", "call_remote", "reliable")
 func _recast(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
-	if abilities != null:
+	if abilities != null and _is_aim_finite(origin, direction, target):
 		abilities.recast_remote(ability_id, _aim(origin, direction, target, has_target))
 
 @rpc("authority", "call_remote", "reliable")
 func _release(ability_id: StringName, origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> void:
-	if abilities != null:
+	if abilities != null and _is_aim_finite(origin, direction, target):
 		abilities.release_ability(ability_id, _aim(origin, direction, target, has_target))
 
 ## Owner -> others: one-off movement moments the puppet animates (rolls, air dodges, skids).
@@ -141,6 +227,9 @@ func _move_event(kind: StringName, style: StringName, direction: Vector3 = Vecto
 		&"dodge":
 			var duration := fighter.roll_duration if style == &"roll" else fighter.dash_duration
 			fighter.play_puppet_dash(style, duration)
+		&"cut":
+			if abilities != null and abilities.is_winding_up(style):
+				abilities.cancel_ability(style)
 		&"skid":
 			fighter.skidded.emit(direction)
 
@@ -148,6 +237,9 @@ func _move_event(kind: StringName, style: StringName, direction: Vector3 = Vecto
 func _element(index: int) -> void:
 	if player_input != null and index >= 0:
 		player_input.select_element(index)
+
+static func _is_aim_finite(origin: Vector3, direction: Vector3, target: Vector3) -> bool:
+	return origin.is_finite() and direction.is_finite() and target.is_finite()
 
 func _aim(origin: Vector3, direction: Vector3, target: Vector3, has_target: bool) -> AimContext:
 	var aim := AimContext.new(origin, direction)
@@ -157,14 +249,24 @@ func _aim(origin: Vector3, direction: Vector3, target: Vector3, has_target: bool
 
 # --- Host -> everyone (damage results) --------------------------------------------------
 
+## `damaged` comes right before `health_changed`: remember who did it for the message.
+func _on_server_damaged(_amount: float, source: Node) -> void:
+	var attacker := DamageService.find_movement(source)
+	_damage_source_peer = attacker.get_multiplayer_authority() if attacker != null else 0
+
 func _on_server_health_changed(current: float, _maximum: float) -> void:
-	_health.rpc(current)
+	_health.rpc(current, _damage_source_peer)
+	_damage_source_peer = 0
 
 @rpc("any_peer", "call_remote", "reliable")
-func _health(value: float) -> void:
+func _health(value: float, source_peer: int) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or health == null:
 		return
 	var before := health.current_health
+	if value < before:
+		# Before the health itself, so a knockout is credited too. The health signals keep a null
+		# source on clients: effects that count hits rely on it.
+		damage_credited.emit(before - value, fighter.get_parent().get_node_or_null("Fighter_%d" % source_peer) as CharacterMovement)
 	health.set_networked_health(value)
 	if value < before:
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
@@ -173,26 +275,65 @@ func _health(value: float) -> void:
 
 ## Client: this fighter landed a hit; ask the host to apply it.
 func report_hit(victim: Node3D, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
-		color: Color, feel: float, knockdown: float, freeze: float) -> void:
-	_report_hit.rpc_id(1, victim.get_path(), amount, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int = 0) -> void:
+	_report_hit.rpc_id(1, victim.get_path(), amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, extra_static)
+	_count_for_typhoon(victim)
+
+## Client: Typhoon's slam grows with its caster's hits on whoever it holds. It counts them by the
+## victim's `damaged` source, which clients never get, so a hit sent to the host is counted here
+## (the storm's own ticks and slam excepted).
+func _count_for_typhoon(victim: Node3D) -> void:
+	for node in Vfx.scene_root().get_children():
+		var storm := node as Cyclone
+		var id := victim.get_instance_id()
+		if storm != null and storm._source == fighter and not storm._ticking and storm._hits.has(id):
+			storm._hits[id] = int(storm._hits[id]) + 1
 
 @rpc("authority", "call_remote", "reliable")
 func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
-		color: Color, feel: float, knockdown: float, freeze: float) -> void:
-	if not multiplayer.is_server():
+		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int) -> void:
+	if not multiplayer.is_server() or not _may_hit():
 		return
 	var victim := get_node_or_null(victim_path) as Node3D
 	if victim == null or victim == fighter:
 		return
-	# Light sanity checks: nothing absurd, and the victim was within reach of the attacker.
-	amount = clampf(amount, 0.0, 150.0)
+	# Sanity checks: real numbers, nothing absurd, and the victim was within reach of the attacker.
+	if not push.is_finite() or not is_finite(amount + knockback + knockup + stun + feel + knockdown + freeze):
+		return
 	if victim.global_position.distance_to(fighter.global_position) > 60.0:
 		return
+	amount = clampf(amount, 0.0, 150.0)
+	knockback = clampf(knockback, 0.0, MAX_PUSH)
+	knockup = clampf(knockup, 0.0, MAX_PUSH)
+	stun = clampf(stun, 0.0, MAX_LOCK_SECONDS)
+	knockdown = clampf(knockdown, 0.0, MAX_LOCK_SECONDS)
+	freeze = clampf(freeze, 0.0, MAX_LOCK_SECONDS)
+	feel = clampf(feel, 0.0, MAX_FEEL)
 	hits_reported += 1
+	_check_hit_rate()
 	var network := get_tree().root.get_node(^"Network")
 	network.set("applying_remote_hit", true)
-	DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
+	var landed := DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
 	network.set("applying_remote_hit", false)
+	if landed and extra_static > 0:
+		DamageService.apply_static(victim, fighter, mini(extra_static, MAX_EXTRA_STATIC), true)
+
+## Host: whether this fighter's hits count now: a round is running, and it stands or only just fell.
+func _may_hit() -> bool:
+	var duel := fighter.get_parent() as OnlineDuel
+	if duel != null and duel.match_node != null and duel.match_node.state != ArenaMatch.State.FIGHTING:
+		return false
+	return health == null or health.is_alive() or GameClock.now_msec() - _fell_msec <= FALLEN_HIT_GRACE_MSEC
+
+## Host: logs (once a second at most) an owner reporting more hits than any move makes.
+func _check_hit_rate() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _hit_window_msec >= 1000:
+		_hit_window_msec = now
+		_hits_in_window = 0
+	_hits_in_window += 1
+	if _hits_in_window == HIT_RATE_LIMIT + 1:
+		get_tree().root.get_node(^"Network").call("note_suspicious", get_multiplayer_authority(), "hit rate", "over %d hits in a second" % HIT_RATE_LIMIT)
 
 ## Host: this fighter (owned by another peer) dealt or took damage that fills a signature
 ## gauge (Shadow's Umbra, Earth's Fortitude); its owner keeps the real gauge.
@@ -245,8 +386,12 @@ func _on_puppet_hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _hit(impulse: Vector3, stun: float, knockdown_seconds: float) -> void:
-	if not is_multiplayer_authority():
+	if not is_multiplayer_authority() or not impulse.is_finite() or not is_finite(stun + knockdown_seconds):
 		return
+	# Any peer may push (they hit each other directly), but never harder than the game's moves do.
+	impulse = impulse.limit_length(MAX_PUSH)
+	stun = minf(stun, MAX_LOCK_SECONDS)
+	knockdown_seconds = minf(knockdown_seconds, MAX_LOCK_SECONDS)
 	hits_received += 1
 	if not impulse.is_zero_approx() or stun > 0.0:
 		fighter.apply_knockback(impulse, stun)

@@ -81,9 +81,12 @@ func _test_flow() -> void:
 	await _frames(2)
 	_check(MatchSettings.player_element == 4, "sweeping the mouse across every tile keeps the clicked fighter")
 	var stage := menu.get("_stage") as ShowcaseStage
+	var valley := stage.get("_valley") as Node3D
+	_check(not (valley.get_node("Verdant") as VerdantValleyBuilder).flood.is_physics_processing() and not valley.get_node("Sun").is_processing(),
+		"no floods in the menu and the sun stands still")
 	var fighters: Array = menu.get("_fighters")
 	_check(int(menu.get("_shown")) == 4 and (fighters[4] as Node3D).visible and not (fighters[3] as Node3D).visible, "only the chosen fighter stands on the stage")
-	_check(stage.current_arena() == &"valley", "Lightning's stage is in the valley (the storm at the arch)")
+	_check(stage.current_arena() == &"valley", "Lightning's stage is in the valley (the storm on the meadow)")
 	select.select(0, false)
 	await _frames(2)
 	_check(stage.current_arena() == &"caldera", "Fire's stage is the Cinder Caldera")

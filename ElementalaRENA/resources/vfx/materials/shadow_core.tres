@@ -1,0 +1,39 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_erosion.gdshader" id="1_ikci7"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_a.png" id="2_67ucp"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_b.png" id="3_wuoms"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/erode_cells.png" id="4_4wqbu"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/ramps/shadow.tres" id="5_3743l"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ikci7")
+shader_parameter/billboard_mode = null
+shader_parameter/soft_distance = 0.0
+shader_parameter/ramp = ExtResource("5_3743l")
+shader_parameter/mask_tex = ExtResource("4_4wqbu")
+shader_parameter/flow_a = ExtResource("2_67ucp")
+shader_parameter/flow_b = ExtResource("3_wuoms")
+shader_parameter/uv_scale = null
+shader_parameter/mask_scale = null
+shader_parameter/mask_speed = null
+shader_parameter/flow_speed_a = null
+shader_parameter/flow_speed_b = null
+shader_parameter/erosion = null
+shader_parameter/edge_soft = 0.08
+shader_parameter/burn_width = null
+shader_parameter/burn_color = null
+shader_parameter/value_scale = 0.6
+shader_parameter/value_bias = 0.55
+shader_parameter/fresnel_power = null
+shader_parameter/fresnel_value = -0.35
+shader_parameter/fresnel_alpha = null
+shader_parameter/fade_u_start = null
+shader_parameter/fade_v = null
+shader_parameter/opacity = null
+shader_parameter/emission_boost = 2.4
+shader_parameter/wobble_amount = null
+shader_parameter/wobble_speed = null
+shader_parameter/wobble_root_mask = null
+shader_parameter/particle_color_erosion = null

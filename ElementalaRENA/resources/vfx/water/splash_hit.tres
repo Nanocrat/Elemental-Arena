@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_ysya0"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_water_burst.tres" id="2_ojpjp"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_water_spark.tres" id="3_tugmd"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_1hjlv"]
+
+[sub_resource type="Resource" id="Resource_fh61g"]
+script = ExtResource("1_ysya0")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_ojpjp")
+offset = Transform3D(1.57729, 0, 0, 0, 1.57729, 0, 0, 0, 1.57729, 0, 0, 0)
+start = 0.0
+life = 0.42
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(0.634, 0.596)
+faces_camera = true
+random_roll = true
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Gradient" id="Gradient_hv43y"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_c0xnw"]
+gradient = SubResource("Gradient_hv43y")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_3n714"]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.2
+direction = Vector3(0, 0.5, 0)
+spread = 180.0
+initial_velocity_min = 1.0
+initial_velocity_max = 2.6
+gravity = Vector3(0, -5, 0)
+scale_min = 0.07
+scale_max = 0.15
+color_ramp = SubResource("GradientTexture1D_c0xnw")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_bdcjq"]
+script = ExtResource("1_ysya0")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("3_tugmd")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.45
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 10
+particle_process = SubResource("ParticleProcessMaterial_3n714")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.45
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_1hjlv")
+id = &"water/splash_hit"
+layers = Array[ExtResource("1_ysya0")]([SubResource("Resource_fh61g"), SubResource("Resource_bdcjq")])
+life = 0.0
+loop = false

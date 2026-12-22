@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_flipbook.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/flame_licks.png" id="2"]
+[ext_resource type="GradientTexture1D" path="res://assets/vfx/shared/ramps/fire.tres" id="3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/sheet = ExtResource("2")
+shader_parameter/ramp = ExtResource("3")
+shader_parameter/held_frames = false
+shader_parameter/billboard_mode = 1
+shader_parameter/edge_soft = 0.14
+shader_parameter/value_scale = 0.9
+shader_parameter/value_bias = -0.06
+shader_parameter/emission_boost = 1.0

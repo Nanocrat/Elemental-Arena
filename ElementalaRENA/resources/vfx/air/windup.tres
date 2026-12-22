@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_i6qth"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_air_burst.tres" id="2_i6qth"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_air_spark.tres" id="3_tn5d5"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_bitsn"]
+
+[sub_resource type="Resource" id="Resource_7otk7"]
+script = ExtResource("1_i6qth")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_i6qth")
+offset = Transform3D(0.699301, 0, 0, 0, 0.699301, 0, 0, 0, 0.699301, 0, 0, 0)
+start = 0.0
+life = 0.4
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(0.715, 0.795)
+faces_camera = true
+random_roll = true
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Gradient" id="Gradient_bitsn"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_wwxma"]
+gradient = SubResource("Gradient_bitsn")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_gy0ba"]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.42
+direction = Vector3(0, 0, 0)
+spread = 180.0
+initial_velocity_min = -1.4
+initial_velocity_max = -0.9
+gravity = Vector3(0, 0, 0)
+scale_min = 0.07
+scale_max = 0.14
+color_ramp = SubResource("GradientTexture1D_wwxma")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_l5wln"]
+script = ExtResource("1_i6qth")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("3_tn5d5")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.35
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 8
+particle_process = SubResource("ParticleProcessMaterial_gy0ba")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.35
+explosiveness = 0.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_bitsn")
+id = &"air/windup"
+layers = Array[ExtResource("1_i6qth")]([SubResource("Resource_7otk7"), SubResource("Resource_l5wln")])
+life = 0.4
+loop = true

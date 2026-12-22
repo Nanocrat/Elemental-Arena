@@ -30,7 +30,7 @@ func _run_tests() -> void:
 
 	var first := _start_attack(user, EARTH_ATTACK_1, Vector3(0.0, 1.0, -4.0))
 	_check(first._rocks.size() == 1, "Rock Eruption creates one rock")
-	var first_rock := first._rocks[0].node as MeshInstance3D
+	var first_rock := first._rocks[0].node as Node3D
 	var initial_rock_y := first_rock.global_position.y
 	_check(initial_rock_y < 0.0, "rock begins below the ground surface")
 	first._physics_process(EARTH_ATTACK_1.startup_seconds * 0.5)
@@ -65,7 +65,7 @@ func _run_tests() -> void:
 	var sloped_ground_attack := _start_attack(user, EARTH_ATTACK_1, Vector3(-6.0, 3.0, -3.0))
 	_check(absf(sloped_ground_attack._ground_normal.x) > 0.1, "rock orientation follows a sloped ground normal")
 	var close_attack := _start_attack(user, EARTH_ATTACK_3, Vector3(0.0, 1.0, -0.5))
-	var close_rock := close_attack._rocks[0].node as MeshInstance3D
+	var close_rock := close_attack._rocks[0].node as Node3D
 	var horizontal_distance := Vector2(close_rock.global_position.x - user.global_position.x, close_rock.global_position.z - user.global_position.z).length()
 	_check(horizontal_distance >= EARTH_ATTACK_3.minimum_target_distance + 0.7, "nearby aim is moved outward to keep rocks clear of the player")
 	close_attack._physics_process(EARTH_ATTACK_3.startup_seconds + 0.01)

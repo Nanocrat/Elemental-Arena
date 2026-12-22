@@ -38,7 +38,7 @@ const BENDING_LIBRARY: StringName = &"bend"
 const STATE_GETUP: StringName = &"GetUp"
 const STATE_LAUNCHED: StringName = &"Launched"
 ## Bending clips that loop when played as a locomotion state.
-const LOOPED_BENDING_CLIPS: Array[String] = ["launch_tumble", "shove_slide"]
+const LOOPED_BENDING_CLIPS: Array[String] = ["launch_tumble", "shove_slide", "turn_step_l", "turn_step_r", "back_run"]
 const DODGE_CLIPS: Dictionary = {&"backstep": &"bend/backstep", &"sidestep_l": &"bend/sidestep_l", &"sidestep_r": &"bend/sidestep_r"}
 ## Each element's air dodge animation (Earth uses the generic one for now).
 const AIR_DODGE_CLIPS: Dictionary = {&"fire": &"bend/air_dodge_fire", &"water": &"bend/air_dodge_water", &"air": &"bend/air_dodge_spin", &"earth": &"bend/air_dodge_earth"}
@@ -47,10 +47,10 @@ const STATE_SHOVED: StringName = &"Shoved"
 const HIT_CLIPS: Dictionary = {&"front": &"bend/hit_front", &"back": &"bend/hit_back", &"left": &"bend/hit_left", &"right": &"bend/hit_right"}
 ## Damage at or above this plays the full-body reaction (lighter hits only flinch the upper body).
 const HEAVY_HIT_DAMAGE: float = 18.0
-const SCREW_SECONDS: float = 0.32
+const SCREW_SECONDS: float = 0.42
 ## How much of the Roll clip a dodge roll plays before handing over to the run.
 const ROLL_USED_FRACTION: float = 0.7
-const SCREW_TURNS: float = 2.0
+const SCREW_TURNS: float = 1.0
 const GETUP_ANIMATION: StringName = &"ual2/LayToIdle"
 const LEVITATE_ANIMATION: StringName = &"ual2/NinjaJump_Idle"
 const STATE_LEVITATE: StringName = &"Levitate"
@@ -64,6 +64,9 @@ const DEATH_ANIMATION: StringName = &"Death01"
 const STATE_DEATH: StringName = &"Death"
 const LOCOMOTION_PATH: String = "parameters/Locomotion/"
 const STATE_GROUND: StringName = &"Ground"
+## Planting the feet out of a run, and stepping round on the spot.
+const STATE_STOP: StringName = &"Stop"
+const STATE_TURN: StringName = &"Turn"
 const STATE_JUMP_START: StringName = &"Jump_Start"
 const STATE_JUMP: StringName = &"Jump"
 const STATE_JUMP_LAND: StringName = &"Jump_Land"
@@ -110,18 +113,23 @@ var _wall_jump_node: AnimationNodeAnimation
 var _source_player: AnimationPlayer
 var _source_skeleton: Skeleton3D
 var _action_clip: AnimationNodeAnimation
-## The full-body clip playing now: one of two slots ("a"/"b") behind a crossfade, so a full-body
-## move fired while another is still playing blends over it instead of snapping (greatsword chains).
+var _action_node: AnimationNodeOneShot
 var _full_clip: AnimationNodeAnimation
-var _full_slots: Array[AnimationNodeAnimation] = []
-var _full_slot: int = 0
+## Smooths every cut between clips and states, so the tree itself switches without crossfades.
+var _smoother: PoseSmoother
+## Turns the legs to the way the fighter moves (strafes, walking back) while the chest keeps its aim.
+var _stride: StrideWarp
 ## Ground-blend jog node: Steel's drawn greatsword swaps it (and the idle) for the sword stance.
 var _jog_node: AnimationNodeAnimation
+var _sprint_node: AnimationNodeAnimation
+var _walk_node: AnimationNodeAnimation
+var _stop_node: AnimationNodeAnimation
+var _turn_node: AnimationNodeAnimation
+var _run_style: RunStyle
 var _sword_stance: bool = false
 const SWORD_IDLE: StringName = &"mixamo/GS_Idle"
-const SWORD_RUN: StringName = &"mixamo/GS_Run"
 ## Mixamo clips that loop besides the "Idle_*" ones.
-const LOOPED_MIXAMO: Array[StringName] = [&"GS_Idle", &"GS_Run"]
+const LOOPED_MIXAMO: Array[StringName] = [&"GS_Idle"]
 var _dead: bool = false
 var _target_skeleton: Skeleton3D
 var _character_root: Node3D
@@ -136,14 +144,10 @@ var _previous_yaw: float = 0.0
 var _squash_tween: Tween
 var _ice_distance: float = 0.0
 var _last_ice_position: Vector3
-var _ice_material: StandardMaterial3D
-var _ice_mesh: CylinderMesh
 var _ice_spray: CPUParticles3D
 var _step_distance: float = 0.0
 var _last_step_position: Vector3
 var _levitate_loop: AudioStreamPlayer3D
-## Wind while Steel swings on his rope.
-var _rope_loop: AudioStreamPlayer3D
 var _skate_loop: AudioStreamPlayer3D
 var _was_rolling: bool = false
 @export_group("Feel")
@@ -165,6 +169,8 @@ func _ready() -> void:
 		Sound.play(&"land", _movement.global_position, -8.0, 0.2)
 		Vfx.burst(_movement.global_position + Vector3.UP * 0.1, Color(0.55, 0.5, 0.42), 10, 3.0, 0.06, 0.4, -6.0, Vector3.UP, 70.0, true))
 	_movement.dodged.connect(func(style: StringName) -> void:
+		if _playing_auto:
+			_abort_actions()   # a dodge cuts the attack short: no swing carried through the roll
 		if style == &"air_dodge":
 			_air_dodge()
 		elif DODGE_CLIPS.has(style):
@@ -176,12 +182,14 @@ func _ready() -> void:
 	heat_aura.name = "HeatAura"
 	heat_aura.abilities = get_node_or_null(ability_controller_path) as AbilityController
 	heat_aura.rig = self
+	heat_aura.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed on the model's bones every frame
 	_movement.add_child.call_deferred(heat_aura)
 	# Steel's greatsword: on his back, drawn for his swings — see SteelGreatsword.
 	var greatsword := SteelGreatsword.new()
 	greatsword.name = "SteelGreatsword"
 	greatsword.abilities = heat_aura.abilities
 	greatsword.rig = self
+	greatsword.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed on the model's bones every frame
 	_movement.add_child.call_deferred(greatsword)
 	_movement.knocked_back.connect(func(impulse: Vector3) -> void:
 		_last_knock_impulse = impulse
@@ -214,10 +222,15 @@ func _ready() -> void:
 		_model_element = start_element.element_id
 	var character_root := start_scene.instantiate() as Node3D
 	character_root.name = "CharacterModel"
+	HeroFace.prepare(character_root)
 	_recolour(character_root)
 	ToonStyle.apply(character_root, 0.0026)
 	GroundDecal.keep_off(character_root)
 	add_child(character_root)
+	_face = HeroFace.new()
+	add_child(_face)
+	_face.wear(character_root)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # the model does its own, see _draw_between_ticks
 	for node in character_root.find_children("*", "MeshInstance3D", true, false):
 		_character_meshes.append(node as MeshInstance3D)
 	_flash_material = StandardMaterial3D.new()
@@ -228,6 +241,12 @@ func _ready() -> void:
 	var animation_root := animation_source_scene.instantiate() as Node3D
 	animation_root.name = "AnimationSource"
 	add_child(animation_root)
+	_animation_root = animation_root
+	_animation_rest = animation_root.transform
+	_tick_now = global_transform.orthonormalized()
+	_tick_before = _tick_now
+	_body_now = _movement.global_position
+	_body_before = _body_now
 
 	var source_skeleton := animation_root.get_node_or_null("Armature/Skeleton3D") as Skeleton3D
 	var target_skeleton := character_root.get_node_or_null("Armature/Skeleton3D") as Skeleton3D
@@ -261,8 +280,27 @@ func _ready() -> void:
 	var retarget_modifier := RetargetModifier3D.new()
 	retarget_modifier.name = "RetargetModifier3D"
 	retarget_modifier.profile = _make_matching_skeleton_profile(source_skeleton)
+	_smoother = PoseSmoother.new()
+	_smoother.name = "PoseSmoother"
+	_stride = StrideWarp.new()
+	_stride.name = "StrideWarp"
+	source_skeleton.add_child(_stride)   # modifiers run in child order: legs, then smoothing, then the retarget
+	_register_run_clips(source_player)
+	_run_style = RunStyle.new()
+	_run_style.name = "RunStyle"
+	_run_style.facing = animation_root
+	_run_style.arm_rest = _arm_rest
+	_run_style.hips_rest = _hips_rest
+	_run_style.style = RunStyle.STYLES.get(_model_element, RunStyle.PLAIN)
+	source_skeleton.add_child(_run_style)
+	source_skeleton.add_child(_smoother)
+	_spine = LivingSpine.new()
+	_spine.name = "LivingSpine"
+	_spine.facing = animation_root
+	source_skeleton.add_child(_spine)
 	source_skeleton.add_child(retarget_modifier)
 	target_skeleton.reparent(retarget_modifier, true)
+	_attach_body_physics(target_skeleton)
 	_target_skeleton = target_skeleton
 	_character_root = character_root
 	_retarget_modifier = retarget_modifier
@@ -280,7 +318,91 @@ func _ready() -> void:
 		_playback.start(STATE_GROUND)
 	_connect_combat_signals()
 
+## What each visible model gets on its own skeleton: feet on the ground, then cloth (in that order).
+func _attach_body_physics(skeleton: Skeleton3D) -> void:
+	_feet = FootPlacement.new()
+	_feet.name = "FootPlacement"
+	_feet.body = _movement
+	skeleton.add_child(_feet)
+	_leg_scale = _leg_length(skeleton) / maxf(_leg_length(_source_skeleton), 0.01)
+	ClothPhysics.attach(skeleton)
+
+## Switches the locomotion state; the smoother eases the body over.
+func _go(state: StringName) -> void:
+	_smoother.request()
+	_playback.travel(state)
+
+## The body moves 60 times a second; screens show more. The model is drawn between the last two physics ticks so
+## it glides at any frame rate. Only the animated model moves (not this node, whose transform the moves edit),
+## so everything read off its bones (hand flames, the greatsword, cloth) glides with it.
+var _animation_root: Node3D
+var _animation_rest: Transform3D
+var _tick_before: Transform3D
+var _tick_now: Transform3D
+var _body_before: Vector3
+var _body_now: Vector3
+## Moving further than this in one tick is a teleport: shown at once, never drawn on the way.
+const TELEPORT_METRES: float = 1.2
+
+func _remember_tick() -> void:
+	_tick_before = _tick_now
+	_body_before = _body_now
+	_tick_now = global_transform.orthonormalized()
+	var stepped := _movement.take_step_up()
+	_body_now = _movement.global_position
+	# Walking up a step lifts the body in one tick; the model climbs it over a moment.
+	if stepped > 0.0:
+		_step_grace = 0.1
+		_step_lag = maxf(_step_lag - stepped, -0.6)
+		_tick_before.origin.y += stepped
+	if _body_before.distance_to(_body_now) > TELEPORT_METRES:
+		_tick_before = _tick_now
+		_body_before = _body_now
+		_movement.reset_physics_interpolation()
+
+## The model's height still to climb after a step up (negative metres).
+var _step_lag: float = 0.0
+## A step up leaves the floor for a tick or two; that isn't a jump.
+var _step_grace: float = 0.0
+## Weight: the body tips into a start, back into a stop and sideways into a cut (pitch, roll in radians).
+var _sway: Vector2 = Vector2.ZERO
+var _lagging_velocity: Vector3 = Vector3.ZERO
+const SWAY_PER_SPEED: float = 0.024
+const MAX_SWAY: float = 0.15
+
+func _update_sway(delta: float) -> void:
+	var velocity := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z)
+	_lagging_velocity = _lagging_velocity.lerp(velocity, 1.0 - exp(-7.0 * delta))
+	var push := Vector3.ZERO
+	if _movement.is_grounded() and not _movement.is_staggered() and not _movement.is_knocked_down() \
+			and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL:
+		push = global_basis.orthonormalized().inverse() * (velocity - _lagging_velocity)
+	var wanted := Vector2(push.z, -push.x) * SWAY_PER_SPEED
+	_sway = _sway.lerp(wanted.limit_length(MAX_SWAY), 1.0 - exp(-14.0 * delta))
+
+func _process(delta: float) -> void:
+	if _animation_root == null:
+		return
+	_step_lag *= exp(-14.0 * delta)
+	var between := _tick_before.interpolate_with(_tick_now, Engine.get_physics_interpolation_fraction())
+	between.origin.y += _step_lag
+	between.basis *= Basis(Vector3.RIGHT, _sway.x) * Basis(Vector3.BACK, _sway.y)
+	_animation_root.global_transform = between * Transform3D(Basis.from_scale(scale)) * _animation_rest
+
+## Where the fighter's feet are on screen this frame (cameras and labels follow this, not the 60 Hz body).
+func get_smooth_position() -> Vector3:
+	return _body_before.lerp(_body_now, Engine.get_physics_interpolation_fraction())
+
+static func smooth_position_of(body: Node3D) -> Vector3:
+	var rig := body.get_node_or_null("VisualRig") as PlayerAnimationController
+	return rig.get_smooth_position() if rig != null and rig._animation_root != null else body.get_global_transform_interpolated().origin
+
 func _physics_process(_delta: float) -> void:
+	if _animation_root != null and _movement != null:
+		_remember_tick()
+	if _smoother != null and _movement != null:
+		_smoother.floor_active = _movement.is_grounded() and not _movement.is_wading()
+		_update_action_legs()
 	if _playback == null or _movement == null or _dead:
 		return
 	# Wading sink / surfing lift (High Tide), eased so the model settles into the water.
@@ -288,6 +410,9 @@ func _physics_process(_delta: float) -> void:
 	if absf(_visual_y) < 0.005:
 		_visual_y = 0.0
 	_update_lean(_delta)
+	_update_sway(_delta)
+	_update_stride()
+	_update_awareness(_delta)
 	_update_movement_audio()
 	if _update_hit_states():
 		return
@@ -298,7 +423,8 @@ func _physics_process(_delta: float) -> void:
 		_levitate_particles.emitting = _movement.is_levitating()
 
 	var current_state := _playback.get_current_node()
-	var grounded := _movement.is_grounded()
+	_step_grace -= _delta
+	var grounded := _movement.is_grounded() or (_step_grace > 0.0 and _movement.velocity.y <= 0.0)
 	# Wall run: bank the body like a turn (until a dedicated wall-run clip lands).
 	var lean := 0.0
 	if _movement.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
@@ -310,7 +436,8 @@ func _physics_process(_delta: float) -> void:
 			_wall_run_node.animation = &"wallrun/WallRun_L" if wall_on_left else &"wallrun/WallRun_R"
 		else:
 			lean = (1.0 if not wall_on_left else -1.0) * -WALL_RUN_LEAN  # head away from the wall
-	rotation.z = lerpf(rotation.z, lean, minf(12.0 * _delta, 1.0))
+	if lean != 0.0:   # otherwise the turn lean / air screw own the roll (_update_lean)
+		rotation.z = lerpf(rotation.z, lean, minf(12.0 * _delta, 1.0))
 	if not _has_grounded_once:
 		if not grounded:
 			return
@@ -324,7 +451,7 @@ func _physics_process(_delta: float) -> void:
 			var roll_length := _source_player.get_animation(&"Roll").length if _source_player.has_animation(&"Roll") else 1.0
 			# Only the tumble part of the clip (its tail is a stand-up) — the run takes over from there.
 			_animation_tree.set(LOCOMOTION_PATH + "Roll/RollTimeScale/scale", roll_length * ROLL_USED_FRACTION / maxf(_movement.roll_duration, 0.1))
-			_playback.travel(STATE_ROLL)
+			_go(STATE_ROLL)
 		else:
 			_roll_elapsed += _delta
 		if not grounded:
@@ -341,9 +468,10 @@ func _physics_process(_delta: float) -> void:
 			_wall_jump_node.animation = _wall_jump_clip
 			_wall_jump_duration = clip.length
 		if current_state == STATE_WALL_JUMP:
+			_smoother.request()
 			_playback.start(STATE_WALL_JUMP)  # wall to wall: restart the clip
 		else:
-			_playback.travel(STATE_WALL_JUMP)
+			_go(STATE_WALL_JUMP)
 		return
 	if _wall_jump_animation_active:
 		if grounded:
@@ -352,26 +480,25 @@ func _physics_process(_delta: float) -> void:
 			_wall_jump_elapsed += _delta
 			if _wall_jump_elapsed >= _wall_jump_duration:
 				_wall_jump_animation_active = false
-				_playback.travel(STATE_JUMP)
+				_go(STATE_JUMP)
 			# Keep ordinary Jump_Start logic from interrupting Wall_Jump or its exit.
 			return
 	if _movement.is_rail_skating():
 		_was_airborne = false
 		if current_state != STATE_SKATE:
-			_playback.travel(STATE_SKATE)
+			_go(STATE_SKATE)
 		if _ice_spray != null:
 			_ice_spray.emitting = true
 		return
-	# Steel's rope swing borrows the floating pose (arms out, legs loose) until it has its own clip.
-	if _movement.is_levitating() or _movement.is_roped():
+	if _movement.is_levitating():
 		_was_airborne = true
 		if current_state != STATE_LEVITATE:
-			_playback.travel(STATE_LEVITATE)
+			_go(STATE_LEVITATE)
 		return
 	if _movement.movement_mode == CharacterMovement.MovementMode.WALL_RUN:
 		_was_airborne = true
 		if current_state != STATE_WALL_RUN:
-			_playback.travel(STATE_WALL_RUN)
+			_go(STATE_WALL_RUN)
 		return
 
 	if not grounded:
@@ -381,30 +508,33 @@ func _physics_process(_delta: float) -> void:
 		if current_state == STATE_JUMP_START:
 			_jump_start_elapsed += _delta
 			if _jump_start_elapsed >= jump_start_duration:
-				_playback.travel(STATE_JUMP)
+				_go(STATE_JUMP)
 			return
 		if current_state == STATE_JUMP:
 			return
 		if _movement.velocity.y > 0.0:
 			_jump_start_elapsed = 0.0
-			_playback.travel(STATE_JUMP_START)
+			_go(STATE_JUMP_START)
 		else:
-			_playback.travel(STATE_JUMP)
+			_go(STATE_JUMP)
 		return
 
 	if _was_airborne:
 		_was_airborne = false
 		_landing_elapsed = 0.0
-		_playback.travel(STATE_JUMP_LAND)
+		if _is_running():
+			_go(STATE_GROUND)   # landing on the move: straight into the run, no sliding crouch
+			return
+		_go(STATE_JUMP_LAND)
 		return
 	if current_state == STATE_JUMP_LAND:
 		_landing_elapsed += _delta
-		if _landing_elapsed >= landing_animation_duration:
-			_playback.travel(STATE_GROUND)
+		if _landing_elapsed >= landing_animation_duration or _is_running():
+			_go(STATE_GROUND)
 		return
 	if current_state == STATE_ROLL:
 		# The roll is over as soon as its movement is: straight back to running or standing.
-		_playback.travel(STATE_GROUND)
+		_go(STATE_GROUND)
 		return
 
 	var skating := _movement.is_skating() or _movement.is_gliding()
@@ -412,44 +542,219 @@ func _physics_process(_delta: float) -> void:
 		_ice_spray.emitting = skating
 	if skating:
 		if current_state != STATE_SKATE:
-			_playback.travel(STATE_SKATE)
+			_go(STATE_SKATE)
 		_leave_ice_trail()
 		return
 	_last_ice_position = _movement.global_position
-	var blend := _get_ground_blend_position()
+	if _update_standing_states(current_state, _delta):
+		return
+	# Eased: the fighter reaches full speed within a few frames, legs need a little longer.
+	var wanted_blend := _get_ground_blend_position()
+	# A run that stops, or turns into walking backwards: straight to the new pose, eased by the smoother. Sliding
+	# down through jog and walk mixes clips at different points of their stride, and the legs flip round.
+	var stopping := _movement.get_move_direction().is_zero_approx() and wanted_blend < _ground_blend - 0.3
+	if _movement.net_puppet:   # an online opponent has no input here, only a speed
+		stopping = wanted_blend < 0.2 and _ground_blend > 0.4
+	if stopping or _stride.backwards != _was_backwards:
+		var ran := _ground_blend > 0.6 and not _was_backwards
+		_ground_blend = 0.0 if stopping else wanted_blend
+		_smoother.request()
+		if stopping and ran and not _is_acting():
+			_standing_elapsed = 0.0
+			_stop_node.animation = _step_clip("run_stop")
+			_go(STATE_STOP)
+			return
+	elif _ground_blend < 0.1 and wanted_blend > 0.1:
+		# Setting off: the run starts with one foot pushing and the other coming through, not wherever it left off.
+		_smoother.request()
+		_animation_tree.set(LOCOMOTION_PATH + "Ground/Phase/seek_request", PUSH_OFF_PHASE)
+	if _was_backwards != _stride.backwards:
+		_was_backwards = _stride.backwards
+		_smoother.request()
+		_pick_run_clips()
+	_ground_blend = lerpf(_ground_blend, wanted_blend, 1.0 - exp(-GROUND_BLEND_RATE * _delta))
+	var blend := _ground_blend
 	_animation_tree.set(LOCOMOTION_PATH + "Ground/Blend/blend_position", blend)
 	_animation_tree.set(LOCOMOTION_PATH + "Ground/Cadence/scale", _ground_cadence(blend))
 	if current_state != STATE_GROUND:
-		_playback.travel(STATE_GROUND)
+		_go(STATE_GROUND)
 
-## Natural ground speed (m/s) of the walk, jog and sprint clips, measured from their foot travel.
-const WALK_PACE: float = 1.3
-const JOG_PACE: float = 2.7
-const SPRINT_PACE: float = 4.6
+## Legs follow the movement in plain ground running only; every other state has its own clip.
+func _update_stride() -> void:
+	var planar := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z)
+	var running := _movement.is_grounded() and _playback.get_current_node() == STATE_GROUND and planar.length() > 0.6 \
+			and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL and not _movement.is_staggered() \
+			and not bool(_animation_tree.get("parameters/FullAction/active"))
+	var angle := (-_movement.global_basis.z).signed_angle_to(planar, Vector3.UP) if running else 0.0
+	_stride.travel_towards(angle)
+	_run_style.weight = clampf(inverse_lerp(1.0, 4.0, planar.length()), 0.0, 1.0) if running else 0.0
+	_run_style.arms = 0.0 if _sword_stance or _stride.backwards or _is_acting() else 1.0
+	_run_style.lean = maxf(cos(angle), 0.0)   # none backing away: that clip has its own
+	# Sideways people take quicker, lower steps than in a run.
+	_run_style.step = 1.0 if _stride.backwards else lerpf(1.0, 0.84, absf(sin(angle)))
+	_run_style.lift = 1.0 if _stride.backwards else lerpf(1.0, 0.75, absf(sin(angle)))
+
+const GROUND_BLEND_RATE: float = 14.0
+var _ground_blend: float = 0.0
+var _was_backwards: bool = false
+
+func _is_running() -> bool:
+	return _movement.get_move_direction().length_squared() > 0.01 and Vector2(_movement.velocity.x, _movement.velocity.z).length() > 2.0
+
+## Metres covered by one cycle (two steps) of the walk, jog and sprint clips on the source rig, measured from how
+## fast their planted feet move (not from the whole swing of the leg, which is far longer when running).
+const WALK_STRIDE: float = 1.31
+const JOG_STRIDE: float = 5.5
+const SPRINT_STRIDE: float = 6.0
+## bend/back_run: BACK_REACH over BACK_STANCE in tools/blender/build_bending_anims.py.
+const BACK_STRIDE: float = 0.84 / 0.42
+## Ground speeds (m/s) at which the walk, jog and sprint clips show alone; between them they blend.
+const WALK_SPEED: float = 1.0
+const JOG_FROM: float = 5.4
+const JOG_TO: float = 7.4
+const SPRINT_FROM: float = 8.8
+const WALK_BLEND: float = 0.33
+const PUSH_OFF_PHASE: float = 0.12
+## The visible model's legs against the source rig's: longer legs cover more ground with the same clip.
+var _leg_scale: float = 1.0
+
+static func _leg_length(skeleton: Skeleton3D) -> float:
+	var joints: Array[Vector3] = []
+	for bone: StringName in [&"thigh_l", &"calf_l", &"foot_l"]:
+		joints.append(skeleton.global_transform * skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin)
+	return joints[0].distance_to(joints[1]) + joints[1].distance_to(joints[2])
 
 ## Blend by actual speed so dashes, surfing and knockback read correctly.
 func _get_ground_blend_position() -> float:
 	var speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 	if speed <= 0.1:
 		return 0.0
-	if speed < WALK_PACE:
-		return 0.33 * speed / WALK_PACE
-	if speed < JOG_PACE + 0.3:
-		return lerpf(0.33, jog_speed_fraction, inverse_lerp(WALK_PACE, JOG_PACE + 0.3, speed))
-	return lerpf(jog_speed_fraction, 1.0, clampf(inverse_lerp(JOG_PACE + 0.3, SPRINT_PACE + 0.9, speed), 0.0, 1.0))
+	if speed < WALK_SPEED:
+		return WALK_BLEND * speed / WALK_SPEED
+	if speed < JOG_TO or _stride.backwards:   # backing away has one clip
+		return lerpf(WALK_BLEND, jog_speed_fraction, clampf(inverse_lerp(WALK_SPEED, JOG_FROM, speed), 0.0, 1.0))
+	return lerpf(jog_speed_fraction, 1.0, clampf(inverse_lerp(JOG_TO, SPRINT_FROM, speed), 0.0, 1.0))
 
-## Plays the run cycle faster when the fighter moves faster than the clip's own stride,
-## so the feet keep up with the ground instead of sliding.
+## Metres this fighter covers in one cycle of the run as it is blended now.
+func _stride_metres(blend: float) -> float:
+	var metres := lerpf(JOG_STRIDE, SPRINT_STRIDE, inverse_lerp(jog_speed_fraction, 1.0, blend)) if blend > jog_speed_fraction \
+			else lerpf(WALK_STRIDE, JOG_STRIDE, clampf(inverse_lerp(WALK_BLEND, jog_speed_fraction, blend), 0.0, 1.0))
+	return (BACK_STRIDE if _was_backwards else metres) * _leg_scale * _run_style.get_stride()
+
+## Cycles per second (the run clips are all one second long): exactly as many as the ground covered asks for, so
+## a planted foot stays where it is. Below a walk it eases to 1, the idle's own pace.
 func _ground_cadence(blend: float) -> float:
 	var speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
-	if blend <= 0.33:
-		return 1.0
-	var pace: float
-	if blend < jog_speed_fraction:
-		pace = lerpf(WALK_PACE, JOG_PACE, inverse_lerp(0.33, jog_speed_fraction, blend))
-	else:
-		pace = lerpf(JOG_PACE, SPRINT_PACE, inverse_lerp(jog_speed_fraction, 1.0, blend))
-	return clampf(speed / pace, 0.75, 1.9)
+	var cadence := clampf(speed / _stride_metres(blend), 0.4, 2.6)
+	return lerpf(1.0, cadence, clampf(blend / WALK_BLEND, 0.0, 1.0))
+
+const RUN_LIBRARY: StringName = &"run"
+const SWORD_ARMS: Array[String] = ["clavicle", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"]
+static var _run_library: AnimationLibrary
+static var _arm_rest: Dictionary = {}
+static var _hips_rest: float = 0.0
+
+## The run clips on one clock: copies of the walk, jog and sprint exactly one second long. The originals land
+## their feet at the same point of the cycle, so they then blend in step. Also the runs with a greatsword
+## held as in its idle, for Steel (Mixamo's own sword run steps backwards).
+func _register_run_clips(source_player: AnimationPlayer) -> void:
+	if _run_library == null:
+		_run_library = AnimationLibrary.new()
+		for clip: StringName in [&"Walk", &"Jog_Fwd", &"Sprint"]:
+			_run_library.add_animation(clip, _one_second(source_player.get_animation(clip)))
+		_run_library.add_animation(&"Back", _one_second(source_player.get_animation(&"bend/back_run")))
+		if source_player.has_animation(SWORD_IDLE):
+			for clip: StringName in [&"Jog_Fwd", &"Sprint", &"Back"]:
+				_run_library.add_animation("Sword_" + clip, _with_arms_of(_run_library.get_animation(clip), source_player.get_animation(SWORD_IDLE)))
+			for clip: StringName in [&"run_stop", &"turn_step_l", &"turn_step_r"]:
+				_run_library.add_animation("Sword_" + clip, _with_arms_of(source_player.get_animation("bend/" + clip), source_player.get_animation(SWORD_IDLE)))
+		_measure_rest(_run_library.get_animation(&"Jog_Fwd"))
+	source_player.add_animation_library(RUN_LIBRARY, _run_library)
+
+static func _one_second(source: Animation) -> Animation:
+	var clip := source.duplicate(true) as Animation
+	var factor := 1.0 / source.length
+	clip.length = maxf(source.length, 1.0)
+	for track in clip.get_track_count():
+		var count := clip.track_get_key_count(track)
+		for index in count:
+			var key := index if factor < 1.0 else count - 1 - index   # never past a neighbour
+			clip.track_set_key_time(track, key, clip.track_get_key_time(track, key) * factor)
+	clip.length = 1.0
+	clip.loop_mode = Animation.LOOP_LINEAR
+	return clip
+
+static func _with_arms_of(source: Animation, arms: Animation) -> Animation:
+	var clip := source.duplicate(true) as Animation
+	for track in clip.get_track_count():
+		var bone := clip.track_get_path(track).get_concatenated_subnames()
+		var held := arms.find_track(clip.track_get_path(track), Animation.TYPE_ROTATION_3D)
+		if clip.track_get_type(track) != Animation.TYPE_ROTATION_3D or held < 0 or not SWORD_ARMS.any(func(part: String) -> bool: return bone.begins_with(part)):
+			continue
+		var pose := arms.rotation_track_interpolate(held, 0.0)
+		for key in clip.track_get_key_count(track):
+			clip.track_set_key_value(track, key, pose)
+	return clip
+
+## The middle of the jog's arm swing and of its bounce, for RunStyle.
+func _measure_rest(clip: Animation) -> void:
+	for track in clip.get_track_count():
+		var bone := StringName(clip.track_get_path(track).get_concatenated_subnames())
+		var keys := clip.track_get_key_count(track)
+		if clip.track_get_type(track) == Animation.TYPE_ROTATION_3D and bone in RunStyle.ARMS:
+			var sum := Vector4.ZERO
+			var first := clip.track_get_key_value(track, 0) as Quaternion
+			for key in keys:
+				var turn := clip.track_get_key_value(track, key) as Quaternion
+				sum += Vector4(turn.x, turn.y, turn.z, turn.w) * (1.0 if turn.dot(first) >= 0.0 else -1.0)
+			sum = sum.normalized()
+			_arm_rest[bone] = Quaternion(sum.x, sum.y, sum.z, sum.w)
+		elif clip.track_get_type(track) == Animation.TYPE_POSITION_3D and bone == &"pelvis":
+			var middle := Vector3.ZERO
+			for key in keys:
+				middle += (clip.track_get_key_value(track, key) as Vector3) / keys
+			var parent := _source_skeleton.get_bone_parent(_source_skeleton.find_bone(bone))
+			_hips_rest = (_source_skeleton.get_bone_global_rest(parent) * middle).y if parent >= 0 else middle.y
+
+var _standing_elapsed: float = 0.0
+var _yaw_rate: float = 0.0
+## The turn is over once the body has stopped turning for this long.
+const TURN_LINGER: float = 0.1
+const STOP_SECONDS: float = 0.42
+
+func _is_acting() -> bool:
+	return bool(_animation_tree.get("parameters/Action/active")) or bool(_animation_tree.get("parameters/FullAction/active"))
+
+## The stop or turn clip, with the greatsword in hand if it is drawn.
+func _step_clip(clip: String) -> StringName:
+	return StringName(("run/Sword_" if _sword_stance else "bend/") + clip)
+
+## Planting out of a run and stepping round on the spot. True while one of them has the body.
+func _update_standing_states(state: StringName, delta: float) -> bool:
+	var moving := not _movement.get_move_direction().is_zero_approx() or Vector2(_movement.velocity.x, _movement.velocity.z).length() > 7.0
+	if _movement.net_puppet:   # an online opponent has no input here, only a speed
+		moving = Vector2(_movement.velocity.x, _movement.velocity.z).length() > 2.0 and _standing_elapsed > 0.1
+	_standing_elapsed += delta
+	if state == STATE_STOP:
+		if moving or _is_acting() or _standing_elapsed >= STOP_SECONDS:
+			_ground_blend = 0.0
+			_go(STATE_GROUND)
+			return false
+		return true
+	var turning := absf(_yaw_rate) > 2.0 and not moving and _movement.velocity.length() < 1.0 and not _is_acting()
+	if state == STATE_TURN:
+		if turning:
+			_standing_elapsed = 0.0
+		if moving or _is_acting() or _standing_elapsed > TURN_LINGER:
+			_go(STATE_GROUND)
+			return false
+		return true
+	if turning and state == STATE_GROUND and _ground_blend < 0.1:
+		_turn_node.animation = _step_clip("turn_step_l" if _yaw_rate > 0.0 else "turn_step_r")
+		_standing_elapsed = 0.0
+		_go(STATE_TURN)
+		return true
+	return false
 
 func _on_wall_jump_started() -> void:
 	_wall_jump_clip = _pick_wall_jump_clip()
@@ -523,27 +828,23 @@ const DOUBLE_JUMP_CLIPS: Dictionary = {&"water": &"bend/dj_water", &"earth": &"b
 func _double_jump_effect(element_id: StringName, feet: Vector3) -> void:
 	match element_id:
 		&"water":
-			var water := Color(0.35, 0.7, 1.0)
-			Vfx.burst(feet, water, 18, 5.0, 0.08, 0.45, -9.0, Vector3.DOWN, 50.0)
-			Vfx.ring(feet, 1.5, Color(0.6, 0.85, 1.0, 0.8), 0.35, 0.3)
+			FlipbookFx.play(&"water_jump", feet, 2.6)
 		&"earth":
 			# A stone step pops up under the feet and crumbles.
 			var stone := Color(0.5, 0.42, 0.33)
 			Vfx.rock_spikes(feet - Vector3.UP * 0.6, 0.35, 3, stone, 0.6, 0.15)
 			Vfx.burst(feet, stone, 12, 4.0, 0.12, 0.5, -12.0, Vector3.DOWN, 70.0, true)
-		&"water":
-			FlipbookFx.play(&"water_jump", feet, 2.6)
 		&"lightning":
 			var bolt := Color(0.7, 0.85, 1.0)
 			FlipbookFx.play(&"jump_zap", feet, 2.4)
 			Vfx.flash_light(feet, bolt, 3.0, 4.0, 0.12)
 		&"shadow":
-			var ink := Color(0.12, 0.05, 0.18)
-			Vfx.burst(feet, ink, 16, 3.0, 0.14, 0.5, 1.0, Vector3.DOWN, 90.0, true)
-			Vfx.ring(feet, 1.3, Color(0.35, 0.15, 0.5, 0.7), 0.3, 0.3)
+			VfxSpawner.play_at("shadow/splash", feet, 1.0)
+			Vfx.ring(feet, 1.3, Color(0.35, 0.15, 0.5), 0.3)
 		_:
-			Vfx.ring(feet, 1.6, Color(0.85, 0.97, 1.0, 0.8), 0.3, 0.3)
-			Vfx.burst(feet, Color(0.85, 0.97, 1.0), 12, 4.0, 0.06, 0.35, 0.0, Vector3.DOWN, 60.0)
+			var family: StringName = element_id if element_id == &"steel" else &"air"
+			Vfx.ring(feet, 1.4, Color.WHITE, 0.3, 0.3, family)
+			VfxSpawner.play_at("%s/spray" % family, feet, 1.1, Vector3.DOWN)
 
 ## Fire's double jump: `clip` (front or back flip) wrapped in flame.
 func _flame_boost(clip: StringName = FRONT_FLIP) -> void:
@@ -557,6 +858,11 @@ func _flame_boost(clip: StringName = FRONT_FLIP) -> void:
 	Vfx.flash_light(feet, flame, 3.0, 5.0, 0.2)
 
 func _on_jumped() -> void:
+	# Jumping out of a heavy swing's follow-through: the legs leave the ground with him.
+	var combo := _movement.get_node_or_null("BasicAttackComboController") as BasicAttackComboController
+	if _playing_auto and combo != null and not combo.is_winding_up() and bool(_animation_tree.get("parameters/FullAction/active")):
+		_smoother.request()
+		_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	_squash(Vector3(0.9, 1.12, 0.9), 0.18)
 	Sound.play(&"jump", _movement.global_position, -8.0)
 
@@ -589,7 +895,7 @@ func _update_movement_audio() -> void:
 	if grounded and not skating and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL:
 		var planar := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 		_step_distance += Vector2(position.x - _last_step_position.x, position.z - _last_step_position.z).length()
-		var stride := 1.15 if planar < _movement.base_speed * 0.7 else 1.7 if planar < _movement.sprint_speed * 0.9 else 2.2
+		var stride := maxf(_stride_metres(_ground_blend) * 0.5, 0.6)   # one sound per step the legs take
 		if planar > 0.5 and _step_distance >= stride:
 			_step_distance = 0.0
 			if _movement.is_wading():
@@ -601,7 +907,6 @@ func _update_movement_audio() -> void:
 		_step_distance = 0.0
 	_last_step_position = position
 	_levitate_loop = _toggle_loop(_levitate_loop, _movement.is_levitating(), &"levitate_loop", -6.0)
-	_rope_loop = _toggle_loop(_rope_loop, _movement.is_roped(), &"cyclone_loop", -10.0)
 	_skate_loop = _toggle_loop(_skate_loop, skating, &"ice_skate_loop", -8.0)
 
 func _toggle_loop(player: AudioStreamPlayer3D, active: bool, sound: StringName, volume_db: float) -> AudioStreamPlayer3D:
@@ -615,9 +920,9 @@ func _toggle_loop(player: AudioStreamPlayer3D, active: bool, sound: StringName, 
 func _squash(target_scale: Vector3, duration: float) -> void:
 	if _squash_tween != null and _squash_tween.is_valid():
 		_squash_tween.kill()
-	scale = target_scale
 	_squash_tween = create_tween()
-	_squash_tween.tween_property(self, "scale", Vector3.ONE, duration).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "scale", target_scale, 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "scale", Vector3.ONE, duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 var _screw_left: float = 0.0
 
@@ -632,7 +937,7 @@ func _air_dodge() -> void:
 	var center := _movement.global_position + Vector3.UP * 1.0
 	match element_id:
 		&"fire":
-			Sound.play(&"fire_burst", center, -1.0)
+			Sound.play(&"fire_dash", center, -1.0)
 			Vfx.flash_light(center, Color(1.0, 0.5, 0.15), 3.0, 5.0, 0.25)
 			for pulse in range(4):
 				var right := travel.cross(Vector3.UP)
@@ -654,9 +959,10 @@ func _air_dodge() -> void:
 		&"earth":
 			_stone_step(travel)
 		_:
-			Sound.play(&"rock_crack", center, -8.0)
-			Vfx.burst(center, Color(0.55, 0.47, 0.38), 12, 4.0, 0.09, 0.45, -12.0, -travel, 70.0, true)
-			Vfx.ring(center, 1.3, Color(0.8, 0.72, 0.6), 0.25, 0.3)
+			Sound.play({&"lightning": &"lightning_blink", &"shadow": &"shadow_whoosh", &"steel": &"steel_swing"}.get(element_id, &"rock_crack"), center, -8.0)
+			var family: StringName = element_id if element_id in [&"lightning", &"shadow", &"steel"] else &"earth"
+			VfxSpawner.play_at("%s/pop" % family, center, 1.1)
+			VfxSpawner.play_at("%s/spray" % family, center, 1.5, -travel)
 
 ## Earth's air dodge: a stone slab juts out of thin air behind the feet; they kick off it and
 ## it crumbles away.
@@ -664,11 +970,8 @@ func _stone_step(travel: Vector3) -> void:
 	var root := get_tree().current_scene
 	if root == null:
 		return
-	var slab := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.3, 0.28, 1.0)
-	mesh.material = Vfx.rock_material(Color(0.45, 0.37, 0.28))
-	slab.mesh = mesh
+	var slab := Node3D.new()
+	slab.add_child(StoneArt.rock(Vector3(1.4, 0.34, 1.05), Color(0.45, 0.37, 0.28), 1))
 	root.add_child(slab)
 	var basis := Basis.looking_at(travel if not travel.is_zero_approx() else Vector3.FORWARD, Vector3.UP)
 	slab.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, -0.35), _movement.global_position - travel * 0.55 + Vector3.UP * 0.1)
@@ -686,7 +989,7 @@ func _stone_step(travel: Vector3) -> void:
 ## Air's screwdriver spin: rolls the model around its waist along the direction of travel.
 func _update_screw(delta: float) -> void:
 	_screw_left = maxf(_screw_left - delta, 0.0)
-	var angle := TAU * SCREW_TURNS * (1.0 - _screw_left / SCREW_SECONDS) if _screw_left > 0.0 else 0.0
+	var angle := TAU * SCREW_TURNS * smoothstep(0.0, 1.0, 1.0 - _screw_left / SCREW_SECONDS) if _screw_left > 0.0 else 0.0
 	rotation.z = angle
 	var pivot := Vector3.UP * 1.0
 	position = (pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO) + Vector3.UP * _visual_y
@@ -703,17 +1006,22 @@ func _update_lean(delta: float) -> void:
 	var yaw := _movement.rotation.y
 	var yaw_rate := angle_difference(_previous_yaw, yaw) / delta
 	_previous_yaw = yaw
+	_yaw_rate = yaw_rate
 	var planar_speed := Vector2(_movement.velocity.x, _movement.velocity.z).length()
 	var speed_factor := clampf(planar_speed / maxf(_movement.sprint_speed, 0.1), 0.0, 1.2)
 	var grounded := _movement.is_grounded()
 	var target := clampf(-yaw_rate * lean_per_turn_speed * speed_factor, -max_lean_radians, max_lean_radians) if grounded else 0.0
 	rotation.z = lerpf(rotation.z, target, 1.0 - exp(-10.0 * delta))
 
+## How white a fighter turns on a hit, and with "Reduce flashes" on.
+const HIT_FLASH: float = 0.75
+const REDUCED_HIT_FLASH: float = 0.2
+
 func _flash_hit() -> void:
 	for mesh in _character_meshes:
 		if is_instance_valid(mesh):
 			mesh.material_overlay = _flash_material
-	_flash_material.albedo_color.a = 0.75
+	_flash_material.albedo_color.a = REDUCED_HIT_FLASH if MatchSettings.reduce_flashes else HIT_FLASH
 	var tween := create_tween()
 	tween.tween_property(_flash_material, "albedo_color:a", 0.0, 0.16)
 	tween.tween_callback(func() -> void:
@@ -731,34 +1039,13 @@ func _leave_ice_trail() -> void:
 	var root := get_tree().current_scene
 	if root == null:
 		return
-	if _ice_material == null:
-		_ice_material = StandardMaterial3D.new()
-		_ice_material.albedo_color = Color(0.82, 0.95, 1.0, 0.55)
-		_ice_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ice_material.metallic = 0.3
-		_ice_material.roughness = 0.05
-		_ice_material.emission_enabled = true
-		_ice_material.emission = Color(0.5, 0.8, 1.0)
-		_ice_material.emission_energy_multiplier = 0.3
-		_ice_mesh = CylinderMesh.new()
-		_ice_mesh.top_radius = 0.55
-		_ice_mesh.bottom_radius = 0.55
-		_ice_mesh.height = 0.02
-		_ice_mesh.radial_segments = 10
-	var patch := MeshInstance3D.new()
-	var material := _ice_material.duplicate() as StandardMaterial3D
-	var mesh := _ice_mesh.duplicate() as CylinderMesh
-	mesh.material = material
-	patch.mesh = mesh
-	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(patch)
 	var heading := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z)
 	var yaw := atan2(heading.x, heading.z) if heading.length() > 0.1 else 0.0
-	patch.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(0.7, 1.0, 1.5)), position + Vector3.UP * 0.02)
-	var tween := patch.create_tween()
-	tween.tween_interval(ICE_TRAIL_SECONDS)
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.6)
-	tween.tween_callback(patch.queue_free)
+	# A frozen patch stretched along the skate, lasting ICE_TRAIL_SECONDS before it thaws.
+	var recipe := VfxSpawner.load_recipe("ice/patch")
+	var patch := VfxSpawner.play(recipe, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.45, 1.0, 0.95)), position + Vector3.UP * 0.02))
+	if patch != null:
+		patch.speed = recipe.duration() / (ICE_TRAIL_SECONDS + 0.6)
 
 func _setup_levitate_particles() -> void:
 	_ice_spray = CPUParticles3D.new()
@@ -807,9 +1094,127 @@ func _register_mixamo_clips(source_player: AnimationPlayer) -> void:
 			# The wall run plays once: it lasts exactly one clip (playtest 2026-12-19), see below.
 			var looped := String(clip_name).begins_with("Idle_") or clip_name in LOOPED_MIXAMO
 			clip.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+			var skeleton := source_player.get_parent().find_child("Skeleton3D", true, false) as Skeleton3D
+			if clip_name == &"Idle_earth":
+				clip = _with_head_up(clip, skeleton)
+			if String(clip_name).begins_with("Idle_") or clip_name == &"GS_Idle":
+				clip = _with_planted_feet(clip, clip_name, skeleton)
 			library.add_animation(clip_name, clip)
 	instance.free()
 	source_player.add_animation_library(MIXAMO_LIBRARY, library)
+
+static var _planted_idles: Dictionary = {}
+## How much lower (hips) and wider (each foot) an idle stands than its clip, in metres.
+const IDLE_STANCE: Dictionary = {&"Idle_earth": Vector2(0.06, 0.07)}
+
+## Mixamo's idles hover a few centimetres up and slide their feet about by up to 20 cm. Here each foot stays in
+## one place, flat on the floor (heels may still lift, as in Fire's bounce), and the knees take up the sway.
+static func _with_planted_feet(source: Animation, clip_name: StringName, skeleton: Skeleton3D) -> Animation:
+	if _planted_idles.has(clip_name) or skeleton == null:
+		return _planted_idles.get(clip_name, source)
+	var stance: Vector2 = IDLE_STANCE.get(clip_name, Vector2.ZERO)
+	var pelvis := skeleton.find_bone(&"pelvis")
+	var legs: Array[PackedInt32Array] = []   # thigh, calf, foot, ball
+	for side: String in ["l", "r"]:
+		legs.append(PackedInt32Array([skeleton.find_bone("thigh_" + side), skeleton.find_bone("calf_" + side), skeleton.find_bone("foot_" + side), skeleton.find_bone("ball_" + side)]))
+	var tracks := {}
+	for track in source.get_track_count():
+		tracks[[skeleton.find_bone(source.track_get_path(track).get_concatenated_subnames()), source.track_get_type(track)]] = track
+	var frames := floori(source.length * 30.0) + 1
+	var spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var toes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	for frame in frames:
+		_pose_from(source, tracks, frame / 30.0, skeleton)
+		for index in 2:
+			var ball := skeleton.get_bone_global_pose(legs[index][3]).origin
+			spots[index] += ball / frames
+			toes[index] += (ball - skeleton.get_bone_global_pose(legs[index][2]).origin).slide(Vector3.UP).normalized()
+	var planted := source.duplicate(true) as Animation
+	var written: Array[int] = [tracks[[pelvis, Animation.TYPE_POSITION_3D]]]
+	for leg in legs:
+		for bone in leg:
+			written.append(tracks[[bone, Animation.TYPE_ROTATION_3D]])
+	for track in written:
+		while planted.track_get_key_count(track) > 0:
+			planted.track_remove_key(track, 0)
+	for frame in frames:
+		var time := frame / 30.0
+		_pose_from(source, tracks, time, skeleton)
+		var hips := skeleton.get_bone_global_pose(pelvis)
+		hips.origin.y -= stance.x
+		skeleton.set_bone_pose_position(pelvis, skeleton.get_bone_global_pose(skeleton.get_bone_parent(pelvis)).affine_inverse() * hips.origin)
+		planted.position_track_insert_key(written[0], time, skeleton.get_bone_pose_position(pelvis))
+		for index in 2:
+			var leg := legs[index]
+			var ankle_rest := skeleton.get_bone_global_rest(leg[2])
+			var ball_rest := skeleton.get_bone_global_rest(leg[3])
+			var sole := ball_rest.origin - ankle_rest.origin
+			var turned := Basis(Quaternion(sole.slide(Vector3.UP).normalized(), toes[index].normalized()))
+			var heel := skeleton.get_bone_global_pose(leg[2]).origin.y - skeleton.get_bone_global_pose(leg[3]).origin.y + sole.y
+			var lifted := Basis(Vector3.UP.cross(toes[index]).normalized(), asin(clampf((heel - 0.015) / sole.length(), 0.0, 0.7)))
+			var spot := spots[index] + (spots[index] - spots[1 - index]).slide(Vector3.UP).normalized() * stance.y
+			spot.y = ball_rest.origin.y
+			FootPlacement.reach(skeleton, leg, spot - lifted * turned * sole)
+			FootPlacement.set_basis_of(skeleton, leg[2], lifted * turned * ankle_rest.basis)
+			FootPlacement.set_basis_of(skeleton, leg[3], turned * ball_rest.basis)
+			for part in 4:
+				planted.rotation_track_insert_key(written[1 + index * 4 + part], time, skeleton.get_bone_pose_rotation(leg[part]))
+	skeleton.reset_bone_poses()
+	_planted_idles[clip_name] = planted
+	return planted
+
+static func _pose_from(clip: Animation, tracks: Dictionary, time: float, skeleton: Skeleton3D) -> void:
+	for key: Array in tracks:
+		if key[0] < 0:
+			continue
+		if key[1] == Animation.TYPE_POSITION_3D:
+			skeleton.set_bone_pose_position(key[0], clip.position_track_interpolate(tracks[key], time))
+		elif key[1] == Animation.TYPE_ROTATION_3D:
+			skeleton.set_bone_pose_rotation(key[0], clip.rotation_track_interpolate(tracks[key], time))
+
+static var _earth_idle: Animation
+
+## Earth's idle stares at his feet for most of the loop (70 degrees down). Past a slight bow only a fifth
+## of the way down is kept, shared by neck and head; the body is untouched.
+static func _with_head_up(source: Animation, skeleton: Skeleton3D) -> Animation:
+	if _earth_idle != null or skeleton == null:
+		return _earth_idle if _earth_idle != null else source
+	const BOW: float = -0.26
+	var chain: Array[int] = []   # root first, ending with the neck and the head
+	var bone := skeleton.find_bone(&"Head")
+	while bone >= 0:
+		chain.push_front(bone)
+		bone = skeleton.get_bone_parent(bone)
+	var tracks: Array[int] = []
+	for link in chain:
+		var found := -1
+		for track in range(source.get_track_count()):
+			if source.track_get_type(track) == Animation.TYPE_ROTATION_3D and source.track_get_path(track).get_concatenated_subnames() == skeleton.get_bone_name(link):
+				found = track
+		tracks.append(found)
+	if tracks[-1] < 0 or tracks[-2] < 0:
+		return source
+	_earth_idle = source.duplicate(true) as Animation
+	for track in [tracks[-1], tracks[-2]]:
+		for key in range(_earth_idle.track_get_key_count(track)):
+			_earth_idle.track_remove_key(track, 0)
+	var straight := skeleton.get_bone_global_rest(chain[-1]).basis.get_rotation_quaternion().inverse()
+	for frame in range(floori(source.length * 30.0) + 1):
+		var time := frame / 30.0
+		var turned: Array[Quaternion] = [Quaternion.IDENTITY]
+		for index in range(chain.size()):
+			var local := skeleton.get_bone_rest(chain[index]).basis.get_rotation_quaternion()
+			if tracks[index] >= 0:
+				local = source.rotation_track_interpolate(tracks[index], time)
+			turned.append(turned[-1] * local)
+		var gaze := turned[-1] * straight * Vector3.BACK
+		var lift := maxf((BOW - asin(clampf(gaze.y, -1.0, 1.0))) * 0.8, 0.0)
+		var axis := gaze.cross(Vector3.UP).normalized()
+		var neck := Quaternion(axis, lift * 0.4) * turned[-2]
+		var head := Quaternion(axis, lift) * turned[-1]
+		_earth_idle.rotation_track_insert_key(tracks[-2], time, (turned[-3].inverse() * neck).normalized())
+		_earth_idle.rotation_track_insert_key(tracks[-1], time, (neck.inverse() * head).normalized())
+	return _earth_idle
 
 ## Adds the retargeted wall-run loops as library "wallrun" (false if the file is missing).
 func _register_wall_run_clips(source_player: AnimationPlayer) -> bool:
@@ -855,6 +1260,8 @@ func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 			push_warning("UAL2 source is missing clip '%s'." % clip_name)
 			continue
 		var clip := ual2_player.get_animation(clip_name)
+		if clip_name == &"OverhandThrow":
+			clip = _evened_out(clip)
 		if String(clip_name).begins_with("Idle_"):
 			clip = clip.duplicate() as Animation
 			clip.loop_mode = Animation.LOOP_LINEAR
@@ -868,30 +1275,75 @@ func _register_ual2_clips(source_player: AnimationPlayer) -> bool:
 		return false
 	return source_player.has_animation(UAL2_WALL_JUMP_PATH)
 
-## Plays a one-shot animation over locomotion: upper body only (attacks while running) or the whole
-## body (stomps, spins, bursts that need the legs).
-func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool = false) -> bool:
+static var _throw_clip: Animation
+
+## The pack's overhand throw is keyed unevenly (the arm stops and jumps between frames): averages
+## each rotation key with its neighbours. Symmetric, so the release stays on the same moment.
+static func _evened_out(source: Animation) -> Animation:
+	if _throw_clip != null:
+		return _throw_clip
+	const SPREAD: float = 0.04
+	_throw_clip = source.duplicate(true) as Animation
+	for track in range(source.get_track_count()):
+		if source.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+			continue
+		for key in range(_throw_clip.track_get_key_count(track)):
+			_throw_clip.track_remove_key(track, 0)
+		var time := 0.0
+		while time <= source.length + 0.001:
+			var centre := source.rotation_track_interpolate(track, time)
+			var sum := Vector4.ZERO
+			for tap in range(-4, 5):
+				var near := source.rotation_track_interpolate(track, clampf(time + tap * SPREAD * 0.5, 0.0, source.length))
+				if near.dot(centre) < 0.0:
+					near = -near
+				sum += Vector4(near.x, near.y, near.z, near.w) * exp(-tap * tap * 0.125)
+			sum = sum.normalized()
+			_throw_clip.rotation_track_insert_key(track, time, Quaternion(sum.x, sum.y, sum.z, sum.w))
+			time += 1.0 / 60.0
+	return _throw_clip
+
+## Plays a one-shot animation over locomotion: upper body only (attacks while running; standing still
+## the clip's footwork plays too, see _update_action_legs) or the whole body (stomps, spins, bursts
+## that need the legs). `start` skips that many seconds of the clip.
+func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool = false, start: float = 0.0) -> bool:
 	if _animation_tree == null or _dead or _source_player == null:
 		return false
 	if not _source_player.has_animation(animation_name):
 		push_warning("Action animation '%s' not found." % animation_name)
 		return false
-	if full_body:
-		var chained := bool(_animation_tree.get("parameters/FullAction/active"))
-		if chained:
-			_full_slot = 1 - _full_slot   # crossfade from the clip still playing
-		_full_clip = _full_slots[_full_slot]
-		_full_clip.animation = animation_name
-		var slot_name := "a" if _full_slot == 0 else "b"
-		_animation_tree.set("parameters/FullSpeed_%s/scale" % slot_name, maxf(speed, 0.05))
-		_animation_tree.set("parameters/FullSwitch/transition_request", slot_name)
-		if not chained:
-			_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-	else:
-		_action_clip.animation = animation_name
-		_animation_tree.set("parameters/ActionSpeed/scale", maxf(speed, 0.05))
-		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	var layer := "Full" if full_body else ""
+	(_full_clip if full_body else _action_clip).animation = animation_name
+	_smoother.request(ACTION_HALFLIFE)
+	_animation_tree.set("parameters/%sSpeed/scale" % (layer if full_body else "Action"), maxf(speed, 0.05))
+	_animation_tree.set("parameters/%sAction/request" % layer, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	# Still holds the last clip's value, which _cut_ending_actions would take for this one ending.
+	_animation_tree.set("parameters/%sAction/fade_out_remaining" % layer, 0.0)
+	if start > 0.0:
+		_animation_tree.set("parameters/%sSeek/seek_request" % (layer if full_body else "Action"), start)
+	if not full_body:
+		_update_action_legs()
 	return true
+
+## Quick, so a fast strike still reaches full stretch.
+const ACTION_HALFLIFE: float = 0.04
+## Long holds keep the idle's living legs instead of the clip's still ones.
+const UPPER_BODY_CLIPS: Array[StringName] = [&"bend/orb_charge", &"bend/rail_charge", &"bend/guard_water", &"bend/guard_earth",
+		&"bend/breath_stance", &"mixamo/GS_Sheath", &"Spell_Simple_Shoot"]
+
+## Attacks use their clip's legs while the fighter stands still, and leave the legs to the run otherwise.
+func _update_action_legs() -> void:
+	if _action_node == null:
+		return
+	var still := _movement.is_grounded() and _movement.movement_mode == CharacterMovement.MovementMode.NORMAL \
+			and _movement.get_move_direction().is_zero_approx() and Vector2(_movement.velocity.x, _movement.velocity.z).length() < 1.0 \
+			and not _movement.is_skating() and not _movement.is_gliding() and not _movement.is_rail_skating()
+	var upper_only := not still or _action_clip.animation in UPPER_BODY_CLIPS
+	if upper_only == _action_node.filter_enabled:
+		return
+	_action_node.filter_enabled = upper_only
+	if bool(_animation_tree.get("parameters/Action/active")):
+		_smoother.request()
 
 ## Cuts any playing action clip short (held abilities call this when they end).
 func stop_actions() -> void:
@@ -908,7 +1360,19 @@ func _on_dash_finished(style: StringName) -> void:
 	if moving or style in [&"pose", &"roll"]:
 		_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 
+const ENDING_HALFLIFE: float = 0.075
+
+## An attack that starts to fade out is cut there and eased into the run by the smoother. The tree's own fade
+## mixes the two poses, and legs that are far apart flip round to the other side halfway through.
+func _cut_ending_actions() -> void:
+	for layer: String in ["Action", "FullAction"]:
+		# The time left keeps its last value after the cut (play_action clears it).
+		if bool(_animation_tree.get("parameters/%s/active" % layer)) and float(_animation_tree.get("parameters/%s/fade_out_remaining" % layer)) > 0.0:
+			_animation_tree.set("parameters/%s/request" % layer, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+			_smoother.request(ENDING_HALFLIFE)
+
 func _abort_actions() -> void:
+	_smoother.request()
 	_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 	_animation_tree.set("parameters/FullAction/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
 
@@ -931,11 +1395,15 @@ func _register_bending_moves(source_player: AnimationPlayer) -> void:
 	instance.free()
 
 func play_death() -> void:
+	if _spine != null:
+		_spine.look_weight = 0.0
+		_feet.on_ground = false
 	if _playback == null or _dead:
 		return
 	_abort_actions()
 	_dead = true
-	_playback.travel(STATE_DEATH)
+	_face.asleep = true
+	_go(STATE_DEATH)
 
 func is_dead() -> bool:
 	return _dead
@@ -945,6 +1413,7 @@ func revive() -> void:
 	if not _dead:
 		return
 	_dead = false
+	_face.asleep = false
 	if _playback != null:
 		_playback.start(STATE_GROUND)
 
@@ -984,6 +1453,7 @@ func make_animated_copy() -> Array:
 	retarget.profile = _make_matching_skeleton_profile(source_skeleton)
 	source_skeleton.add_child(retarget)
 	target_skeleton.reparent(retarget, true)
+	ClothPhysics.attach(target_skeleton)
 	for node in root.find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return [root, player]
@@ -994,14 +1464,30 @@ func make_animated_copy() -> Array:
 func set_sword_stance(on: bool) -> void:
 	if _idle_node == null or _jog_node == null or on == _sword_stance:
 		return
-	if on and not (_source_player.has_animation(SWORD_IDLE) and _source_player.has_animation(SWORD_RUN)):
+	if on and not _source_player.has_animation(&"run/Sword_Jog_Fwd"):
 		return
 	_sword_stance = on
+	_smoother.request()
 	_idle_node.animation = SWORD_IDLE if on else _idle_for(_model_element)
-	_jog_node.animation = SWORD_RUN if on else &"Jog_Fwd"
+	_pick_run_clips()
+
+## Backing away has its own clip at every speed; Steel's drawn greatsword has its own arms.
+func _pick_run_clips() -> void:
+	var sword := "Sword_" if _sword_stance else ""
+	_walk_node.animation = StringName("run/%sBack" % sword) if _was_backwards else &"run/Walk"
+	_jog_node.animation = StringName("run/%s%s" % [sword, "Back" if _was_backwards else "Jog_Fwd"])
+	_sprint_node.animation = StringName("run/%s%s" % [sword, "Back" if _was_backwards else "Sprint"])
 
 func is_sword_stance() -> bool:
 	return _sword_stance
+
+## The pose shown now has both hands on the greatsword: its swings, stance and runs, not rolls or bare-handed casts.
+func has_both_hands_on_sword() -> bool:
+	if bool(_animation_tree.get("parameters/FullAction/active")):
+		return _full_clip.animation.begins_with("mixamo/GS_")
+	if bool(_animation_tree.get("parameters/Action/active")):
+		return _action_clip.animation.begins_with("mixamo/GS_")
+	return _sword_stance and _playback.get_current_node() in [STATE_GROUND, STATE_STOP, STATE_TURN]
 
 func get_idle_clip() -> StringName:
 	return _idle_for(_model_element)
@@ -1023,6 +1509,7 @@ func apply_element_model(element_id: StringName) -> void:
 	if scene == null:
 		return
 	_model_element = element_id
+	_run_style.style = RunStyle.STYLES.get(element_id, RunStyle.PLAIN)
 	_swap_character(scene)
 
 ## Shows colour `index` (0 = the model's own colours, n = the element's alt_palettes[n - 1]),
@@ -1074,18 +1561,21 @@ func _swap_character(scene: PackedScene) -> void:
 			new_root.free()
 		return
 	new_root.name = "CharacterModel"
+	HeroFace.prepare(new_root)
 	_recolour(new_root)
 	# Cel-shaded with an ink outline: the game's illustrated look.
 	ToonStyle.apply(new_root, 0.0026)
 	GroundDecal.keep_off(new_root)
 	add_child(new_root)
 	new_skeleton.reparent(_retarget_modifier, true)
+	_attach_body_physics(new_skeleton)
 	if is_instance_valid(_target_skeleton):
 		_target_skeleton.queue_free()
 	if is_instance_valid(_character_root):
 		_character_root.queue_free()
 	_target_skeleton = new_skeleton
 	_character_root = new_root
+	_face.wear(new_skeleton)
 	_character_meshes.clear()
 	for node in new_skeleton.find_children("*", "MeshInstance3D", true, false):
 		_character_meshes.append(node as MeshInstance3D)
@@ -1132,7 +1622,7 @@ func _connect_combat_signals() -> void:
 			apply_element_model(element_id)
 			_sword_stance = false
 			if _jog_node != null:
-				_jog_node.animation = &"Jog_Fwd"
+				_pick_run_clips()
 			if _idle_node != null:
 				_idle_node.animation = _idle_for(element_id))
 	var health := get_node_or_null(health_path) as HealthComponent
@@ -1140,14 +1630,19 @@ func _connect_combat_signals() -> void:
 		health.damaged.connect(_on_damaged)
 		health.depleted.connect(play_death)
 
+## The clip playing is a basic attack's (a dodge or jump may cut it; a held ability's pose must stay).
+var _playing_auto: bool = false
+
 func _on_ability_started(ability: AbilityDefinition) -> void:
 	if ability == null:
 		return
+	_playing_auto = ability.basic_attack
+	_face.strain(0.3 if ability.basic_attack else 0.5)
 	var clip := ability.cast_animation
 	if clip.is_empty():
 		clip = &"Spell_Simple_Shoot"
 	var speed := ability.cast_animation_speed if ability.cast_animation_speed > 0.0 else default_cast_speed
-	play_action(clip, speed, ability.cast_full_body)
+	play_action(clip, speed, ability.cast_full_body, ability.cast_start_seconds)
 
 var _was_launched: bool = false
 var _dust_left: float = 0.0
@@ -1171,7 +1666,7 @@ func _update_hit_states() -> bool:
 	if launched:
 		_abort_actions()
 		if _playback.get_current_node() != STATE_LAUNCHED:
-			_playback.travel(STATE_LAUNCHED)
+			_go(STATE_LAUNCHED)
 		_was_airborne = true
 		return true
 	if splatted:
@@ -1180,7 +1675,7 @@ func _update_hit_states() -> bool:
 		# Dig in and skid back on the heels, kicking up a trail of dust.
 		if _playback.get_current_node() != STATE_SHOVED:
 			_abort_actions()
-			_playback.travel(STATE_SHOVED)
+			_go(STATE_SHOVED)
 		_dust_left -= get_physics_process_delta_time()
 		if _dust_left <= 0.0:
 			_dust_left = 0.05
@@ -1189,11 +1684,52 @@ func _update_hit_states() -> bool:
 		return true
 	return false
 
+var _face: HeroFace
+var _spine: LivingSpine
+var _feet: FootPlacement
+var _watching: Node3D
+var _watch_left: float = 0.0
+const WATCH_RANGE: float = 16.0
+
+## Who the fighter keeps their eyes on, and whether their feet follow the ground.
+func _update_awareness(delta: float) -> void:
+	var state := _playback.get_current_node()
+	var composed := not _movement.is_knocked_down() and not _movement.is_launched() and not _movement.is_wall_splatted() \
+		and not _movement.is_shoved() and not _movement.is_frozen()
+	_face.frozen = _movement.is_frozen()
+	_feet.on_ground = composed and _movement.is_grounded() and not _movement.is_wading() and not _movement.is_skating() \
+		and state in [STATE_GROUND, STATE_JUMP_LAND, STATE_STOP, STATE_TURN]
+	_feet.standing = state == STATE_GROUND and _ground_blend < 0.1 and not bool(_animation_tree.get("parameters/FullAction/active"))
+	_watch_left -= delta
+	if _watch_left <= 0.0:
+		_watch_left = 0.15
+		_watching = CombatQuery.nearest_visible_enemy(_movement, WATCH_RANGE)
+	# Among his Masquerade copies a Shadow mustn't be the only one looking around.
+	if not composed or StatusEffects.is_blind(_movement) or not is_instance_valid(_watching) or _movement.has_meta(UltimateExecutor.MasqueradeEffect.META) \
+			or not (state in [STATE_GROUND, STATE_STOP, STATE_TURN, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND]):
+		_spine.look_weight = 0.0
+		return
+	_spine.look_at_point = _watching.global_position + Vector3.UP * 1.5
+	# An attack clip aims the head itself; only help it along.
+	var acting := bool(_animation_tree.get("parameters/Action/active")) or bool(_animation_tree.get("parameters/FullAction/active"))
+	_spine.look_weight = 0.4 if acting else 0.85
+
+## Bends the way the blow travels, on top of any clip, harder for harder hits (ticks of burn and the like don't).
+## Not inside _on_damaged: Godot 4.4 crashes on quit when that coroutine is left waiting with `hitter` on its stack.
+func _bend_from(amount: float, source: Node) -> void:
+	if amount < 2.0 or _spine == null:
+		return
+	var hitter := source as Node3D
+	var blow := -_last_knock_impulse if hitter == null else _movement.global_position - hitter.global_position
+	_spine.flinch(blow if not blow.is_zero_approx() else -global_basis.z, amount / 30.0)
+
 ## Async: waits a physics frame so the hit's knockback (and so its direction) is known.
 func _on_damaged(amount: float, source: Node) -> void:
 	if _animation_tree == null:
 		return
 	_flash_hit()
+	_bend_from(amount, source)
+	_face.wince(0.3)
 	# The hit fighter alone squashes from the blow (stronger for bigger hits); time never stops,
 	# so they can still dodge out of the next attack (no hitstop, D40).
 	if amount >= 4.0 and _screw_left <= 0.0:
@@ -1244,12 +1780,12 @@ func _animate_knockdown() -> void:
 	var state := _playback.get_current_node()
 	if _movement.is_getting_up():
 		if state != STATE_GETUP:
-			_playback.travel(STATE_GETUP)
+			_go(STATE_GETUP)
 		_was_airborne = false
 		return
 	if state != STATE_KNOCKDOWN:
 		_abort_actions()
-		_playback.travel(STATE_KNOCKDOWN)
+		_go(STATE_KNOCKDOWN)
 	_was_airborne = false
 
 func _upper_body_bone_names() -> Array[StringName]:
@@ -1285,16 +1821,25 @@ func _setup_animation_tree() -> void:
 	var ground_blend := AnimationNodeBlendSpace1D.new()
 	_idle_node = _animation_node(_idle_for(_model_element))
 	ground_blend.add_blend_point(_idle_node, 0.0)
-	ground_blend.add_blend_point(_animation_node("Walk"), 0.33)
-	_jog_node = _animation_node("Jog_Fwd")
+	_walk_node = _animation_node(&"run/Walk")
+	ground_blend.add_blend_point(_walk_node, WALK_BLEND)
+	_jog_node = _animation_node(&"run/Jog_Fwd")
 	ground_blend.add_blend_point(_jog_node, jog_speed_fraction)
-	ground_blend.add_blend_point(_animation_node("Sprint"), 1.0)
+	_sprint_node = _animation_node(&"run/Sprint")
+	ground_blend.add_blend_point(_sprint_node, 1.0)
+	ground_blend.sync = true   # the clips not showing keep step, ready to blend in
 	var ground_tree := AnimationNodeBlendTree.new()
 	ground_tree.add_node("Blend", ground_blend, Vector2(-200.0, 0.0))
 	ground_tree.add_node("Cadence", AnimationNodeTimeScale.new(), Vector2(0.0, 0.0))
-	ground_tree.connect_node("Cadence", 0, "Blend")
+	ground_tree.add_node("Phase", AnimationNodeTimeSeek.new(), Vector2(-100.0, 0.0))
+	ground_tree.connect_node("Phase", 0, "Blend")
+	ground_tree.connect_node("Cadence", 0, "Phase")
 	ground_tree.connect_node("output", 0, "Cadence")
 	state_machine.add_node(STATE_GROUND, ground_tree)
+	_stop_node = _animation_node(&"bend/run_stop")
+	state_machine.add_node(STATE_STOP, _stop_node)
+	_turn_node = _animation_node(&"bend/turn_step_l")
+	state_machine.add_node(STATE_TURN, _turn_node)
 	state_machine.add_node(STATE_JUMP_START, _animation_node("Jump_Start"))
 	state_machine.add_node(STATE_JUMP, _animation_node("Jump"))
 	state_machine.add_node(STATE_JUMP_LAND, _animation_node("Jump_Land"))
@@ -1325,24 +1870,23 @@ func _setup_animation_tree() -> void:
 	var shove_clip := &"bend/shove_slide" if _source_player.has_animation(&"bend/shove_slide") else &"Idle"
 	state_machine.add_node(STATE_SHOVED, _animation_node(shove_clip))
 
-	var states: Array[StringName] = [STATE_GROUND, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP, STATE_LAUNCHED, STATE_SHOVED]
+	var states: Array[StringName] = [STATE_GROUND, STATE_STOP, STATE_TURN, STATE_JUMP_START, STATE_JUMP, STATE_JUMP_LAND, STATE_ROLL, STATE_WALL_RUN, STATE_WALL_JUMP, STATE_DEATH, STATE_LEVITATE, STATE_SKATE, STATE_KNOCKDOWN, STATE_GETUP, STATE_LAUNCHED, STATE_SHOVED]
 	for from_state in states:
 		for to_state in states:
 			if from_state == to_state or from_state == STATE_DEATH:
 				continue
 			var transition := AnimationNodeStateMachineTransition.new()
-			transition.xfade_time = 0.0 if to_state == STATE_ROLL else transition_fade_seconds
+			transition.xfade_time = 0.0   # PoseSmoother eases every switch made through _go
 			if (from_state == STATE_JUMP_START and to_state == STATE_JUMP) \
 				or (from_state == STATE_JUMP_LAND and to_state == STATE_GROUND):
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+				transition.xfade_time = transition_fade_seconds
 			elif from_state == STATE_WALL_JUMP and to_state == STATE_JUMP:
 				# The imported clip's length is tracked by this controller; avoid premature auto-advance.
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
 			elif from_state == STATE_ROLL and to_state == STATE_GROUND:
-				# The controller exits Roll the moment the roll's movement ends; blend into the
-				# run quickly so there's no upright pause in between.
+				# The controller exits Roll the moment the roll's movement ends.
 				transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_ENABLED
-				transition.xfade_time = 0.07
 			state_machine.add_transition(from_state, to_state, transition)
 
 	# Root blend tree: locomotion state machine with an upper-body one-shot layered on top.
@@ -1351,8 +1895,10 @@ func _setup_animation_tree() -> void:
 	_action_clip = _animation_node(&"Punch_Jab")
 	root_tree.add_node("ActionClip", _action_clip, Vector2(-400.0, 200.0))
 	root_tree.add_node("ActionSpeed", AnimationNodeTimeScale.new(), Vector2(-200.0, 200.0))
+	root_tree.add_node("ActionSeek", AnimationNodeTimeSeek.new(), Vector2(-100.0, 200.0))
 	var action := AnimationNodeOneShot.new()
-	action.fadein_time = 0.06
+	_action_node = action
+	action.fadein_time = 0.0
 	action.fadeout_time = 0.15
 	action.filter_enabled = true
 	for bone_name in _upper_body_bone_names():
@@ -1360,29 +1906,21 @@ func _setup_animation_tree() -> void:
 	root_tree.add_node("Action", action, Vector2(0.0, 0.0))
 	root_tree.connect_node("ActionSpeed", 0, "ActionClip")
 	root_tree.connect_node("Action", 0, "Locomotion")
-	root_tree.connect_node("Action", 1, "ActionSpeed")
-	# Full-body layer on top (no bone filter) for moves that need the legs: two clip slots behind a
-	# crossfade (see play_action) feeding one one-shot.
-	var full_switch := AnimationNodeTransition.new()
-	full_switch.xfade_time = 0.15
-	for index in 2:
-		var slot_name := "a" if index == 0 else "b"
-		var clip := _animation_node(&"Idle")
-		_full_slots.append(clip)
-		full_switch.add_input(slot_name)
-		root_tree.add_node("FullClip_" + slot_name, clip, Vector2(-200.0, 200.0 + 120.0 * index))
-		root_tree.add_node("FullSpeed_" + slot_name, AnimationNodeTimeScale.new(), Vector2(0.0, 200.0 + 120.0 * index))
-		root_tree.connect_node("FullSpeed_" + slot_name, 0, "FullClip_" + slot_name)
-	_full_clip = _full_slots[0]
-	root_tree.add_node("FullSwitch", full_switch, Vector2(200.0, 200.0))
-	root_tree.connect_node("FullSwitch", 0, "FullSpeed_a")
-	root_tree.connect_node("FullSwitch", 1, "FullSpeed_b")
+	root_tree.connect_node("ActionSeek", 0, "ActionSpeed")
+	root_tree.connect_node("Action", 1, "ActionSeek")
+	# Full-body layer on top (no bone filter) for moves that need the legs.
+	_full_clip = _animation_node(&"Idle")
+	root_tree.add_node("FullClip", _full_clip, Vector2(-200.0, 200.0))
+	root_tree.add_node("FullSpeed", AnimationNodeTimeScale.new(), Vector2(0.0, 200.0))
+	root_tree.add_node("FullSeek", AnimationNodeTimeSeek.new(), Vector2(200.0, 200.0))
+	root_tree.connect_node("FullSpeed", 0, "FullClip")
+	root_tree.connect_node("FullSeek", 0, "FullSpeed")
 	var full_action := AnimationNodeOneShot.new()
-	full_action.fadein_time = 0.08
+	full_action.fadein_time = 0.0
 	full_action.fadeout_time = 0.2
 	root_tree.add_node("FullAction", full_action, Vector2(400.0, 0.0))
 	root_tree.connect_node("FullAction", 0, "Action")
-	root_tree.connect_node("FullAction", 1, "FullSwitch")
+	root_tree.connect_node("FullAction", 1, "FullSeek")
 	root_tree.connect_node("output", 0, "FullAction")
 
 	_animation_tree = AnimationTree.new()
@@ -1390,6 +1928,7 @@ func _setup_animation_tree() -> void:
 	_animation_tree.anim_player = NodePath("../AnimationSource/AnimationPlayer")
 	_animation_tree.tree_root = root_tree
 	add_child(_animation_tree)
+	_animation_tree.mixer_applied.connect(_cut_ending_actions)
 	_animation_tree.set(LOCOMOTION_PATH + "Roll/RollTimeScale/scale", roll_playback_speed)
 	_animation_tree.set(LOCOMOTION_PATH + "%s/KnockdownScale/scale" % STATE_KNOCKDOWN, 1.7)
 	var getup_length := 1.5

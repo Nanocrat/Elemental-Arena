@@ -10,7 +10,7 @@ Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shad
 | Air | Gale Burst (Q), Gust Dash (E), Cyclone (R), Updraft (F), Wind Barrier (C), Vacuum (RMB) | **Typhoon** (was Eye of the Storm) |
 | Lightning | Ball Lightning, Blink (2 charges), Thunderclap, Counter Surge, Overcharge, Rail Shot | **Lightning Rod** (was Thunderstorm) |
 | Shadow | Dusk Blades (Q), Shadow Meld (E), Grasping Dark (R), Dread Mark (F), Shadow Double (C), Hungering Dark (RMB) | **Masquerade** (was Nightfall) |
-| Steel | Shrapnel Fan (Q), Wrecking Swing (E), Razor Orbit (R), Anvil Drop (F), Tether (C), Grapple (RMB, hold-to-swing; 1 charge, 5 s, lasso wind-up, D59); airborne left click = held **Momentum Strike** | The Forge Wheel (placeholder; Hammer Throw next) |
+| Steel | Shrapnel Fan (Q), Wrecking Swing (E), Razor Orbit (R), Anvil Drop (F), Tether (C), Sword Throw (RMB: throw the greatsword, press again to fly to it; D65); airborne left click = held **Sky Cleave** | The Forge Wheel (placeholder; Hammer Throw next) |
 
 **Ultimates (D44, every one has a tell and an answer; details in [[Session - 2026-12-11 - Ultimate Rework]]):** `UltimateExecutor` effect classes.
 - Crucible (`CrucibleEffect`): 0.8 s glowing circle r 9, then a flame ring; standing in the flames 25 + thrown out (1 s per target); Fire inside x1.6 cooldowns; shrinks to 2.5 m over 6 s and erupts for 45.
@@ -24,7 +24,7 @@ Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shad
 
 Slot keys (Q/E/R/F/C/RMB) come from the loadout resources — check there before relying on a mapping.
 Every fighter has one double jump (`air_jumps` 1, D29); jumps rise ~3.0 m (`jump_velocity` 12, air jump 10.5).
-Passives/traits: Fire Heat (faster cooldowns, overheat) + burn on hit; Water ice skate/rail and stands on water; Earth Stone Skin (less damage/knockback); Air Featherweight (low gravity, double jump, levitate); Lightning Static stacks (discharge: 20 dmg, 1.2 s stun, basic attacks slowed for 3 s), `damage_taken` 1.2 (D34, was 1.5) (Overcharge ×1.05 on top), 1 dodge charge (was 2 before D22).
+Passives/traits: Fire Heat (faster cooldowns, overheat) + burn on hit; Water ice skate/rail and stands on water; Earth Stone Skin (less damage/knockback); Air Featherweight (low gravity, double jump, levitate); Lightning Static stacks (discharge: 20 dmg, 1.2 s stun, basic attacks slowed for 3 s), `damage_taken` 1.4 (D59, was 1.2) (Overcharge ×1.05 on top), 1 dodge charge (was 2 before D22).
 `README.md` still describes 4 elements → [[Technical Debt]].
 Verified by: `elemental_abilities_test`, `lightning_test`, `ultimate_test`.
 
@@ -82,8 +82,8 @@ Every fighter now follows [[Roster Design Philosophy]]: free autos, E = movement
 - **Hits** burst into the attacker's cel flipbook (`Vfx.element_burst`, `assets/vfx/<element>/`: flame, splash crown, rock burst, gust swirl, spark forks, ink tendrils; D32/D34) with an element impact sound, on top of GameFeel's hit-stop and shake.
 - **AI timing moves** (D32, `AIFighterBrain._special_moves`, `_try_guard`): Lightning Counter Surge against an incoming swing, Blink to close a gap over 14 m or escape when hurt, Earth Stone Command when its wall lies between it and the target, any held guard (Boulder Shield) against incoming shots. Targeting sticks to the current target and favours weakened enemies; badly hurt bots in team modes fall back to a teammate.
 - **AI (D33)**: bots double-jump (`_double_jump`), lead moving targets (`AIAimProvider.lead_factor`), close in when a short-range ability is ready (`_preferred_range`), back away from the last seen spot when blinded; Air keeps to kick range. Air autos 5 / 5.5 / 7.5 (bullet radius 0.24).
-- **Tuning (D34)**: damage taken Lightning 1.2, Earth 0.95 (plus half knockback and armour), Water/Air 0.95, Fire/Shadow 1.0; Fire autos 7/8/10. Bots follow through combos (`combo_follow_through`).
+- **Tuning (D34)**: damage taken Lightning 1.4 (D59), Earth 0.95 (plus half knockback and armour), Water/Air 0.95, Fire/Shadow 1.0; Fire autos 7/8/10. Bots follow through combos (`combo_follow_through`).
 
 ## Steel (D56, 2026-12-15; swing rework D57, 2026-12-17; E/R/F rework D58, 2026-12-19)
-Key 7. Full kit, numbers and counterplay: [[Steel Design]]. Passive Momentum (hits +up to 50 % with speed, keeps air speed). Data: `resources/elements/steel.tres`, `resources/abilities/steel_*.tres` (`SteelDefinition`); executors and helpers listed in [[Steel Design]] → Implementation map.
+Key 7. Full kit, numbers and counterplay: [[Steel Design]]. Passive Temper (3 greatsword hits, then the next ability deals +40 %). Data: `resources/elements/steel.tres`, `resources/abilities/steel_*.tres` (`SteelDefinition`); executors and helpers listed in [[Steel Design]] → Implementation map.
 - Verified by: `steel_test`.

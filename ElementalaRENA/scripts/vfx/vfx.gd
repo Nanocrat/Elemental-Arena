@@ -1,6 +1,7 @@
 class_name Vfx
 extends RefCounted
-## Small procedural effect helpers shared by abilities. Every effect frees itself.
+## Effect helpers shared by abilities: each picks the painted recipe of the element its colour
+## belongs to (tools/vfx/recipes_elements.gd). Every effect frees itself.
 
 static func scene_root() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -8,121 +9,35 @@ static func scene_root() -> Node:
 		return null
 	return tree.current_scene if tree.current_scene != null else tree.root
 
-## Cel hit flipbooks (tools/generate_fire_flipbook.py, tools/generate_element_flipbooks.py,
-## assets/vfx/<element>/): four white 4x4 layers per element stacked back to front and tinted in
-## game (glow, rim, mid, core), played once.
-const FLIPBOOK_LAYERS: Array[String] = ["glow", "rim", "mid", "core"]
-const ELEMENT_TINTS: Dictionary = {
-	&"fire": [Color(1.0, 0.43, 0.12, 0.55), Color(0.9, 0.24, 0.08), Color(1.0, 0.59, 0.14), Color(1.0, 0.94, 0.75)],
-	&"water": [Color(0.25, 0.6, 1.0, 0.5), Color(0.08, 0.35, 0.8), Color(0.3, 0.67, 1.0), Color(0.85, 0.96, 1.0)],
-	&"earth": [Color(0.6, 0.48, 0.32, 0.45), Color(0.37, 0.27, 0.18), Color(0.6, 0.45, 0.3), Color(0.85, 0.75, 0.55)],
-	&"air": [Color(0.8, 0.95, 1.0, 0.45), Color(0.6, 0.8, 0.9), Color(0.82, 0.93, 0.98), Color(1.0, 1.0, 1.0)],
-	&"lightning": [Color(0.55, 0.48, 1.0, 0.6), Color(0.4, 0.35, 1.0), Color(0.67, 0.75, 1.0), Color(0.96, 0.98, 1.0)],
-	&"shadow": [Color(0.47, 0.2, 0.8, 0.5), Color(0.12, 0.04, 0.2), Color(0.32, 0.12, 0.52), Color(0.75, 0.47, 1.0)],
+## The colours abilities pass to these helpers, and the element that draws them. Dust and rock
+## greys are earth; plain whites are air. Exact ability colours are listed so near ones never mix.
+const ANCHORS: Dictionary = {
+	&"fire": [Color(1.0, 0.45, 0.1), Color(1.0, 0.25, 0.04), Color(1.0, 0.6, 0.25)],
+	&"water": [Color(0.2, 0.72, 1.0), Color(0.3, 0.75, 1.0), Color(0.12, 0.62, 1.0), Color(0.35, 0.7, 1.0), Color(0.6, 0.8, 0.95), Color(0.6, 0.85, 1.0)],
+	&"ice": [Color(0.6, 0.88, 1.0), Color(0.7, 0.92, 1.0), Color(0.72, 0.9, 1.0), Color(0.8, 0.95, 1.0)],
+	&"earth": [Color(0.45, 0.37, 0.28), Color(0.3, 0.24, 0.17), Color(0.6, 0.5, 0.38), Color(0.55, 0.5, 0.45), Color(0.8, 0.72, 0.6), Color(0.55, 0.6, 0.65)],
+	&"air": [Color(0.85, 0.97, 1.0), Color(0.82, 0.95, 1.0), Color(0.78, 0.9, 1.0), Color(1.0, 1.0, 1.0)],
+	&"lightning": [Color(0.7, 0.62, 1.0), Color(0.8, 0.78, 1.0), Color(0.7, 0.85, 1.0)],
+	&"shadow": [Color(0.55, 0.22, 0.9), Color(0.35, 0.15, 0.5), Color(0.12, 0.05, 0.18)],
+	&"steel": [Color(0.62, 0.8, 1.0), Color(0.85, 0.9, 1.0)],
 }
-## Ground-standing effects play from the feet; the rest burst at chest height.
-const GROUNDED_BURSTS: Array[StringName] = [&"fire", &"water", &"earth", &"shadow"]
-## Hits played on four stacked one-shot particle emitters (one per layer, tinted in game) instead
-## of sprites, so each hit lands at a fresh angle.
-const EMITTER_BURSTS: Array[StringName] = [&"lightning"]
-static var _flipbooks: Dictionary = {}
+static var _element_of: Dictionary = {}
 
-## Fire's flame (kept for existing callers).
-static func fire_flame(position: Vector3, height: float = 1.6, seconds: float = 0.55) -> void:
-	element_burst(&"fire", position, height, seconds)
-
-## A burst of `element_id`'s cel flipbook `height` metres tall at `position`, over `seconds`.
-static func element_burst(element_id: StringName, position: Vector3, height: float = 1.6, seconds: float = 0.55) -> void:
-	var root := scene_root()
-	if root == null or not ELEMENT_TINTS.has(element_id):
-		return
-	if not _flipbooks.has(element_id):
-		var textures: Array[Texture2D] = []
-		for layer in FLIPBOOK_LAYERS:
-			var path := "res://assets/vfx/%s/%s_%s.png" % [element_id, element_id, layer]
-			textures.append(load(path) as Texture2D if ResourceLoader.exists(path) else null)
-		_flipbooks[element_id] = textures
-	var textures: Array = _flipbooks[element_id]
-	if textures.has(null):
-		return
-	var tints: Array = ELEMENT_TINTS[element_id]
-	var holder := Node3D.new()
-	holder.name = "ElementBurst"
-	root.add_child(holder)
-	holder.global_position = position if element_id in GROUNDED_BURSTS else position + Vector3.UP * (1.0 - height * 0.5)
-	if element_id in EMITTER_BURSTS:
-		var angle := randf_range(-180.0, 180.0)
-		for index in range(FLIPBOOK_LAYERS.size()):
-			var emitter := _flipbook_emitter(textures[index], tints[index], height * (1.25 if index == 0 else 1.0),
-					index, seconds, angle)
-			emitter.position = Vector3(0.0, height * 0.5, 0.0)
-			holder.add_child(emitter)
-			emitter.emitting = true
-		_free_after(holder, seconds + 0.25)
-		return
-	var sprites: Array[Sprite3D] = []
-	for index in range(FLIPBOOK_LAYERS.size()):
-		var sprite := Sprite3D.new()
-		sprite.texture = textures[index]
-		sprite.hframes = 4
-		sprite.vframes = 4
-		sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y if element_id in GROUNDED_BURSTS else BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.shaded = false
-		sprite.double_sided = true
-		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		sprite.modulate = tints[index]
-		sprite.pixel_size = height / 256.0 * (1.25 if index == 0 else 1.0)
-		sprite.render_priority = index      # glow behind, core in front
-		sprite.position = Vector3(0.0, height * 0.5, 0.0)
-		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(sprite)
-		sprites.append(sprite)
-	var tween := holder.create_tween()
-	tween.tween_method(func(frame: float) -> void:
-		for sprite in sprites:
-			sprite.frame = clampi(int(frame), 0, 15), 0.0, 15.99, seconds)
-	tween.tween_callback(holder.queue_free)
-
-## One layer of a flipbook hit: a single camera-facing particle that plays the 4x4 sheet once over
-## its lifetime, tinted by `tint`. `priority` stacks layers (glow behind, core in front).
-static func _flipbook_emitter(texture: Texture2D, tint: Color, size: float, priority: int, seconds: float,
-		angle: float) -> CPUParticles3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_texture = texture
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.particles_anim_h_frames = 4
-	material.particles_anim_v_frames = 4
-	material.particles_anim_loop = false
-	material.render_priority = priority
-	# Hit sparks sit inside the target's body; draw them over it like a cel impact frame.
-	material.no_depth_test = true
-	var quad := QuadMesh.new()
-	quad.size = Vector2(size, size)
-	quad.material = material
-	var particles := CPUParticles3D.new()
-	particles.name = "FlipbookLayer%d" % priority
-	particles.mesh = quad
-	particles.amount = 1
-	particles.lifetime = seconds
-	particles.one_shot = true
-	particles.explosiveness = 1.0
-	particles.local_coords = true
-	particles.direction = Vector3.ZERO
-	particles.spread = 0.0
-	particles.gravity = Vector3.ZERO
-	particles.initial_velocity_min = 0.0
-	particles.initial_velocity_max = 0.0
-	particles.angle_min = angle
-	particles.angle_max = angle
-	particles.anim_speed_min = 1.0
-	particles.anim_speed_max = 1.0
-	particles.color = tint
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return particles
+## The painted family (resources/vfx/<element>/) that draws effects of this colour.
+static func element_for(color: Color) -> StringName:
+	var key := Color(color.r, color.g, color.b)
+	if _element_of.has(key):
+		return _element_of[key]
+	var best: StringName = &"air"
+	var best_gap := INF
+	for element: StringName in ANCHORS:
+		for anchor: Color in ANCHORS[element]:
+			var gap := Vector3(key.r - anchor.r, key.g - anchor.g, key.b - anchor.b).length_squared()
+			if gap < best_gap:
+				best_gap = gap
+				best = element
+	_element_of[key] = best
+	return best
 
 static func glow_material(color: Color, energy: float = 1.5, transparent: bool = true) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -140,177 +55,90 @@ static func glow_material(color: Color, energy: float = 1.5, transparent: bool =
 		material.distance_fade_max_distance = 1.8
 	return material
 
-## Additive, vertex-coloured material for glowing particles (fire, water spray, wind).
-static func particle_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return material
-
-## Hot core -> element colour -> transparent, so particles glow and fade instead of popping.
-static func glow_ramp(color: Color) -> Gradient:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(color.lightened(0.3), 1.0))
-	gradient.set_color(1, Color(color.darkened(0.4), 0.0))
-	gradient.add_point(0.35, Color(color, 0.85))
-	return gradient
-
-## Gives a CPUParticles3D small glowing spheres that shrink and fade over their lifetime.
+## Gives a CPUParticles3D the drawn slivers of `color`'s element (embers, drops, chips, wind lines),
+## lying along their flight and burning away over their life. `size` is about half a sliver's width.
 static func style_glow_particles(particles: CPUParticles3D, color: Color, size: float) -> void:
-	var mesh := SphereMesh.new()
-	mesh.radius = size
-	mesh.height = size * 2.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	mesh.material = particle_material()
-	particles.mesh = mesh
-	particles.color_ramp = glow_ramp(color)
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.6))
-	curve.add_point(Vector2(0.25, 1.0))
-	curve.add_point(Vector2(1.0, 0.2))
-	particles.scale_amount_curve = curve
+	particles.mesh = VfxSpawner.mesh(&"Quad_Card")
+	particles.material_override = load("res://resources/vfx/materials/el_%s_spark.tres" % element_for(color)) as Material
+	particles.layers = VfxPlayer.RENDER_LAYER
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.particle_flag_align_y = true
+	particles.scale_amount_min *= size * 3.0
+	particles.scale_amount_max *= size * 5.5
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	particles.color_ramp = gradient
 
-static func rock_material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.95
-	return material
+## The toon rock material for `color`.
+static func rock_material(color: Color) -> Material:
+	return StoneArt.material(color)
 
-## One-shot particle burst.
-static func burst(position: Vector3, color: Color, amount: int = 16, speed: float = 4.0, size: float = 0.12,
-		lifetime: float = 0.45, gravity: float = -6.0, direction: Vector3 = Vector3.UP, spread: float = 180.0,
-		shaded: bool = false) -> void:
-	var root := scene_root()
-	if root == null:
-		return
-	var particles := CPUParticles3D.new()
-	particles.amount = maxi(amount, 1)
-	particles.lifetime = lifetime
-	particles.one_shot = true
-	particles.explosiveness = 0.95
-	particles.direction = direction
-	particles.spread = spread
-	particles.initial_velocity_min = speed * 0.45
-	particles.initial_velocity_max = speed
-	particles.gravity = Vector3(0.0, gravity, 0.0)
-	particles.scale_amount_min = 0.5
-	particles.scale_amount_max = 1.0
-	if shaded:
-		var curve := Curve.new()
-		curve.add_point(Vector2(0.0, 1.0))
-		curve.add_point(Vector2(1.0, 0.0))
-		particles.scale_amount_curve = curve
-		var box := BoxMesh.new()
-		box.size = Vector3.ONE * size * 1.6
-		box.material = rock_material(color)
-		particles.mesh = box
-		particles.angular_velocity_min = -360.0
-		particles.angular_velocity_max = 360.0
-	else:
-		style_glow_particles(particles, color, size)
-	root.add_child(particles)
-	particles.global_position = position
-	particles.emitting = true
-	_free_after(particles, lifetime + 0.2)
+## For things moved in _physics_process (60 times a second): drawn in between, so they glide on faster screens.
+static func glide(node: Node) -> void:
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 
-## Expanding flat shockwave ring.
-static func ring(position: Vector3, radius: float, color: Color, duration: float = 0.35, thickness: float = 0.25) -> void:
-	var root := scene_root()
-	if root == null:
-		return
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = 1.0 - thickness * 0.5
-	mesh.outer_radius = 1.0
-	mesh.rings = 32
-	mesh.ring_segments = 6
-	var material := glow_material(Color(color, 0.8), 2.5)
-	# Additive so overlapping shockwaves glow instead of painting the screen flat.
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mesh.material = material
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(node)
-	node.global_position = position + Vector3.UP * 0.08
-	node.scale = Vector3(0.2, 0.6, 0.2)
-	var tween := node.create_tween().set_parallel(true)
-	tween.tween_property(node, "scale", Vector3(radius, 0.3, radius), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tween.tween_property(material, "albedo_color:a", 0.0, duration).set_ease(Tween.EASE_IN)
-	tween.chain().tween_callback(node.queue_free)
+## A burst of `color`'s element, thrown along `direction` (narrow `spread`) or every way. Its reach
+## follows `speed` and `lifetime`; a handful of particles is only a flick. `element` overrides the
+## one read from the colour.
+static func burst(position: Vector3, color: Color, amount: int = 16, speed: float = 4.0, _size: float = 0.12,
+		lifetime: float = 0.45, _gravity: float = -6.0, direction: Vector3 = Vector3.UP, spread: float = 180.0,
+		_shaded: bool = false, element: StringName = &"") -> void:
+	var family := element if element != &"" else element_for(color)
+	var kind := "pop"
+	if amount <= 5:
+		kind = "flick"
+	elif spread <= 80.0:
+		kind = "spray"
+	VfxSpawner.play_at("%s/%s" % [family, kind], position, clampf(speed * lifetime * 0.42, 0.35, 2.6),
+		direction if kind == "spray" else Vector3.ZERO)
 
-## Pulsing ground marker shown before a delayed attack lands. Caller frees the returned node.
-static func telegraph(position: Vector3, radius: float, color: Color) -> Node3D:
+## A flat shockwave running out to exactly `radius`.
+static func ring(position: Vector3, radius: float, color: Color, duration: float = 0.35, _thickness: float = 0.25,
+		element: StringName = &"") -> void:
+	var player := VfxSpawner.play_at("%s/ring" % (element if element != &"" else element_for(color)), position + Vector3.UP * 0.08, radius)
+	if player != null:
+		player.speed = clampf(0.4 / maxf(duration, 0.05), 0.5, 1.5)
+
+## Ground marker shown before a delayed attack lands: its edge is the attack's edge. Caller frees
+## the returned node.
+static func telegraph(position: Vector3, radius: float, color: Color, element: StringName = &"") -> Node3D:
 	var root := scene_root()
 	if root == null:
 		return null
-	# Projected onto the terrain (follows slopes and steps; never paints a fighter).
-	var node := GroundDecal.make(PlacementIndicator._texture(PlacementIndicator.SHAPE_CIRCLE), Vector2.ONE * radius * 2.0, Color(color.r, color.g, color.b, 0.6), 1.6)
+	# A tint projected onto the terrain (follows slopes and steps), under the drawn edge.
+	var node := GroundDecal.make(PlacementIndicator._texture(PlacementIndicator.SHAPE_CIRCLE), Vector2.ONE * radius * 2.0, Color(color.r, color.g, color.b, 0.35), 0.8)
 	root.add_child(node)
 	node.global_position = position
-	var tween := node.create_tween().set_loops()
-	tween.tween_property(node, "modulate:a", 0.95, 0.12)
-	tween.tween_property(node, "modulate:a", 0.45, 0.12)
+	VfxSpawner.play(VfxSpawner.load_recipe("%s/warn" % (element if element != &"" else element_for(color))), Transform3D.IDENTITY, radius, node)
 	return node
 
-## Rising, fading column (geysers, pillars of flame).
-static func column(position: Vector3, radius: float, height: float, color: Color, duration: float = 0.6) -> void:
-	var root := scene_root()
-	if root == null:
-		return
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius * 0.7
-	mesh.bottom_radius = radius
-	mesh.height = 1.0
-	mesh.radial_segments = 16
-	var material := glow_material(Color(color, 0.6), 1.8)
-	# Translucent and additive so a column landing on the camera doesn't white out the view.
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mesh.material = material
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(node)
-	node.global_position = position
-	node.scale = Vector3(0.6, 0.05, 0.6)
-	var tween := node.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(node, "scale", Vector3(1.0, height, 1.0), duration * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(node, "global_position:y", position.y + height * 0.5, duration * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.chain().tween_property(material, "albedo_color:a", 0.0, duration * 0.7)
-	tween.parallel().tween_property(node, "scale:x", 1.4, duration * 0.7)
-	tween.parallel().tween_property(node, "scale:z", 1.4, duration * 0.7)
-	tween.chain().tween_callback(node.queue_free)
+## A pillar of `color`'s element, `radius` wide and `height` tall.
+static func column(position: Vector3, radius: float, height: float, color: Color, duration: float = 0.6, element: StringName = &"") -> void:
+	var recipe := VfxSpawner.load_recipe("%s/column" % (element if element != &"" else element_for(color)))
+	var player := VfxSpawner.play(recipe, Transform3D(Basis.from_scale(Vector3(radius, height, radius)), position))
+	if player != null:
+		player.speed = recipe.duration() / maxf(duration, 0.05)
 
-## Ring of rock spikes that punch out of the ground and sink back.
+## Rock spikes that punch out of the ground inside `radius` and sink back.
 static func rock_spikes(position: Vector3, radius: float, count: int, color: Color, spike_height: float = 1.4, hold: float = 0.6) -> void:
 	var root := scene_root()
 	if root == null:
 		return
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.02
-	mesh.bottom_radius = 0.38
-	mesh.height = 1.0
-	mesh.radial_segments = 5
-	mesh.material = rock_material(color)
 	for index in range(count):
 		var angle := TAU * float(index) / float(count) + randf_range(-0.2, 0.2)
-		var distance := radius * randf_range(0.55, 1.0)
-		var spike := MeshInstance3D.new()
-		spike.mesh = mesh
-		root.add_child(spike)
+		var distance := radius * randf_range(0.55, 0.92)
 		var height := spike_height * randf_range(0.7, 1.25)
+		var spike := Node3D.new()
+		spike.add_child(StoneArt.spire(minf(0.34 * height, 0.5), height, color.darkened(0.12 * float(index % 3))))
+		root.add_child(spike)
 		var base := position + Vector3(cos(angle), 0.0, sin(angle)) * distance
 		var tilt_axis := Vector3(-sin(angle), 0.0, cos(angle))
-		spike.global_transform = Transform3D(Basis(tilt_axis, randf_range(0.25, 0.5)), base - Vector3.UP * height)
-		spike.scale = Vector3(1.0, height, 1.0)
+		spike.global_transform = Transform3D(Basis(tilt_axis, -randf_range(0.2, 0.45)) * Basis(Vector3.UP, randf() * TAU), base - Vector3.UP * height * 1.1)
 		var tween := spike.create_tween()
-		tween.tween_property(spike, "global_position:y", base.y + height * 0.3, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(spike, "global_position:y", base.y - height * 0.12, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_interval(hold + randf_range(0.0, 0.2))
-		tween.tween_property(spike, "global_position:y", base.y - height * 0.6, 0.35).set_ease(Tween.EASE_IN)
+		tween.tween_property(spike, "global_position:y", base.y - height * 1.1, 0.35).set_ease(Tween.EASE_IN)
 		tween.tween_callback(spike.queue_free)
 
 static func flash_light(position: Vector3, color: Color, energy: float = 4.0, light_range: float = 6.0, duration: float = 0.25) -> void:
@@ -319,7 +147,7 @@ static func flash_light(position: Vector3, color: Color, energy: float = 4.0, li
 		return
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = energy
+	light.light_energy = energy * (GameFeel.REDUCED_FLASH if MatchSettings.reduce_flashes else 1.0)
 	light.omni_range = light_range
 	root.add_child(light)
 	light.global_position = position
@@ -350,10 +178,3 @@ static func damage_number(position: Vector3, amount: float, color: Color) -> voi
 	tween.parallel().tween_property(label, "global_position:y", label.global_position.y + 0.9, 0.7).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(label.queue_free)
-
-static func _free_after(node: Node, seconds: float) -> void:
-	var tree := node.get_tree()
-	if tree == null:
-		return
-	# Bound-method connections are dropped automatically if the node is freed first.
-	tree.create_timer(seconds, false).timeout.connect(node.queue_free)

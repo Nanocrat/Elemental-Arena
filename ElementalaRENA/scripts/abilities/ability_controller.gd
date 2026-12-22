@@ -55,6 +55,7 @@ var heat_free: bool = false
 ## The fighter's signature gauge (ElementDefinition "Signature Gauge"), 0-GAUGE_MAX.
 const GAUGE_MAX: float = 100.0
 var gauge: float = 0.0
+var _temper_left: float = 0.0
 var _overheat_left: float = 0.0
 var _heat_idle: float = 0.0
 ## False during countdowns / after a knockout: every ability is rejected.
@@ -74,7 +75,6 @@ func _ready() -> void:
 	var movement := _user as CharacterMovement
 	if movement != null:
 		movement.dodged.connect(_on_dodged)
-		movement.landed.connect(_on_landed)
 
 ## Shadow's Fade: a dodge leaves the bender half-invisible for a moment, at most once per
 ## `fade_cooldown`; the dodges in between are plain dodges.
@@ -84,13 +84,6 @@ func _on_dodged(_style: StringName) -> void:
 		return
 	_next_fade_msec = GameClock.now_msec() + int(element.fade_cooldown * 1000.0)
 	ShadowFx.fade(_user, element.fade_seconds)
-
-## Abilities with refill_on_landing get every charge back on touching down.
-func _on_landed(_fall_speed: float) -> void:
-	for ability in get_abilities():
-		if ability.refill_on_landing:
-			_charges.erase(ability.ability_id)
-			_cooldown_left.erase(_slot_key(ability.ability_id))
 
 ## True when the next dodge will Fade (always false for elements without Fade).
 func is_fade_ready() -> bool:
@@ -184,13 +177,32 @@ func _try_armor(definition: AbilityDefinition) -> void:
 func is_armored() -> bool:
 	return _user != null and GameClock.now_msec() < int(_user.get_meta(&"armor_until", 0))
 
+## Steel's Temper: a sword hit landed (DamageService, on the attacker's own machine).
+func add_temper() -> void:
+	if uses_gauge() and get_element().gauge_source == ElementDefinition.GaugeSource.TEMPER:
+		add_gauge(GAUGE_MAX / float(maxi(get_element().temper_hits, 1)))
+		_temper_left = get_element().temper_seconds
+
+## True while Temper is full (streamed for online puppets, so everyone sees the blade glow).
+func is_tempered() -> bool:
+	if not uses_gauge() or get_element().gauge_source != ElementDefinition.GaugeSource.TEMPER:
+		return false
+	var body := _user as CharacterMovement
+	if body != null and body.net_puppet:
+		return body.net_flags & CharacterMovement.NET_TEMPERED != 0
+	return gauge >= GAUGE_MAX - 0.01
+
 func _update_gauge(delta: float) -> void:
 	if not uses_gauge():
 		return
-	if get_element().gauge_source == ElementDefinition.GaugeSource.SPEED:
+	if get_element().gauge_source == ElementDefinition.GaugeSource.TEMPER:
+		if _temper_left > 0.0:
+			_temper_left -= delta
+			if _temper_left <= 0.0:
+				gauge = 0.0
 		var body := _user as CharacterMovement
 		if body != null:
-			gauge = GAUGE_MAX * clampf(body.velocity.length() / maxf(get_element().momentum_full_speed, 0.1), 0.0, 1.0)
+			body.tempered = gauge >= GAUGE_MAX - 0.01
 		return
 	if get_element().gauge_source != ElementDefinition.GaugeSource.MOVING:
 		return
@@ -294,8 +306,8 @@ func _trigger_overheat() -> void:
 		movement.apply_knockback(Vector3.UP * 4.0, element.overheat_stun_seconds)
 	for target in CombatQuery.targets_in_sphere(_user, center + Vector3.UP, element.overheat_blast_radius, _user):
 		DamageService.apply_hit(target, element.overheat_blast_damage, _user, target.global_position - center, 12.0, 5.0, 0.4, color, 1.2)
-	Vfx.ring(center, element.overheat_blast_radius * 1.3, color, 0.4, 0.4)
-	Vfx.burst(center + Vector3.UP, color, 50, 11.0, 0.14, 0.6, 3.0, Vector3.UP, 180.0)
+	# The venting blast, drawn exactly as wide as it hits.
+	VfxSpawner.play_at("%s/overheat" % element.element_id, center, element.overheat_blast_radius)
 	Vfx.flash_light(center + Vector3.UP, color, 8.0, 9.0, 0.4)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
@@ -307,50 +319,48 @@ func get_element() -> ElementDefinition:
 func get_abilities() -> Array[AbilityDefinition]:
 	return loadout.get_abilities() if loadout != null else []
 
-func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
+## Why `ability_id` can't be cast right now (its ability_rejected reason), or empty when a press would work.
+func get_refusal(ability_id: StringName) -> StringName:
 	var definition := _find_ability(ability_id)
 	if definition == null or definition.executor_scene == null or _user == null:
-		ability_rejected.emit(definition, &"unavailable")
-		return false
+		return &"unavailable"
 	if not enabled:
-		ability_rejected.emit(definition, &"locked")
-		return false
+		return &"locked"
 	var user_health := HealthComponent.find_on(_user)
 	if user_health != null and not user_health.is_alive():
-		ability_rejected.emit(definition, &"dead")
-		return false
+		return &"dead"
 	# Shadow Meld: sunk into the ground he can't act, only press Meld again to surface.
 	if is_melded() and not _active_executors.has(ability_id):
-		ability_rejected.emit(definition, &"melded")
-		return false
+		return &"melded"
 	var user_movement := _user as CharacterMovement
 	if user_movement != null and (user_movement.is_staggered() or user_movement.is_frozen()) and not user_movement.net_puppet:
-		ability_rejected.emit(definition, &"staggered")
-		return false
+		return &"staggered"
 	if _active_executors.has(ability_id):
 		if user_movement != null and user_movement.is_frozen():
-			return false
+			return &"staggered"
 		# Some abilities do something when pressed again while active (detonate, etc.).
-		var active := _active_executors[ability_id] as AbilityExecutor
-		if active != null and active.has_method("recast") and bool(active.call("can_recast")):
-			active.call("recast", aim)
-			ability_recast.emit(ability_id, aim)
-			return true
-		ability_rejected.emit(definition, &"already_active")
-		return false
+		return &"" if can_recast(ability_id) else &"already_active"
 	if _overheat_left > 0.0 and uses_heat() and not definition.allowed_while_overheated:
-		ability_rejected.emit(definition, &"overheated")
-		return false
+		return &"overheated"
 	if definition.max_charges > 1:
 		if get_charges(ability_id) <= 0:
-			ability_rejected.emit(definition, &"cooldown")
-			return false
+			return &"cooldown"
 	elif float(_cooldown_left.get(_slot_key(ability_id), 0.0)) > 0.0:
-		ability_rejected.emit(definition, &"cooldown")
-		return false
+		return &"cooldown"
 	if ability_id == ULTIMATE_ID and not _remote_cast and not is_ultimate_ready():
-		ability_rejected.emit(definition, &"charging")
+		return &"charging"
+	return &""
+
+func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
+	var definition := _find_ability(ability_id)
+	var refusal := get_refusal(ability_id)
+	if not refusal.is_empty():
+		ability_rejected.emit(definition, refusal)
 		return false
+	if _active_executors.has(ability_id):
+		(_active_executors[ability_id] as AbilityExecutor).call("recast", aim)
+		ability_recast.emit(ability_id, aim)
+		return true
 	var instance := definition.executor_scene.instantiate()
 	if instance == null:
 		push_error("Ability '%s' executor scene failed to instantiate." % ability_id)
@@ -369,6 +379,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	executor.completed.connect(_on_executor_completed.bind(ability_id, executor))
 	_active_executors[ability_id] = executor
 	_activating_ids[ability_id] = true
+	var tempered := is_tempered() and not definition.sword_move and ability_id != ULTIMATE_ID
+	if tempered:
+		executor.damage_scale = 1.0 + get_element().temper_bonus
 	var activated := executor.activate(aim)
 	_activating_ids.erase(ability_id)
 	if not activated:
@@ -378,6 +391,10 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		executor.cancel()
 		ability_rejected.emit(definition, &"activation_failed")
 		return false
+	if tempered:
+		spend_gauge()
+		_temper_left = 0.0
+		Vfx.burst(_user.global_position + Vector3.UP, ElementFx.FLARE_COLORS[get_element().element_id], 20, 5.0, 0.07, 0.35, 0.0, Vector3.UP, 180.0)
 	if definition.max_charges > 1:
 		_charges[ability_id] = get_charges(ability_id) - 1
 		if not _cooldown_left.has(ability_id) and definition.cooldown_seconds > 0.0:
@@ -411,8 +428,7 @@ func _play_cast_fx(ability_id: StringName, definition: AbilityDefinition) -> voi
 		return
 	ElementFx.cast(element.element_id, _user)
 	if definition.impact_seconds > 0.0:
-		ElementFx.windup(element.element_id, _user, definition.impact_seconds / maxf(definition.cast_animation_speed, 0.05)
-				if definition.cast_animation_speed > 0.0 else definition.impact_seconds)
+		ElementFx.windup(element.element_id, _user, definition.impact_delay())
 	if definition.cast_sound.is_empty():
 		Sound.play(ELEMENT_CAST_SOUNDS.get(element.element_id, &""), _user.global_position + Vector3.UP, -8.0)
 
@@ -453,6 +469,11 @@ func recast_remote(ability_id: StringName, aim: AimContext) -> void:
 func can_recast(ability_id: StringName) -> bool:
 	var active := _active_executors.get(ability_id) as AbilityExecutor
 	return is_instance_valid(active) and active.has_method("recast") and bool(active.call("can_recast"))
+
+## True while `ability_id` is out and answers a second press (now or in a moment).
+func has_recast(ability_id: StringName) -> bool:
+	var active := _active_executors.get(ability_id) as AbilityExecutor
+	return is_instance_valid(active) and active.has_method("recast")
 
 func get_cooldown_remaining(ability_id: StringName) -> float:
 	var definition := _find_ability(ability_id)
@@ -533,6 +554,18 @@ func set_ultimate_charge(value: float) -> void:
 		return
 	ultimate_charge = value
 	ultimate_charge_changed.emit(ultimate_charge, ULTIMATE_MAX)
+
+## True while `ability_id` has started but its blow hasn't landed or left the hand yet.
+func is_winding_up(ability_id: StringName) -> bool:
+	var active := _active_executors.get(ability_id) as AbilityExecutor
+	return is_instance_valid(active) and active.is_winding_up()
+
+## The move this fighter is holding to charge up, or null (for the HUD's warnings).
+func get_charging_ability() -> AbilityDefinition:
+	for executor: AbilityExecutor in _active_executors.values():
+		if executor.is_charging():
+			return executor.definition
+	return null
 
 func cancel_ability(ability_id: StringName) -> void:
 	var executor := _active_executors.get(ability_id) as AbilityExecutor

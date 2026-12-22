@@ -78,7 +78,8 @@ func _ready() -> void:
 			joined.emit())
 	network.connect("connection_failed", func() -> void:
 		if visible and step == Step.JOIN:
-			_status.text = "Couldn't reach that host. Check the IP, port and firewall."
+			var refused := String(network.get("connect_error"))
+			_status.text = refused if not refused.is_empty() else "Couldn't reach that host. Check the IP, port and firewall."
 			_go_button.disabled = false)
 
 func _unhandled_input(event: InputEvent) -> void:

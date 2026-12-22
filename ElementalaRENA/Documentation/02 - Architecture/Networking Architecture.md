@@ -8,6 +8,15 @@ ENet, host + up to 3 clients (port 7777, `Network.MAX_CLIENTS` 3, D47).
 - **OnlineDuel** (`scripts/net/online_duel.gd`): spawns every peer's fighter (`all_fighters`, peer order), elements per round (`Network.round_element`), teams; 1v1 modes use `SPAWNS` per map (keep aligned with `MatchSettings.MAP_SCENES`); Free-for-all / 2 vs 2 are placed by `ArenaMatch._setup_online_multi_fighter` from absolute facts (team id, peer order) so every machine agrees.
 - **Leaving (D49)**: a client dropping mid-match no longer ends it: every machine drops that fighter from the round (`player_left` → `ArenaMatch._on_online_player_left`: hidden, out of the fighters group, plate emptied), the host recounts round-ready and rematch votes and re-checks the round; when one side is left it wins by forfeit (`match_forfeited` → end screen note, no rematch). The host leaving still ends the match.
 - Effects (ultimates, shades, homing) run on every peer; damage is still decided by the attacker's machine. Lightning Rod's bolt, Masquerade's shades and homing can differ slightly per peer on near misses.
+- **Same version only (D66)**: `Network.version` (`version.txt` beside the exe, else "dev") is exchanged in `SceneMultiplayer`'s auth handshake, before any RPC, so it holds even when RPC methods differ between versions. On a mismatch the client leaves with `connect_error`, shown in the join panel; the host lets the peer time out.
 - Connecting: direct IP, no relay. Hosting first asks the router to forward the port by UPnP (D48, `Network._start_upnp` on a thread, skipped headless; mapping removed on leave; `upnp_finished` shows the public IP in the lobby). Otherwise: same Wi-Fi → LAN address (shown when hosting); internet → port-forward UDP 7777 or a VPN (Tailscale / ZeroTier / Radmin). Player guide: `HOW_TO_PLAY_ONLINE.txt` (shipped in the build).
 
 Verified by: `tools/run_online_test.sh` (two processes, Duel, Stone Arena) and `tools/run_online_multi_test.sh <godot> teams|ffa|draft|koth|ult|leave|forfeit <players> [element]` (host + clients; teams/spawns/round result/round 2; `ult` casts an element's ultimate online).
+
+## Fairness and limits (D84, 2026-12-22)
+- `_report_hit`, `_hit` and `_state` drop non-finite numbers and clamp push and locks (`NetworkFighterSync.MAX_PUSH`, `MAX_LOCK_SECONDS`); a hit counts while the round runs and up to 6.5 s after its attacker fell. `_smash_rpc` breaks only `BREAKABLE_GROUP` stone.
+- Guard, Fortitude, juggle and chill are decided on the host. Remote fighters aim through `NetAimProvider`; guard direction, armour and time since launch travel in spare bits of the `_state` flags.
+- `Network.note_suspicious` logs (never refuses) casts on cooldown, ultimates without charge and more than 40 hits a second.
+- `Network.round_charges` keeps every player's ultimate charge between rounds. `_health` carries who dealt the damage, for the client's end stats.
+- Host gone: "HOST LEFT", no result, only MAIN MENU. Leaving while a round loads is a forfeit.
+- Fragile: `NetworkFighterSync._count_for_typhoon` uses private fields of `cyclone.gd` (covered by the `status` test).

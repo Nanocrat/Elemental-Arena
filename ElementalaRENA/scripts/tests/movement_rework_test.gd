@@ -251,7 +251,7 @@ func _test_skid_and_dodges() -> void:
 	player.set_sprint_active(false)
 	await _wait(0.5)
 	# No direction: backstep, still facing forward.
-	player.dodge_reference = Vector3.FORWARD
+	player.aim_forward = Vector3.FORWARD
 	var styles: Array[StringName] = []
 	player.dodged.connect(func(style: StringName) -> void: styles.append(style))
 	var start := player.global_position

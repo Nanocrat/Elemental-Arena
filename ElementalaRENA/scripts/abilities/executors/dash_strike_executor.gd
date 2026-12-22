@@ -10,6 +10,9 @@ var _elapsed: float = 0.0
 var _hit_ids: Dictionary = {}
 var _trail: CPUParticles3D
 var _fire_trail: FlipbookFx
+## Flame Dash's wrap of streaking flame (fire/dash_wrap), sized to the strike sphere.
+var _wrap: VfxPlayer
+var _wind: VfxPlayer
 var _distance_since_hazard: float = 0.0
 var _last_position: Vector3
 ## Cast hot (Fire at high Heat): the trail burns harder.
@@ -35,7 +38,8 @@ func activate(aim: AimContext) -> bool:
 	_hot = _dash.hot_hazard_tick_damage > 0.0 and abilities != null and abilities.uses_heat() and abilities.get_heat_fraction() >= _dash.hot_heat_fraction
 	_spawn_trail()
 	if _fire():
-		FlipbookFx.play(&"fire_jab", user.global_position + Vector3.UP * 0.8, 2.0)
+		# Ignition at the feet: the flame tongues burst outward as the dash lights.
+		VfxSpawner.play_at("fire/fireball_impact", user.global_position + Vector3.UP * 0.3, 1.6, _direction)
 	elif _water():
 		FlipbookFx.play(&"splash_hit", user.global_position + Vector3.UP * 0.6, 2.2)
 	else:
@@ -101,6 +105,8 @@ func _drop_hazards() -> void:
 		return
 	var hazard := ElementalHazard.new()
 	hazard.ignites_grass = _dash.trail_style == DashStrikeDefinition.TrailStyle.FIRE
+	if _fire():
+		hazard.vfx_recipe = &"fire/dash_trail_patch_hot" if _hot else &"fire/dash_trail_patch"
 	hazard.configure(user, _dash.hazard_radius * (1.3 if _hot else 1.0), tick, _dash.hazard_tick_interval, _dash.hazard_duration * (1.5 if _hot else 1.0), _dash.trail_color)
 	get_tree().current_scene.add_child(hazard)
 	hazard.global_position = ground.position
@@ -112,11 +118,11 @@ func _end(completed_normally: bool) -> void:
 			DamageService.apply_hit(target, _dash.end_burst_damage, user, target.global_position - center,
 				_dash.end_burst_knockback, _dash.end_burst_knockup, 0.45, _dash.trail_color, 1.0)
 		if _fire():
-			FlipbookFx.play(&"fire_explosion", center + Vector3.UP * 0.9, _dash.end_burst_radius * 2.0)
+			VfxSpawner.play_at("fire/overheat", center, _dash.end_burst_radius)
 		elif _water():
-			FlipbookFx.play(&"tidal_crash", center + Vector3.UP * 0.5, _dash.end_burst_radius * 2.4)
+			FlipbookFx.play(&"tidal_crash", center + Vector3.UP * 0.9, _dash.end_burst_radius * 2.0)
 		else:
-			Vfx.ring(center, _dash.end_burst_radius * 1.4, _dash.trail_color, 0.4)
+			Vfx.ring(center, _dash.end_burst_radius, _dash.trail_color, 0.4)
 		Sound.play(&"water_impact" if _dash.trail_style == DashStrikeDefinition.TrailStyle.WATER else &"nova", center + Vector3.UP, 2.0)
 		if not _fire() and not _water():
 			Vfx.burst(center + Vector3.UP * 0.3, _dash.trail_color, 36, 9.0, 0.12, 0.6, -16.0, Vector3.UP, 55.0)
@@ -126,17 +132,26 @@ func _end(completed_normally: bool) -> void:
 		get_tree().create_timer(0.8, false).timeout.connect(_trail.queue_free)
 	if is_instance_valid(_fire_trail):
 		_fire_trail.stop()
+	if is_instance_valid(_wind):
+		_wind.stop(0.2)
+	if is_instance_valid(_wrap):
+		_wrap.stop(0.15)
+		VfxSpawner.play_at("fire/dash_end", user.global_position + Vector3.UP * 0.6, 1.0)
 	_movement.dash_style = &"roll"
 	finish()
 
 func _spawn_trail() -> void:
 	if _fire():
-		# Fire wraps the dasher in drawn flames; the ground trail is the burning hazards behind.
-		_fire_trail = FlipbookFx.play(&"flame_patch", Vector3.ZERO, 1.8, user)
+		# Fire wraps the dasher in streaking flame as big as the strike sphere; the ground trail is
+		# the burning hazards behind.
+		_wrap = VfxSpawner.play(VfxSpawner.load_recipe("fire/dash_wrap"), Transform3D(Basis(), Vector3.UP * 0.9),
+				_dash.strike_radius * 2.0, user)
 		return
 	if _water():
 		# Tidal Surf rides a drawn breaking wave (over the spray particles).
-		_fire_trail = FlipbookFx.play(&"surf_wake", Vector3.ZERO, 3.0, user)
+		_fire_trail = FlipbookFx.play(&"surf_wake", Vector3.ZERO, _dash.strike_radius * 2.0, user)
+	else:
+		_wind = VfxSpawner.play(VfxSpawner.load_recipe("air/trail"), Transform3D(Basis(), Vector3.UP * 0.9), 1.0, user)
 	_trail = CPUParticles3D.new()
 	_trail.amount = 48
 	_trail.lifetime = 0.5
@@ -170,7 +185,7 @@ func _shake(strength: float) -> void:
 	if feel != null:
 		feel.call("shake", strength, user.global_position)
 
-## Flame Dash (the fire trail style) draws PhotoCraft flipbooks; water and air keep their particles.
+## Flame Dash (the fire trail style) draws 3D recipes; water keeps its flipbooks, air its particles.
 func _fire() -> bool:
 	return _dash != null and _dash.trail_style == DashStrikeDefinition.TrailStyle.FIRE
 

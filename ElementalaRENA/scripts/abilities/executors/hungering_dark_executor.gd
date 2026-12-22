@@ -31,7 +31,7 @@ func activate(aim: AimContext) -> bool:
 		var double := node as ShadowDoubleExecutor
 		if double != null and double.user == user and double.get_double() != null:
 			_maws.append({"maw": _build_maw(), "double": double, "swallowed": []})
-	Sound.play(&"wind_gust", user.global_position + Vector3.UP, -6.0, 0.2)
+	Sound.play(&"shadow_cast", user.global_position + Vector3.UP, -6.0, 0.2)
 	return true
 
 func release(aim: AimContext) -> void:
@@ -76,7 +76,6 @@ func _physics_process(delta: float) -> void:
 			double.set_facing_override(facing)
 		var center := maw_center_of(body)
 		maw.global_position = center
-		maw.rotate_object_local(Vector3.FORWARD, delta * 4.0)
 		_swallow_near(entry, center)
 		for projectile in entry["swallowed"]:
 			if is_instance_valid(projectile):
@@ -152,8 +151,8 @@ func _fire(aim: AimContext) -> void:
 		orb.setup(user, _shadow, direction, entry["swallowed"], 1.0 if double == null else _shadow.mirror_damage_scale)
 		Vfx.scene_root().add_child(orb)
 		orb.global_position = spawn
-		Vfx.burst(spawn, _shadow.shadow_color, 14, 6.0, 0.08, 0.3, 0.0, direction, 30.0)
-	Sound.play(&"nova", maw_center(), -6.0)
+		VfxSpawner.play_at("shadow/splash", spawn, 1.2, direction)
+	Sound.play(&"shadow_burst", maw_center(), -6.0)
 	_end()
 
 ## A maw whose body is gone lets its catch go, harmlessly.
@@ -168,31 +167,7 @@ func _build_maw() -> Node3D:
 	maw.top_level = true
 	user.add_child(maw)
 	maw.global_position = maw_center()
-	var core := SphereMesh.new()
-	core.radius = 0.55
-	core.height = 1.1
-	core.radial_segments = 10
-	core.rings = 6
-	var core_material := StandardMaterial3D.new()
-	core_material.albedo_color = Color(0.01, 0.0, 0.02, 0.9)
-	core_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	core_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core.material = core_material
-	var core_node := MeshInstance3D.new()
-	core_node.mesh = core
-	core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	maw.add_child(core_node)
-	var rim := TorusMesh.new()
-	rim.inner_radius = 0.58
-	rim.outer_radius = 0.7
-	rim.rings = 12
-	rim.ring_segments = 4
-	rim.material = Vfx.glow_material(Color(_shadow.shadow_color, 0.9), 2.0)
-	var rim_node := MeshInstance3D.new()
-	rim_node.mesh = rim
-	rim_node.rotation.x = PI * 0.5
-	rim_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	maw.add_child(rim_node)
+	VfxSpawner.play(VfxSpawner.load_recipe("shadow/maw"), Transform3D.IDENTITY, _shadow.maw_radius, maw)
 	maw.scale = Vector3.ONE * 0.2
 	maw.create_tween().tween_property(maw, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return maw
@@ -207,6 +182,9 @@ func _end() -> void:
 	_maws.clear()
 	_shadow = null
 	finish()
+
+func is_charging() -> bool:
+	return not _fired
 
 func cancel() -> void:
 	if _shadow != null:
@@ -238,28 +216,8 @@ class ShadowOrb extends Node3D:
 		_scale = damage_scale
 
 	func _ready() -> void:
-		var core := SphereMesh.new()
-		core.radius = 0.32 + 0.05 * mini(_carried.size(), 4)
-		core.height = core.radius * 2.0
-		core.material = Vfx.glow_material(Color(0.06, 0.02, 0.1, 0.95), 0.6, false)
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = core
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mesh)
-		var rim := CPUParticles3D.new()
-		rim.amount = 26
-		rim.lifetime = 0.5
-		rim.local_coords = false
-		rim.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		rim.emission_sphere_radius = core.radius
-		rim.direction = Vector3.ZERO
-		rim.spread = 180.0
-		rim.initial_velocity_min = 0.2
-		rim.initial_velocity_max = 0.6
-		rim.gravity = Vector3.ZERO
-		Vfx.style_glow_particles(rim, _shadow.shadow_color, 0.05)
-		add_child(rim)
-		rim.emitting = true
+		Vfx.glide(self)
+		VfxSpawner.play(VfxSpawner.load_recipe("shadow/orb"), Transform3D.IDENTITY, 0.75 + 0.1 * mini(_carried.size(), 4), self)
 
 	func _physics_process(delta: float) -> void:
 		if _done:
@@ -310,9 +268,8 @@ class ShadowOrb extends Node3D:
 			toward = (toward + Vector3(randf_range(-0.08, 0.08), randf_range(-0.03, 0.05), randf_range(-0.08, 0.08))).normalized()
 			shot.deflect(source, toward * float(shot.get_meta(&"swallow_speed", 20.0)), _scale)
 		_carried.clear()
-		ShadowFx.puff(global_position, 30)
-		Vfx.ring(global_position - Vector3.UP, _shadow.orb_burst_radius * 1.2, _shadow.shadow_color, 0.3, 0.3)
-		Sound.play(&"nova", global_position, -4.0)
+		VfxSpawner.play_at("shadow/burst", global_position - Vector3.UP * 0.6, _shadow.orb_burst_radius)
+		Sound.play(&"shadow_burst", global_position, -4.0)
 		queue_free()
 
 	func _nearest_enemy(within: float) -> Node3D:

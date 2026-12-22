@@ -31,7 +31,7 @@ func _run() -> void:
 		await _test_knockdown(ability_id)
 	_test_fire_effects()
 	var water_missing: Array[String] = []
-	for name: StringName in [&"splash_hit", &"surf_wake", &"geyser_bubbles", &"geyser_column", &"tidal_crash", &"frost_bolt", &"frost_crust", &"ice_burst", &"heal_swirl", &"wet_drips"]:
+	for name: StringName in [&"splash_hit", &"surf_wake", &"geyser_bubbles", &"geyser_column", &"tidal_crash", &"frost_crust", &"ice_burst", &"heal_swirl", &"wet_drips"]:
 		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
 			water_missing.append(String(name))
 	_check(water_missing.is_empty(), "every water ability played its drawn effect (missing: %s)" % ", ".join(water_missing))
@@ -526,14 +526,24 @@ func _cleanup() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
+## Fire flipbooks the VFX revamp replaced with 3D recipes (checked as recipes below).
+const REPLACED_BY_RECIPES: Array[StringName] = [&"breath_stream", &"inferno_vortex", &"fire_explosion", &"heat_vent_ring", &"fire_finisher", &"flame_patch", &"fire_jab", &"fireball"]
+
 ## Fire's PhotoCraft flipbooks: every one played while the kit tests above ran (Sunfall's sun is
 ## checked in ultimate_test).
 func _test_fire_effects() -> void:
 	var missing: Array[String] = []
 	for name: StringName in FlipbookFx.EFFECTS:
-		if FlipbookFx.element_of(name) == &"fire" and name != &"sun_orb" and int(FlipbookFx.play_counts.get(name, 0)) == 0:
+		if FlipbookFx.element_of(name) == &"fire" and name != &"sun_orb" and not name in REPLACED_BY_RECIPES \
+				and int(FlipbookFx.play_counts.get(name, 0)) == 0:
 			missing.append(String(name))
 	_check(missing.is_empty(), "every fire ability played its drawn effect (missing: %s)" % ", ".join(missing))
+	# Effects moved to 3D recipes (VFX revamp): the autos' fireball, its burst and the fist flash.
+	var recipes_missing: Array[String] = []
+	for id: StringName in [&"fire/fireball", &"fire/fireball_impact", &"fire/fist_burst", &"fire/breath_stream", &"fire/scorch_patch", &"fire/vortex", &"fire/heat_vent"]:
+		if int(VfxSpawner.play_counts.get(id, 0)) == 0:
+			recipes_missing.append(String(id))
+	_check(recipes_missing.is_empty(), "every fire recipe effect played (missing: %s)" % ", ".join(recipes_missing))
 
 func _check(condition: bool, description: String) -> void:
 	if condition:

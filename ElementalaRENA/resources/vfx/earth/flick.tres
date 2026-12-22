@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_6dfac"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_earth_spark.tres" id="2_503co"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_mvafy"]
+
+[sub_resource type="Gradient" id="Gradient_0ar04"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_n2w2j"]
+gradient = SubResource("Gradient_0ar04")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_u1688"]
+particle_flag_align_y = true
+direction = Vector3(0, 0.3, 0)
+spread = 180.0
+initial_velocity_min = 1.0
+initial_velocity_max = 2.6
+gravity = Vector3(0, -5.5, 0)
+scale_min = 0.14
+scale_max = 0.3
+color_ramp = SubResource("GradientTexture1D_n2w2j")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_y2lc0"]
+script = ExtResource("1_6dfac")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("2_503co")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.28
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 4
+particle_process = SubResource("ParticleProcessMaterial_u1688")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.28
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("3_mvafy")
+id = &"earth/flick"
+layers = Array[ExtResource("1_6dfac")]([SubResource("Resource_y2lc0")])
+life = 0.0
+loop = false

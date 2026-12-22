@@ -26,6 +26,7 @@ behavior_type = 4
 cooldown_seconds = 6.0
 executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/earth_raise"
+cast_start_seconds = 0.28
 cast_animation_speed = 1.5
 cast_full_body = false
 cast_sound = &""

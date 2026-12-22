@@ -9,7 +9,7 @@ PALETTES = {   # material: rival base colour (emission follows where the materia
     # Fire: obsidian and gold instead of crimson.
     "fire": {"FF_Cloth_Crimson": (0.07, 0.07, 0.09), "FF_Armor_Crimson": (0.55, 0.42, 0.12), "FF_Cloth_DarkRed": (0.3, 0.22, 0.06),
              "FF_Hair_Crimson": (0.08, 0.08, 0.1), "FF_Hair_Dark": (0.03, 0.03, 0.04), "FF_Hair_Ember": (0.95, 0.7, 0.2),
-             "FF_Gem_Ember": (1.0, 0.75, 0.2), "FF_Metal_Ember": (0.9, 0.7, 0.25)},
+             "FF_Gem_Ember": (1.0, 0.75, 0.2), "FF_Metal_Ember": (0.9, 0.7, 0.25), "face_brows_fire": (0.05, 0.05, 0.06)},
     # Water: teal and white-haired instead of royal blue.
     "water": {"WF_Cloth_Royal": (0.02, 0.25, 0.25), "WF_Cloth_Cyan": (0.3, 0.75, 0.7), "WF_Cloth_DeepBlue": (0.02, 0.12, 0.12),
               "WF_Hair_Royal": (0.85, 0.88, 0.92), "WF_Hair_Navy": (0.55, 0.6, 0.7), "WF_Hair_Tip": (0.4, 0.85, 0.8),

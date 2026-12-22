@@ -7,8 +7,8 @@ extends Resource
 @export_range(0.1, 5.0, 0.05) var combo_reset_seconds: float = 0.9
 @export_range(0.0, 0.5, 0.01) var input_buffer_seconds: float = 0.16
 @export var element_id: StringName = &""
-## Optional: a hold-and-release attack the click starts instead while airborne or on a rope
-## (Steel's Momentum Strike). Must also be in the element's abilities.
+## Optional: a hold-and-release attack the click starts instead while airborne
+## (Steel's Sky Cleave). Must also be in the element's abilities.
 @export var air_charge_attack: AbilityDefinition
 
 func duration_for(index: int) -> float:

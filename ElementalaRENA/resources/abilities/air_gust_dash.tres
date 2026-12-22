@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 direction_source = 1
 dash_speed = 26.0
 dash_duration = 0.22
@@ -33,9 +34,10 @@ behavior_type = 3
 cooldown_seconds = 4.0
 executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/dash_glide"
+cast_start_seconds = 0.03
 cast_animation_speed = 1.0
 cast_full_body = true
-cast_sound = &"whoosh"
+cast_sound = &"air_dash"
 cast_sound_volume_db = 0.0
 heat_cost = 0.0
 knockback_force = 12

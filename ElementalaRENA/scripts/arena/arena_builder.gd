@@ -301,8 +301,8 @@ func _build_box_boundary(bounds: Rect2) -> void:
 			shape.position = Vector3(bounds.position.x if side == 2 else bounds.end.x, 20.0, centre.y)
 		body.add_child(shape)
 
-## Bakes the navigation mesh from every static collider inside `area`, in the background.
-func _bake_navigation(area: AABB) -> void:
+## Navigation settings shared by every map: static colliders inside `area`, sized for a fighter.
+func _nav_settings(area: AABB) -> NavigationMesh:
 	var nav_mesh := NavigationMesh.new()
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav_mesh.geometry_collision_mask = 1
@@ -313,7 +313,13 @@ func _bake_navigation(area: AABB) -> void:
 	nav_mesh.agent_max_climb = 0.5
 	nav_mesh.agent_max_slope = 40.0
 	nav_mesh.filter_baking_aabb = area
-	_nav_region.navigation_mesh = nav_mesh
+	return nav_mesh
+
+## Bakes the navigation mesh from every static collider inside `area`, in the background.
+func _bake_navigation(area: AABB) -> void:
+	if not is_inside_tree():                                     # the menu swaps stages at once
+		return
+	_nav_region.navigation_mesh = _nav_settings(area)
 	_nav_region.bake_finished.connect(func() -> void:
 		add_to_group(&"navigation_ready")
 		navigation_ready.emit(), CONNECT_ONE_SHOT)

@@ -20,6 +20,7 @@ behavior_type = 1
 cooldown_seconds = 4.0
 executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/double_push"
+cast_start_seconds = 0.04
 cast_animation_speed = 1.5
 cast_full_body = false
 cast_sound = &"wind_gust"

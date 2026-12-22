@@ -1,4 +1,6 @@
 # VFX Flipbooks
+> **Superseded 2026-12-22 (D76) by [[Painted VFX]].** History only: none of these sheets are drawn in the game any more.
+
 Every element's hit is a cel flipbook: four **white** layers (glow, rim, mid, core), each a 1024 px sheet of 4×4 = 16 frames, nothing within 4 px of a cell edge. The game tints and stacks them (`Vfx.FLIPBOOK_LAYERS`, `Vfx.ELEMENT_TINTS`), glow behind and core in front, and plays them once from `Vfx.element_burst` on hits of 6+ damage (`DamageService`).
 
 | Element | Source | Played as |

@@ -13,6 +13,7 @@ description = "An instant bolt to the enemy nearest your aim that jumps on to ot
 behavior_type = 0
 cooldown_seconds = 4.0
 cast_animation = &"bend/bolt_throw"
+cast_start_seconds = 0.05
 cast_animation_speed = 1.4
 cast_full_body = false
 cast_sound = &"zap"

@@ -11,6 +11,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	await _test_sinkhole_and_placement()
+	await _test_tick_feedback()
 	await _test_vortex()
 	await _test_tuning()
 	await _test_right_click()
@@ -74,6 +75,53 @@ func _test_sinkhole_and_placement() -> void:
 	_check(rival_health.current_health < rival_health.maximum_health - 20.0, "and it hurts (%.0f)" % rival_health.current_health)
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
+
+## Damage that ticks (Sinkhole's churn, Cyclone, the Typhoon's hold) tells the caster whether it
+## touches: an impact and the hit marker (GameFeel.hit_dealt) on a hit, neither on a miss.
+func _test_tick_feedback() -> void:
+	var cyclone := (load("res://resources/abilities/air_cyclone.tres") as CycloneDefinition).duplicate() as CycloneDefinition
+	cyclone.travel_speed = 0.0
+	cyclone.tick_interval = 0.1
+	var typhoon := cyclone.duplicate() as CycloneDefinition
+	typhoon.hold_aloft = true
+	var sinkhole := load("res://resources/abilities/earth_ground_shatter.tres") as SinkholeDefinition
+	for definition: AbilityDefinition in [sinkhole, cyclone, typhoon]:
+		var parts := await _arena(2 if definition is SinkholeDefinition else 3)
+		var player := parts[1] as CharacterMovement
+		var rival := parts[2] as CharacterMovement
+		var health := HealthComponent.find_on(rival)
+		var label := "Sinkhole" if definition is SinkholeDefinition else ("Typhoon" if definition == typhoon else "Cyclone")
+		var marks: Array[float] = []
+		var on_dealt := func(_fighter: Node3D, _at: Vector3, amount: float) -> void: marks.append(amount)
+		GameFeel.hit_dealt.connect(on_dealt)
+		for reached: bool in [false, true]:
+			marks.clear()
+			health.current_health = health.maximum_health
+			var impacts_before := int(VfxSpawner.play_counts.get(&"shared/hit_light", 0))
+			var effect: Node3D
+			if definition is SinkholeDefinition:
+				var pit := SinkholeExecutor.SinkholeEffect.new()
+				pit.setup(player, sinkhole)
+				effect = pit
+			else:
+				var storm := Cyclone.new()
+				storm.configure(player, definition as CycloneDefinition, Vector3.FORWARD)
+				effect = storm
+			effect.position = rival.global_position + (Vector3.ZERO if reached else Vector3(9.0, 0.0, 0.0))
+			add_child(effect)
+			for _step in range(60):
+				await get_tree().physics_frame
+			var lost := health.maximum_health - health.current_health
+			var impacts := int(VfxSpawner.play_counts.get(&"shared/hit_light", 0)) - impacts_before
+			if reached:
+				_check(lost > 0.0 and impacts > 0 and not marks.is_empty(), "%s's ticks show an impact and the hit marker (%d and %d for %.1f damage)" % [label, impacts, marks.size(), lost])
+			else:
+				_check(lost <= 0.0 and impacts == 0 and marks.is_empty(), "%s that catches nobody shows neither" % label)
+			effect.queue_free()
+			await get_tree().process_frame
+		GameFeel.hit_dealt.disconnect(on_dealt)
+		(parts[0] as Node).queue_free()
+		await get_tree().process_frame
 
 func _test_vortex() -> void:
 	var parts := await _arena(0)
@@ -340,7 +388,7 @@ func _test_auto_homing() -> void:
 	await get_tree().create_timer(0.3).timeout
 	shot = _fire_auto(player, to_rival.rotated(Vector3.UP, deg_to_rad(-5.0)), rival, auto.homing_turn_degrees)
 	await get_tree().physics_frame
-	rival.dodge_reference = Vector3.FORWARD
+	rival.aim_forward = Vector3.FORWARD
 	rival.set_move_direction(Vector3.LEFT)
 	rival.dodge()
 	await get_tree().physics_frame
@@ -377,8 +425,8 @@ func _test_pacing_rules() -> void:
 		var total := 0.0
 		for attack in combo.attacks:
 			total += _attack_damage(attack)
-		# D61: Steel's greatsword is the one exception (owner: "slow but it attacks hard"), capped at 20 %.
-		var cap := 56.0 if element.element_id == &"steel" else 28.0
+		# D61/D65: Steel's slow greatsword is the one exception, slightly above the rest.
+		var cap := 35.0 if element.element_id == &"steel" else 28.0
 		_check(total > 0.0 and total <= cap + 0.01, "%s: a full 3-hit combo deals at most %d%% of 280 HP (%.1f)" % [element.display_name, roundi(cap / 2.8), total])
 		_check(combo.duration_for(2) >= 0.7, "%s: the finisher has a real recovery (%.2f s)" % [element.display_name, combo.duration_for(2)])
 	var lightning := load("res://resources/elements/lightning.tres") as ElementDefinition

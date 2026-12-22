@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_flipbook_mix.gdshader" id="1_580ru"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/ramps/shadow.tres" id="2_61oxy"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/ink_splat.png" id="3_cdi46"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_580ru")
+shader_parameter/billboard_mode = 1
+shader_parameter/soft_distance = null
+shader_parameter/sheet = ExtResource("3_cdi46")
+shader_parameter/ramp = ExtResource("2_61oxy")
+shader_parameter/frames = null
+shader_parameter/held_frames = false
+shader_parameter/loop = null
+shader_parameter/fps = null
+shader_parameter/use_particle_age = null
+shader_parameter/erosion = null
+shader_parameter/edge_soft = null
+shader_parameter/value_scale = null
+shader_parameter/value_bias = null
+shader_parameter/opacity = null
+shader_parameter/emission_boost = 1.0

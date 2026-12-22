@@ -31,7 +31,7 @@ const SPLASH_POSES: Dictionary = {
 	&"water": {"clip": &"bend/guard_water", "yaw": 205.0, "time": 0.35},
 	&"earth": {"clip": &"bend/earth_stomp", "yaw": 200.0, "time": 0.2},
 	&"air": {"clip": &"mixamo/MmaHighKick", "yaw": 210.0, "time": 0.35},
-	&"lightning": {"clip": &"bend/bolt_throw", "yaw": 210.0, "time": 0.2},
+	&"lightning": {"clip": &"bend/bolt_throw", "yaw": 210.0, "time": 0.2, "hold": true},
 	&"shadow": {"clip": &"bend/breath_stance", "yaw": 205.0, "time": 0.35},
 	# Owner 2026-12-19: lounging (Mixamo "Male Sitting Pose"), seen from high up so the kasa hides
 	# his face, leaning back on his greatsword planted in the ground.
@@ -130,6 +130,7 @@ func _capture(index: int, palette: int, path: String, time: float = -1.0) -> voi
 		source.play(pose["clip"])
 		source.seek(float(pose["time"]), true)
 		source.pause()
+		await get_tree().create_timer(1.0).timeout   # hanging cloth and hair settle into the pose
 	else:
 		# Step the animation by hand so the pose lands on the exact clip time every run.
 		tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

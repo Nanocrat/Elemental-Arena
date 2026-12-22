@@ -4,6 +4,10 @@ Poses are written as directions in armature space (the character faces -Y, +Z is
 "point the right upper arm forward", "lean the chest forward 15 degrees", "lift the right knee".
 Each pose starts from the first frame of Idle_Loop, so unlisted bones stay natural.
 
+The keys are baked to every frame (see `build`): joints follow the poses through springs, the arms a
+little behind the body, so strikes follow through and settle instead of freezing; standing clips keep
+their feet planted with leg IK and pick a foot up when it has to move.
+
 Run (from the project folder):
   blender -b --factory-startup --python tools/blender/build_bending_anims.py -- <UAL1_Standard.glb> <out.glb> [preview_dir]
 """
@@ -13,12 +17,14 @@ import os
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 SOURCE, OUT = ARGS[0], ARGS[1]
 PREVIEW_DIR = ARGS[2] if len(ARGS) > 2 else None
-FPS = 30
+ONLY = os.environ.get("BEND_ONLY", "").split()   # quick tries of a few clips; the game needs them all
+FPS = 60
 
 F = Vector((0, -1, 0))   # forward
 B = Vector((0, 1, 0))    # back
@@ -60,6 +66,12 @@ bpy.context.view_layer.update()
 BASE = {pb.name: pb.matrix_basis.copy() for pb in ARM.pose.bones}
 ARM.animation_data.action = None
 HIERARCHY = [pb.name for pb in ARM.pose.bones]  # parents come before children
+for _name, _basis in BASE.items():
+    ARM.pose.bones[_name].matrix_basis = _basis
+bpy.context.view_layer.update()
+REST_JOINT = {pb.name: pb.head.copy() for pb in ARM.pose.bones}
+REST_FOOT = {sfx: ARM.pose.bones[f"foot_{sfx}"].matrix.to_quaternion() for sfx in "lr"}
+SOLE = min(REST_JOINT["ball_l"].z, REST_JOINT["ball_r"].z)
 
 
 def reset_pose():
@@ -78,8 +90,20 @@ def point(bone, direction):
     bpy.context.view_layer.update()
 
 
+SPIN = []
+
+
 def rotate(bone, axis, degrees):
-    """Rotates `bone` about an armature-space axis through its head (lean, twist, spin)."""
+    """Rotates `bone` about an armature-space axis through its head (lean, twist, spin). Spinning the
+    pelvis turns the finished pose, whenever it is called: `point` aims limbs in armature space, so a
+    limb posed after the spin would stay behind while the torso turns."""
+    if bone == "pelvis":
+        SPIN.append((axis, degrees))
+        return
+    turn_bone(bone, axis, degrees)
+
+
+def turn_bone(bone, axis, degrees):
     pb = ARM.pose.bones[bone]
     m = pb.matrix.copy()
     rot = Matrix.Rotation(math.radians(degrees), 3, Vector(axis))
@@ -120,73 +144,217 @@ def twist(degrees):
         rotate(bone, (0, 0, 1), degrees * share)
 
 
-def legs_squat(depth):
-    shift("pelvis", (0, 0, -depth))
+def place_foot(sfx, ankle, knee_hint=None):
+    """Two-bone leg IK: puts the ankle at `ankle` (armature space), the knee bending toward knee_hint."""
+    bones = ARM.pose.bones
+    hip = bones[f"thigh_{sfx}"].head.copy()
+    upper = (REST_JOINT[f"calf_{sfx}"] - REST_JOINT[f"thigh_{sfx}"]).length
+    lower = (REST_JOINT[f"foot_{sfx}"] - REST_JOINT[f"calf_{sfx}"]).length
+    reach = ankle - hip
+    span = min(reach.length, (upper + lower) * 0.999)
+    direction = reach.normalized()
+    hint = (knee_hint - hip) if knee_hint else F
+    bend = hint - direction * hint.dot(direction)
+    bend = bend.normalized() if bend.length > 1e-4 else F
+    along = (upper * upper - lower * lower + span * span) / (2.0 * span)
+    knee = hip + direction * along + bend * math.sqrt(max(upper * upper - along * along, 0.0))
+    point(f"thigh_{sfx}", knee - hip)
+    point(f"calf_{sfx}", hip + direction * span - bones[f"calf_{sfx}"].head)
+
+
+def set_world_rotation(bone, rotation):
+    pb = ARM.pose.bones[bone]
+    pb.matrix = Matrix.Translation(pb.matrix.translation) @ rotation.to_matrix().to_4x4()
+    bpy.context.view_layer.update()
+
+
+def feet(ahead=0.0, apart=0.0, lead=-1):
+    """Plants both feet flat: the lead foot `ahead` in front, the other behind, `apart` wider."""
     for s in (1, -1):
         sfx = "r" if s > 0 else "l"
-        point(f"thigh_{sfx}", n(D * 0.9, F * (depth * 4.0), side_vec(s) * 0.12))
-        point(f"calf_{sfx}", n(D * 0.95, B * (depth * 3.0)))
+        step = ahead * (0.55 if s == lead else -0.45)
+        place_foot(sfx, REST_JOINT[f"foot_{sfx}"] + F * step + side_vec(s) * apart)
+        set_world_rotation(f"foot_{sfx}", REST_FOOT[sfx])
+
+
+def lunge(depth=0.06, ahead=0.3, weight=0.0, lead=-1):
+    """A striking stance: hips `depth` lower and `weight` forward over staggered feet (left foot leads,
+    as in every combo, so chained hits keep their feet)."""
+    shift("pelvis", F * weight + D * depth)
+    feet(ahead, 0.03, lead)
+
+
+def legs_squat(depth):
+    shift("pelvis", D * depth)
+    feet(0.0, depth * 0.35)
 
 
 # ------------------------------------------------------------------ moves (time in seconds -> pose function)
 
+def drive(depth, ahead, weight, turn=0.0, heel=0.0):
+    """A strike from the ground up (clips in PIVOT): hips `depth` lower, `weight` forward over a long stance and
+    turned `turn` degrees (+ brings the right side forward), the back heel lifted `heel` degrees. Left foot leads."""
+    turn_bone("pelvis", (0, 0, 1), turn)
+    shift("pelvis", F * weight + D * depth)
+    for sfx, side, step in (("l", -1, 0.55), ("r", 1, -0.45)):
+        lifted = heel if sfx == "r" else 0.0
+        pitch = Quaternion((0, 0, 1), math.radians(turn * 0.4 if sfx == "r" else 0.0)) @ Quaternion((1, 0, 0), math.radians(lifted))
+        ball = REST_JOINT[f"ball_{sfx}"] + F * ahead * step + side_vec(side) * 0.035
+        ankle = ball + pitch @ (REST_JOINT[f"foot_{sfx}"] - REST_JOINT[f"ball_{sfx}"])
+        place_foot(sfx, ankle, ankle + F * 0.8 + U * 0.5 + side_vec(side) * 0.16)
+        set_world_rotation(f"foot_{sfx}", pitch @ REST_FOOT[sfx])
+
+
+def fist_at_hip(s):
+    sfx = "r" if s > 0 else "l"
+    point(f"upperarm_{sfx}", n(D * 0.62, B * 0.7, side_vec(s) * 0.34))
+    point(f"lowerarm_{sfx}", n(F * 0.95, D * 0.12, side_vec(s) * 0.05))
+
+
+def balance(s):
+    """The free arm opens out and back, wrist high: it answers the striking one."""
+    sfx = "r" if s > 0 else "l"
+    point(f"upperarm_{sfx}", n(side_vec(s) * 0.8, B * 0.4, D * 0.35))
+    point(f"lowerarm_{sfx}", n(side_vec(s) * 0.65, B * 0.1, U * 0.6))
+    point(f"hand_{sfx}", n(side_vec(s) * 0.8, D * 0.3))
+
+
+def stand_ready():
+    drive(0.05, 0.32, 0.0)
+    guard(1); guard(-1)
+
+
 def palm_strike(s):
-    other = -s
-    def ready():
-        guard(s); guard(other)
     def strike():
-        twist(28 * s); lean(6)
+        drive(0.1, 0.5, 0.1, 20 * s, 24 if s > 0 else 8)
+        twist(20 * s); lean(8)
         arm_out(s, n(F, side_vec(s) * 0.05, D * 0.04))
-        point(f"upperarm_{'r' if other > 0 else 'l'}", n(side_vec(other) * 0.3, D * 0.7, B * 0.45))
-        point(f"lowerarm_{'r' if other > 0 else 'l'}", n(F * 0.5, U * 0.7))
-    return [(0.0, ready), (0.1, strike), (0.22, strike), (0.5, ready)]
+        fist_at_hip(-s)
+    return [(0.0, stand_ready), (0.1, strike), (0.2, strike), (0.62, stand_ready)]
+
+
+def sword_hurl():
+    """Steel hurls his greatsword: the whole body winds back round it, then legs, hips and arm let it go in turn."""
+    def wind():
+        drive(0.13, 0.5, -0.09, -28, 0)
+        twist(-30); lean(-3)
+        point("upperarm_r", n(B * 0.75, side_vec(1) * 0.6, U * 0.1))
+        point("lowerarm_r", n(B * 0.55, side_vec(1) * 0.35, U * 0.6))
+        point("upperarm_l", n(F * 0.95, U * 0.05, side_vec(-1) * 0.2))
+        point("lowerarm_l", n(F, U * 0.1))
+        rotate("Head", (0, 0, 1), 34)
+    def hurl():
+        drive(0.13, 0.66, 0.13, 26, 34)
+        twist(30); lean(15)
+        arm_out(1, n(F, U * 0.06))
+        fist_at_hip(-1)
+        rotate("Head", (0, 0, 1), -30)
+    def follow():
+        drive(0.19, 0.68, 0.17, 32, 40)
+        twist(34); lean(25)
+        point("upperarm_r", n(F * 0.8, D * 0.6, side_vec(-1) * 0.12))
+        point("lowerarm_r", n(F * 0.6, D * 0.75, side_vec(-1) * 0.3))
+        fist_at_hip(-1)
+        rotate("Head", (0, 0, 1), -34)
+    return [(0.0, stand_ready), (0.16, wind), (0.3, hurl), (0.46, follow), (0.95, stand_ready)]
+
+
+def earth_fist(s):
+    """Earth's punch: sinks into a deep stance with the fist at the hip, then hips, shoulders and fist go
+    through together and stay there, heavy."""
+    def chamber():
+        drive(0.13, 0.5, -0.07, -20 * s)
+        twist(-20 * s); lean(4)
+        fist_at_hip(s)
+        point(f"upperarm_{'r' if s < 0 else 'l'}", n(F * 0.85, D * 0.45, side_vec(-s) * 0.2))
+        point(f"lowerarm_{'r' if s < 0 else 'l'}", n(F * 0.7, U * 0.5, side_vec(s) * 0.15))
+    def through(depth, weight, more):
+        def pose():
+            drive(depth, 0.72, weight, (22 + more) * s, 14 if s > 0 else 0)
+            twist((22 + more) * s); lean(9)
+            arm_out(s, n(F, side_vec(s) * 0.04, D * 0.05))
+            point(f"hand_{'r' if s > 0 else 'l'}", n(F, D * 0.04))
+            fist_at_hip(-s)
+        return pose
+    return [(0.0, stand_ready), (0.08, chamber), (0.16, through(0.18, 0.1, 0)), (0.3, through(0.2, 0.13, 4)), (0.78, stand_ready)]
+
+
+def bolt_jab(s):
+    """Lightning's strike: a flick off the back foot, out and straight back."""
+    def coil():
+        drive(0.07, 0.46, 0.02, -6 * s, 18)
+        twist(-10 * s); lean(4)
+        guard(1); guard(-1)
+    def snap():
+        drive(0.07, 0.52, 0.1, 18 * s, 32 if s > 0 else 20)
+        twist(24 * s); lean(9)
+        arm_out(s, n(F, side_vec(s) * 0.02, U * 0.03))
+        point(f"hand_{'r' if s > 0 else 'l'}", F)
+        guard(-s)
+    def ready():
+        drive(0.06, 0.46, 0.03, 0.0, 14)
+        guard(1); guard(-1)
+    return [(0.0, ready), (0.05, coil), (0.1, snap), (0.16, snap), (0.4, ready)]
 
 
 def double_push():
     def gather():
+        lunge(0.04, 0.2, -0.04)
         lean(-5)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
             point(f"upperarm_{sfx}", n(D * 0.6, B * 0.45, side_vec(s) * 0.35))
             point(f"lowerarm_{sfx}", n(F * 0.7, U * 0.55, -side_vec(s) * 0.2))
     def push():
+        lunge(0.09, 0.4, 0.09)
         lean(14)
         for s in (1, -1):
             arm_out(s, n(F, side_vec(s) * 0.12, U * 0.05))
-    return [(0.0, gather), (0.13, push), (0.26, push), (0.55, gather)]
+    return [(0.0, gather), (0.13, push), (0.26, push), (0.62, lambda: (lunge(0.03, 0.22), guard(1), guard(-1)))]
 
 
 def whip_sweep(s):
+    """The whole trunk winds up away from the sweep and carries the arm round; the other arm opens the other way."""
+    sfx = "r" if s > 0 else "l"
     def windup():
-        twist(-35 * s)
-        arm_out(s, n(-side_vec(s) * 0.75, F * 0.6, D * 0.1), 0.15)
+        drive(0.08, 0.36, -0.08, -22 * s)
+        twist(-26 * s); lean(3)
+        # Only the forearm crosses: with the elbow across too, the arm cut through the chest.
+        point(f"upperarm_{sfx}", n(F * 0.9, D * 0.4, side_vec(s) * 0.15))
+        point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.75, F * 0.65))
+        point(f"hand_{sfx}", n(-side_vec(s) * 0.75, F * 0.65, U * 0.35))
         guard(-s)
     def mid():
+        drive(0.13, 0.46, 0.03, 4 * s, 10 if s > 0 else 0)
+        lean(8)
         arm_out(s, n(F, D * 0.05))
         guard(-s)
-    def follow():
-        twist(38 * s)
-        arm_out(s, n(side_vec(s) * 0.9, F * 0.25, U * 0.05))
-        guard(-s)
-    def ready():
-        guard(s); guard(-s)
-    return [(0.0, windup), (0.14, mid), (0.26, follow), (0.36, follow), (0.6, ready)]
+    def follow(more):
+        def pose():
+            drive(0.1, 0.5, 0.09, (22 + more) * s, 22 if s > 0 else 6)
+            twist((26 + more) * s); lean(5)
+            arm_out(s, n(side_vec(s) * 0.9, F * 0.25, U * (0.05 + more * 0.02)))
+            balance(-s)
+        return pose
+    return [(0.0, windup), (0.14, mid), (0.26, follow(0)), (0.36, follow(5)), (0.68, stand_ready)]
 
 
 def earth_raise():
     def low():
+        lunge(0.13, 0.2, 0.0)
         lean(16)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
             point(f"upperarm_{sfx}", n(D * 0.8, F * 0.4, side_vec(s) * 0.2))
             point(f"lowerarm_{sfx}", n(F * 0.6, D * 0.6))
     def high():
+        lunge(0.02, 0.24, 0.02)
         lean(-10)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
             point(f"upperarm_{sfx}", n(F * 0.6, U * 0.7, side_vec(s) * 0.22))
             point(f"lowerarm_{sfx}", n(F * 0.3, U * 0.95))
-    return [(0.0, low), (0.3, high), (0.55, high), (0.85, lambda: (guard(1), guard(-1)))]
+    return [(0.0, low), (0.3, high), (0.55, high), (0.85, lambda: (lunge(0.03, 0.2), guard(1), guard(-1)))]
 
 
 def earth_stomp():
@@ -210,13 +378,17 @@ def earth_stomp():
 
 
 def spin_sweep():
-    def spun(angle):
+    def spun(angle, tuck=True):
         def pose():
             rotate("pelvis", (0, 0, 1), angle)
             for s in (1, -1):
                 arm_out(s, n(side_vec(s) * 0.92, U * 0.18, F * 0.1))
+            if tuck:
+                # Pirouette: up on the left foot, the right knee drawn in.
+                point("thigh_r", n(D * 0.75, F * 0.6, side_vec(1) * 0.25).normalized())
+                point("calf_r", n(D * 0.8, B * 0.6))
         return pose
-    return [(0.0, spun(0)), (0.12, spun(-90)), (0.24, spun(-180)), (0.36, spun(-270)), (0.48, spun(-360)), (0.7, lambda: None)]
+    return [(0.0, spun(0, False)), (0.12, spun(-90)), (0.24, spun(-180)), (0.36, spun(-270)), (0.48, spun(-360, False)), (0.7, lambda: None)]
 
 
 def breath_stance():
@@ -251,40 +423,44 @@ def burst_out():
 def whip_crack(s):
     """Hand cocks back past the ear, then snaps forward and down like cracking a whip."""
     sfx = "r" if s > 0 else "l"
-    def ready():
-        guard(s); guard(-s)
     def cock():
-        twist(-22 * s); lean(-6)
+        drive(0.05, 0.34, -0.09, -16 * s)
+        twist(-20 * s); lean(-7)
         point(f"upperarm_{sfx}", n(U * 0.75, B * 0.35, side_vec(s) * 0.35))
         point(f"lowerarm_{sfx}", n(U * 0.55, B * 0.7))
         point(f"hand_{sfx}", n(B, U * 0.3))
-        guard(-s)
-    def snap():
-        twist(26 * s); lean(10)
-        arm_out(s, n(F, D * 0.18, side_vec(s) * 0.08))
-        point(f"hand_{sfx}", n(F, D * 0.5))
-        guard(-s)
-    return [(0.0, ready), (0.07, cock), (0.15, snap), (0.26, snap), (0.5, ready)]
+        point(f"upperarm_{'l' if s > 0 else 'r'}", n(F * 0.85, D * 0.4, side_vec(-s) * 0.2))
+        point(f"lowerarm_{'l' if s > 0 else 'r'}", n(F * 0.8, U * 0.35))
+    def snap(more):
+        def pose():
+            drive(0.12, 0.54, 0.11, (18 + more) * s, 26 if s > 0 else 8)
+            twist((20 + more) * s); lean(12 + more)
+            arm_out(s, n(F, D * (0.14 + more * 0.03), side_vec(s) * 0.08))
+            point(f"hand_{sfx}", n(F, D * 0.5))
+            balance(-s)
+        return pose
+    return [(0.0, stand_ready), (0.07, cock), (0.15, snap(0)), (0.27, snap(5)), (0.66, stand_ready)]
 
 
 def overhead_slam():
-    """Both arms swing up behind the head, then crash down in front with a crouch."""
-    def ready():
-        guard(1); guard(-1)
+    """Both arms swing up behind the head and he rises with them, then everything crashes down in front."""
     def raise_up():
-        lean(-14)
+        drive(0.0, 0.3, -0.06, 0.0, 12)
+        lean(-16)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
             point(f"upperarm_{sfx}", n(U, B * 0.3, side_vec(s) * 0.15))
             point(f"lowerarm_{sfx}", n(U * 0.8, B * 0.6, -side_vec(s) * 0.15))
-    def slam():
-        lean(24)
-        legs_squat(0.1)
-        for s in (1, -1):
-            sfx = "r" if s > 0 else "l"
-            point(f"upperarm_{sfx}", n(F * 0.8, D * 0.55, side_vec(s) * 0.1))
-            point(f"lowerarm_{sfx}", n(F * 0.7, D * 0.7, -side_vec(s) * 0.1))
-    return [(0.0, ready), (0.18, raise_up), (0.3, slam), (0.48, slam), (0.85, ready)]
+    def slam(more):
+        def pose():
+            drive(0.2 + more * 0.03, 0.62, 0.1, 0.0, 26)
+            lean(26 + more * 4)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                point(f"upperarm_{sfx}", n(F * 0.8, D * (0.55 + more * 0.15), side_vec(s) * 0.1))
+                point(f"lowerarm_{sfx}", n(F * 0.7, D * 0.7, -side_vec(s) * 0.1))
+        return pose
+    return [(0.0, stand_ready), (0.18, raise_up), (0.3, slam(0)), (0.46, slam(1)), (0.95, stand_ready)]
 
 
 def flame_flip():
@@ -404,7 +580,7 @@ def air_recover():
             sfx = "r" if s > 0 else "l"
             point(f"thigh_{sfx}", n(D, F * 0.25, side_vec(s) * 0.2))
             arm_out(s, n(side_vec(s) * 0.8, F * 0.4, D * 0.1), 0.2)
-    return [(0.0, tuck(0)), (0.1, tuck(140)), (0.2, tuck(280)), (0.28, tuck(360)), (0.36, ready), (0.5, lambda: (guard(1), guard(-1)))]
+    return [(0.0, tuck(0)), (0.13, tuck(120)), (0.26, tuck(240)), (0.38, tuck(360)), (0.5, ready), (0.7, lambda: (guard(1), guard(-1)))]
 
 
 def wall_splat():
@@ -449,6 +625,103 @@ def skid_turn():
                 point(f"lowerarm_{sfx}", n(side_vec(s) * 0.7, U * 0.55))
         return pose
     return [(0.0, lambda: None), (0.06, plant(0)), (0.18, plant(-18)), (0.28, plant(-40)), (0.4, lambda: None)]
+
+
+def run_stop():
+    """Pulling up out of a run: the left foot (the one that leads his guard) brakes ahead with the weight held
+    back, the chest carries on over it, then he straightens up over his feet."""
+    def brake():
+        lunge(0.1, 0.62, -0.1)
+        lean(-12); twist(10)
+        point("upperarm_r", n(F * 0.55, D * 0.65, side_vec(1) * 0.45))
+        point("lowerarm_r", n(F * 0.8, U * 0.35))
+        point("upperarm_l", n(B * 0.45, D * 0.7, side_vec(-1) * 0.5))
+        point("lowerarm_l", n(F * 0.35, D * 0.45, side_vec(-1) * 0.35))
+    def carry():
+        lunge(0.16, 0.62, 0.05)
+        lean(16); twist(4)
+        for s in (1, -1):
+            sfx = "r" if s > 0 else "l"
+            point(f"upperarm_{sfx}", n(D * 0.75, F * 0.35, side_vec(s) * 0.5))
+            point(f"lowerarm_{sfx}", n(F * 0.8, D * 0.1, side_vec(s) * 0.1))
+    def settle():
+        lunge(0.04, 0.2)
+        lean(3)
+        guard(1); guard(-1)
+    return [(0.0, brake), (0.14, carry), (0.38, settle), (0.46, settle)]
+
+
+BACK_STANCE = 0.42    # share of the cycle a foot is planted: under half, so both feet are briefly off the ground
+BACK_REACH = (-0.36, 0.48)   # the ball of the foot from under the hip: lands behind him, leaves in front (metres)
+
+
+def back_run():
+    """Running backwards (loops, one second; the game sets the pace): hips low, chest over the feet, quick short
+    steps. The foot reaches back, lands on its ball, takes the weight flat and pushes off ahead of him."""
+    ball = {sfx: REST_JOINT[f"ball_{sfx}"] for sfx in "lr"}
+    to_ankle = {sfx: REST_JOINT[f"foot_{sfx}"] - ball[sfx] for sfx in "lr"}
+    def smooth(u):
+        return u * u * (3 - 2 * u)
+    def leg(sfx, phase):
+        land, leave = BACK_REACH
+        if phase < BACK_STANCE:
+            u = phase / BACK_STANCE
+            along, height = land + (leave - land) * u, 0.0
+            heel = 24.0 * (1 - smooth(min(u / 0.45, 1.0))) + 20.0 * smooth(max((u - 0.7) / 0.3, 0.0))
+        else:
+            u = (phase - BACK_STANCE) / (1 - BACK_STANCE)
+            # Leaves and lands at the ground's own speed, so it neither drags nor stabs.
+            pace = (leave - land) / BACK_STANCE * (1 - BACK_STANCE)
+            along = ((2 * u**3 - 3 * u**2 + 1) * leave + (u**3 - 2 * u**2 + u) * pace
+                     + (-2 * u**3 + 3 * u**2) * land + (u**3 - u**2) * pace)
+            height = 0.15 * math.sin(math.pi * u) ** 1.5
+            heel = 20.0 + 4.0 * u + 26.0 * math.sin(math.pi * u)
+        pitch = Quaternion((1, 0, 0), math.radians(heel))
+        side = side_vec(1 if sfx == "r" else -1)
+        under = Vector((ball[sfx].x, REST_JOINT[f"thigh_{sfx}"].y, ball[sfx].z))
+        point_down = under + F * along + U * height + side * 0.015
+        place_foot(sfx, point_down + pitch @ to_ankle[sfx], point_down + F * 0.8 + U * 0.55 + side * 0.12)
+        set_world_rotation(f"foot_{sfx}", pitch @ REST_FOOT[sfx])
+    def pose_at(phase):
+        def pose():
+            swing = math.cos(2 * math.pi * (phase - 0.02))   # +1 with the left foot back
+            bob = math.cos(4 * math.pi * (phase - BACK_STANCE * 0.5))   # lowest in the middle of each stance
+            shift("pelvis", D * (0.1 + 0.018 * bob) + B * 0.03)
+            turn_bone("pelvis", (0, 0, 1), 7.0 * swing)
+            leg("l", phase % 1.0)
+            leg("r", (phase + 0.5) % 1.0)
+            lean(17.0 + 1.5 * bob)
+            twist(-13.0 * swing)
+            rotate("neck_01", (1, 0, 0), -7.0)
+            rotate("Head", (1, 0, 0), -7.0)
+            for s in (1, -1):
+                sfx = "r" if s > 0 else "l"
+                forward = 0.12 + 0.34 * swing * (1 if s < 0 else -1) * -1
+                point(f"upperarm_{sfx}", n(D * 0.85, F * forward, side_vec(s) * 0.26))
+                point(f"lowerarm_{sfx}", n(F * 0.85, U * (0.3 + 0.35 * forward), -side_vec(s) * 0.22))
+        return pose
+    return [(i / FPS, pose_at(i / FPS)) for i in range(FPS + 1)]
+
+
+def turn_step(s):
+    """Stepping round on the spot towards side s (loops): that foot opens out, the other one follows. The game
+    turns the body meanwhile, so each foot swings ahead of the turn while lifted and drifts back while planted."""
+    near, far = ("r", "l") if s > 0 else ("l", "r")
+    def step(lifted, planted, ahead):
+        def pose():
+            shift("pelvis", D * 0.05 + side_vec(1 if planted == "r" else -1) * 0.035)
+            for sfx, along, height in ((lifted, ahead, 0.1), (planted, -ahead * 0.5, 0.0)):
+                side = 1 if sfx == "r" else -1
+                # Turning towards s carries that side's foot back and the other one forward.
+                way = B if side == s else F
+                place_foot(sfx, REST_JOINT[f"foot_{sfx}"] + way * along + side_vec(side) * 0.04 + U * height)
+                set_world_rotation(f"foot_{sfx}", Quaternion((0, 0, 1), math.radians(-s * along * 160)) @ REST_FOOT[sfx])
+            twist(-14 * s); lean(4)
+            rotate("Head", (0, 0, 1), -12 * s)
+            guard(1); guard(-1)
+        return pose
+    return [(0.0, step(near, far, 0.04)), (0.1, step(near, far, 0.13)), (0.2, step(far, near, 0.04)),
+            (0.3, step(far, near, 0.13)), (0.4, step(near, far, 0.04))]
 
 
 def backstep():
@@ -581,8 +854,8 @@ def ult_gather():
         legs_squat(0.2)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
-            point(f"upperarm_{sfx}", n(D * 0.8, F * 0.4, -side_vec(s) * 0.2))
-            point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.8, D * 0.3, F * 0.2))
+            point(f"upperarm_{sfx}", n(D * 0.7, F * 0.65))
+            point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.75, D * 0.25, F * 0.45))
     def rise(tremble):
         def pose():
             lean(-12)
@@ -627,9 +900,9 @@ def air_dodge_spin():
         rotate("Head", (1, 0, 0), -30)
         for s in (1, -1):
             sfx = "r" if s > 0 else "l"
-            # Arms crossed tight over the chest, legs together and straight behind.
-            point(f"upperarm_{sfx}", n(D * 0.45, F * 0.3, -side_vec(s) * 0.6))
-            point(f"lowerarm_{sfx}", n(-side_vec(s), U * 0.45))
+            # Arms crossed in front of the chest (one forearm outside the other), legs straight behind.
+            point(f"upperarm_{sfx}", n(D * 0.9, F * 0.35, -side_vec(s) * 0.1))
+            point(f"lowerarm_{sfx}", n(-side_vec(s) * 0.75, F * 0.5, D * (0.45 if s > 0 else 0.15)))
             point(f"thigh_{sfx}", n(D * 0.55, B * 0.8, -side_vec(s) * 0.05))
             point(f"calf_{sfx}", n(B * 0.85, D * 0.45))
     def prep():
@@ -825,17 +1098,19 @@ def guard_earth():
 def vacuum_cast():
     """Vacuum: thrust an open palm out, then clench and yank it back."""
     def reach():
+        lunge(0.07, 0.34, 0.06)
         twist(20)
         arm_out(1, n(F, U * 0.12), 0.0)
         point("hand_r", n(F * 0.2, U))
         guard(-1)
     def yank():
+        lunge(0.09, 0.3, -0.07)
         twist(-10)
         lean(-6)
         point("upperarm_r", n(B * 0.25, D * 0.6, side_vec(1) * 0.45))
         point("lowerarm_r", n(F * 0.5, U * 0.65))
         guard(-1)
-    return [(0.0, lambda: (guard(1), guard(-1))), (0.12, reach), (0.24, reach), (0.36, yank), (0.62, lambda: (guard(1), guard(-1)))]
+    return [(0.0, lambda: (guard(1), guard(-1))), (0.12, reach), (0.24, reach), (0.36, yank), (0.75, lambda: (lunge(0.03, 0.2), guard(1), guard(-1)))]
 
 
 def thunder_clap():
@@ -878,19 +1153,21 @@ def rail_charge():
 def bolt_throw():
     """Chain Lightning: arm cocked high behind, then snapped forward, two fingers pointing."""
     def cock():
-        twist(-24)
-        lean(-4)
+        drive(0.08, 0.48, -0.03, -10, 10)
+        twist(-18); lean(-3)
         point("upperarm_r", n(U * 0.6, B * 0.5, side_vec(1) * 0.3))
         point("lowerarm_r", n(U, B * 0.4))
-        guard(-1)
-    def snap():
-        twist(30)
-        lean(12)
-        arm_out(1, n(F, D * 0.05), 0.0)
-        point("hand_r", n(F, D * 0.1))
-        point("upperarm_l", n(B * 0.4, D * 0.7, side_vec(-1) * 0.3))
-        point("lowerarm_l", n(F * 0.3, U * 0.5))
-    return [(0.0, lambda: (guard(1), guard(-1))), (0.08, cock), (0.16, snap), (0.28, snap), (0.42, lambda: (guard(1), guard(-1)))]
+        point("upperarm_l", n(F * 0.9, D * 0.2, side_vec(-1) * 0.2))
+        point("lowerarm_l", n(F, U * 0.15))
+    def snap(more):
+        def pose():
+            drive(0.11, 0.56, 0.1, 18 + more, 30)
+            twist(24 + more); lean(13)
+            arm_out(1, n(F, D * 0.05), 0.0)
+            point("hand_r", n(F, D * 0.1))
+            fist_at_hip(-1)
+        return pose
+    return [(0.0, stand_ready), (0.08, cock), (0.16, snap(0)), (0.3, snap(4)), (0.7, stand_ready)]
 
 
 def blink_land():
@@ -1142,6 +1419,11 @@ MOVES = {
     "dj_shadow": dj_shadow(),
     "palm_strike_r": palm_strike(1),
     "palm_strike_l": palm_strike(-1),
+    "sword_hurl": sword_hurl(),
+    "earth_fist_r": earth_fist(1),
+    "earth_fist_l": earth_fist(-1),
+    "bolt_jab_r": bolt_jab(1),
+    "bolt_jab_l": bolt_jab(-1),
     "double_push": double_push(),
     "whip_sweep_r": whip_sweep(1),
     "whip_sweep_l": whip_sweep(-1),
@@ -1159,6 +1441,10 @@ MOVES = {
     "air_recover": air_recover(),
     "wall_splat": wall_splat(),
     "skid_turn": skid_turn(),
+    "run_stop": run_stop(),
+    "back_run": back_run(),
+    "turn_step_r": turn_step(1),
+    "turn_step_l": turn_step(-1),
     "backstep": backstep(),
     "sidestep_r": sidestep(1),
     "sidestep_l": sidestep(-1),
@@ -1189,11 +1475,12 @@ MOVES = {
     "counter_stance": counter_stance(),
 }
 PEAKS = {"dj_water": 0.2, "dj_earth": 0.15, "dj_air": 0.25, "dj_lightning": 0.15, "dj_shadow": 0.22,
-         "palm_strike_r": 0.12, "palm_strike_l": 0.12, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
+         "palm_strike_r": 0.12, "palm_strike_l": 0.12, "sword_hurl": 0.3, "earth_fist_r": 0.16, "earth_fist_l": 0.16, "bolt_jab_r": 0.1, "bolt_jab_l": 0.1, "double_push": 0.15, "whip_sweep_r": 0.28, "whip_sweep_l": 0.28,
          "earth_raise": 0.4, "earth_stomp": 0.35, "spin_sweep": 0.18, "breath_stance": 0.6, "burst_out": 0.4,
          "whip_crack_r": 0.15, "overhead_slam": 0.3,
          "flame_flip": 0.18, "flame_spin": 0.9, "ground_pull": 0.3,
          "launch_tumble": 0.3, "air_recover": 0.12, "wall_splat": 0.1, "skid_turn": 0.18, "backstep": 0.16,
+         "run_stop": 0.13, "back_run": 0.1, "turn_step_r": 0.1, "turn_step_l": 0.1,
          "sidestep_r": 0.15, "sidestep_l": 0.15, "dash_charge": 0.16, "dash_glide": 0.15, "surf_ride": 0.45, "ult_gather": 0.6,
          "air_dodge_fire": 0.15, "air_dodge_spin": 0.15, "air_dodge_water": 0.15, "air_dodge": 0.22,
          "hit_front": 0.12, "hit_back": 0.12, "hit_left": 0.12, "hit_right": 0.12, "shove_slide": 0.15, "air_dodge_earth": 0.14,
@@ -1201,21 +1488,173 @@ PEAKS = {"dj_water": 0.2, "dj_earth": 0.15, "dj_air": 0.25, "dj_lightning": 0.15
          "thunder_clap": 0.18, "rail_charge": 0.9, "bolt_throw": 0.16, "blink_land": 0.1, "power_up": 0.45, "storm_dive": 0.95, "counter_stance": 0.3}
 
 
+# Clips that leave the ground: no foot planting (the game's floor check still keeps feet out of the ground).
+UNPLANTED = {"flame_flip", "launch_tumble", "air_recover", "air_dodge_fire", "air_dodge_spin", "air_dodge_water", "air_dodge",
+             "air_dodge_earth", "dj_water", "dj_earth", "dj_air", "dj_lightning", "dj_shadow", "storm_dive", "backstep",
+             "sidestep_r", "sidestep_l", "dash_charge", "dash_glide", "spin_sweep", "shove_slide", "wall_splat",
+             "turn_step_r", "turn_step_l", "back_run"}
+LOOPED = {"launch_tumble", "shove_slide", "turn_step_r", "turn_step_l", "back_run"}   # as in PlayerAnimationController.LOOPED_BENDING_CLIPS
+EXACT = {"back_run"}   # keyed at every frame from a formula: no springs, or planted feet would slip
+# Strikes that place their own feet (`drive`): the back heel lifts and turns instead of staying flat.
+PIVOT = {"sword_hurl", "palm_strike_r", "palm_strike_l", "earth_fist_r", "earth_fist_l", "bolt_jab_r", "bolt_jab_l", "whip_sweep_r", "whip_sweep_l",
+         "whip_crack_r", "overhead_slam", "bolt_throw"}
+TAIL = 0.12          # seconds after the last key, for the springs to come to rest
+STEPS = 4            # spring steps per frame
+# Spring per body part: (stiffness in Hz, damping ratio, seconds behind the pose). The body leads, the
+# hands trail and swing through a little.
+SPRINGS = {"body": (9.0, 0.85, 0.0), "arm": (8.5, 0.68, 0.008), "forearm": (8.0, 0.64, 0.018), "hand": (7.0, 0.6, 0.028)}
+
+
+def part_of(bone):
+    if bone.startswith(("clavicle", "upperarm")):
+        return "arm"
+    if bone.startswith("lowerarm"):
+        return "forearm"
+    if bone.startswith(("hand", "thumb", "index", "middle", "ring", "pinky")):
+        return "hand"
+    return "body"
+
+
+def settle_on_floor():
+    """Flattens the feet that carry the body and moves the hips so they stand on the floor."""
+    balls = {sfx: ARM.pose.bones[f"ball_{sfx}"].head.z for sfx in "lr"}
+    carrying = [sfx for sfx in "lr" if balls[sfx] < min(balls.values()) + 0.08]
+    for sfx in carrying:
+        set_world_rotation(f"foot_{sfx}", REST_FOOT[sfx])
+    lowest = min(ARM.pose.bones[f"ball_{sfx}"].head.z for sfx in carrying)
+    shift("pelvis", U * (SOLE - lowest))
+    for sfx in carrying:
+        ankle = ARM.pose.bones[f"foot_{sfx}"].head.copy()
+        knee = ARM.pose.bones[f"calf_{sfx}"].head.copy()
+        ankle.z = REST_JOINT[f"foot_{sfx}"].z
+        place_foot(sfx, ankle, knee)
+        set_world_rotation(f"foot_{sfx}", REST_FOOT[sfx])
+
+
+def interpolate(times, values, at):
+    """Monotone cubic through the keys: flat at holds and turning points, flowing through the rest."""
+    h = np.diff(times)[:, None]
+    slope = np.diff(values, axis=0) / h
+    tangent = np.zeros_like(values)
+    if len(times) > 2:
+        before, after = slope[:-1], slope[1:]
+        same = before * after > 0
+        w1, w2 = 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+        safe_b, safe_a = np.where(same, before, 1.0), np.where(same, after, 1.0)
+        tangent[1:-1] = np.where(same, (w1 + w2) / (w1 / safe_b + w2 / safe_a), 0.0)
+    at = np.clip(at, times[0], times[-1])
+    i = np.clip(np.searchsorted(times, at, side="right") - 1, 0, len(times) - 2)
+    u = ((at - times[i]) / (times[i + 1] - times[i]))[:, None]
+    span = h[i]
+    return ((2 * u**3 - 3 * u**2 + 1) * values[i] + (u**3 - 2 * u**2 + u) * span * tangent[i]
+            + (-2 * u**3 + 3 * u**2) * values[i + 1] + (u**3 - u**2) * span * tangent[i + 1])
+
+
+def follow(times, values, part, quick, frames, loop):
+    """One channel at every frame: a damped spring chasing the interpolated keys."""
+    if len(values) == frames:
+        return np.array(values)   # EXACT clips
+    hertz, ratio, behind = SPRINGS[part]
+    omega = 2 * math.pi * hertz * quick
+    # Look ahead by the body spring's own delay so hits still land on their key.
+    ahead = 2 * SPRINGS["body"][1] / (2 * math.pi * SPRINGS["body"][0] * quick)
+    dt = 1.0 / (FPS * STEPS)
+    length = times[-1] - times[0]
+    laps = 3 if loop else 1
+    steps = np.arange(((frames - 1) + (laps - 1) * round(length * FPS)) * STEPS + 1) * dt
+    at = steps + ahead - behind / quick
+    target = interpolate(times, values, np.mod(at, length) if loop else at)
+    out = np.empty_like(target)
+    position, speed = target[0].copy() if loop else values[0].copy(), np.zeros(values.shape[1])
+    for i in range(len(steps)):
+        out[i] = position
+        speed = speed + (omega * omega * (target[i] - position) - 2 * ratio * omega * speed) * dt
+        position = position + speed * dt
+    return out[::STEPS][-frames:]
+
+
+def continuous(quaternions):
+    """Keeps neighbouring keys on the same side, so nothing turns the long way round."""
+    values = np.array([list(q) for q in quaternions], dtype=float)
+    for i in range(1, len(values)):
+        if np.dot(values[i], values[i - 1]) < 0:
+            values[i] = -values[i]
+    return values
+
+
+def write_curves(action, path, values):
+    """One key per frame for every component of a property (keyframe_insert is far slower)."""
+    for index in range(values.shape[1]):
+        curve = action.fcurve_ensure_for_datablock(ARM, path, index=index)
+        curve.keyframe_points.add(len(values))
+        curve.keyframe_points.foreach_set("co", np.column_stack([np.arange(len(values)), values[:, index]]).ravel())
+        curve.update()
+
+
 def build(name, keys):
+    ARM.animation_data.action = None   # or the previous clip is evaluated over the first pose
     action = bpy.data.actions.new(name)
-    ARM.animation_data.action = action
-    for time, pose in keys:
+    planted, loop = name not in UNPLANTED, name in LOOPED
+    times = np.array([time for time, _ in keys])
+    assert (name in EXACT) == (len(keys) == round(times[-1] * FPS) + 1), name
+    frames = round((times[-1] + (0.0 if loop else TAIL)) * FPS) + 1
+    quick = min(max(0.12 / np.diff(times).min(), 1.0), 1.8)
+    rotations = {bone: [] for bone in HIERARCHY}
+    hips, ankles, knees, soles = [], {"l": [], "r": []}, {"l": [], "r": []}, {"l": [], "r": []}
+    for _, pose in keys:
         reset_pose()
+        SPIN.clear()
         pose()
-        frame = round(time * FPS)
-        for pb in ARM.pose.bones:
-            pb.keyframe_insert("rotation_quaternion", frame=frame)
-            pb.keyframe_insert("location", frame=frame)
+        for axis, degrees in SPIN:
+            turn_bone("pelvis", axis, degrees)
+        if planted and name not in PIVOT:
+            settle_on_floor()
+        for bone in HIERARCHY:
+            rotations[bone].append(ARM.pose.bones[bone].matrix_basis.to_quaternion())
+        hips.append(list(ARM.pose.bones["pelvis"].matrix_basis.translation))
+        for sfx in "lr":
+            ankles[sfx].append(list(ARM.pose.bones[f"foot_{sfx}"].head))
+            knees[sfx].append(list(ARM.pose.bones[f"calf_{sfx}"].head))
+            soles[sfx].append(ARM.pose.bones[f"foot_{sfx}"].matrix.to_quaternion())
+    turned = {bone: follow(times, continuous(q), part_of(bone), quick, frames, loop) for bone, q in rotations.items()}
+    hips = follow(times, np.array(hips), "body", quick, frames, loop)
+    clock = np.arange(frames) / FPS
+    for sfx in "lr":
+        keyed = np.array(ankles[sfx])
+        ankles[sfx] = follow(times, keyed, "body", quick, frames, loop)
+        floor = REST_JOINT[f"foot_{sfx}"].z
+        for i in range(len(times) - 1):
+            # A foot moving along the floor is picked up and set down.
+            distance = np.linalg.norm(keyed[i + 1][:2] - keyed[i][:2])
+            if planted and distance > 0.04 and max(keyed[i][2], keyed[i + 1][2]) < floor + 0.03:
+                u = np.clip((clock - times[i]) / (times[i + 1] - times[i]), 0.0, 1.0)
+                ankles[sfx][:, 2] += min(0.07, distance * 0.3) * np.sin(math.pi * u) ** 2
+        knees[sfx] = follow(times, np.array(knees[sfx]), "body", quick, frames, loop)
+        soles[sfx] = follow(times, continuous(soles[sfx]), "body", quick, frames, loop)
+    ARM.animation_data.action = None
+    basis = []
+    for frame in range(frames):
+        for bone in HIERARCHY:
+            pb = ARM.pose.bones[bone]
+            pb.matrix_basis = Matrix.LocRotScale(hips[frame] if bone == "pelvis" else BASE[bone].translation,
+                                                 Quaternion(turned[bone][frame]).normalized(), None)
+        bpy.context.view_layer.update()
+        if planted:
+            for sfx in "lr":
+                place_foot(sfx, Vector(ankles[sfx][frame]), Vector(knees[sfx][frame]))
+                set_world_rotation(f"foot_{sfx}", Quaternion(soles[sfx][frame]).normalized())
+        basis.append({bone: ARM.pose.bones[bone].matrix_basis.copy() for bone in HIERARCHY})
+    ARM.animation_data.action = action
+    for bone in HIERARCHY:
+        path = f'pose.bones["{bone}"].'
+        write_curves(action, path + "rotation_quaternion", continuous([pose[bone].to_quaternion() for pose in basis]))
+        if bone == "pelvis":
+            write_curves(action, path + "location", np.array([list(pose[bone].translation) for pose in basis]))
     action.use_fake_user = True
     return action
 
 
-built = [build(name, keys) for name, keys in MOVES.items()]
+built = [build(name, keys) for name, keys in MOVES.items() if not ONLY or name in ONLY]
 
 
 # ------------------------------------------------------------------ previews

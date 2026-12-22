@@ -15,15 +15,21 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## variant shares the slot id with its base move and replaces it while the stance is active.
 @export var form: StringName = &""
 
+## Escapes and guards: pressed during a basic attack's wind-up they cut it short at once. Other abilities let the
+## blow land first, if it will within a moment (BasicAttackComboController.cut_wind_up).
+@export var urgent: bool = false
+
 @export_group("Animation")
 ## Clip on the character's AnimationPlayer (UAL1 names, or "ual2/<clip>"). Empty = generic cast.
 @export var cast_animation: StringName = &""
 ## Playback speed; 0 uses the animation controller's default.
 @export_range(0.0, 4.0, 0.05) var cast_animation_speed: float = 0.0
+## Skips this much of the clip's start (seconds at speed 1): a long wind-up is cut rather than sped up.
+@export_range(0.0, 3.0, 0.01) var cast_start_seconds: float = 0.0
 ## Play the cast animation on the whole body (legs too) instead of only the upper body.
 @export var cast_full_body: bool = false
 ## Seconds into the cast clip (at speed 1) where the strike lands; the executor releases the hit
-## then, divided by cast_animation_speed. -1 = no sync (fires at once). Measured by
+## then (minus cast_start_seconds, divided by cast_animation_speed). -1 = no sync (fires at once). Measured by
 ## tools/strike_frames/measure_strike_frames.tscn.
 @export var impact_seconds: float = -1.0
 ## Full-body strikes (Steel's greatsword, Shadow's palms): the attacker moves at this
@@ -47,6 +53,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## A basic-attack combo hit: it never stuns, launches, knocks down or shoves (owner rule,
 ## 2026-12-11: only abilities stun). DamageService ignores the four values below for it.
 @export var basic_attack: bool = false
+## Swung or thrown with Steel's greatsword: draws it, and its hits build Temper instead of spending it.
+@export var sword_move: bool = false
 ## Basic attacks normally only deal damage (D36). These opt one in to a light hit reaction
 ## (D46, Shadow's melee string): a small push and this much hitstun (0 = none).
 @export var auto_knockback: float = 0.0
@@ -86,6 +94,11 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var projectile_arc_velocity: float = 0.0
 @export var projectile_spawn_height: float = 1.25
 @export var projectile_spawn_distance: float = 0.85
+## Effect socket the projectile launches from on the strike frame (VfxSockets: hand_l, hand_r,
+## foot_l, foot_r, chest, weapon_tip); empty keeps the fixed spawn height and distance.
+@export var spawn_socket: StringName = &""
+## Effect recipe played on `spawn_socket` as the projectile leaves it (Fire's fist burst).
+@export var release_vfx: StringName = &""
 @export var projectile_aim_distance: float = 150.0
 @export_range(0.1, 3.0, 0.05) var projectile_scale: float = 1.0
 ## Homing (D45): how fast the projectile turns after the enemy near its aim, in degrees per
@@ -94,6 +107,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var impact_color: Color = Color.WHITE
 ## Splash damage around the impact point (0 = none). Uses the Hit Reaction knockback.
 @export var explosion_radius: float = 0.0
+## Played where a projectile with an explosion radius lands.
+@export var explosion_sound: StringName = &"nova"
 @export var explosion_damage: float = 0.0
 ## Burning/lingering ground left at the impact point (0 damage = none).
 @export var impact_hazard_damage: float = 0.0
@@ -118,8 +133,6 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export_group("")
 ## Charges: cast this many times back to back; each recharges over cooldown_seconds.
 @export_range(1, 5, 1) var max_charges: int = 1
-## All charges come back the moment the fighter lands (Steel's Grapple, so swings chain).
-@export var refill_on_landing: bool = false
 ## Extra Static stacks this adds on a hit (on top of the element's per-hit stacks).
 @export var extra_static_stacks: int = 0
 ## Projectiles: after a direct hit, jump to this many more nearby enemies.
@@ -131,8 +144,8 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 ## Whether the impact hazard (if any) sets grass alight.
 @export var impact_hazard_ignites_grass: bool = true
 
-## Seconds after the cast starts that the hit should land (impact_seconds scaled by the clip speed), or -1.
+## Seconds after the cast starts that the hit should land (impact_seconds in the clip, minus the skipped start, at the clip speed), or -1.
 func impact_delay() -> float:
 	if impact_seconds < 0.0:
 		return -1.0
-	return impact_seconds / (cast_animation_speed if cast_animation_speed > 0.0 else 1.0)
+	return maxf(impact_seconds - cast_start_seconds, 0.0) / (cast_animation_speed if cast_animation_speed > 0.0 else 1.0)

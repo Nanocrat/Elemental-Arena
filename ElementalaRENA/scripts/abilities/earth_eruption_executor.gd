@@ -15,7 +15,6 @@ var _hit_target_ids: Dictionary = {}
 var _excluded_rids: Array[RID] = []
 var _effect_root: Node3D
 var _rocks: Array[Dictionary] = []
-var _rock_material: StandardMaterial3D
 
 func activate(aim: AimContext) -> bool:
 	if user == null or not (definition is EarthAttackDefinition) or aim == null:
@@ -53,7 +52,7 @@ func _physics_process(delta: float) -> void:
 			_spawn_dust()
 			Sound.play(&"rock_crack", _impact_position + Vector3.UP * 0.5, -2.0 + 3.0 * _attack.rock_scale)
 			Sound.play(&"earth_rumble", _impact_position, -4.0)
-			Vfx.ring(_impact_position, _attack.impact_radius * 1.3, _attack.stone_color.lightened(0.35), 0.35)
+			VfxSpawner.play_at("earth/quake", _impact_position, _attack.impact_radius)
 			var feel := get_tree().root.get_node_or_null(^"GameFeel")
 			if feel != null:
 				feel.call("shake", 0.15 + 0.08 * _attack.rock_scale, _impact_position)
@@ -123,19 +122,6 @@ func _create_eruption_formation() -> void:
 	_effect_root = Node3D.new()
 	_effect_root.name = "EarthEruptionEffect"
 	get_tree().current_scene.add_child(_effect_root)
-	_rock_material = StandardMaterial3D.new()
-	_rock_material.albedo_color = _attack.stone_color
-	_rock_material.roughness = 0.94
-	_rock_material.metallic = 0.0
-	_rock_material.emission_enabled = true
-	_rock_material.emission = _attack.stone_color.darkened(0.65)
-	_rock_material.emission_energy_multiplier = 0.12 * _attack.dust_intensity
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radial_segments = 7
-	rock_mesh.rings = 4
-	rock_mesh.radius = 0.5
-	rock_mesh.height = 0.9
-	rock_mesh.material = _rock_material
 	for offset in _get_formation_offsets():
 		var candidate := _impact_position + offset
 		var to_rock := candidate - user.global_position
@@ -159,11 +145,10 @@ func _create_eruption_formation() -> void:
 		var align_basis := Basis(Quaternion(Vector3.UP, surface.normal))
 		var rotation_basis := Basis(surface.normal, float(_rocks.size()) * 0.83)
 		var final_position: Vector3 = surface.position + surface.normal * (0.3 * scale.y)
-		var rock := MeshInstance3D.new()
-		rock.mesh = rock_mesh
-		rock.scale = scale
-		rock.global_transform = Transform3D(rotation_basis * align_basis, surface.position - surface.normal * _attack.rise_height)
+		var rock := Node3D.new()
+		rock.add_child(StoneArt.rock(Vector3(1.0, 0.95, 1.0) * scale * 1.1, _attack.stone_color, _rocks.size()))
 		_effect_root.add_child(rock)
+		rock.global_transform = Transform3D(rotation_basis * align_basis, surface.position - surface.normal * _attack.rise_height)
 		_rocks.append({
 			"node": rock,
 			"start": surface.position - surface.normal * _attack.rise_height,
@@ -190,7 +175,7 @@ func _get_formation_offsets() -> Array[Vector3]:
 
 func _update_rock_positions(rise_ratio: float) -> void:
 	for rock_data in _rocks:
-		var rock := rock_data.node as MeshInstance3D
+		var rock := rock_data.node as Node3D
 		if is_instance_valid(rock):
 			var start_position: Vector3 = rock_data.start
 			var final_position: Vector3 = rock_data.finish
@@ -241,41 +226,18 @@ func _has_clear_path(target: Node3D) -> bool:
 
 func _spawn_dust() -> void:
 	for rock_data in _rocks:
-		var rock := rock_data.node as MeshInstance3D
+		var rock := rock_data.node as Node3D
 		if not is_instance_valid(rock):
 			continue
-		var dust := CPUParticles3D.new()
-		dust.amount = int(10.0 * _attack.dust_intensity)
-		dust.lifetime = 0.38
-		dust.one_shot = true
-		dust.explosiveness = 0.9
-		dust.emitting = true
-		dust.direction = _ground_normal
-		dust.spread = 48.0
-		dust.initial_velocity_min = 0.8
-		dust.initial_velocity_max = 2.3 * _attack.dust_intensity
-		dust.gravity = Vector3(0.0, -3.0, 0.0)
-		dust.scale_amount_min = 0.06
-		dust.scale_amount_max = 0.16 * _attack.dust_intensity
-		dust.color = _attack.stone_color.lightened(0.25)
-		var dust_mesh := SphereMesh.new()
-		dust_mesh.radius = 0.08
-		dust_mesh.height = 0.16
-		dust_mesh.material = _rock_material
-		dust.mesh = dust_mesh
-		_effect_root.add_child(dust)
-		dust.global_position = rock.global_position
+		VfxSpawner.play_at("earth/pop", rock.global_position, 0.6 * _attack.rock_scale)
 
 func _finish_visual_lifetime() -> void:
 	if not is_instance_valid(_effect_root):
 		return
-	var material := _rock_material
+	# The rocks stand a moment, then sink back into the ground.
 	var tween := _effect_root.create_tween()
 	tween.tween_interval(AFTERGLOW_SECONDS)
-	# Rocks stay opaque while standing; alpha blending is only enabled for the fade-out.
-	tween.tween_callback(func() -> void:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS)
-	tween.tween_property(material, "albedo_color:a", 0.0, FADE_SECONDS)
+	tween.tween_property(_effect_root, "global_position:y", _effect_root.global_position.y - _attack.rise_height - 1.0, FADE_SECONDS).set_ease(Tween.EASE_IN)
 	tween.tween_callback(_effect_root.queue_free)
 
 func _find_health_component(node: Node) -> HealthComponent:

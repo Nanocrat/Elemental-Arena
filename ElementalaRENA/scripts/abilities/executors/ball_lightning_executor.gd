@@ -119,7 +119,7 @@ func _detonate() -> void:
 	for index in range(8):
 		var direction := Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)).normalized()
 		LightningArc.strike(center, center + direction * _bolt.burst_radius * randf_range(0.6, 1.0), _bolt.bolt_color, 0.22, 0.05)
-	FlipbookFx.play(&"ball_detonate", center, _bolt.burst_radius * 2.4)
+	FlipbookFx.play(&"ball_detonate", center, _bolt.burst_radius * 2.0)
 	Vfx.flash_light(center, _bolt.bolt_color, 8.0, 10.0, 0.2)
 	Sound.play(&"thunder", center, 0.0)
 	_end()
@@ -127,6 +127,7 @@ func _detonate() -> void:
 func _build_orb(origin: Vector3) -> void:
 	_orb = Node3D.new()
 	_orb.top_level = true
+	Vfx.glide(_orb)
 	get_tree().current_scene.add_child(_orb)
 	_orb.global_position = origin
 	# The drawn PhotoCraft orb (a looping flipbook) is the orb's look.

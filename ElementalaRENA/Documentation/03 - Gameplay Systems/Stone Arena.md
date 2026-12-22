@@ -1,4 +1,84 @@
-# The Stone Arena (rework, planned)
+# Stone Arena (second rework: "the hollow colosseum")
+
+_Status 2026-12-22: layout **approved by the owner**; greybox, moving floor and look built and tested (`duel_colosseum_art.tscn`, not in the map list), **look approved by the owner**; falling braziers and element reactions built and tested offline and online, **waiting for the owner's approval** (`build/stone_arena/rework/hazards_preview.png`). The 2026-12-11 arena below is still map 1. Process as [[Verdant Valley]]; look → [[Environment Art Direction]]._
+
+## Why
+Owner, 2026-12-22: "rework stone arena and bring it to the same level as the new verdant valley". What holds today's arena back (`build/stone_arena/ingame_art/`): one brick pattern on every wall, seating that reads as stripes, blocky statues half hidden behind it, a bare floor, and nothing that moves or changes during a round. The friends' playtest (D59) also asked to "cover some maps from up top"; Stone Arena was picked for that and it was never done.
+
+## Goals, non-goals
+- An arena inside a hollowed mesa: a roof overhead, daylight through one broken opening, giants holding it up.
+- The fight changes during a round. Hazards are telegraphed, hurt but never decide a round alone (`ValleyHazard.MAX_SHARE`), and match online.
+- **Gone:** brick on every wall, stripe seating, the two blocky statues, the obelisks, the open sky.
+- Not in scope: downloaded assets, balance changes to fighters, other maps.
+
+## Approaches considered
+1. **Keep the proven layout, rebuild everything you see, add a roof, a moving floor and falling braziers** (recommended): spawns, terrace, stairs and ramps are tested and already owner-approved.
+2. New layout from scratch: more novelty, but it throws away the part that works and re-opens training, the online test and Earth's select stage.
+3. New art only: cheapest, but the map would still never change, which is half of what makes the valley better.
+
+## Layout changes (metres; x east, z south). Everything not listed stays as in "Proposed layout" below
+| Element | Metrics | Purpose |
+|---|---|---|
+| Vault | Solid rock, underside 18 m at the rim to 27 m at the skylight | Closes the map from above; clears the 14 m flight cap even from the terrace (16.5 m) |
+| Skylight | Broken opening about 22 m across (widened from 16 m so the beam lights the middle of the floor) over the centre, invisible lid | Sunbeam and landmark |
+| Four giants | 20 m tall, on the diagonals behind the terrace (apothem 34.5), out of reach | Carry the roof; one per element (Fire SE, Water SW, Earth NW, Air NE); replace obelisks and statues |
+| Rising platforms | Four, 4.5 × 4.5 m, +2.5 m, at (±13, ±6.25); smaller than the sketch to keep clear of the ramps and stones | Way to the terrace without a ramp |
+| Rising walls | Two, 1 × 9 m, 3.5 m high, at x ±5 | Wall-run, cover, three lanes |
+| Hanging braziers | Four, 7 m up, at (0, ±13.5) and (±16.5, 0) | Knock-down hazard |
+| Fixed ground | Centre circle (4 m, King of the Hill) and every spawn never move | |
+
+## Hazards and interactions (numbers are first guesses)
+| Piece | Warning | Effect |
+|---|---|---|
+| Moving floor, first after 30 s, then about every 45 s | Gong, giants' eyes light, seams of the next blocks glow, 3 s | Changes between **Steps** (platforms up), **Lanes** (walls up) and **Open pit** (everything down, stones and low walls too). A rising block lifts whoever stands on it; no damage: a tool |
+| Hanging brazier | Any hit: it swings and the chain creaks, 0.75 s | Falls: damage and knockdown below, then burns a 2.5 m patch for 5 s. A new one is lowered after 20 s |
+| Standing stones | as today | Break and regrow |
+
+| Element | Extra |
+|---|---|
+| Earth | A quake raises the nearest sunken platform or wall for 8 s (not the standing stones) |
+| Fire | A brazier it knocks down burns 8 s instead of 5; any Fire ability beside a doused wreck lights it again |
+| Water | A brazier it knocks down leaves no fire; any Water ability beside burning coals puts them out |
+| Air | A gust within 11 m knocks the nearest brazier ahead loose; it lands 3.6 m further along the wind |
+| Lightning | A strike on a brazier runs down the bronze and jolts whoever is under it |
+
+Shadow and Steel have no special one; everyone can drop braziers and ride blocks. From the floor not every move reaches a bowl (7 m up): Fire, Earth, Air and Lightning do it with left clicks, Water with Frostbind, Shadow with Dusk Blades. No Steel move touched one in tests, so a Sword Throw aimed at the bowl counts as a hit (`ColosseumElements`).
+
+## Look
+| Role | Colour | Notes |
+|---|---|---|
+| Floor | Cool worn limestone `#8C8A82` to `#A09C92`, large slabs with carved ring and block seams | Calm; seams double as the warning |
+| Built stone | Big carved sandstone blocks with relief bands; brick only as repairs | Fewer, larger shapes |
+| Living rock | Red-brown banded mesa, the vault and behind the seats | Building grows out of the rock |
+| Accent | Jade seams and eyes, bronze chains and braziers, worn banners | |
+| Green | Roots, hanging vines, moss and ferns under the skylight only | Shows where the light falls |
+
+Light: cool dim cave, one warm sunbeam that crosses the floor over the round (dust in it), brazier light at the edges. The floor stays the brightest area (Shadow and dark outfits must read). Life: swallows through the skylight, bats that scatter when the floor moves, lizards on warm stone, sand trickling from the vault. Sound: echoing drips, chains, grinding stone, gong.
+
+## Must keep working
+Map index 1 and `OnlineDuel.SPAWNS[1]` (0, ±9); training mode and Earth's select stage (`showcase_stage.gd`) with the floor and braziers still; `stone_test`, `modes_test`, `training_test`, the online test. Navigation: one baked mesh per floor state, so the AI routes round raised blocks. GPU cost no higher than the valley's (about 11 ms at 2558x1438); the roof also hides the backdrop, which helps.
+
+## Stages
+1. Layout sketch → **approved 2026-12-22**
+2. Greybox with the moving floor, tested in Godot: **done**
+3. Look preview → **approved 2026-12-22**
+4. Hazards and element interactions: **built and tested, waiting for the owner's approval**
+5. Life, light, sound → owner preview
+6. Replace map 1, new map card, full test run, exe
+
+## How it is built
+- Sources, all scripted: `tools/blender/hollow_colosseum/` `greybox.py` (layout, collision, markers), `textures.py` (five painted tiles), `giants.py` (one body, four heads), `art.py` (everything visible; imports the greybox's numbers). Order: textures and art in any order, then `--import`.
+- `ColosseumBuilder` loads the hidden greybox, bakes one navigation mesh per floor layout and swaps them when the floor settles. `stand_still()` freezes the floor (training does this; Earth's select stage must call it in stage 6).
+- `ColosseumFloor` runs the moves: every round starts in HALL (stones and low walls), first change after 30 s, then every 40–50 s: 3 s warning, 1.3 s move into Steps, Lanes or Pit. The host picks; peers follow one RPC.
+- `ColosseumArt` dresses the art: `shaders/colosseum/` stone (triplanar grain, rock beds by height), glow (seams, eyes; `power` per piece) and banner; it borrows the valley's light include, sky, ivy, trees, shafts and flame. The sun aims through the skylight at a spot that crosses the floor in 150 s and back.
+- Only pieces the beam can reach cast shadows (`CASTERS`). GPU at 2558x1438 on the RTX 2060: 8–9 ms, the valley 10.5–13.4 ms from the same cameras.
+- Screenshots: `tools/map_capture/` with `colosseum_shots.json`. Tests: `colosseum_test` (`--part=ground|floor|paths|braziers|elements`, `--art` for the finished look), `colosseum_online_test` (two players), `colosseum_hazard_shots.json`.
+- `ColosseumBrazier` (four, `Brazier_01..04`): hanging → swinging 0.75 s → falling 0.7 s → down → gone → lowered after 20 s. 14 damage and a knockdown within 2.2 m (not the striker or their team); coals 3 damage per 0.5 s (Fire fighters half) to everyone in them, the striker too, and never a killing blow. The host decides and picks the landing point; peers play the same fall from one RPC. The AI avoids the coals (`terrain_hazards`).
+- `ColosseumElements` extends the shared `ArenaElements` (the host watches casts). `ColosseumFloor.raise_near` raises one block; a floor change takes it over. The AI's paths don't know about a block raised this way.
+
+---
+
+# First rework (2026-12-11, in the game now)
 
 _Status 2026-12-11: layout **approved by the owner**; **greybox (stage 3) and the scale/traversal test (stage 4) done**.  Next: architecture kit (stage 5, owner preview). Process → `environment-art` skill; look → [[Environment Art Direction]]; reference pipeline → [[Grand Dojo]]._
 

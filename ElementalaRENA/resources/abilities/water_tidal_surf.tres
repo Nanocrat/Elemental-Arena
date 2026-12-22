@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 direction_source = 1
 dash_speed = 15.0
 dash_duration = 1.3
@@ -35,7 +36,7 @@ executor_scene = ExtResource("2_executor")
 cast_animation = &"bend/surf_ride"
 cast_animation_speed = 1.15
 cast_full_body = true
-cast_sound = &"water_splash"
+cast_sound = &"water_wave"
 cast_sound_volume_db = 0.0
 heat_cost = 0.0
 knockback_force = 9

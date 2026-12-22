@@ -1,6 +1,6 @@
 extends Node3D
-## Forward+ capture of the PhotoCraft lightning hit on the training dummy: the four flipbook
-## emitters plus the white flash. Frames land in user://lightning_hit_test/. Not headless.
+## Forward+ capture of the PhotoCraft lightning hit on the training dummy: the painted
+## burst plus the white flash. Frames land in user://lightning_hit_test/. Not headless.
 
 const ARENA_SCENE: PackedScene = preload("res://scenes/arenas/test_arena.tscn")
 const CAPTURE_TIMES: Array[float] = [0.0, 0.06, 0.13, 0.22, 0.32, 0.45]
@@ -21,7 +21,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	GameFeel.enabled = true
 	var start := Time.get_ticks_msec()
-	Vfx.element_burst(&"lightning", dummy.global_position, 1.6, 0.55)
+	VfxSpawner.play_at("lightning/pop", dummy.global_position + Vector3.UP, 1.2)
 	GameFeel.screen_flash(0.3)
 	for index in range(CAPTURE_TIMES.size()):
 		while (Time.get_ticks_msec() - start) / 1000.0 < CAPTURE_TIMES[index]:

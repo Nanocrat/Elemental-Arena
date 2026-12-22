@@ -7,8 +7,8 @@ extends Node3D
 ## D47) are placed by ArenaMatch like its offline multi-fighter modes.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const ENVIRONMENTS: Array[String] = ["res://scenes/arenas/valley_environment.tscn", "res://scenes/arenas/arena_environment.tscn",
-	"res://scenes/arenas/caldera_environment.tscn", "res://scenes/arenas/harbor_environment.tscn", "res://scenes/arenas/dojo_environment.tscn"]
+const ENVIRONMENTS: Array[String] = ["res://scenes/arenas/verdant_art_environment.tscn", "res://scenes/arenas/arena_environment.tscn",
+	"res://scenes/arenas/caldera_environment.tscn", "res://scenes/arenas/harbor_environment.tscn", "res://scenes/arenas/dojo_v2_environment.tscn"]
 ## Spawn [position, yaw] per map, host first.
 const SPAWNS: Array = [
 	[[Vector3(0.0, 3.0, 22.0), 0.0], [Vector3(0.0, 3.0, -22.0), PI]],
@@ -27,8 +27,8 @@ var match_node: ArenaMatch
 
 const ENEMY_TAG: Color = Color(1.0, 0.42, 0.38)
 const ALLY_TAG: Color = Color(0.45, 0.75, 1.0)
-## Enemies wear the recoloured rival models (as AI rivals do, D32) so they stand out.
-const RIVAL_MODEL: String = "res://assets/characters/heroes/prototypes/%s_rival_proto.glb"
+## Enemies wear the recoloured rival models of the AI rivals (D32) so they stand out.
+const RIVAL_SCENE: PackedScene = preload("res://scenes/actors/enemies/ai_fighter.tscn")
 
 func _ready() -> void:
 	var network := get_tree().root.get_node_or_null(^"Network")
@@ -60,7 +60,8 @@ func _ready() -> void:
 		elif remote_fighter == null:
 			remote_fighter = fighter
 	if local_fighter == null or remote_fighter == null:
-		push_error("An online match needs at least two players.")
+		# Everyone else left while this round was loading: there is nobody to play.
+		network.call("finish_alone")
 		return
 	match_node = ArenaMatch.new()
 	match_node.name = "ArenaMatch"
@@ -72,6 +73,7 @@ func _ready() -> void:
 	add_child(match_node)
 	var tag_layer := CanvasLayer.new()
 	tag_layer.name = "NameTags"
+	tag_layer.layer = 0   # under the HUD, whose blind darkness must cover the names
 	add_child(tag_layer)
 	tag_layer.add_child(tags)
 
@@ -79,23 +81,31 @@ func _ready() -> void:
 static func peer_of(fighter: Node) -> int:
 	return fighter.get_multiplayer_authority() if fighter != null else 0
 
+static func rival_models() -> Dictionary:
+	var rival := RIVAL_SCENE.instantiate()
+	var models := (rival.get_node("VisualRig") as PlayerAnimationController).element_models.duplicate()
+	rival.free()
+	return models
+
 func _spawn_fighter(peer_id: int, is_local: bool, element: int, position: Vector3, yaw: float, enemy: bool = false) -> CharacterMovement:
 	var fighter := PLAYER_SCENE.instantiate() as CharacterMovement
 	fighter.name = "Fighter_%d" % peer_id
 	var visual := fighter.get_node_or_null("VisualRig") as PlayerAnimationController
 	if enemy and visual != null:
-		var models := visual.element_models.duplicate()
-		for element_id in MatchSettings.ELEMENT_IDS:
-			var path := RIVAL_MODEL % element_id
-			if ResourceLoader.exists(path):
-				models[element_id] = load(path)
-		visual.element_models = models
+		visual.element_models = rival_models()
 	if not is_local:
 		# Someone else drives this one: no camera, no local input.
 		var rig := fighter.get_node_or_null("CameraRig")
 		if rig != null:
 			fighter.remove_child(rig)
 			rig.free()
+		# Nor this machine's camera as its aim (guards and held shots ask for it every frame).
+		var own_aim := fighter.get_node("AimProvider")
+		fighter.remove_child(own_aim)
+		own_aim.free()
+		var aim := NetAimProvider.new()
+		aim.name = "AimProvider"
+		fighter.add_child(aim)
 		var combo := fighter.get_node_or_null("BasicAttackComboController") as BasicAttackComboController
 		if combo != null:
 			combo.listen_for_player_input = false

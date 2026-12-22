@@ -108,9 +108,9 @@ func _crush(radius: float) -> void:
 			continue
 		DamageService.apply_hit(target, _steel.wheel_crush_damage, source, Vector3.ZERO, 4.0, 9.0, 0.8,
 			_steel.steel_color, 2.5)
-	Vfx.burst(_center + Vector3.UP, _steel.steel_color, 60, 10.0, 0.07, 0.5, -4.0, Vector3.UP, 180.0)
-	Vfx.flash_light(_center + Vector3.UP, _steel.steel_color, 8.0, 10.0, 0.4)
-	Vfx.ring(_center, radius * 3.0, _steel.steel_color, 0.4, 0.5)
+	# The blades meet: drawn to exactly what it crushes.
+	VfxSpawner.play_at("steel/crush", _center, radius + 0.4)
+	VfxSpawner.play_at("steel/ultimate_release", _center, 0.8)
 	Sound.play(&"metal_impact", _center + Vector3.UP, 6.0, 0.0)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:

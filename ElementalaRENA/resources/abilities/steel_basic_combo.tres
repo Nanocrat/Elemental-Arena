@@ -5,7 +5,7 @@
 [ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_1.tres" id="3_ext"]
 [ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_2.tres" id="4_ext"]
 [ext_resource type="Resource" path="res://resources/abilities/steel_basic_attack_3.tres" id="5_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/steel_momentum_strike.tres" id="6_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/steel_sky_cleave.tres" id="6_ext"]
 
 [resource]
 script = ExtResource("1_script")

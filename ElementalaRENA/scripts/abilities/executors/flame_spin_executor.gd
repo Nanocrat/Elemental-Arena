@@ -15,7 +15,8 @@ var _touch_left: float = 0.0
 var _released: bool = false
 var _rng := RandomNumberGenerator.new()
 var _vortex: Node3D
-var _light: OmniLight3D
+## The fire tornado (fire/vortex), as wide as the contact sphere.
+var _tornado: VfxPlayer
 var _loop: AudioStreamPlayer3D
 var danger_center: Vector3
 var danger_radius: float = 0.0
@@ -37,7 +38,7 @@ func activate(_aim: AimContext) -> bool:
 	_build_vortex()
 	add_to_group(&"danger_zone")
 	danger_radius = _spin.contact_radius + 1.0
-	_loop = Sound.loop(&"fire_loop", user, 2.0)
+	_loop = Sound.loop(&"fire_breath_loop", user, 2.0)
 	return true
 
 func release(_aim: AimContext) -> void:
@@ -53,6 +54,8 @@ func _physics_process(delta: float) -> void:
 		_stop()
 		return
 	add_heat(_spin.heat_per_second * delta)
+	if _spin == null:   # that overheated him, which ends the move
+		return
 	danger_center = user.global_position
 	# Spin up quickly, then whirl.
 	_spin_speed = move_toward(_spin_speed, _spin.spin_speed, _spin.spin_speed * 4.0 * delta)
@@ -93,14 +96,8 @@ func _build_vortex() -> void:
 	_vortex.top_level = true
 	user.add_child(_vortex)
 	_vortex.global_position = user.global_position
-	# The drawn fire tornado (a looping flipbook standing on the ground) is the vortex's look.
-	FlipbookFx.play(&"inferno_vortex", Vector3.ZERO, 3.6, _vortex)
-	_light = OmniLight3D.new()
-	_light.light_color = _spin.flame_color
-	_light.light_energy = 3.0
-	_light.omni_range = 6.0
-	_light.position.y = 1.2
-	_vortex.add_child(_light)
+	# The fire tornado standing on the ground, as wide as the contact sphere that singes.
+	_tornado = VfxSpawner.play(VfxSpawner.load_recipe("fire/vortex"), Transform3D.IDENTITY, _spin.contact_radius, _vortex)
 
 func _stop() -> void:
 	if _spin == null:
@@ -112,7 +109,7 @@ func _stop() -> void:
 		if _rig.has_method("stop_actions"):
 			_rig.call("stop_actions")
 	if is_instance_valid(_vortex):
-		FlipbookFx.play(&"fire_explosion", _vortex.global_position + Vector3.UP * 1.0, 2.4)
+		VfxSpawner.play_at("fire/vortex_end", _vortex.global_position, _spin.contact_radius)
 		_vortex.queue_free()
 	Sound.stop(_loop, 0.2)
 	_spin = null

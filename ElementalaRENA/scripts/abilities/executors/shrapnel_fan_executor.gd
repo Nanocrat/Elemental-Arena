@@ -1,8 +1,7 @@
 class_name ShrapnelFanExecutor
 extends AbilityExecutor
 ## Shrapnel Fan (Steel Q, D56): throws a fan of blades on the cast's strike frame. Each one that
-## lands hurts (and Magnetizes); every blade plants where it stops, for Rail Ride, Recall,
-## Blade Wave and Reforge to use.
+## lands hurts; every blade plants where it stops, for Razor Orbit to pick up.
 
 var _steel: SteelDefinition
 var _aim: AimContext
@@ -38,6 +37,6 @@ func _throw() -> void:
 			var t := 0.0 if count == 1 else float(index) / float(count - 1) - 0.5
 			var direction := forward.rotated(Vector3.UP, deg_to_rad(_steel.fan_degrees) * t)
 			SteelShard.throw(user, spawn, direction * _steel.projectile_speed, _steel.projectile_lifetime,
-				_steel.projectile_damage, _steel, _steel.plant_seconds, _steel.steel_color)
+				_steel.projectile_damage * damage_scale, _steel, _steel.plant_seconds, _steel.steel_color)
 		Sound.play(&"blade_ring", spawn, -6.0, 0.15)
 	finish()

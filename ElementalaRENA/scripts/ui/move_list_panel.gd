@@ -57,7 +57,7 @@ func _fill() -> void:
 			continue
 		_row("%s  ·  %s" % [MatchHud.key_label(slot[0]), ability.display_name.to_upper()], ability.description, UiKit.TEXT)
 	_row("%s  ·  JUMP / DOUBLE JUMP" % MatchHud.key_label("jump"), "Press again in the air to double jump. Jump at a wall to kick off it.", UiKit.TEXT_DIM)
-	_row("%s  ·  DODGE" % MatchHud.key_label("dodge"), "Roll or step out of the way; while knocked down, a quick recovery roll.", UiKit.TEXT_DIM)
+	_row("%s  ·  DODGE" % MatchHud.key_label("dodge"), "Roll or step out of the way, even in the middle of an attack; while knocked down, a quick recovery roll.", UiKit.TEXT_DIM)
 
 func _row(title: String, body: String, color: Color) -> void:
 	var box := VBoxContainer.new()

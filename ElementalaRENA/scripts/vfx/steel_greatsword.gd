@@ -3,11 +3,13 @@ extends Node3D
 ## Steel's greatsword (the "Greatsword" of steel_props.glb), wielded the way Mixamo's Great Sword
 ## Pack moves (D61):
 ##  - Sheathed: slung down his back from behind the right shoulder (where the pack's draw grabs it).
-##  - Drawn by his basic attacks and the airborne Momentum Strike: the rig switches to the pack's
+##  - Drawn by his sword moves (AbilityDefinition.sword_move: autos, Sky Cleave, Sword Throw): the rig switches to the pack's
 ##    two-handed sword stance (idle + run), and the sword is held rigidly in his right fist along the
 ##    stance's hilt line (see GRIP_*), so it follows the clip's swings exactly.
 ##  - After HOLD_SECONDS without a swing he sheathes it: the pack's draw played backwards
 ##    (`mixamo/GS_Sheath`); the sword moves to his back on the frame his hand reaches the shoulder.
+##  - Thrown (Sword Throw): hidden while SwordThrowExecutor flies its own copy, back in hand after.
+##  - It glows while Temper is full.
 ## Driven only by `ability_started` (fires for online puppets too) and local timers, so every peer
 ## shows the same thing without extra network traffic.
 
@@ -51,6 +53,8 @@ var back_transform: Transform3D = _back_slung(Vector3(0.32, -0.95, 0.0), Vector3
 ## TRAIL_SPEED.x (full at .y, m/s): the clips' strikes run 35-50 m/s, their wind-ups under 25, so
 ## only the blows leave a trail.
 const TRAIL_SECONDS: float = 0.14
+## Pieces drawn between two samples.
+const TRAIL_SMOOTH: int = 5
 const TRAIL_BASE: float = 0.45
 const TRAIL_TIP: float = 1.6
 const TRAIL_SPEED: Vector2 = Vector2(24.0, 38.0)
@@ -63,6 +67,10 @@ var _back: BoneAttachment3D
 var _bone_r: int = -1
 var _sword: Node3D
 var _held_left: float = 0.0
+## Out of his hands: SwordThrowExecutor is flying it.
+var _thrown: bool = false
+## The current sword move is a swing: a throw's wind-up draws no blade trail.
+var _swinging: bool = false
 var _sheath_time: float = 0.0
 var _draw_from: Transform3D
 var _draw_left: float = 0.0
@@ -71,6 +79,8 @@ var _trail: Array = []
 var _trail_tip: Vector3
 var _trail_mesh: ImmediateMesh
 var _trail_clock: float = 0.0
+## Seconds since the trail last took a sample; 0 = already done this frame.
+var _trail_due: float = 0.0
 ## Keeps his left fist on the grip while the sword is in his hands (see GreatswordGripIK).
 var _grip_ik: GreatswordGripIK
 
@@ -93,11 +103,23 @@ func _process(delta: float) -> void:
 	_ensure_attachments()
 	if _sword == null:
 		return
-	_sword.visible = true
-	_update_trail(delta)
+	_sword.visible = not _thrown
+	if _thrown:
+		if _trail_mesh != null:
+			_trail_mesh.clear_surfaces()
+		_trail_due = 0.0
+		_trail.clear()
+		_grip_ik.influence = 0.0
+		return
+	set_glow(_sword, abilities != null and abilities.is_tempered())
+	# Drawn once the sword has followed this frame's pose (_follow_hands), else here a frame on.
+	if _trail_due > 0.0:
+		_update_trail(_trail_due)
+	_trail_due = delta
 	_draw_left = maxf(_draw_left - delta, 0.0)
 	if _grip_ik != null and is_instance_valid(_grip_ik):
-		_grip_ik.influence = _left_hand_weight()
+		var hold := _left_hand_weight() if rig == null or rig.has_both_hands_on_sword() else 0.0
+		_grip_ik.influence = move_toward(_grip_ik.influence, hold, delta / GRIP_SECONDS)
 	match _state:
 		State.DRAWN:
 			_held_left -= delta
@@ -110,6 +132,9 @@ func _process(delta: float) -> void:
 			if _sheath_time >= SHEATH_LENGTH:
 				_state = State.SHEATHED
 				rig.set_sword_stance(false)
+
+## The left hand takes this long to leave the grip or come back to it.
+const GRIP_SECONDS: float = 0.12
 
 ## How firmly the left hand is on the grip: fades in with the draw glide, out as the sheath starts.
 func _left_hand_weight() -> float:
@@ -127,14 +152,51 @@ func is_drawn() -> bool:
 func is_sheathing() -> bool:
 	return _state == State.SHEATHING
 
+## The sword leaves his hands (empty-handed stance) or is back in them, drawn.
+func set_thrown(on: bool) -> void:
+	_thrown = on
+	if rig == null or not _is_steel():
+		return
+	rig.set_sword_stance(not on)
+	if not on:
+		_state = State.DRAWN
+		_held_left = HOLD_SECONDS
+		_draw_left = 0.0
+
+func is_thrown() -> bool:
+	return _thrown
+
+## Temper's glow on a greatsword prop: a bright shell and a light along the blade.
+static func set_glow(sword: Node3D, on: bool) -> void:
+	var light := sword.get_node_or_null(^"TemperGlow") as OmniLight3D
+	if on == (light != null):
+		return
+	if on:
+		light = OmniLight3D.new()
+		light.name = "TemperGlow"
+		light.light_color = TRAIL_COLOR
+		light.light_energy = 1.6
+		light.omni_range = 2.5
+		light.shadow_enabled = false
+		light.position = Vector3(0.0, 0.9, 0.0)
+		sword.add_child(light)
+	else:
+		sword.remove_child(light)
+		light.queue_free()
+	var shell := Vfx.glow_material(Color(0.62, 0.8, 1.0, 0.45), 2.0) if on else null
+	for node in sword.find_children("*", "MeshInstance3D", true, false) + [sword]:
+		if node is MeshInstance3D:
+			(node as MeshInstance3D).material_overlay = shell
+
 func _is_steel() -> bool:
 	return rig != null and rig.get_model_element() == &"steel"
 
 func _on_ability_started(ability: AbilityDefinition) -> void:
 	# Every fighter carries this node; only Steel draws (other elements' autos used to leave them
 	# in the greatsword stance).
-	if ability == null or not _is_steel() or not (ability.basic_attack or ability.ability_id == &"steel_air_strike"):
+	if ability == null or not _is_steel() or not ability.sword_move:
 		return
+	_swinging = not ability is SteelDefinition
 	_held_left = HOLD_SECONDS
 	_state = State.DRAWN
 	if rig != null:
@@ -170,6 +232,9 @@ func _follow_hands() -> void:
 	elif _draw_left > 0.0:
 		target = _draw_from.interpolate_with(target, 1.0 - _draw_left / DRAW_GLIDE)
 	_sword.global_transform = target
+	if _trail_due > 0.0:
+		_update_trail(_trail_due)
+		_trail_due = 0.0
 
 ## Where the sword sits for the current pose of his right hand.
 func sword_in_hands() -> Transform3D:
@@ -184,12 +249,8 @@ func _update_trail(delta: float) -> void:
 		instance.top_level = true
 		instance.mesh = _trail_mesh
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.vertex_color_use_as_albedo = true
-		instance.material_override = material
+		instance.material_override = load("res://resources/vfx/materials/steel_brush.tres") as Material
+		instance.layers = VfxPlayer.RENDER_LAYER
 		add_child(instance)
 		instance.global_transform = Transform3D.IDENTITY
 	var blade := _sword.global_transform
@@ -197,7 +258,7 @@ func _update_trail(delta: float) -> void:
 	var speed := tip.distance_to(_trail_tip) / maxf(delta, 0.001)
 	_trail_tip = tip
 	_trail_clock += delta
-	if is_drawn() and _state == State.DRAWN and _draw_left <= 0.0:
+	if _swinging and is_drawn() and _state == State.DRAWN and _draw_left <= 0.0:
 		_trail.append([blade * Vector3(0.0, TRAIL_BASE, 0.0), tip, clampf(inverse_lerp(TRAIL_SPEED.x, TRAIL_SPEED.y, speed), 0.0, 1.0), _trail_clock])
 	while not _trail.is_empty() and _trail_clock - float(_trail[0][3]) > TRAIL_SECONDS:
 		_trail.pop_front()
@@ -205,14 +266,26 @@ func _update_trail(delta: float) -> void:
 	if _trail.size() < 2:
 		return
 	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index in range(_trail.size() - 1):
-		var a: Array = _trail[index]
-		var b: Array = _trail[index + 1]
-		var color_a := Color(TRAIL_COLOR, a[2] * 0.9 * (1.0 - (_trail_clock - float(a[3])) / TRAIL_SECONDS))
-		var color_b := Color(TRAIL_COLOR, b[2] * 0.9 * (1.0 - (_trail_clock - float(b[3])) / TRAIL_SECONDS))
-		for corner in [[a, 0, color_a], [a, 1, color_a], [b, 1, color_b], [a, 0, color_a], [b, 1, color_b], [b, 0, color_b]]:
-			_trail_mesh.surface_set_color(corner[2])
-			_trail_mesh.surface_add_vertex((corner[0] as Array)[corner[1]])
+	# Curved through the samples, so a fast swing is an arc and not a fan of straight pieces.
+	var last := _trail.size() - 1
+	var steps := last * TRAIL_SMOOTH
+	var rows: Array[Array] = []
+	for step in range(steps + 1):
+		var at := mini(step / TRAIL_SMOOTH, last - 1)
+		var part := float(step) / TRAIL_SMOOTH - at
+		var a: Array = _trail[at]
+		var b: Array = _trail[at + 1]
+		var before: Array = _trail[maxi(at - 1, 0)]
+		var after: Array = _trail[mini(at + 2, last)]
+		var age := (_trail_clock - lerpf(a[3], b[3], part)) / TRAIL_SECONDS
+		rows.append([(a[0] as Vector3).cubic_interpolate(b[0], before[0], after[0], part), (a[1] as Vector3).cubic_interpolate(b[1], before[1], after[1], part),
+			lerpf(a[2], b[2], part) * (1.0 - age * age)])
+	for step in range(steps):
+		for corner: Array in [[step, 0], [step, 1], [step + 1, 1], [step, 0], [step + 1, 1], [step + 1, 0]]:
+			var row: Array = rows[corner[0]]
+			_trail_mesh.surface_set_color(Color(1.0, 1.0, 1.0, clampf(row[2], 0.0, 1.0)))
+			_trail_mesh.surface_set_uv(Vector2(float(corner[0]) / float(steps), 0.12 + 0.88 * float(corner[1])))
+			_trail_mesh.surface_add_vertex(row[corner[1]])
 	_trail_mesh.surface_end()
 
 ## The sword rides the bones of whichever model is showing (models swap on element change).

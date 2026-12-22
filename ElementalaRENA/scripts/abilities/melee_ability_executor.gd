@@ -97,6 +97,14 @@ static func _skeleton_of(body: Node) -> Skeleton3D:
 	var skeletons := rig.find_children("*", "Skeleton3D", true, false) if rig != null else []
 	return skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 
+func is_winding_up() -> bool:
+	return _attack != null and _elapsed < _startup
+
+func cancel() -> void:
+	if is_winding_up() and is_instance_valid(_effect_root):
+		_effect_root.queue_free()
+	super.cancel()
+
 func _physics_process(delta: float) -> void:
 	if _attack == null:
 		return

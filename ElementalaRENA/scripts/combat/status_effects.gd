@@ -9,20 +9,16 @@ var _burn_tick_left: float = 0.0
 var _burn_damage: float = 0.0
 var _burn_interval: float = 0.25
 var _burn_source: Node
-var _flames: CPUParticles3D
-## Drawn PhotoCraft flames layered over the Burn particles.
-var _flames_fx: FlipbookFx
+var _flames: VfxPlayer
 ## Drawn PhotoCraft drops layered over the Wet particles.
 var _drips_fx: FlipbookFx
 var frozen_left: float = 0.0
 ## Water's Wet: freezing hits from Water only freeze a Wet target.
 var wet_left: float = 0.0
-var _drips: CPUParticles3D
 ## Lightning's Static: stacks build per hit and fade if not refreshed.
 var static_stacks: int = 0
 var _static_threshold: int = 5
 var _static_left: float = 0.0
-var _static_sparks: CPUParticles3D
 ## Drawn PhotoCraft sparks layered over the Static particles, denser with more stacks.
 var _static_fx: FlipbookFx
 const STATIC_FADE_SECONDS: float = 4.0
@@ -35,7 +31,7 @@ var dread_stacks: int = 0
 var _dread_left: float = 0.0
 var _dread_threshold: int = 4
 const DREAD_FADE_SECONDS: float = 5.0
-var _ice_block: MeshInstance3D
+var _ice_block: Node3D
 ## True while replaying a status the host sent us (bypasses the client-side block).
 var _from_network: bool = false
 
@@ -74,34 +70,33 @@ func apply_freeze(seconds: float) -> void:
 	frozen_left = maxf(frozen_left, seconds)
 	body.velocity = Vector3.ZERO
 	body.apply_knockback(Vector3.ZERO, seconds)
-	var block := MeshInstance3D.new()
+	var block := Node3D.new()
 	_ice_block = block
 	# Drawn frost over the ice block (freed with it) and a burst of ice as it forms.
 	FlipbookFx.play(&"frost_crust", Vector3.DOWN * 1.0, 2.2, block)
 	FlipbookFx.play(&"ice_burst", body.global_position + Vector3.UP, 2.0)
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.0, 2.1, 1.0)
+	# A faceted block of clear ice round the whole body.
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.7, 0.92, 1.0, 0.45)
+	material.albedo_color = Color(0.62, 0.88, 1.0, 0.42)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.05
-	material.metallic = 0.3
+	material.roughness = 0.1
+	material.rim_enabled = true
+	material.rim = 1.0
 	material.emission_enabled = true
-	material.emission = Color(0.5, 0.85, 1.0)
-	material.emission_energy_multiplier = 0.4
-	mesh.material = material
-	block.mesh = mesh
+	material.emission = Color(0.4, 0.75, 1.0)
+	material.emission_energy_multiplier = 0.35
+	block.add_child(StoneArt.fitted(&"Rock_Chunk_C", Vector3(1.15, 2.2, 1.1), material))
 	body.add_child(block)
 	block.position = Vector3.UP * 1.0
 	block.rotation.y = randf() * TAU
 	block.scale = Vector3(0.2, 0.2, 0.2)
-	Sound.play(&"rock_crack", body.global_position + Vector3.UP, 0.0)
+	Sound.play(&"ice_freeze", body.global_position + Vector3.UP, 0.0)
 	var tween := block.create_tween()
 	tween.tween_property(block, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(maxf(seconds - 0.12, 0.05))
 	tween.tween_callback(func() -> void:
-		Vfx.burst(block.global_position, Color(0.75, 0.95, 1.0), 24, 6.0, 0.1, 0.6, -12.0, Vector3.UP, 120.0, true)
-		Sound.play(&"rock_crack", block.global_position, -2.0))
+		FlipbookFx.play(&"ice_burst", block.global_position, 2.0)
+		Sound.play(&"ice_shatter", block.global_position, -2.0))
 	tween.tween_callback(block.queue_free)
 
 ## Water's hits soak the target: dripping water for `seconds` (refreshed by each hit).
@@ -127,24 +122,6 @@ func _set_drips(on: bool) -> void:
 	var owner_body := get_parent() as Node3D
 	if owner_body == null:
 		return
-	if _drips == null:
-		_drips = CPUParticles3D.new()
-		_drips.amount = 18
-		_drips.lifetime = 0.6
-		_drips.local_coords = false
-		_drips.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_drips.emission_box_extents = Vector3(0.3, 0.75, 0.3)
-		_drips.direction = Vector3.DOWN
-		_drips.spread = 8.0
-		_drips.initial_velocity_min = 0.5
-		_drips.initial_velocity_max = 1.2
-		_drips.gravity = Vector3(0.0, -9.0, 0.0)
-		_drips.scale_amount_min = 0.5
-		_drips.scale_amount_max = 1.0
-		Vfx.style_glow_particles(_drips, Color(0.45, 0.8, 1.0), 0.045)
-		owner_body.add_child(_drips)
-		_drips.position = Vector3.UP * 1.0
-	_drips.emitting = on
 	if on and not is_instance_valid(_drips_fx):
 		_drips_fx = FlipbookFx.play(&"wet_drips", Vector3.ZERO, 2.0, owner_body)
 	elif not on and is_instance_valid(_drips_fx):
@@ -263,21 +240,6 @@ func _show_static() -> void:
 	var body := get_parent() as Node3D
 	if body == null:
 		return
-	if _static_sparks == null:
-		_static_sparks = CPUParticles3D.new()
-		_static_sparks.amount = 16
-		_static_sparks.lifetime = 0.25
-		_static_sparks.local_coords = false
-		_static_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_static_sparks.emission_box_extents = Vector3(0.3, 0.8, 0.3)
-		_static_sparks.spread = 180.0
-		_static_sparks.initial_velocity_min = 1.5
-		_static_sparks.initial_velocity_max = 3.0
-		_static_sparks.gravity = Vector3.ZERO
-		Vfx.style_glow_particles(_static_sparks, Color(0.75, 0.7, 1.0), 0.03)
-		body.add_child(_static_sparks)
-		_static_sparks.position = Vector3.UP * 0.9
-	_static_sparks.emitting = static_stacks > 0
 	if static_stacks > 0 and not is_instance_valid(_static_fx):
 		_static_fx = FlipbookFx.play(&"overcharge_sparks", Vector3.UP * 0.95, 1.8, body)
 	if is_instance_valid(_static_fx):
@@ -285,7 +247,6 @@ func _show_static() -> void:
 			_static_fx.stop()
 		else:
 			_static_fx.scale = Vector3.ONE * lerpf(0.7, 1.15, float(static_stacks) / maxf(_static_threshold, 1.0))
-	_static_sparks.amount = clampi(4 + static_stacks * 5, 4, 32)
 	FighterStatusIndicator.for_fighter(body).set_static(static_stacks, _static_threshold)
 
 ## The first hit on a frozen fighter breaks the ice (Frostbind's payoff): returns true once.
@@ -302,7 +263,7 @@ func shatter() -> void:
 		var where := _ice_block.global_position
 		FlipbookFx.play(&"ice_burst", where, 3.2)
 		Vfx.flash_light(where, Color(0.7, 0.9, 1.0), 4.0, 6.0, 0.25)
-		Sound.play(&"rock_crack", where, 4.0)
+		Sound.play(&"ice_shatter", where, 4.0)
 		_ice_block.queue_free()
 	_ice_block = null
 
@@ -387,25 +348,11 @@ func _set_flames(on: bool) -> void:
 	if owner_body == null:
 		return
 	FighterStatusIndicator.for_fighter(owner_body).set_burning(on)
-	if _flames == null:
-		_flames = CPUParticles3D.new()
-		_flames.amount = 26
-		_flames.lifetime = 0.45
-		_flames.local_coords = false
-		_flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_flames.emission_box_extents = Vector3(0.25, 0.7, 0.25)
-		_flames.direction = Vector3.UP
-		_flames.spread = 15.0
-		_flames.initial_velocity_min = 1.0
-		_flames.initial_velocity_max = 2.2
-		_flames.gravity = Vector3(0.0, 2.0, 0.0)
-		Vfx.style_glow_particles(_flames, Color(1.0, 0.4, 0.08), 0.07)
-		owner_body.add_child(_flames)
-		_flames.position = Vector3.UP * 0.9
-	_flames.emitting = on
-	if on and not is_instance_valid(_flames_fx):
-		_flames_fx = FlipbookFx.play(&"flame_patch", Vector3.ZERO, 1.6, owner_body)
-	elif not on and is_instance_valid(_flames_fx):
-		_flames_fx.stop()
+	# Licks and embers over the chest while the burn lasts.
+	if on and not is_instance_valid(_flames):
+		_flames = VfxSpawner.play_on(VfxSpawner.load_recipe("fire/burn_status"), owner_body, &"chest")
+	elif not on and is_instance_valid(_flames):
+		_flames.stop(0.15)
+		_flames = null
 	if on:
 		Sound.play(&"fire_burst", owner_body.global_position + Vector3.UP, -14.0, 0.2)

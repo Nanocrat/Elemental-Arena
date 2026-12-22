@@ -24,6 +24,8 @@ signal round_ended(player_won: bool)
 var online_fighters: Array[Node3D] = []
 ## Online: set by the host's round result before the knockout plays out (D47).
 var _online_match_over: bool = false
+## Online: why the connection ended, for an end screen that is still to come.
+var _end_note: String = ""
 @export_range(0.05, 1.0, 0.05) var knockout_time_scale: float = 0.2
 @export_range(0.2, 4.0, 0.1) var knockout_real_seconds: float = 1.6
 
@@ -51,6 +53,8 @@ var _move_list: MoveListPanel
 var _end_layer: CanvasLayer
 var _message_token: int = 0
 var _rematch_button: Button
+var _menu_button: Button
+var _note_label: Label
 ## Training mode (offline only): no countdown or rounds; a knockout just refills both fighters.
 var _training: bool = false
 ## Free-for-all or team match (offline, Grand Dojo): bots fill the extra seats.
@@ -70,6 +74,13 @@ func _ready() -> void:
 		push_error("ArenaMatch needs both player_path and opponent_path.")
 		return
 	StoneWall.reset_names()
+	HitFx.warm()
+	var fighting: Array = []
+	for fighter in get_tree().get_nodes_in_group(&"fighters"):
+		var controller := fighter.get_node_or_null("AbilityController") as AbilityController
+		if controller != null and controller.get_element() != null and not fighting.has(controller.get_element().element_id):
+			fighting.append(controller.get_element().element_id)
+	VfxSpawner.warm(fighting)
 	var network := get_tree().root.get_node_or_null(^"Network")
 	if online:
 		_mode = int(network.get("mode")) if network != null else 0
@@ -97,7 +108,12 @@ func _ready() -> void:
 		_multi = _settings != null and bool(_settings.call("is_multi_fighter"))
 		if _multi:
 			_setup_multi_fighter()
-	if _settings != null and int(_settings.get("round_number")) > 1:
+	if online and network != null:
+		for fighter in fighters:
+			var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
+			if abilities != null:
+				abilities.set_ultimate_charge(float((network.get("round_charges") as Dictionary).get(OnlineDuel.peer_of(fighter), 0.0)))
+	elif _settings != null and int(_settings.get("round_number")) > 1:
 		if _player_abilities != null:
 			_player_abilities.set_ultimate_charge(float(_settings.get("player_ultimate_charge")))
 		if _opponent_abilities != null:
@@ -131,7 +147,9 @@ func _ready() -> void:
 	_update_score_display()
 	Sound.music("battle")
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.45)
-	if online:
+	if online and bool(network.get("forfeited")):
+		_on_online_forfeit(int(network.get("forfeit_winner")))   # decided while this arena loaded
+	elif online:
 		# Wait until both players have loaded this round, then everyone counts down together.
 		_set_fighters_active(false)
 		network.connect("round_start", _begin_online_round, CONNECT_ONE_SHOT)
@@ -383,7 +401,7 @@ func _check_online_round(network: Node) -> bool:
 	if sides_up.size() > 1:
 		return false
 	if bool(network.call("is_host")):
-		network.call("report_round_end", int(sides_up.keys()[0]) if sides_up.size() == 1 else -1, "K.O." if sides_up.size() == 1 else "DOUBLE K.O.")
+		network.call("report_round_end", int(sides_up.keys()[0]) if sides_up.size() == 1 else -1, "KO" if sides_up.size() == 1 else "Double KO")
 	return true
 
 ## Online (D49): a player dropped. Their fighter leaves the round (hidden, out of reach, its plate
@@ -407,7 +425,7 @@ func _on_online_player_left(peer_id: int) -> void:
 	if health != null:
 		health.current_health = 0.0
 		health.health_changed.emit(0.0, health.maximum_health)
-	_flash_message("A PLAYER LEFT", 1.4, UiKit.TEXT_DIM, 44)
+	_flash_message("A player left", 1.4, InkKit.INK, 44)
 	var network := get_tree().root.get_node_or_null(^"Network")
 	if network != null and (state == State.FIGHTING or state == State.COUNTDOWN):
 		_check_online_round(network)
@@ -420,6 +438,22 @@ func _on_online_forfeit(winner: int) -> void:
 	var mine := int(network.call("side_of", OnlineDuel.peer_of(player))) if network != null else 0
 	_set_fighters_active(false)
 	_show_match_end(winner == mine, "Your opponent left: you win by forfeit." if not _multi else "Everyone else left: you win by forfeit.")
+
+## Online: the host is gone, so the match can't go on. Says so and waits for the player; nobody gets
+## a win, since this machine can't tell a host that quit from its own connection failing. A result
+## that was already decided stays (or still plays out), only without a rematch.
+func show_host_left(reason: String) -> void:
+	_end_note = reason
+	if state == State.MATCH_OVER:
+		_note_label.text = reason
+		_note_label.visible = true
+		_rematch_button.visible = false
+		_menu_button.grab_focus()
+	elif not (state == State.KNOCKOUT and _online_match_over):
+		_show_match_end(false, reason + "\nThis match doesn't count.", "HOST LEFT")
+	else:
+		return
+	get_tree().paused = true   # nobody drives the others any more
 
 ## Online: the host's verdict for this round (D47). Scores are per side; yours is the left number.
 func _on_online_round_result(winner: int, scores: Dictionary, over: bool, headline: String) -> void:
@@ -471,15 +505,21 @@ func _track_stats() -> void:
 			# Count only the health actually taken (no overkill).
 			var dealt := minf(amount, float(victim.get_meta(&"stat_health", amount)))
 			victim.set_meta(&"stat_health", health.current_health)
-			var attacker := DamageService.find_movement(source)
-			if attacker != null and attacker != victim and fighters.has(attacker):
-				victim.set_meta(&"last_attacker", attacker)
-				_settings.call("add_stat", String(attacker.name), _stat_label(attacker), dealt, 0, 1 if dealt > 0.0 else 0))
+			_credit_damage(victim, DamageService.find_movement(source), dealt))
+		# Online clients hear who dealt the damage from the host, beside the health itself.
+		var sync := victim.get_node_or_null("NetSync") as NetworkFighterSync if online else null
+		if sync != null:
+			sync.damage_credited.connect(func(amount: float, attacker: CharacterMovement) -> void: _credit_damage(victim, attacker, amount))
 		health.health_changed.connect(func(current: float, _maximum: float) -> void: victim.set_meta(&"stat_health", current))
 		health.depleted.connect(func() -> void:
 			var killer: Variant = victim.get_meta(&"last_attacker") if victim.has_meta(&"last_attacker") else null
 			if killer is Node3D and is_instance_valid(killer):
 				_settings.call("add_stat", String((killer as Node3D).name), _stat_label(killer as Node3D), 0.0, 1))
+
+func _credit_damage(victim: Node3D, attacker: CharacterMovement, dealt: float) -> void:
+	if attacker != null and attacker != victim and fighters.has(attacker):
+		victim.set_meta(&"last_attacker", attacker)
+		_settings.call("add_stat", String(attacker.name), _stat_label(attacker), dealt, 0, 1 if dealt > 0.0 else 0)
 
 func _stat_label(fighter: Node3D) -> String:
 	var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
@@ -500,44 +540,51 @@ func get_fighters() -> Array[Node3D]:
 func _show_versus() -> void:
 	var left: Array[StringName] = []
 	var right: Array[StringName] = []
+	var left_colors: Array[Color] = []
+	var right_colors: Array[Color] = []
 	for fighter in fighters:
 		var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
 		var element := abilities.get_element() if abilities != null else null
 		if element == null:
 			continue
 		(left if is_ally(fighter) else right).append(element.element_id)
+		(left_colors if is_ally(fighter) else right_colors).append(_hud.pigment_of(fighter))
 	var banner := VersusBanner.new()
 	banner.name = "Versus"
 	_hud.add_child(banner)
-	banner.setup(left, right)
+	banner.setup(left, right, left_colors, right_colors)
 
 func _run_countdown() -> void:
 	state = State.COUNTDOWN
 	_set_fighters_active(false)
 	var round_number := int(_settings.get("round_number")) if _settings != null else 1
-	var final_round := _settings != null and int(_settings.get("player_score")) == int(_settings.get("rounds_to_win")) - 1 \
+	var final_round := _settings != null and int(_settings.get("rounds_to_win")) > 1 and int(_settings.get("player_score")) == int(_settings.get("rounds_to_win")) - 1 \
 		and int(_settings.get("rival_score")) == int(_settings.get("rounds_to_win")) - 1
 	# Draft and Gauntlet change elements every round, so show who's fighting each time.
 	if round_number == 1 or _mode == MatchSettings.GameMode.ELEMENT_DRAFT or _mode == MatchSettings.GameMode.GAUNTLET:
 		_show_versus()
 		await _wait(VersusBanner.SHOW_SECONDS)
 	await _wait(0.5)
-	var title := "FINAL ROUND" if final_round else "ROUND %d" % round_number
+	var title := "Last round" if final_round else "Round %d" % round_number
 	if _mode == MatchSettings.GameMode.GAUNTLET:
-		title = "FINAL STAGE" if round_number == MatchSettings.GAUNTLET_STAGES else "STAGE %d" % round_number
-	_flash_message(title, 1.0, Color.WHITE, 60)
+		title = "Last stage" if round_number == MatchSettings.GAUNTLET_STAGES else "Stage %d" % round_number
+	# The music carries on across rounds, so every round sets its own intensity.
+	Sound.music_intensity(1.0 if title.begins_with("Last") else 0.0)
+	_flash_message(title, 1.0, InkKit.INK, 60)
 	await _wait(1.1)
 	for count in ["3", "2", "1"]:
 		Sound.play(&"countdown_beep", null, 0.0, 0.0)
-		_flash_message(count, 0.55, UiKit.ACCENT, 96)
+		_flash_message(count, 0.55, InkKit.INK, 96)
 		await _wait(0.6)
+		if state != State.COUNTDOWN:
+			return   # decided meanwhile (online: the others left)
 	Sound.play(&"fight_go", null, 0.0, 0.0)
-	_flash_message("FIGHT!", 0.7, Color(1.0, 0.85, 0.4), 96)
+	_flash_message("Fight", 0.7, InkKit.INK, 96)
 	state = State.FIGHTING
 	_set_fighters_active(true)
 
 ## The round is decided: by a K.O. (or a full shrine meter in King of the Hill, `headline`).
-func _on_knockout(player_won: bool, headline: String = "K.O.") -> void:
+func _on_knockout(player_won: bool, headline: String = "KO") -> void:
 	if state != State.FIGHTING and state != State.COUNTDOWN:
 		return
 	if _training:
@@ -552,7 +599,7 @@ func _on_knockout(player_won: bool, headline: String = "K.O.") -> void:
 		feel.call("fov_kick", -14.0, knockout_real_seconds + 0.4)
 		feel.call("shake", 0.55)
 	Sound.play(&"ko_sting", null, 2.0, 0.0)
-	_flash_message(headline, knockout_real_seconds, Color(1.0, 0.3, 0.2), 120 if headline.length() <= 4 else 84)
+	_flash_message(headline, knockout_real_seconds, InkKit.SEAL, 120 if headline.length() <= 4 else 84, true)
 	if _mode == MatchSettings.GameMode.GAUNTLET and player_won and _settings != null:
 		# The next stage starts with the health you finished on, plus a partial heal.
 		_settings.set("player_carry_health", minf(_player_health.current_health / _player_health.maximum_health + MatchSettings.GAUNTLET_HEAL, 1.0))
@@ -570,32 +617,38 @@ func _on_knockout(player_won: bool, headline: String = "K.O.") -> void:
 		_show_match_end(player_won)
 		return
 	state = State.ROUND_OVER
-	_flash_message(_round_result_text(player_won), 1.8, Color(0.5, 1.0, 0.6) if player_won else Color(1.0, 0.45, 0.4), 64)
+	_flash_message(_round_result_text(player_won), 1.8, InkKit.INK if player_won else InkKit.SEAL, 64)
 	await _wait_real(1.9)
 	if state == State.MATCH_OVER:
 		return
 	await _fade_out()
 	if state == State.MATCH_OVER:
 		return
-	if _settings != null:
+	if online:
+		var charges := get_tree().root.get_node(^"Network").get("round_charges") as Dictionary
+		for fighter in fighters:
+			var abilities := fighter.get_node_or_null("AbilityController") as AbilityController
+			if abilities != null:
+				charges[OnlineDuel.peer_of(fighter)] = abilities.ultimate_charge
+	elif _settings != null:
 		_settings.set("player_ultimate_charge", _player_abilities.ultimate_charge if _player_abilities != null else 0.0)
 		_settings.set("rival_ultimate_charge", _opponent_abilities.ultimate_charge if _opponent_abilities != null else 0.0)
 	_reload_arena()
 
 func _round_result_text(player_won: bool) -> String:
 	if _mode == MatchSettings.GameMode.GAUNTLET:
-		return "STAGE CLEARED"
+		return "Stage cleared"
 	if _teams:
-		return "ROUND TO YOUR TEAM" if player_won else "ROUND TO THE ENEMY"
+		return "Your team's round" if player_won else "Their round"
 	if _multi:
-		return "LAST ONE STANDING" if player_won else "YOU'RE OUT"
-	return "ROUND TO YOU" if player_won else "ROUND TO RIVAL"
+		return "Last one standing" if player_won else "You're out"
+	return "Your round" if player_won else "Their round"
 
 ## Training: flash K.O., then both fighters get back up at full health; nothing is scored.
 func _training_knockout(player_won: bool) -> void:
 	state = State.KNOCKOUT
 	Sound.play(&"ko_sting", null, 0.0, 0.0)
-	_flash_message("K.O.", 1.0, Color(1.0, 0.3, 0.2), 96)
+	_flash_message("KO", 1.0, InkKit.SEAL, 96, true)
 	await _wait(1.4)
 	for health in [_player_health, _opponent_health]:
 		health.current_health = health.maximum_health
@@ -649,6 +702,7 @@ func _go_to_main_menu() -> void:
 		var network := get_tree().root.get_node_or_null(^"Network")
 		if network != null:
 			network.call("leave")
+			network.set("last_end_reason", "")   # the end screen already said it
 	if scene_root:
 		LoadingScreen.change_scene(MAIN_MENU_SCENE)
 
@@ -661,8 +715,11 @@ func _rematch() -> void:
 
 # --- Match end --------------------------------------------------------------------------
 
-func _show_match_end(player_won: bool, note: String = "") -> void:
+## `verdict` replaces VICTORY / DEFEAT when nobody won (HOST LEFT).
+func _show_match_end(player_won: bool, note: String = "", verdict: String = "") -> void:
 	state = State.MATCH_OVER
+	if note.is_empty():
+		note = _end_note
 	# A pause menu left open over the K.O. (online it doesn't pause the game) would cover the end
 	# screen, and resuming it would capture the mouse with no way back: close it first.
 	if _pause_layer != null and _pause_layer.visible:
@@ -670,7 +727,8 @@ func _show_match_end(player_won: bool, note: String = "") -> void:
 		get_tree().paused = false
 	if _settings != null and not online:
 		_settings.call("record_match", player_won)
-	Sound.play(&"victory" if player_won else &"defeat", null, 0.0, 0.0)
+	if verdict.is_empty():
+		Sound.play(&"victory" if player_won else &"defeat", null, 0.0, 0.0)
 	_message.visible = false
 	_sub_message.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -694,6 +752,8 @@ func _show_match_end(player_won: bool, note: String = "") -> void:
 	var headline := "VICTORY" if player_won else "DEFEAT"
 	if _mode == MatchSettings.GameMode.GAUNTLET:
 		headline = "GAUNTLET CLEARED" if player_won else "RUN OVER"
+	if not verdict.is_empty():
+		headline = verdict
 	var title := UiKit.label(headline, 104 if headline.length() <= 8 else 76, Color(0.95, 0.92, 0.97) if player_won else UiKit.CRIMSON.lightened(0.15), 14)
 	title.add_theme_font_override("font", UiKit.title_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -705,11 +765,11 @@ func _show_match_end(player_won: bool, note: String = "") -> void:
 	score.add_theme_font_override("font", UiKit.title_font())
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(score)
-	if not note.is_empty():
-		var note_label := UiKit.label(note, 20, UiKit.TEXT_DIM, 6)
-		note_label.name = "Note"
-		note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(note_label)
+	_note_label = UiKit.label(note, 20, UiKit.TEXT_DIM, 6)
+	_note_label.name = "Note"
+	_note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note_label.visible = not note.is_empty()
+	column.add_child(_note_label)
 	column.add_child(_stats_table())
 	if _settings != null and not online:
 		var record: Dictionary = _settings.get("record")
@@ -743,12 +803,13 @@ func _show_match_end(player_won: bool, note: String = "") -> void:
 	menu.custom_minimum_size = Vector2(260, 54)
 	menu.pressed.connect(_go_to_main_menu)
 	buttons.add_child(menu)
+	_menu_button = menu
 	column.modulate.a = 0.0
 	column.scale = Vector2(0.9, 0.9)
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(column, "modulate:a", 1.0, 0.35)
 	tween.tween_property(column, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	rematch.grab_focus()
+	(rematch if rematch.visible else menu).grab_focus()
 
 ## Damage dealt and knockouts over the whole match, best first.
 func _stats_table() -> Control:
@@ -911,22 +972,16 @@ func _set_camera_capture(enabled: bool) -> void:
 
 # --- HUD messages -----------------------------------------------------------------------
 
-func _flash_message(text: String, hold: float, color: Color, size: int) -> void:
+func _flash_message(text: String, hold: float, color: Color, size: int, struck: bool = false) -> void:
 	_message_token += 1
 	var token := _message_token
-	_message.text = text
-	_message.add_theme_font_size_override("font_size", size)
-	_message.add_theme_color_override("font_color", color)
-	_message.visible = true
-	_message.pivot_offset = _message.size * 0.5
-	_message.scale = Vector2(1.6, 1.6)
-	_message.modulate.a = 0.0
-	var tween := create_tween().set_ignore_time_scale(true).set_parallel(true)
-	tween.tween_property(_message, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_message, "modulate:a", 1.0, 0.12)
+	if struck:
+		_hud.strike(text, color, size)
+	else:
+		_hud.announce(text, color, size)
 	await _wait_real(hold)
 	if token == _message_token and state != State.MATCH_OVER:
-		create_tween().set_ignore_time_scale(true).tween_property(_message, "modulate:a", 0.0, 0.15)
+		_hud.end_message()
 
 func _update_score_display() -> void:
 	if _settings == null:
@@ -962,6 +1017,7 @@ func _build_hud() -> void:
 		_hud.add_child(bars)
 		_hud.move_child(bars, 0)   # under the plates and messages
 		_hud.use_squads(self)
+	_hud.use_markers(self)
 	_message = _hud.message
 	_sub_message = _hud.sub_message
 	_fade = _hud.fade

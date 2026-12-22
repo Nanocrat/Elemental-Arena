@@ -198,6 +198,7 @@ func _think() -> void:
 		_blind_wander()
 		return
 	_last_seen = target.global_position
+	movement.aim_forward = target.global_position - (movement as Node3D).global_position
 
 	var me := movement as Node3D
 	var to_target := target.global_position - me.global_position
@@ -209,8 +210,7 @@ func _think() -> void:
 	if _react_to_threats(me):
 		return
 	if GameClock.now_msec() < _evade_until:
-		movement.set_move_direction(_evade_direction)
-		movement.set_sprint_active(true)
+		_run_towards(_evade_direction)
 		return
 
 	# 2. Punish a downed / frozen target.
@@ -221,7 +221,8 @@ func _think() -> void:
 	# 3. Element tactics (and the defensive tricks: Counter Surge, Blink, Stone Command).
 	if _special_moves(distance, toward):
 		return
-	_element_tactics(distance, toward)
+	if not combo.is_winding_up():   # let its own blow land first, as players' presses do
+		_element_tactics(distance, toward)
 
 	# 4. Spacing, strafing, pathing.
 	var preferred := _preferred_range()
@@ -245,17 +246,17 @@ func _think() -> void:
 			to_ally.y = 0.0
 			move = to_ally.normalized() + strafe * 0.3
 			sprint = true
-	if _navigation_available() and not _direct_path_clear(target):
-		var next := _agent.get_next_path_position()
-		var to_next := next - me.global_position
-		to_next.y = 0.0
-		if to_next.length() > 0.2:
-			move = to_next.normalized()
-			sprint = distance > 6.0
+	var around := _way_around()
+	if not around.is_zero_approx():
+		move = around
+		sprint = distance > 6.0
 	if avoid_hazards:
 		move = _steer_around_hazards(me.global_position, move)
 	movement.set_move_direction(move)
 	movement.set_sprint_active(sprint)
+	# Backing off faces the target (a slow walk back); well inside its range, it turns and runs, as a player would.
+	if sprint or distance < preferred - TURN_AND_RUN_MARGIN:
+		movement.aim_forward = move
 	_check_stuck(move)
 
 	# Target standing well above (balcony, wall, pillar) and close: double-jump up to them.
@@ -263,6 +264,9 @@ func _think() -> void:
 		movement.set_move_direction(toward)
 		_double_jump()
 	var can_see := _has_line_of_sight(target)
+	# Some combos open with an ability: fighters whose autos reach far would otherwise never use theirs.
+	if can_see and _attack_delay_left <= 0.0 and combo.get_next_combo_index() == 0 and randf() < ABILITY_OPENER_CHANCE:
+		_try_ability(distance)
 	if can_see and _attack_delay_left <= 0.0 and distance <= _next_attack_range():
 		if combo.request_attack():
 			_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
@@ -287,11 +291,21 @@ func _blind_wander() -> void:
 		var weave := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
 		_evade_direction = (away.normalized() + weave * 0.7).normalized() if away.length() > 0.3 else weave.normalized()
 		_evade_until = GameClock.now_msec() + 600
-	movement.set_move_direction(_evade_direction)
-	movement.set_sprint_active(true)
+	_run_towards(_evade_direction)
 	var close := _last_seen != Vector3.INF and me.global_position.distance_to(_last_seen) < 2.5
 	if close and _attack_delay_left <= 0.0 and randf() < 0.4 and combo.request_attack():
 		_attack_delay_left = randf_range(min_attack_delay, max_attack_delay)
+
+## How often it looks for an ability to use before starting a combo.
+const ABILITY_OPENER_CHANCE: float = 0.35
+## This much closer than its preferred range (metres), it turns its back and runs instead of walking back.
+const TURN_AND_RUN_MARGIN: float = 3.5
+
+## Turns to run flat out in `direction` (walking backwards is slow).
+func _run_towards(direction: Vector3) -> void:
+	movement.aim_forward = direction
+	movement.set_move_direction(direction)
+	movement.set_sprint_active(true)
 
 # --- Threats ----------------------------------------------------------------------------
 
@@ -361,8 +375,7 @@ func _evade(direction: Vector3, seconds: float, dash: bool) -> void:
 		return
 	_evade_direction = direction.normalized()
 	_evade_until = GameClock.now_msec() + int(seconds * 1000.0)
-	movement.set_move_direction(_evade_direction)
-	movement.set_sprint_active(true)
+	_run_towards(_evade_direction)
 	if dash:
 		# Air hops out of trouble; everyone else mostly dodge-rolls, sometimes double-jumps over it.
 		if movement.can_levitate and movement.is_on_floor() and randf() < 0.25:
@@ -425,7 +438,8 @@ func _punish(distance: float, toward: Vector3) -> bool:
 		_punishing = target if randf() < punish_chance else null
 	if _punishing == null:
 		return false
-	movement.set_move_direction(toward if distance > 2.0 else Vector3.ZERO)
+	var around := _way_around()
+	movement.set_move_direction(around if not around.is_zero_approx() else (toward if distance > 2.0 else Vector3.ZERO))
 	movement.set_sprint_active(distance > 4.0)
 	# Biggest hitter in range, ignoring the usual dice roll.
 	var best_id := StringName()
@@ -442,7 +456,7 @@ func _punish(distance: float, toward: Vector3) -> bool:
 		if damage > best_damage:
 			best_damage = damage
 			best_id = ability_id
-	if _attack_delay_left > 0.0:
+	if _attack_delay_left > 0.0 or combo.is_winding_up():
 		return true
 	if not best_id.is_empty() and _heat_ok() and ability_controller.begin_ability(best_id, aim_provider.get_aim_context()):
 		_attack_delay_left = min_attack_delay * 0.6
@@ -460,8 +474,6 @@ func _estimated_damage(ability: AbilityDefinition) -> float:
 
 # --- Element tactics --------------------------------------------------------------------
 
-## Steel: when the AI lets go of its current swing (GameClock ms).
-var _steel_release_at: int = 0
 
 func _element_tactics(distance: float, toward: Vector3) -> void:
 	if randf() >= tactic_chance:
@@ -487,23 +499,17 @@ func _element_tactics(distance: float, toward: Vector3) -> void:
 				movement.set_sprint_active(true)
 				_hold_jump(0.6)
 		&"steel":
-			# Steel (E/R/F rework 2026-12-19): let go of a swing after a moment (the fling); go
-			# Wrecking Swing when a swing carries him near the target (or roll into a close one);
-			# Razor Orbit up close, launching the blades once the target backs off; Anvil Drop on a
-			# target at range, or ride it down onto a close one from the air.
+			# Steel: fly to his thrown sword when the target isn't in reach (up close his swing calls it
+			# back); roll into a close target; Razor Orbit up close, launching the blades once the
+			# target backs off; Anvil Drop at range, or ride it down onto a close one from the air.
 			var aim := aim_provider.get_aim_context()
-			if movement.is_roped():
-				if GameClock.now_msec() >= _steel_release_at:
-					ability_controller.release_ability(&"rmb", aim)
-			else:
-				_steel_release_at = GameClock.now_msec() + int(randf_range(0.7, 1.2) * 1000.0)
+			if distance > 4.0 and ability_controller.can_recast(&"rmb") and randf() < 0.3:
+				ability_controller.begin_ability(&"rmb", aim)
 			if ability_controller.can_recast(&"r") and distance > 5.0 and distance < 16.0:
 				ability_controller.begin_ability(&"r", aim)
-			elif movement.is_roped() and distance < 9.0 and _ability_ready(&"e"):
-				ability_controller.begin_ability(&"e", aim)
 			elif movement.is_on_floor() and distance < 4.5 and _ability_ready(&"e"):
 				ability_controller.begin_ability(&"e", aim)
-			elif not movement.is_on_floor() and not movement.is_roped() and distance < 6.0 and _ability_ready(&"f"):
+			elif not movement.is_on_floor() and distance < 6.0 and _ability_ready(&"f"):
 				ability_controller.begin_ability(&"f", aim)
 			elif movement.is_on_floor() and distance > 5.0 and distance < 16.0 and _ability_ready(&"f"):
 				ability_controller.begin_ability(&"f", aim)
@@ -549,6 +555,8 @@ func _special_moves(distance: float, toward: Vector3) -> bool:
 				movement.set_move_direction(direction)
 				return ability_controller.begin_ability(ability_id, AimContext.new(me.global_position + Vector3.UP, direction))
 		elif ability is StoneCommandDefinition:
+			if combo.is_winding_up():
+				continue
 			var command := ability as StoneCommandDefinition
 			var wall := StoneCommandExecutor.find_wall(me, toward, command)
 			if wall == null:
@@ -565,7 +573,7 @@ func _special_moves(distance: float, toward: Vector3) -> bool:
 					return true
 	return false
 
-## Raises a held guard (Boulder Shield, Tide Guard) against an incoming projectile; drops it after 0.8 s.
+## Raises a guard against an incoming projectile (Boulder Shield and Tide Guard are held for 0.8 s).
 func _try_guard() -> bool:
 	for ability_id in [&"e", &"rmb"]:
 		var ability := ability_controller.get_ability(ability_id)
@@ -575,6 +583,9 @@ func _try_guard() -> bool:
 				_guard_release_at = GameClock.now_msec() + 800
 				movement.set_move_direction(Vector3.ZERO)
 				return true
+	# Air's Wind Barrier throws the shot back; it lasts by itself, so there is nothing to hold or let go.
+	if ability_controller.get_ability(&"c") is BarrierDefinition and _ability_ready(&"c"):
+		return ability_controller.begin_ability(&"c", aim_provider.get_aim_context())
 	return false
 
 ## Jump, then jump again near the top (every fighter has one air jump since D29).
@@ -597,7 +608,7 @@ func _heat_ok() -> bool:
 
 ## Each ability declares the range band where the AI should use it (AbilityDefinition.ai_*).
 func _try_ability(distance: float) -> void:
-	if not _heat_ok():
+	if not _heat_ok() or combo.is_winding_up():
 		return
 	for ability_id in ABILITY_IDS:
 		var ability := ability_controller.get_ability(ability_id)
@@ -627,6 +638,14 @@ func _navigation_available() -> bool:
 		return false
 	_agent.target_position = target.global_position
 	return true
+
+## The way along the path map when a straight run to the target would hit a wall or lava, else zero.
+func _way_around() -> Vector3:
+	if not _navigation_available() or _direct_path_clear(target):
+		return Vector3.ZERO
+	var to_next := _agent.get_next_path_position() - (movement as Node3D).global_position
+	to_next.y = 0.0
+	return to_next.normalized() if to_next.length() > 0.2 else Vector3.ZERO
 
 ## True when nothing static blocks a straight run at knee and chest height.
 func _direct_path_clear(other: Node3D) -> bool:

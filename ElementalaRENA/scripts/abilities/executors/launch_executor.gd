@@ -51,19 +51,19 @@ func _physics_process(delta: float) -> void:
 		finish()
 
 func _takeoff_effects(feet: Vector3) -> void:
-	var color := _launch.launch_color
-	Vfx.ring(feet, _launch.takeoff_radius * 1.3, color, 0.35)
+	var radius := _launch.takeoff_radius
+	# Each blast is drawn to exactly the radius it hits.
 	match _launch.launch_style:
 		LaunchDefinition.LaunchStyle.FIRE:
-			Vfx.burst(feet + Vector3.UP * 0.3, color, 40, 9.0, 0.12, 0.5, 2.0, Vector3.UP, 70.0)
-			Vfx.flash_light(feet + Vector3.UP, color, 6.0, 6.0, 0.3)
+			VfxSpawner.play_at("fire/overheat", feet, radius)
 			Sound.play(&"nova", feet, 0.0)
 		LaunchDefinition.LaunchStyle.EARTH:
-			Vfx.burst(feet + Vector3.UP * 0.2, color, 24, 7.0, 0.16, 0.7, -14.0, Vector3.UP, 60.0, true)
+			VfxSpawner.play_at("earth/quake", feet, radius)
 			Sound.play(&"wall_rise", feet, 2.0)
 		LaunchDefinition.LaunchStyle.AIR:
-			Vfx.column(feet, 1.1, 9.0, color, 0.8)
-			Vfx.burst(feet + Vector3.UP * 0.5, color, 30, 14.0, 0.07, 0.5, 0.0, Vector3.UP, 20.0)
+			VfxSpawner.play_at("air/ring", feet + Vector3.UP * 0.08, radius)
+			Vfx.column(feet, radius * 0.95, 4.5, _launch.launch_color, 0.7, &"air")
+			VfxSpawner.play_at("air/pop", feet + Vector3.UP * 0.6, 1.8)
 			Sound.play(&"wind_gust", feet, 3.0)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
@@ -87,16 +87,11 @@ func _raise_pillar(feet: Vector3) -> void:
 	shape.shape = cylinder
 	shape.position = Vector3(0, height * 0.5, 0)
 	body.add_child(shape)
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.65
-	mesh.bottom_radius = 0.85
-	mesh.height = height
-	mesh.radial_segments = 7
-	mesh.material = Vfx.rock_material(_launch.launch_color)
-	var visual := MeshInstance3D.new()
-	visual.mesh = mesh
-	visual.position = Vector3(0, height * 0.5, 0)
-	body.add_child(visual)
+	# Two stacked blocks of torn rock filling the collider, narrower at the top.
+	for block: Array in [[1.7, 0.62, 0.0, 2], [1.45, 0.62, 0.38, 0]]:
+		var stone := StoneArt.rock(Vector3(block[0], height * float(block[1]), block[0]), _launch.launch_color, block[3])
+		stone.position += Vector3(0.0, height * (float(block[2]) + float(block[1]) * 0.5), 0.0)
+		body.add_child(stone)
 	get_tree().current_scene.add_child(body)
 	body.global_position = feet - Vector3.UP * height
 	var tween := body.create_tween()

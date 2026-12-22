@@ -13,6 +13,7 @@ description = "Crackle with power for 4 seconds: faster movement, attacks and co
 behavior_type = 0
 cooldown_seconds = 22.0
 cast_animation = &"bend/power_up"
+cast_start_seconds = 0.3
 cast_animation_speed = 1.0
 cast_full_body = true
 cast_sound = &"thunder"

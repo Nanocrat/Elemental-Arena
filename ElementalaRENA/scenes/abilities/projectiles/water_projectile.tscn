@@ -1,41 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/combat/elemental_projectile.gd" id="1_projectile"]
 
 [sub_resource type="SphereShape3D" id="Shape_water"]
 radius = 0.25
-
-[sub_resource type="StandardMaterial3D" id="Material_water"]
-transparency = 1
-albedo_color = Color(0.12, 0.55, 1, 0.72)
-roughness = 0.2
-emission_enabled = true
-emission = Color(0.04, 0.3, 1, 1)
-emission_energy_multiplier = 0.8
-
-[sub_resource type="SphereMesh" id="Mesh_water"]
-material = SubResource("Material_water")
-radius = 0.3
-height = 0.6
-radial_segments = 20
-rings = 10
-
-[sub_resource type="ParticleProcessMaterial" id="TrailProcess_water"]
-direction = Vector3(0, 0, 1)
-spread = 28.0
-initial_velocity_min = 0.2
-initial_velocity_max = 0.8
-gravity = Vector3(0, 0, 0)
-scale_min = 0.22
-scale_max = 0.5
-color = Color(0.12, 0.62, 1, 0.65)
-
-[sub_resource type="SphereMesh" id="TrailMesh_water"]
-material = SubResource("Material_water")
-radius = 0.1
-height = 0.2
-radial_segments = 8
-rings = 4
 
 [node name="WaterProjectile" type="CharacterBody3D"]
 collision_layer = 0
@@ -43,20 +11,8 @@ collision_mask = 4294967295
 motion_mode = 1
 script = ExtResource("1_projectile")
 impact_sound = &"water_impact"
-flipbook = &"frost_bolt"
-flipbook_size = 1.7
-impact_flipbook = &"ice_burst"
+vfx_recipe = &"water/ice_spear"
+impact_recipe = &"water/ice_hit"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_water")
-
-[node name="Visual" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_water")
-
-[node name="Trail" type="GPUParticles3D" parent="."]
-amount = 18
-lifetime = 0.34
-process_material = SubResource("TrailProcess_water")
-draw_pass_1 = SubResource("TrailMesh_water")
-emitting = true
-local_coords = false

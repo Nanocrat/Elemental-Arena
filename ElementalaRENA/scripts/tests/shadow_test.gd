@@ -24,6 +24,7 @@ func _run() -> void:
 	await _test_maw_double_expires()
 	await _test_blind_ai()
 	await _test_masquerade()
+	await _test_masquerade_wall()
 	if _failures == 0:
 		print("Shadow tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -355,6 +356,7 @@ func _test_double() -> void:
 	_check(not is_instance_valid(double) or double.is_queued_for_deletion(), "the double is gone")
 	_check(StatusEffects.is_blind(rival), "its mist blinds the enemy beside it")
 	_check(not StatusEffects.is_blind(player), "but not Shadow himself")
+	_test_mist_view(player, rival)
 	await _close(parts)
 	# Stepping up to an armed double sets it off.
 	parts = await _arena()
@@ -629,4 +631,53 @@ func _test_maw_double_expires() -> void:
 	await get_tree().create_timer(2.5).timeout
 	var later := get_tree().current_scene.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is HungeringDarkExecutor.ShadowOrb)
 	_check(later.size() == 0, "and no more orbs keep coming (%d)" % later.size())
+	await _close(parts)
+
+
+## Shadow and his team see through his mist; opponents, and a cloud with no owner, get the solid one.
+func _test_mist_view(shadow: Node3D, rival: Node3D) -> void:
+	var before := ClearView.viewer
+	var rival_health := HealthComponent.find_on(rival)
+	var shadow_health := HealthComponent.find_on(shadow)
+	var teams := [shadow_health.team_id, rival_health.team_id]
+	for case: Array in [[shadow, 1, 2, &"shadow/mist_own", "Shadow"], [rival, 1, 1, &"shadow/mist_own", "a teammate"], [rival, 1, 2, &"shadow/mist", "an opponent"], [rival, 0, 0, &"shadow/mist", "a rival with no teams"]]:
+		ClearView.viewer = case[0]
+		shadow_health.team_id = case[1]
+		rival_health.team_id = case[2]
+		var cloud := ShadowFx.MistCloud.new()
+		cloud.setup(2.0, 1.0, 0.0, shadow)
+		add_child(cloud)
+		_check(cloud._cloud.recipe_id == case[3], "%s sees %s" % [case[4], case[3]])
+		cloud.free()
+	shadow_health.team_id = teams[0]
+	rival_health.team_id = teams[1]
+	ClearView.viewer = before
+
+
+## Stepping into his place among the copies never carries Shadow through a wall.
+func _test_masquerade_wall() -> void:
+	var parts := await _arena()
+	var player := parts[1] as CharacterMovement
+	player.global_rotation = Vector3.ZERO
+	var start := player.global_position
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(0.4, 6.0, 12.0)
+	wall.add_child(shape)
+	(parts[0] as Node).add_child(wall)
+	wall.global_position = start + Vector3(1.2, 1.0, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var ult := load("res://resources/abilities/shadow_masquerade.tres") as UltimateDefinition
+	for case: Array in [[2, "the slot behind a wall"], [1, "the open slot"]]:
+		player.global_position = start
+		await get_tree().physics_frame
+		var effect := UltimateExecutor.MasqueradeEffect.new()
+		effect.setup(player, ult, case[0])
+		(parts[0] as Node).add_child(effect)
+		var moved := player.global_position.x - start.x
+		_check(moved < 1.0 if case[0] == 2 else moved < -2.0, "Masquerade, %s: he moves %.1f m and stays inside" % [case[1], moved])
+		effect.queue_free()
+		await get_tree().process_frame
 	await _close(parts)

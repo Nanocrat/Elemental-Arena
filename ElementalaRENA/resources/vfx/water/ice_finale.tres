@@ -1,0 +1,804 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=53 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_h7aon"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_ice_ring.tres" id="2_y8683"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_toon_ice_clear.tres" id="3_oqu3b"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_voajo"]
+
+[sub_resource type="Curve" id="Curve_p6oru"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.5, 0.08), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_auqcw"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_y8683")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.03, 0)
+start = 0.0
+life = 0.7
+erosion_curve = SubResource("Curve_p6oru")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_j78mw"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Resource" id="Resource_yytej"]
+script = ExtResource("1_h7aon")
+kind = 2
+role = 7
+mesh_name = &"Shell_Full"
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.5
+scale_curve = SubResource("Curve_j78mw")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(0.7, 0.92, 1, 1)
+light_energy = 9.0
+light_range = 1.2
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_ws0ib"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_xbll4"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.394537, -0.0685796, 0, 0.144017, 0.187875, 0, 0, 0, 0.42, 0.132665, -0.01, 0)
+start = 0.0
+life = 1.35
+scale_curve = SubResource("Curve_ws0ib")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_t74ub"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_2n1m4"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.406155, 0.0606821, 0.012683, -0.106194, 0.225449, 0.0972822, 0.012683, -0.0555898, 0.408381, -0.169434, -0.01, 0.155216)
+start = 0.012
+life = 1.35
+scale_curve = SubResource("Curve_t74ub")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_qdd5b"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_kt1vv"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.419805, -0.00839382, 0.00221763, 0.0125907, 0.263024, -0.143466, 0.00221763, 0.0956438, 0.394731, 0.0259345, -0.01, -0.295512)
+start = 0.024
+life = 1.35
+scale_curve = SubResource("Curve_qdd5b")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_8heiw"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_cl4ql"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.410573, -0.0667624, -0.0122952, 0.0876257, 0.300599, 0.114292, -0.0122952, -0.0870796, 0.403963, 0.213561, -0.01, 0.278553)
+start = 0.036
+life = 1.35
+scale_curve = SubResource("Curve_8heiw")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_su1g7"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_286y5"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.395309, 0.0675312, -0.00436745, -0.141816, 0.187875, -0.025085, -0.00436745, 0.0119453, 0.419227, -0.391911, -0.01, -0.0693232)
+start = 0.048
+life = 1.35
+scale_curve = SubResource("Curve_su1g7")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_v08vc"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_hvir0"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.401872, -0.0694372, 0.0115316, 0.121515, 0.225449, -0.0772981, 0.0115316, 0.0441704, 0.412665, 0.371252, -0.01, -0.236161)
+start = 0.06
+life = 1.35
+scale_curve = SubResource("Curve_v08vc")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_06ufs"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_bw3ll"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.418284, 0.0249248, 0.00638375, -0.0373873, 0.263024, 0.139079, 0.00638375, -0.0927197, 0.396253, -0.124176, -0.01, 0.461931)
+start = 0.072
+life = 1.35
+scale_curve = SubResource("Curve_06ufs")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_t0co8"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_ijvlq"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.414591, 0.0505742, -0.0104154, -0.0663787, 0.300599, -0.127808, -0.0104154, 0.0973772, 0.399946, -0.236819, -0.01, -0.455979)
+start = 0.084
+life = 1.35
+scale_curve = SubResource("Curve_t0co8")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_lu4ys"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_ffwde"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.397533, -0.0644183, -0.00820489, 0.135278, 0.187875, 0.0494032, -0.00820489, -0.0235253, 0.417004, 0.513801, -0.01, 0.187638)
+start = 0.096
+life = 1.35
+scale_curve = SubResource("Curve_lu4ys")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_7e6xd"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_4xl5p"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.398244, 0.0760694, 0.00898074, -0.133121, 0.225449, 0.0549509, 0.00898074, -0.0314005, 0.416293, -0.534524, -0.01, 0.220645)
+start = 0.108
+life = 1.35
+scale_curve = SubResource("Curve_7e6xd")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_neyyh"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_gow72"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.415426, -0.0406938, 0.00977518, 0.0610408, 0.263024, -0.130441, 0.00977518, 0.0869609, 0.399111, 0.257675, -0.01, -0.550639)
+start = 0.12
+life = 1.35
+scale_curve = SubResource("Curve_neyyh")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_y6rdb"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_3htfd"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.417719, -0.0328399, -0.00727155, 0.0431023, 0.300599, 0.137416, -0.00727155, -0.104698, 0.396817, 0.190418, -0.01, 0.607076)
+start = 0.132
+life = 1.35
+scale_curve = SubResource("Curve_y6rdb")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_f6add"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_ee3l6"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.400938, 0.0593359, -0.0110466, -0.124605, 0.187875, -0.0722109, -0.0110466, 0.0343861, 0.413598, -0.573917, -0.01, -0.332595)
+start = 0.144
+life = 1.35
+scale_curve = SubResource("Curve_f6add")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_43un3"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_6qd5j"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.395711, -0.0803759, 0.00534004, 0.140658, 0.225449, -0.0309237, 0.00534004, 0.0176707, 0.418826, 0.673269, -0.01, -0.148018)
+start = 0.156
+life = 1.35
+scale_curve = SubResource("Curve_43un3")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_bw4eh"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_wbx3o"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.411577, 0.0552187, 0.0119803, -0.0828281, 0.263024, 0.117815, 0.0119803, -0.0785435, 0.402959, -0.410884, -0.01, 0.584444)
+start = 0.168
+life = 1.35
+scale_curve = SubResource("Curve_bw4eh")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_e03aw"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_81rvj"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.419579, 0.0141015, -0.00324528, -0.0185082, 0.300599, -0.142823, -0.00324528, 0.108817, 0.394957, -0.0949266, -0.01, -0.732522)
+start = 0.18
+life = 1.35
+scale_curve = SubResource("Curve_e03aw")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_dvxv7"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_3rqx0"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.405112, -0.0524395, -0.0125478, 0.110123, 0.187875, 0.092811, -0.0125478, -0.0441957, 0.409425, 0.582743, -0.01, 0.491132)
+start = 0.192
+life = 1.35
+scale_curve = SubResource("Curve_dvxv7")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_0ij3x"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_est07"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.39458, 0.0822252, 0.0010513, -0.143894, 0.225449, 0.00595103, 0.0010513, -0.00340059, 0.419957, -0.784186, -0.01, 0.0324316)
+start = 0.204
+life = 1.35
+scale_curve = SubResource("Curve_0ij3x")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_mbiir"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_smf71"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.407206, -0.0680554, 0.0127316, 0.102083, 0.263024, -0.101587, 0.0127316, 0.0677248, 0.40733, 0.572001, -0.01, -0.569223)
+start = 0.216
+life = 1.35
+scale_curve = SubResource("Curve_mbiir")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_tvhyd"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_fpebr"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.419946, 0.00506798, 0.00117483, -0.00665173, 0.300599, 0.143863, 0.00117483, -0.10961, 0.394591, -0.0382657, -0.01, 0.827608)
+start = 0.228
+life = 1.35
+scale_curve = SubResource("Curve_tvhyd")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_2a8b3"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_44nqd"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.409547, 0.0439398, -0.0125262, -0.0922736, 0.187875, -0.110574, -0.0125262, 0.0526541, 0.40499, -0.544266, -0.01, -0.652207)
+start = 0.24
+life = 1.35
+scale_curve = SubResource("Curve_2a8b3")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_dflo7"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.09, 1.08), 0.0, 0.0, 0, 0, Vector2(0.14, 1), 0.0, 0.0, 0, 0, Vector2(0.86, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.02), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_3w45h"]
+script = ExtResource("1_h7aon")
+kind = 0
+role = 0
+mesh_name = &"Spike_Shard"
+material = ExtResource("3_oqu3b")
+offset = Transform3D(0.394989, -0.0815606, -0.00336503, 0.142731, 0.225449, 0.0192036, -0.00336503, -0.0109735, 0.419547, 0.862174, -0.01, 0.116)
+start = 0.252
+life = 1.35
+scale_curve = SubResource("Curve_dflo7")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_voajo")
+id = &"water/ice_finale"
+layers = Array[ExtResource("1_h7aon")]([SubResource("Resource_auqcw"), SubResource("Resource_yytej"), SubResource("Resource_xbll4"), SubResource("Resource_2n1m4"), SubResource("Resource_kt1vv"), SubResource("Resource_cl4ql"), SubResource("Resource_286y5"), SubResource("Resource_hvir0"), SubResource("Resource_bw3ll"), SubResource("Resource_ijvlq"), SubResource("Resource_ffwde"), SubResource("Resource_4xl5p"), SubResource("Resource_gow72"), SubResource("Resource_3htfd"), SubResource("Resource_ee3l6"), SubResource("Resource_6qd5j"), SubResource("Resource_wbx3o"), SubResource("Resource_81rvj"), SubResource("Resource_3rqx0"), SubResource("Resource_est07"), SubResource("Resource_smf71"), SubResource("Resource_fpebr"), SubResource("Resource_44nqd"), SubResource("Resource_3w45h")])
+life = 0.0
+loop = false

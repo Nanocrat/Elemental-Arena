@@ -91,12 +91,13 @@ extends Resource
 ## Seconds after a Fade before a dodge can Fade again (dodges in between are ordinary dodges).
 @export var fade_cooldown: float = 0.0
 
-@export_group("Momentum")
-## Steel's passive (rework 2026-12-17): his hits deal up to momentum_bonus more damage, scaling with
-## his speed up to momentum_full_speed (m/s); in the air he keeps his speed (CharacterMovement).
-@export_range(0.0, 2.0, 0.05) var momentum_bonus: float = 0.0
-@export var momentum_full_speed: float = 24.0
-@export var keep_air_momentum: bool = false
+@export_group("Temper")
+## Steel's passive (D65): each sword hit (AbilityDefinition.sword_move) fills 1 / temper_hits of the
+## gauge. Full, the blade glows and his next other ability (not the ultimate) deals temper_bonus more
+## damage and empties it. It fades temper_seconds after the last sword hit.
+@export_range(1, 10, 1) var temper_hits: int = 3
+@export_range(0.0, 2.0, 0.05) var temper_bonus: float = 0.0
+@export var temper_seconds: float = 6.0
 
 @export_group("Heat")
 ## Casting builds heat; heat speeds up cooldowns; maxing it out overheats.
@@ -137,8 +138,8 @@ extends Resource
 ## fighter's verb, spent on its signature effect, never needed for basic attacks.
 ## Shadow's Umbra (damage dealt -> Meld time), Earth's Fortitude (damage taken -> armour),
 ## Lightning's Charge (running -> Rail Shot power).
-## SPEED (Steel's Momentum) is a live readout: the gauge shows current speed / momentum_full_speed.
-enum GaugeSource { NONE, DAMAGE_DEALT, DAMAGE_TAKEN, MOVING, SPEED }
+## TEMPER (Steel): filled by sword hits, see "Temper".
+enum GaugeSource { NONE, DAMAGE_DEALT, DAMAGE_TAKEN, MOVING, TEMPER }
 @export var gauge_name: String = ""
 @export var gauge_source: GaugeSource = GaugeSource.NONE
 ## Gauge per point of damage (DAMAGE_*) or per second at speed (MOVING).

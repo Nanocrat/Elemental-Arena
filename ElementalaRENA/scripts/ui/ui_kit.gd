@@ -421,7 +421,7 @@ static func glyph_for(ability: AbilityDefinition) -> StringName:
 		return &"power"
 	if ability is SteelDefinition and ability.executor_scene != null:
 		const STEEL_GLYPHS: Dictionary = {"shrapnel": &"burst", "wrecking": &"roller", "razor": &"swirl", "anvil": &"rock",
-			"tether": &"chain", "grapple": &"dash", "forge": &"ultimate"}
+			"tether": &"chain", "sword": &"dash", "forge": &"ultimate"}
 		var steel_exe := ability.executor_scene.resource_path.get_file()
 		for prefix in STEEL_GLYPHS:
 			if steel_exe.begins_with(prefix):

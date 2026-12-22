@@ -1,214 +1,134 @@
 class_name FlipbookFx
 extends Node3D
-## Plays one of the PhotoCraft ability flipbooks (tools/generate_<element>_effects_photocraft.py,
-## assets/vfx/<element>/abilities/<name>/): four white 4x4 layers (glow, rim, mid, core) stacked back
-## to front and tinted here with the element's Vfx.ELEMENT_TINTS. One-shots free themselves; loops run until stop() or `life` runs out.
-## Frames advance on game time, so knockout slow motion slows them like the hit flipbook.
+## Plays one of the kit's named effects (splash_hit, thunderclap_ground, zap_arc...). Each is a
+## painted recipe (resources/vfx/, tools/vfx/recipes_elements.gd); this node only places, sizes and
+## times it. One-shots free themselves; loops run until stop() or `life` runs out.
 
-enum Facing { CAMERA, UPRIGHT, GROUND, BEAM }
-
-const SHEET: String = "res://assets/vfx/%s/abilities/%s/%s_%s_%s.png"
-const LAYERS: Array[String] = ["glow", "rim", "mid", "core"]
-## Storm cloud: soft dark haze, shadowed underside, grey body, pale tops and the lightning inside.
-const CLOUD_TINTS: Array[Color] = [Color(0.16, 0.16, 0.26, 0.6), Color(0.11, 0.11, 0.17), Color(0.25, 0.26, 0.36), Color(0.82, 0.85, 1.0)]
-## name -> [seconds per pass, loops, facing, draws over what it's on, ground row in px below the cell
-## centre, element (default lightning), tint set (default the element's; see TINT_SETS)]. Timings match assets/vfx/<element>/abilities/effects.json
-## (what the owner approved in the previews).
+## name -> [recipe, what `size` means: 1.0 = the effect is `size` metres across, 0.5 = `size` is
+## the diameter of a recipe authored by radius, beam (stretched along a direction)].
 const EFFECTS: Dictionary = {
-	&"zap_arc": [0.2, false, Facing.BEAM, false, 0.0],
-	&"spark_bolt": [0.25, true, Facing.CAMERA, false, 0.0],
-	&"jump_zap": [0.35, false, Facing.UPRIGHT, false, -40.0],
-	&"spark_snap": [0.3, false, Facing.CAMERA, true, 0.0],
-	&"finisher_slash": [0.45, false, Facing.CAMERA, true, 0.0],
-	&"ball_orb": [0.6, true, Facing.CAMERA, false, 0.0],
-	&"ball_detonate": [0.6, false, Facing.CAMERA, false, 0.0],
-	&"blink_strike": [0.4, false, Facing.UPRIGHT, false, 78.0],
-	&"blink_arrive": [0.35, false, Facing.CAMERA, false, 0.0],
-	&"afterimage_crackle": [0.5, true, Facing.UPRIGHT, false, 0.0],
-	&"thunderclap_ground": [0.5, false, Facing.GROUND, false, 0.0],
-	&"counter_guard": [0.4, true, Facing.CAMERA, false, 0.0],
-	&"counter_cross": [0.4, false, Facing.CAMERA, true, 0.0],
-	&"overcharge_sparks": [0.5, true, Facing.UPRIGHT, false, 0.0],
-	&"rail_charge": [0.5, true, Facing.CAMERA, false, 0.0],
-	&"rail_beam": [0.25, true, Facing.BEAM, false, 0.0],
-	&"rail_muzzle": [0.25, false, Facing.BEAM, false, 0.0],
-	&"storm_cloud": [1.0, true, Facing.CAMERA, false, 0.0],
-	&"storm_strike": [0.45, false, Facing.UPRIGHT, false, 88.0],
-	&"storm_marker": [0.8, true, Facing.GROUND, false, 0.0],
-	&"static_discharge": [0.6, false, Facing.UPRIGHT, true, 0.0],
-	&"fire_jab": [0.3, false, Facing.CAMERA, true, 0.0, &"fire"],
-	&"fire_finisher": [0.45, false, Facing.CAMERA, true, 0.0, &"fire"],
-	&"breath_stream": [0.3, true, Facing.BEAM, false, 0.0, &"fire"],
-	&"heat_vent_ring": [0.5, false, Facing.GROUND, false, 0.0, &"fire"],
-	&"flame_patch": [0.6, true, Facing.UPRIGHT, false, 78.0, &"fire"],
-	&"inferno_vortex": [0.5, true, Facing.UPRIGHT, false, 90.0, &"fire"],
-	&"fireball": [0.3, true, Facing.CAMERA, false, 0.0, &"fire"],
-	&"fire_explosion": [0.6, false, Facing.CAMERA, false, 0.0, &"fire"],
-	&"sun_orb": [0.8, true, Facing.CAMERA, false, 0.0, &"fire"],
-	&"flame_jump": [0.35, false, Facing.UPRIGHT, false, -44.0, &"fire"],
-	&"splash_hit": [0.35, false, Facing.CAMERA, true, 0.0, &"water"],
-	&"whip_spray": [0.3, false, Facing.CAMERA, false, 0.0, &"water"],
-	&"tidal_crash": [0.5, false, Facing.CAMERA, true, 0.0, &"water"],
-	&"geyser_column": [0.9, false, Facing.UPRIGHT, false, 92.0, &"water"],
-	&"geyser_bubbles": [0.6, true, Facing.GROUND, false, 0.0, &"water"],
-	&"heal_swirl": [0.8, true, Facing.UPRIGHT, false, 0.0, &"water"],
-	&"surf_wake": [0.4, true, Facing.UPRIGHT, false, 84.0, &"water"],
-	&"wave_crest": [0.6, true, Facing.UPRIGHT, false, 0.0, &"water"],
-	&"wet_drips": [0.6, true, Facing.UPRIGHT, false, 92.0, &"water"],
-	&"water_jump": [0.35, false, Facing.UPRIGHT, false, -44.0, &"water"],
-	&"frost_bolt": [0.3, true, Facing.BEAM, false, 0.0, &"water", &"ice"],
-	&"ice_burst": [0.5, false, Facing.CAMERA, false, 0.0, &"water", &"ice"],
-	&"icicle_frost": [0.5, true, Facing.CAMERA, false, 0.0, &"water", &"ice"],
-	&"frost_crust": [0.8, true, Facing.UPRIGHT, false, 92.0, &"water", &"ice"],
+	&"zap_arc": ["lightning/zap_arc", 1.0, true],
+	&"spark_bolt": ["lightning/spark_bolt", 1.0, false],
+	&"jump_zap": ["lightning/jump_zap", 1.0, false],
+	&"spark_snap": ["lightning/spark_snap", 1.0, false],
+	&"ball_orb": ["lightning/ball_orb", 1.0, false],
+	&"ball_detonate": ["lightning/ball_detonate", 1.0, false],
+	&"blink_strike": ["lightning/blink_strike", 1.0, false],
+	&"blink_arrive": ["lightning/blink_arrive", 1.0, false],
+	&"afterimage_crackle": ["lightning/afterimage_crackle", 1.0, false],
+	&"thunderclap_ground": ["lightning/thunderclap_ground", 0.5, false],
+	&"counter_guard": ["lightning/counter_guard", 1.0, false],
+	&"finisher_slash": ["lightning/counter_cross", 1.0, false],
+	&"counter_cross": ["lightning/counter_cross", 1.0, false],
+	&"overcharge_sparks": ["lightning/overcharge_sparks", 1.0, false],
+	&"rail_charge": ["lightning/rail_charge", 1.0, false],
+	&"rail_beam": ["lightning/rail_beam", 1.0, true],
+	&"rail_muzzle": ["lightning/rail_muzzle", 1.0, false],
+	&"storm_cloud": ["lightning/storm_cloud", 1.0, false],
+	&"storm_strike": ["lightning/storm_strike", 1.0, false],
+	&"storm_marker": ["lightning/storm_marker", 0.5, false],
+	&"static_discharge": ["lightning/static_discharge", 1.0, false],
+	&"flame_jump": ["fire/flame_jump", 1.0, false],
+	&"splash_hit": ["water/splash_hit", 1.0, false],
+	&"whip_spray": ["water/whip_spray", 1.0, false],
+	&"tidal_crash": ["water/tidal_crash", 1.0, false],
+	&"geyser_column": ["water/geyser_column", 0.5, false],
+	&"geyser_bubbles": ["water/geyser_bubbles", 0.5, false],
+	&"heal_swirl": ["water/heal_swirl", 1.0, false],
+	&"surf_wake": ["water/surf_wake", 1.0, false],
+	&"wet_drips": ["water/wet_drips", 1.0, false],
+	&"water_jump": ["water/water_jump", 1.0, false],
+	&"frost_bolt": ["water/frost_bolt", 1.0, true],
+	&"ice_burst": ["water/ice_burst", 1.0, false],
+	&"icicle_frost": ["water/icicle_frost", 1.0, false],
+	&"frost_crust": ["water/frost_crust", 1.0, false],
 }
-## Tint sets an effect can ask for instead of its element's (glow, rim, mid, core).
-const TINT_SETS: Dictionary = {
-	&"ice": [Color(0.6, 0.85, 1.0, 0.5), Color(0.3, 0.55, 0.82), Color(0.74, 0.91, 1.0), Color(1.0, 1.0, 1.0)],
-}
-static var _textures: Dictionary = {}
-## How many times each effect has started (read by lightning_test).
+## How many times each effect has started (tests).
 static var play_counts: Dictionary = {}
 
 var effect: StringName
 ## Loops only: seconds before it stops by itself (negative = until stop()).
 var life: float = -1.0
-var _seconds: float = 0.5
+var _player: VfxPlayer
 var _loop: bool = false
+var _seconds: float = 0.5
 var _time: float = 0.0
-var _sprites: Array[Sprite3D] = []
+var _width: float = 1.0
 var _stopping: bool = false
 
-## Plays `name` at `position`, `size` metres across (for BEAM: `position` is the beam's middle,
-## `size` its width and `direction`'s length its length). Ground-anchored upright effects (blink_strike, storm_strike)
-## stand on `position`. With `parent` the effect follows it (position is then local).
+## Plays `name` at `position`, `size` metres across (for beams: `position` is the middle, `size` the
+## width and `direction`'s length the length). Ground-standing effects stand on `position`. With
+## `parent` the effect follows it (position is then local). `seconds` replays it faster or slower.
 static func play(name: StringName, position: Vector3, size: float, parent: Node3D = null,
 		direction: Vector3 = Vector3.ZERO, seconds: float = -1.0) -> FlipbookFx:
 	if not EFFECTS.has(name):
 		return null
 	var host: Node = parent if parent != null else Vfx.scene_root()
-	if host == null:
-		return null
-	var textures := _load(name)
-	if textures.is_empty():
+	var spec: Array = EFFECTS[name]
+	var recipe := VfxSpawner.load_recipe(spec[0])
+	if host == null or recipe == null:
 		return null
 	play_counts[name] = int(play_counts.get(name, 0)) + 1
 	var fx := FlipbookFx.new()
 	fx.name = "Flipbook_%s" % name
 	fx.effect = name
-	var spec: Array = EFFECTS[name]
-	fx._seconds = seconds if seconds > 0.0 else spec[0]
-	fx._loop = spec[1]
-	var tints: Array = CLOUD_TINTS if name == &"storm_cloud" else Vfx.ELEMENT_TINTS[element_of(name)]
-	if spec.size() > 6:
-		tints = TINT_SETS[spec[6]]
-	fx._build(textures, spec[2], spec[3], size, direction, tints)
+	fx._loop = recipe.loop
+	fx._seconds = seconds if seconds > 0.0 else recipe.duration()
+	fx._width = size * float(spec[1])
 	host.add_child(fx)
-	var lift := Vector3.UP * (float(spec[4]) / 256.0 * size)
 	if parent != null:
-		fx.position = position + lift
+		fx.position = position
 	else:
-		fx.global_position = position + lift
-	if spec[2] == Facing.BEAM:
-		fx._orient(direction)
+		fx.global_position = position
+	var drawn := fx._width
+	if spec[2]:
+		fx._orient(direction, direction.length())
+		drawn = 1.0
+	if parent == null and not recipe.loop:
+		# Left to the pool; this node only marks how long it lasts.
+		fx._player = VfxSpawner.play(recipe, fx.global_transform, drawn)
+	else:
+		fx._player = VfxSpawner.play(recipe, Transform3D.IDENTITY, drawn, fx)
+	if fx._player != null and not recipe.loop:
+		fx._player.speed = recipe.duration() / maxf(fx._seconds, 0.01)
 	return fx
 
-## Re-aims a BEAM effect: its middle at `middle`, stretched along `direction` (length = its length).
+## Re-aims a beam: its middle at `middle`, stretched along `direction` (length = its length).
 func set_beam(middle: Vector3, direction: Vector3) -> void:
 	global_position = middle
-	_orient(direction)
-	var length := maxf(direction.length(), 0.1)
-	for sprite in _sprites:
-		sprite.scale.x = length * (1.1 if sprite.render_priority == 0 else 1.0)
+	_orient(direction, direction.length())
+	if is_instance_valid(_player) and _player.get_parent() != self:
+		_player.global_transform = global_transform
 
-## Turns a BEAM effect to lie along `direction` without moving it (drawn projectiles follow their flight).
+## Turns a beam to lie along `direction` without moving it (drawn projectiles follow their flight).
 func point_along(direction: Vector3) -> void:
-	_orient(direction)
+	_orient(direction, global_basis.get_scale().z)
 
-func _orient(direction: Vector3) -> void:
+## Beams run along local -Z, scaled (width, width, length).
+func _orient(direction: Vector3, length: float) -> void:
 	if direction.length() <= 0.001:
 		return
 	var forward := direction.normalized()
 	var up := Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
-	var side := forward.cross(up).normalized()
-	global_basis = Basis(forward, side.cross(forward).normalized(), side)
+	global_basis = Basis.looking_at(forward, up) * Basis.from_scale(Vector3(_width, _width, maxf(length, 0.1)))
 
 ## Ends a loop with a quick fade (one-shots end on their own).
 func stop() -> void:
 	if _stopping or not is_inside_tree():
 		return
 	_stopping = true
-	var tween := create_tween()
-	for sprite in _sprites:
-		tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.12)
-	tween.tween_callback(queue_free)
+	if is_instance_valid(_player):
+		_player.stop(0.12)
+	get_tree().create_timer(0.15).timeout.connect(queue_free)
 
 func _process(delta: float) -> void:
-	# Cap the step so a hitch (e.g. the first load of a sheet) can't skip the impact frames.
-	_time += minf(delta, 1.0 / 30.0)
-	var frame := int(_time / _seconds * 16.0)
+	_time += delta
 	if _loop:
-		frame %= 16
 		if life >= 0.0 and _time >= life:
 			stop()
-	elif frame >= 16:
+	elif _time >= _seconds:
 		queue_free()
-		return
-	for sprite in _sprites:
-		sprite.frame = clampi(frame, 0, 15)
 
-func _build(textures: Array, facing: Facing, on_top: bool, size: float, direction: Vector3, tints: Array) -> void:
-	# A beam is two crossed planes along its length so it reads from any side.
-	var planes: Array[Vector3] = [Vector3.ZERO]
-	if facing == Facing.BEAM:
-		planes.append(Vector3(PI / 2.0, 0.0, 0.0))
-	for plane in planes:
-		for index in range(LAYERS.size()):
-			var sprite := Sprite3D.new()
-			sprite.texture = textures[index]
-			sprite.hframes = 4
-			sprite.vframes = 4
-			sprite.shaded = false
-			sprite.double_sided = true
-			sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-			sprite.no_depth_test = on_top
-			sprite.modulate = tints[index]
-			sprite.render_priority = index      # glow behind, core in front
-			sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var glow_scale := 1.1 if index == 0 else 1.0
-			match facing:
-				Facing.CAMERA:
-					sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-					sprite.pixel_size = size / 256.0 * glow_scale
-				Facing.UPRIGHT:
-					sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-					sprite.pixel_size = size / 256.0 * glow_scale
-				Facing.GROUND:
-					sprite.axis = Vector3.AXIS_Y
-					sprite.pixel_size = size / 256.0 * glow_scale
-					sprite.position.y = 0.04 + index * 0.005
-				Facing.BEAM:
-					# The sheet's x runs along the beam: 1 px = length/256 along it, width/256 across.
-					var length := maxf(direction.length(), 0.1)
-					sprite.pixel_size = 1.0 / 256.0
-					sprite.scale = Vector3(length, size, 1.0) * glow_scale
-					sprite.rotation = plane
-			add_child(sprite)
-			_sprites.append(sprite)
-
-## The element whose folder and tints an effect uses.
+## The element an effect belongs to.
 static func element_of(name: StringName) -> StringName:
-	var spec: Array = EFFECTS[name]
-	return spec[5] if spec.size() > 5 else &"lightning"
-
-static func _load(name: StringName) -> Array:
-	if _textures.has(name):
-		return _textures[name]
-	var textures: Array = []
-	for layer in LAYERS:
-		var element := element_of(name)
-		var path := SHEET % [element, name, element, name, layer]
-		if not ResourceLoader.exists(path):
-			return []
-		textures.append(load(path))
-	_textures[name] = textures
-	return textures
+	return StringName(String((EFFECTS[name] as Array)[0]).get_slice("/", 0))

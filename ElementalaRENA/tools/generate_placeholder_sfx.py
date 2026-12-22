@@ -4,13 +4,14 @@ Pure standard library (no numpy). Writes 16-bit mono WAVs to assets/audio/genera
 Real sounds placed in assets/audio/sfx/ with the same base name override these at runtime,
 so this only needs to produce something that reads correctly in-game.
 
-Run from the project folder:  python tools/generate_placeholder_sfx.py
+Run from the project folder:  python tools/generate_placeholder_sfx.py [names to rebuild, default all]
 """
 
 import math
 import os
 import random
 import struct
+import sys
 import wave
 import zlib
 
@@ -191,6 +192,82 @@ def write(name, track, peak=0.9, loop=False):
 
 
 # ---------------------------------------------------------------- sound designs
+
+def swell(n, turns, low, phase=0.0):
+    """Slow rise and fall between `low` and 1 that repeats exactly over the clip."""
+    return [low + (1.0 - low) * (0.5 + 0.5 * math.sin(2 * math.pi * (turns * i / n) + phase)) for i in range(n)]
+
+
+def river_loop(rng):
+    d = 7.0
+    n = int(SR * d)
+    run = apply(bandpass(noise(d, rng), 650, 0.8), swell(n, 3, 0.7))
+    lap = apply(bandpass(noise(d, rng), 1900, 0.9), swell(n, 5, 0.35, 1.7))
+    return make_loop(mix(gain(lowpass(noise(d, rng), 260), 1.1), run, gain(lap, 0.45), gain(bubbles(d, rng, 190), 0.16)), 0.6)
+
+
+def waterfall_loop(rng):
+    d = 6.0
+    n = int(SR * d)
+    body = lowpass(noise(d, rng), 1100)
+    hiss = apply(highpass(noise(d, rng), 2600), swell(n, 4, 0.75))
+    return make_loop(mix(body, gain(lowpass(noise(d, rng), 150), 2.4), gain(hiss, 0.22)), 0.6)
+
+
+def leaves_loop(rng):
+    d = 9.0
+    n = int(SR * d)
+    rustle = apply(bandpass(noise(d, rng), 4200, 0.8), swell(n, 2, 0.12))
+    air = apply(lowpass(noise(d, rng), 420), swell(n, 2, 0.3, -0.5))
+    return make_loop(mix(rustle, gain(air, 0.8)), 0.8)
+
+
+def bird_song(rng):
+    """A short phrase of whistled notes: each glides, some trill."""
+    out, at = [], 0.0
+    home = rng.uniform(2300, 3100)
+    for _ in range(rng.randint(3, 6)):
+        length = rng.uniform(0.07, 0.2)
+        n = int(SR * length)
+        a, b = home * rng.uniform(0.85, 1.3), home * rng.uniform(0.85, 1.3)
+        trill = rng.choice((0.0, 0.0, 0.07))
+        freq = [f * (1 + trill * math.sin(2 * math.pi * 34 * i / SR)) for i, f in enumerate(sweep(n, a, b))]
+        out.append(offset(apply(mix(tone(length, freq), gain(tone(length, [f * 2 for f in freq]), 0.12)), bell(n, 0.3)), at))
+        at += length + rng.uniform(0.03, 0.1)
+    return mix(*out)
+
+
+def bird_flutter(rng):
+    beats, at = [], 0.0
+    for i in range(10):
+        n = int(SR * 0.07)
+        beats.append(offset(gain(apply(bandpass(noise(0.07, rng), rng.uniform(700, 1100), 0.8), bell(n, 0.25)), 1.0 - i * 0.085), at))
+        at += 0.062 + i * 0.004
+    return mix(*beats)
+
+
+def fish_plop(rng):
+    n = int(SR * 0.12)
+    drop = apply(tone(0.12, sweep3(n, 520, 260, 900, 0.35)), envelope(n, 0.002, 0.07))
+    return mix(drop, gain(water_splash(rng, 0.35), 0.35))
+
+
+def flood_roar(rng):
+    """Builds for the 2.6 s of warning, then breaks and dies away."""
+    d = 6.5
+    n = int(SR * d)
+    rise = [min(1.0, (i / SR) / 2.6) ** 2 * (1.0 if i / SR < 3.6 else math.exp(-(i / SR - 3.6) * 1.1)) for i in range(n)]
+    body = lowpass(noise(d, rng), [300 + 1500 * e for e in rise])
+    return apply(mix(body, gain(lowpass(noise(d, rng), 110), 3.0), gain(bandpass(noise(d, rng), 2300, 0.8), 0.25)), rise)
+
+
+def wood_crack(rng):
+    d = 0.7
+    snaps = [offset(gain(apply(bandpass(noise(0.05, rng), rng.uniform(900, 2200), 2.0), envelope(int(SR * 0.05), 0.001, 0.02)), g), t)
+             for t, g in ((0.0, 1.3), (0.035, 0.8), (0.09, 0.7), (0.17, 0.45), (0.26, 0.35), (0.4, 0.2))]
+    creak = apply(bandpass(noise(d, rng), 420, 6.0), envelope(int(SR * d), 0.01, 0.25))
+    return mix(*snaps, gain(creak, 0.5), gain(thump(0.3, 160, 70, 0.1), 0.8))
+
 
 def hit_light(rng):
     d = 0.16
@@ -501,6 +578,11 @@ def defeat(rng):
 
 
 SOUNDS = {
+    "bird_song": (bird_song, 5, 0.6),
+    "bird_flutter": (bird_flutter, 2, 0.6),
+    "fish_plop": (fish_plop, 2, 0.6),
+    "flood_roar": (flood_roar, 1, 0.95),
+    "wood_crack": (wood_crack, 2, 0.9),
     "zap": (zap, 3, 0.8),
     "thunder": (thunder, 2, 0.95),
     "hit_light": (hit_light, 3, 0.85),
@@ -538,6 +620,9 @@ SOUNDS = {
     "defeat": (defeat, 1, 0.8),
 }
 LOOPS = {
+    "river_loop": (river_loop, 0.7),
+    "waterfall_loop": (waterfall_loop, 0.75),
+    "leaves_loop": (leaves_loop, 0.6),
     "electric_loop": (electric_loop, 0.55),
     "fire_loop": (fire_loop, 0.7),
     "ice_skate_loop": (ice_skate_loop, 0.55),
@@ -548,13 +633,18 @@ LOOPS = {
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    wanted = sys.argv[1:]
     count = 0
     for name, (fn, variants, peak) in SOUNDS.items():
+        if wanted and name not in wanted:
+            continue
         for v in range(1, variants + 1):
             rng = random.Random(zlib.crc32(f"{name}{v}".encode()))
             write(f"{name}_{v}" if variants > 1 else name, fn(rng), peak)
             count += 1
     for name, (fn, peak) in LOOPS.items():
+        if wanted and name not in wanted:
+            continue
         write(name, fn(random.Random(zlib.crc32(name.encode()))), peak, loop=True)
         count += 1
     print(f"Wrote {count} sounds to {os.path.normpath(OUT)}")

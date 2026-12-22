@@ -10,11 +10,12 @@ var _duration: float = 2.0
 var _color: Color = Color.ORANGE
 var _age: float = 0.0
 var _tick_left: float = 0.0
-var _particles: CPUParticles3D
-## Fire hazards draw dancing flames (FlipbookFx flame_patch) instead of particles.
-var _flames: FlipbookFx
+## Fire hazards draw a burning scorch (fire/scorch_patch, sized to the patch) instead of particles.
+var _flames: VfxPlayer
 ## Fire hazards set grass alight (spreading grass fire).
 var ignites_grass: bool = false
+## The fire recipe this patch burns with (sized to its diameter); empty is the plain scorch.
+var vfx_recipe: StringName = &""
 
 func configure(source: Node3D, radius: float, tick_damage: float, tick_interval: float, duration: float, color: Color) -> void:
 	_source = source
@@ -27,35 +28,22 @@ func configure(source: Node3D, radius: float, tick_damage: float, tick_interval:
 func _ready() -> void:
 	add_to_group(&"hazards")
 	if ignites_grass:
-		_flames = FlipbookFx.play(&"flame_patch", Vector3.ZERO, _radius * 2.4, self)
+		var recipe := String(vfx_recipe) if vfx_recipe != &"" else "fire/scorch_patch"
+		_flames = VfxSpawner.play(VfxSpawner.load_recipe(recipe), Transform3D.IDENTITY, _radius * 2.0, self)
 		GrassFire.ignite_at(get_tree(), global_position, _source if is_instance_valid(_source) else null)
 		Sound.play(&"fire_burst", global_position, -16.0, 0.2)
 		return
-	_particles = CPUParticles3D.new()
-	_particles.amount = 14
-	_particles.lifetime = 0.55
-	_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_particles.emission_sphere_radius = _radius * 0.6
-	_particles.direction = Vector3.UP
-	_particles.spread = 15.0
-	_particles.initial_velocity_min = 1.2
-	_particles.initial_velocity_max = 2.6
-	_particles.gravity = Vector3(0.0, 1.5, 0.0)
-	_particles.amount = 22
-	Vfx.style_glow_particles(_particles, _color, 0.09)
-	add_child(_particles)
-	_particles.emitting = true
-	if ignites_grass:
-		GrassFire.ignite_at(get_tree(), global_position, _source if is_instance_valid(_source) else null)
+	# Mist, dust or sparks hanging over exactly the ground that hurts.
+	var family := Vfx.element_for(_color)
+	_flames = VfxSpawner.play(VfxSpawner.load_recipe("%s/warn" % family), Transform3D.IDENTITY, _radius, self)
+	VfxSpawner.play(VfxSpawner.load_recipe("%s/trail" % family), Transform3D(Basis(), Vector3.UP * 0.15), _radius, self)
 	Sound.play(&"fire_burst", global_position, -16.0, 0.2)
 
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age >= _duration or not is_instance_valid(_source):
-		if is_instance_valid(_particles):
-			_particles.emitting = false
 		if is_instance_valid(_flames):
-			_flames.stop()
+			_flames.stop(0.4)
 		set_physics_process(false)
 		get_tree().create_timer(0.6, false).timeout.connect(queue_free)
 		return

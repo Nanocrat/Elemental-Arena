@@ -1,0 +1,163 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_2far8"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_ink_ring.tres" id="2_bblsj"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_ink_wisps.tres" id="3_baem6"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_ink_splat_b.tres" id="4_nxjgm"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_ink_drop.tres" id="5_uvyby"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="6_hu838"]
+
+[sub_resource type="Curve" id="Curve_bscce"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.55, 0.08), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_345ey"]
+script = ExtResource("1_2far8")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_bblsj")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.06, 0)
+start = 0.0
+life = 0.5
+erosion_curve = SubResource("Curve_bscce")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_6soy0"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.55, 0.08), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Curve" id="Curve_tgc3f"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.25), 0.0, 0.0, 0, 0, Vector2(0.4, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_5rvg0"]
+script = ExtResource("1_2far8")
+kind = 0
+role = 2
+mesh_name = &"Column_Open"
+material = ExtResource("3_baem6")
+offset = Transform3D(2, 0, 0, 0, 0.42, 0, 0, 0, 2, 0, 0, 0)
+start = 0.0
+life = 0.45
+scale_curve = SubResource("Curve_tgc3f")
+erosion_curve = SubResource("Curve_6soy0")
+spin_degrees_per_second = Vector3(0, 60, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Resource" id="Resource_850q8"]
+script = ExtResource("1_2far8")
+kind = 0
+role = 0
+mesh_name = &"Quad_Card"
+material = ExtResource("4_nxjgm")
+offset = Transform3D(1.85736, 0, 0, 0, 1.85736, 0, 0, 0, 1.85736, 0, 0.3, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(0.673, 0.579)
+faces_camera = true
+random_roll = true
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Gradient" id="Gradient_ync6i"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_f1v0f"]
+gradient = SubResource("Gradient_ync6i")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_xaj4f"]
+particle_flag_align_y = true
+emission_shape = 1
+emission_sphere_radius = 0.4
+direction = Vector3(0, 1, 0)
+spread = 60.0
+initial_velocity_min = 1.4
+initial_velocity_max = 3.0
+gravity = Vector3(0, -5, 0)
+scale_min = 0.07
+scale_max = 0.15
+color_ramp = SubResource("GradientTexture1D_f1v0f")
+anim_offset_max = 1.0
+
+[sub_resource type="Resource" id="Resource_wv8es"]
+script = ExtResource("1_2far8")
+kind = 1
+role = 5
+mesh_name = &"Quad_Card"
+material = ExtResource("5_uvyby")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.6
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = false
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 14
+particle_process = SubResource("ParticleProcessMaterial_xaj4f")
+particle_draw_mesh = &"Quad_Card"
+particle_lifetime = 0.6
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("6_hu838")
+id = &"shadow/burst"
+layers = Array[ExtResource("1_2far8")]([SubResource("Resource_345ey"), SubResource("Resource_5rvg0"), SubResource("Resource_850q8"), SubResource("Resource_wv8es")])
+life = 0.0
+loop = false

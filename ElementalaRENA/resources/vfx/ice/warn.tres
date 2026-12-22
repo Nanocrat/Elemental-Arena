@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_kuhck"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_ice_edge.tres" id="2_jam7m"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_ice_close.tres" id="3_2spgm"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_8i6ed"]
+
+[sub_resource type="Resource" id="Resource_l50y1"]
+script = ExtResource("1_kuhck")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_jam7m")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.05, 0)
+start = 0.0
+life = 0.6
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Curve" id="Curve_eoy7e"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.8, 0), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_du4i3"]
+script = ExtResource("1_kuhck")
+kind = 0
+role = 4
+mesh_name = &"Quad_Card"
+material = ExtResource("3_2spgm")
+offset = Transform3D(2, 0, 0, 0, -8.74228e-08, 1, 0, -2, -4.37114e-08, 0, 0.06, 0)
+start = 0.0
+life = 0.6
+erosion_curve = SubResource("Curve_eoy7e")
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_8i6ed")
+id = &"ice/warn"
+layers = Array[ExtResource("1_kuhck")]([SubResource("Resource_l50y1"), SubResource("Resource_du4i3")])
+life = 0.6
+loop = true

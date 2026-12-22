@@ -23,7 +23,7 @@ func activate(aim: AimContext) -> bool:
 			_spots.append(anchor)
 	_left = _shadow.delay_seconds
 	for spot in _spots:
-		_markers.append(Vfx.telegraph(spot, _shadow.strike_radius, _shadow.shadow_color))
+		_markers.append(VfxSpawner.play(VfxSpawner.load_recipe("shadow/grasp_warn"), Transform3D(Basis(), spot), _shadow.strike_radius, Vfx.scene_root()))
 	danger_center = aimed
 	danger_radius = _shadow.strike_radius
 	add_to_group(&"danger_zone")
@@ -56,7 +56,7 @@ func _erupt() -> void:
 			if health != null and health.is_alive() and DamageService.can_damage(source, health):
 				StatusEffects.for_target(target).apply_root(_shadow.root_seconds)
 		_tendrils(spot)
-		Sound.play(&"rock_crack", spot, -2.0)
+		Sound.play(&"shadow_grasp", spot, -2.0)
 	_shadow = null
 	finish()
 
@@ -66,39 +66,9 @@ func _clear_markers() -> void:
 			marker.queue_free()
 	_markers.clear()
 
-## Thin dark spikes that shoot up, hold for the root, and sink back.
+## Whips of ink lash up inside the strike circle, hold through the root, and drain away.
 func _tendrils(at: Vector3) -> void:
-	var root := Vfx.scene_root()
-	if root == null:
-		return
-	for index in range(9):
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = randf_range(0.09, 0.16)
-		cone.height = randf_range(1.3, 2.1)
-		cone.radial_segments = 5
-		cone.rings = 1
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.03, 0.015, 0.05)
-		material.emission_enabled = true
-		material.emission = _shadow.shadow_color
-		material.emission_energy_multiplier = 0.4
-		cone.material = material
-		var spike := MeshInstance3D.new()
-		spike.mesh = cone
-		root.add_child(spike)
-		var angle := TAU * index / 9.0 + randf() * 0.4
-		var reach := _shadow.strike_radius * (0.25 + 0.6 * randf()) if index > 0 else 0.0
-		var base := at + Vector3(cos(angle), 0.0, sin(angle)) * reach
-		spike.global_position = base - Vector3.UP * cone.height * 0.5
-		spike.rotation = Vector3(randf_range(-0.3, 0.3), randf() * TAU, randf_range(-0.3, 0.3))
-		var tween := spike.create_tween()
-		tween.tween_property(spike, "global_position", base + Vector3.UP * cone.height * 0.45, 0.09).set_ease(Tween.EASE_OUT)
-		tween.tween_interval(_shadow.root_seconds * 0.8)
-		tween.tween_property(spike, "global_position", base - Vector3.UP * cone.height * 0.6, 0.25)
-		tween.tween_callback(spike.queue_free)
-	ShadowFx.puff(at + Vector3.UP * 0.2, 24)
-	Vfx.ring(at, _shadow.strike_radius * 1.2, _shadow.shadow_color, 0.3, 0.3)
+	VfxSpawner.play_at("shadow/grasp", at, _shadow.strike_radius)
 
 func cancel() -> void:
 	_clear_markers()

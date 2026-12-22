@@ -45,7 +45,8 @@ WHICH ADDRESS DO FRIENDS TYPE?
 IF IT DOESN'T CONNECT
   - "Couldn't reach that host": check the address and port (7777), and that the host pressed
     HOST first. Then the host's Windows Firewall (step 5), then the router / VPN.
-  - Everyone should run the SAME version of the game (send the same zip to everybody).
+  - Everyone needs the SAME version of the game (bottom left of the main menu). If the game
+    says the versions differ, everyone closes it and starts it again from the launcher.
   - If a friend drops out mid-match the rest keep playing (last side standing wins by forfeit),
     but if the HOST quits the match ends for everyone, so let the most stable PC host.
   - If 7777 is taken, the host can change the port in the lobby; joiners must type the same one.

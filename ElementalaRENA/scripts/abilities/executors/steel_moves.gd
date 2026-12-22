@@ -35,33 +35,18 @@ static func controller_of(user: Node) -> AbilityController:
 	return user.get_node_or_null("AbilityController") as AbilityController if user != null else null
 
 ## A short steel-blue streak between two points (procedural gameplay effect).
-static func streak(from: Vector3, to: Vector3, color: Color, seconds: float = 0.18) -> void:
-	var root := Vfx.scene_root()
-	if root == null or from.distance_to(to) < 0.05:
+static func streak(from: Vector3, to: Vector3, _color: Color, seconds: float = 0.18) -> void:
+	if from.distance_to(to) < 0.05:
 		return
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.03
-	mesh.bottom_radius = 0.03
-	mesh.height = from.distance_to(to)
-	mesh.radial_segments = 6
-	mesh.rings = 1
-	mesh.material = Vfx.glow_material(Color(color, 0.8), 2.5)
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(node)
-	orient_between(node, from, to)
-	var tween := node.create_tween()
-	tween.tween_property(node, "scale", Vector3(0.1, 1.0, 0.1), seconds)
-	tween.tween_callback(node.queue_free)
+	var recipe := VfxSpawner.load_recipe("steel/streak")
+	var player := VfxSpawner.play(recipe, span(from, to, 0.22))
+	if player != null:
+		player.speed = recipe.duration() / maxf(seconds, 0.05)
 
-## Places a Y-up cylinder so it spans from `from` to `to`.
-static func orient_between(node: Node3D, from: Vector3, to: Vector3) -> void:
+## The placement of a drawn line (steel/streak, steel/cable) running from `from` to `to`.
+static func span(from: Vector3, to: Vector3, width: float) -> Transform3D:
 	var axis := to - from
-	var length := axis.length()
-	if length < 0.0001:
-		return
-	var y := axis / length
-	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
-	var z := x.cross(y).normalized()
-	node.global_transform = Transform3D(Basis(x, y, z), (from + to) * 0.5)
+	var length := maxf(axis.length(), 0.02)
+	var forward := axis / length if axis.length() > 0.02 else Vector3.FORWARD
+	var up := Vector3.UP if absf(forward.y) < 0.95 else Vector3.FORWARD
+	return Transform3D(Basis.looking_at(forward, up) * Basis.from_scale(Vector3(width, 1.0, length)), (from + to) * 0.5)

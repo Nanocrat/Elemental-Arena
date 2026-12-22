@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/vfx_distort.gdshader" id="1_kcp3h"]
+[ext_resource type="Texture2D" path="res://assets/vfx/shared/tex/noise_flow_a.png" id="2_bbh5b"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_kcp3h")
+shader_parameter/billboard_mode = null
+shader_parameter/soft_distance = null
+shader_parameter/noise_tex = ExtResource("2_bbh5b")
+shader_parameter/strength = 0.02
+shader_parameter/noise_speed = Vector2(0, -0.8)
+shader_parameter/erosion = null
+shader_parameter/emission_boost = null

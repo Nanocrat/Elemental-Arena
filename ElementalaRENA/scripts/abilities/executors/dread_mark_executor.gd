@@ -17,7 +17,7 @@ func activate(aim: AimContext) -> bool:
 		return false
 	_left = _shadow.mark_seconds
 	_sigil = _build_sigil()
-	Sound.play(&"zap", _target.global_position + Vector3.UP, -6.0, 0.4)
+	Sound.play(&"shadow_cast", _target.global_position + Vector3.UP, -6.0, 0.4)
 	return true
 
 ## The enemy closest to the aim line within range (the AI's aim is on its target already).
@@ -44,7 +44,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_left -= delta
 	if is_instance_valid(_sigil):
-		_sigil.rotate_y(delta * 3.0)
 		var pulse := 1.0 + 0.25 * sin(_left * 18.0) * (1.0 - _left / _shadow.mark_seconds)
 		_sigil.scale = Vector3.ONE * pulse
 	if _left <= 0.0:
@@ -56,40 +55,15 @@ func _burst() -> void:
 	var damage := _shadow.base_damage + _shadow.damage_per_stack * stacks
 	var center := _target.global_position + Vector3.UP
 	DamageService.apply_ability_hit(_target, damage, source, Vector3.ZERO, _shadow, _shadow.shadow_color, 1.0 + stacks * 0.15)
-	ShadowFx.puff(center, 20)
-	Vfx.burst(center, _shadow.shadow_color, 12 + stacks * 4, 7.0, 0.06, 0.35, 0.0, Vector3.UP, 180.0)
-	Vfx.flash_light(center, _shadow.shadow_color, 3.0 + stacks, 5.0, 0.25)
-	Sound.play(&"nova", center, -4.0 + stacks)
+	ShadowFx.puff(center, 20 + stacks * 8)
+	Sound.play(&"shadow_burst", center, -4.0 + stacks)
 	_end()
 
 func _build_sigil() -> Node3D:
 	var sigil := Node3D.new()
 	_target.add_child(sigil)
 	sigil.position = Vector3.UP * 2.6
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.2
-	ring.outer_radius = 0.26
-	ring.rings = 16
-	ring.ring_segments = 4
-	var material := Vfx.glow_material(Color(_shadow.shadow_color, 1.0), 2.5, false)
-	material.no_depth_test = true
-	ring.material = material
-	var ring_node := MeshInstance3D.new()
-	ring_node.mesh = ring
-	ring_node.rotation.x = PI * 0.5
-	ring_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sigil.add_child(ring_node)
-	var eye := SphereMesh.new()
-	eye.radius = 0.08
-	eye.height = 0.16
-	var eye_material := StandardMaterial3D.new()
-	eye_material.albedo_color = Color(0.02, 0.0, 0.04)
-	eye_material.no_depth_test = true
-	eye.material = eye_material
-	var eye_node := MeshInstance3D.new()
-	eye_node.mesh = eye
-	eye_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sigil.add_child(eye_node)
+	VfxSpawner.play(VfxSpawner.load_recipe("shadow/sigil"), Transform3D.IDENTITY, 1.0, sigil)
 	return sigil
 
 func _end() -> void:

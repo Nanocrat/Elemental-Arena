@@ -43,7 +43,7 @@ func activate(aim: AimContext) -> bool:
 		_rig.visible = false
 	_orb = _build_orb(bolt)
 	FlipbookFx.play(&"blink_strike", start, 2.6)
-	Sound.play(&"zap", start, 2.0)
+	Sound.play(&"lightning_blink", start, 2.0)
 	_afterimage(start, bolt)
 	return true
 
@@ -71,7 +71,7 @@ func _arrive() -> void:
 	LightningArc.strike(_start + Vector3.UP * 0.5, destination + Vector3.UP * 1.4, Color.WHITE, 0.15, 0.03)
 	FlipbookFx.play(&"blink_arrive", destination + Vector3.UP, 2.2)
 	Vfx.flash_light(destination + Vector3.UP, _bolt.bolt_color, 4.0, 5.0, 0.15)
-	Sound.play(&"zap", destination, 0.0)
+	Sound.play(&"lightning_blink", destination, 0.0)
 	_restore()
 	finish()
 
@@ -103,14 +103,8 @@ func _build_orb(bolt: LightningDefinition) -> Node3D:
 
 func _afterimage(spot: Vector3, bolt: LightningDefinition) -> void:
 	var root := get_tree().current_scene
-	var ghost := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.35
-	mesh.height = 1.8
-	var material := Vfx.glow_material(Color(bolt.bolt_color, 0.35), 2.0)
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mesh.material = material
-	# No capsule: the drawn crackle is the afterimage (the node anchors it and its zap).
+	# The drawn crackle is the afterimage; this node anchors it and its zap.
+	var ghost := Node3D.new()
 	root.add_child(ghost)
 	ghost.global_position = spot + Vector3.UP * 0.9
 	FlipbookFx.play(&"afterimage_crackle", Vector3.ZERO, 2.1, ghost)
@@ -122,7 +116,6 @@ func _afterimage(spot: Vector3, bolt: LightningDefinition) -> void:
 		for target in CombatQuery.targets_in_sphere(ghost, origin, bolt.afterimage_radius, source if is_instance_valid(source) else null):
 			LightningArc.strike(origin, target.global_position + Vector3.UP, bolt.bolt_color, 0.2, 0.05)
 			DamageService.apply_ability_hit(target, bolt.afterimage_damage, source if is_instance_valid(source) else null, target.global_position - origin, bolt, bolt.bolt_color, 0.6)
-		FlipbookFx.play(&"blink_arrive", origin, 1.8)
-		Sound.play(&"zap", origin, -2.0))
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.2)
+		FlipbookFx.play(&"ball_detonate", origin, bolt.afterimage_radius * 2.0)
+		Sound.play(&"lightning_blink", origin, -2.0))
 	tween.tween_callback(ghost.queue_free)

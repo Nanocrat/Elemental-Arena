@@ -50,11 +50,60 @@ const ABILITY_ACTIONS: Dictionary = {
 	"ability_f": &"f", "ability_c": &"c", "ultimate": &"x", "secondary": &"rmb",
 }
 
-func _process(_delta: float) -> void:
+## A press that can't work yet (staggered, a cooldown about to end, a blow about to land) is remembered this long
+## and goes off the moment it can.
+const PRESS_MEMORY: float = 0.15
+var _remembered: StringName = &""
+var _remembered_left: float = 0.0
+## The key was already let go: fire as a tap, don't wait for a release that has been and gone.
+var _remembered_released: bool = false
+const DODGE_PRESS: StringName = &"dodge"
+
+func _remember(press: StringName) -> void:
+	_remembered = press
+	_remembered_left = PRESS_MEMORY
+	_remembered_released = false
+
+func _update_remembered(delta: float) -> void:
+	if _remembered.is_empty():
+		return
+	_remembered_left -= delta
+	if _remembered == DODGE_PRESS:
+		if movement.get_dodge_cooldown_remaining() <= 0.0:
+			_remembered = &""
+			movement.dodge()
+	elif _remembered_left <= 0.0 or not _must_wait(_remembered):
+		# Free to go, or out of patience: then it casts over the wind-up, or is refused as before.
+		var press := _remembered
+		_remembered = &""
+		if _remembered_released:
+			use_ability(press)
+			ability_controller.release_ability(press, aim_provider.get_aim_context())
+		else:
+			_cast_or_place(press)
+
+## Whether pressing `ability_id` now should wait a moment rather than fire or fail.
+func _must_wait(ability_id: StringName) -> bool:
+	match ability_controller.get_refusal(ability_id):
+		&"":
+			var ability := ability_controller.get_ability(ability_id)
+			return basic_attack_combo != null and not ability.urgent and basic_attack_combo.is_winding_up() \
+				and not ability_controller.can_recast(ability_id)
+		&"staggered":
+			return true
+		&"already_active":
+			return not ability_controller.has_recast(ability_id)   # its guard against double taps stays
+		&"cooldown":
+			return ability_controller.get_cooldown_remaining(ability_id) <= PRESS_MEMORY
+	return false
+
+func _process(delta: float) -> void:
 	if not _placing.is_empty():
 		_update_placement()
 	if movement == null or camera == null:
 		return
+	if ability_controller != null and aim_provider != null:
+		_update_remembered(delta)
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var camera_basis := camera.global_transform.basis
 	var forward := -camera_basis.z
@@ -63,8 +112,8 @@ func _process(_delta: float) -> void:
 	right.y = 0.0
 	var direction := right.normalized() * input_vector.x + forward.normalized() * -input_vector.y
 	movement.set_move_direction(direction)
-	# Dodges are chosen relative to where the camera looks (back/side steps keep you aiming).
-	movement.dodge_reference = forward.normalized()
+	# The fighter faces where the camera looks: strafes sideways, walks back slowly (CharacterMovement.aim_forward).
+	movement.aim_forward = forward.normalized()
 	movement.set_sprint_active(Input.is_action_pressed("sprint"))
 	movement.set_descend_held(Input.is_action_pressed("dodge"))
 
@@ -96,7 +145,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif movement != null and event.is_action_released("jump"):
 		movement.release_jump()
 	elif movement != null and event.is_action_pressed("dodge"):
-		movement.dodge()
+		if movement.get_dodge_cooldown_remaining() > 0.0 and movement.get_dodge_cooldown_remaining() <= PRESS_MEMORY:
+			_remember(DODGE_PRESS)
+		else:
+			movement.dodge()
 
 ## Presses start a cast (or start aiming a placed ability); releases end held abilities
 ## (Dragon's Breath, Inferno Vortex) or drop the aimed one where the marker is.
@@ -109,7 +161,9 @@ func _handle_ability_event(event: InputEvent) -> bool:
 			_press_ability(ability_id)
 			return true
 		if event.is_action_released(action):
-			if _placing == ability_id:
+			if _remembered == ability_id:
+				_remembered_released = true
+			elif _placing == ability_id:
 				_finish_placement()
 			elif ability_controller != null and aim_provider != null:
 				ability_controller.release_ability(ability_id, aim_provider.get_aim_context())
@@ -119,6 +173,12 @@ func _handle_ability_event(event: InputEvent) -> bool:
 func _press_ability(ability_id: StringName) -> void:
 	if ability_controller == null:
 		return
+	if aim_provider != null and _must_wait(ability_id):
+		_remember(ability_id)
+		return
+	_cast_or_place(ability_id)
+
+func _cast_or_place(ability_id: StringName) -> void:
 	var ability := ability_controller.get_ability(ability_id)
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	var quick := settings != null and bool(settings.get("quick_cast"))
@@ -202,6 +262,7 @@ func _select_element(index: int) -> void:
 	var selected_loadout := MatchSettings.element_loadout(index)
 	if selected_loadout == null:
 		return
+	_remembered = &""
 	ability_controller.loadout = selected_loadout
 	if basic_attack_combo != null:
 		basic_attack_combo.set_combo_definition(MatchSettings.element_combo(index))
@@ -211,6 +272,7 @@ func _select_element(index: int) -> void:
 	element_changed.emit(element)
 
 func _on_depleted() -> void:
+	_remembered = &""
 	_cancel_placement()
 	if movement != null:
 		movement.set_input_locked(true)

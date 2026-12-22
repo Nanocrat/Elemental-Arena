@@ -8,10 +8,20 @@ var _aim_provider: AimProvider
 var _direction: Vector3
 var _elapsed: float = 0.0
 var _tick_left: float = 0.0
-## The drawn flame stream (FlipbookFx breath_stream), re-aimed every frame.
-var _emitter: FlipbookFx
-var _light: OmniLight3D
+## The stream cone (fire/breath_stream), stretched to the hitbox cone and re-aimed every frame,
+## and the flames, embers, soot and light blown down it (fire/breath_flames).
+var _cone: VfxPlayer
+var _flames: VfxPlayer
+## Where the drawn cone starts, ahead of the mouth (so it doesn't come out of the head).
+const VISUAL_START: float = 0.3
+## Cone_Open's end radius at unit length.
+const CONE_MESH_RADIUS: float = 0.48
 var _released: bool = false
+## While the stream touches someone, one tick in every CONTACT_SECONDS is felt (impact, hit sound, hit
+## marker); the first touch always is. The other ticks only show their damage.
+const CONTACT_SECONDS: float = 0.2
+const CONTACT_FEEL: float = 0.35
+var _contact_left: float = 0.0
 var danger_center: Vector3
 var danger_radius: float = 0.0
 var _scorch_points: Array[Vector3] = []
@@ -29,7 +39,7 @@ func activate(aim: AimContext) -> bool:
 		_movement.speed_multiplier = _stream.move_speed_multiplier
 	_build_effects()
 	add_to_group(&"danger_zone")
-	_loop = Sound.loop(&"fire_loop", user, 0.0)
+	_loop = Sound.loop(&"fire_breath_loop", user, 0.0)
 	return true
 
 func release(_aim: AimContext) -> void:
@@ -51,6 +61,8 @@ func _physics_process(delta: float) -> void:
 	danger_center = _mouth() + _direction * _stream.stream_range * 0.5
 	danger_radius = _stream.stream_range * 0.55
 	add_heat(_stream.heat_per_second * delta)
+	if _stream == null:   # that overheated him, which ends the move
+		return
 	_tick_left -= delta
 	if _tick_left > 0.0:
 		return
@@ -106,42 +118,51 @@ func _burn() -> void:
 	_scorch_ground()
 	var origin := _mouth()
 	var half_range := _stream.stream_range * 0.5
+	_contact_left -= _stream.tick_interval
+	var feel := CONTACT_FEEL if _contact_left <= 0.001 else 0.0
+	var touched := false
 	var minimum_dot := cos(deg_to_rad(_stream.cone_half_angle_degrees))
 	for target in CombatQuery.targets_in_sphere(user, origin + _direction * half_range, half_range + 0.8, user):
 		var to_target := target.global_position + Vector3.UP - origin
 		var distance := to_target.length()
 		if distance > _stream.stream_range + 0.5:
 			continue
-		# Generous near the mouth, tighter cone further out.
-		if distance > 1.5 and to_target.normalized().dot(_direction) < minimum_dot:
+		# Generous near the mouth (anything in front of it), the cone further out; never behind.
+		var facing := to_target.normalized().dot(_direction)
+		if facing < (minimum_dot if distance > 1.5 else 0.0):
 			continue
-		DamageService.apply_hit(target, _stream.tick_damage, user, _direction, _stream.push_speed, 0.0, 0.15, _stream.flame_color, 0.0)
+		if DamageService.apply_hit(target, _stream.tick_damage, user, _direction, _stream.push_speed, 0.0, 0.15, _stream.flame_color, feel):
+			touched = true
+	if not touched:
+		_contact_left = 0.0
+	elif feel > 0.0:
+		_contact_left = CONTACT_SECONDS
 
 func _build_effects() -> void:
-	_emitter = FlipbookFx.play(&"breath_stream", _mouth(), _stream_width(), null, _direction * _stream.stream_range)
-	_light = OmniLight3D.new()
-	_light.light_color = _stream.flame_color
-	_light.light_energy = 3.0
-	_light.omni_range = 7.0
-	user.add_child(_light)
+	_cone = VfxSpawner.play(VfxSpawner.load_recipe("fire/breath_stream"), Transform3D(Basis(), _mouth()))
+	_flames = VfxSpawner.play(VfxSpawner.load_recipe("fire/breath_flames"), Transform3D(Basis(), _mouth()))
 	_orient_effects()
 
 func _orient_effects() -> void:
-	var origin := _mouth() + Vector3(_direction.x, 0.0, _direction.z).normalized() * 0.5
-	if is_instance_valid(_emitter):
-		_emitter.set_beam(origin + _direction * _stream.stream_range * 0.5, _direction * _stream.stream_range)
-	if is_instance_valid(_light):
-		_light.global_position = origin + _direction * 2.5
-		_light.light_energy = 2.5 + randf() * 1.5
+	var start := _mouth() + _direction * VISUAL_START
+	var look := Basis.looking_at(_direction, Vector3.UP if absf(_direction.y) < 0.98 else Vector3.FORWARD)
+	if is_instance_valid(_cone):
+		# The unit cone stretched to the hitbox: as long as the stream, as wide as its angle at range.
+		var length := _stream.stream_range - VISUAL_START
+		var end_radius := tan(deg_to_rad(_stream.cone_half_angle_degrees)) * _stream.stream_range
+		var across := end_radius / CONE_MESH_RADIUS
+		_cone.global_transform = Transform3D(look * Basis.from_scale(Vector3(across, across, length)), start)
+	if is_instance_valid(_flames):
+		_flames.global_transform = Transform3D(look, start)
 
 func _stop() -> void:
 	Sound.stop(_loop, 0.2)
 	if _movement != null:
 		_movement.speed_multiplier = 1.0
-	if is_instance_valid(_emitter):
-		_emitter.stop()
-	if is_instance_valid(_light):
-		_light.queue_free()
+	if is_instance_valid(_cone):
+		_cone.stop(0.08)
+	if is_instance_valid(_flames):
+		_flames.stop(0.08)
 	_stream = null
 	finish()
 
@@ -150,7 +171,3 @@ func cancel() -> void:
 		_stop()
 	else:
 		super.cancel()
-
-## The stream's drawn width: it fans out to about the cone's width at full range.
-func _stream_width() -> float:
-	return clampf(tan(deg_to_rad(_stream.cone_half_angle_degrees)) * _stream.stream_range * 1.6, 1.2, 6.0)

@@ -51,7 +51,7 @@ func activate(aim: AimContext) -> bool:
 			if _burst.burst_style == AreaBurstDefinition.BurstStyle.GEYSER:
 				Sound.play(&"water_splash", _center, -6.0)
 				if _telegraph != null:
-					FlipbookFx.play(&"geyser_bubbles", Vector3.ZERO, _burst.radius * 2.3, _telegraph)
+					FlipbookFx.play(&"geyser_bubbles", Vector3.ZERO, _burst.radius * 2.0, _telegraph)
 		if _burst.burst_style == AreaBurstDefinition.BurstStyle.FIRE_NOVA:
 			Vfx.burst(user.global_position + Vector3.UP, _burst.burst_color, 20, 3.0, 0.08, _burst.windup_seconds, 0.0, Vector3.UP, 180.0)
 	return true
@@ -103,24 +103,20 @@ func _detonate() -> void:
 	match _burst.burst_style:
 		AreaBurstDefinition.BurstStyle.FIRE_NOVA:
 			Sound.play(&"nova", _center + Vector3.UP, 3.0)
-			Vfx.ring(_center, _burst.radius * 1.25, color, 0.4, 0.4)
-			Vfx.ring(_center + Vector3.UP * 0.6, _burst.radius * 0.9, color.lightened(0.3), 0.3, 0.3)
-			Vfx.burst(_center + Vector3.UP * 0.6, color, 60, 13.0, 0.16, 0.55, 2.0, Vector3.UP, 95.0)
+			VfxSpawner.play_at("fire/overheat", _center, _burst.radius)
 			Vfx.flash_light(_center + Vector3.UP, color, 8.0, _burst.radius * 2.5, 0.35)
 			_shake(0.4)
 		AreaBurstDefinition.BurstStyle.GEYSER:
 			Sound.play(&"geyser", _center + Vector3.UP, 3.0)
 			GrassFire.extinguish_at(get_tree(), _center, _burst.radius * 2.0)
-			# The drawn geyser (stands on the ground) and a splash crown around its foot.
-			FlipbookFx.play(&"geyser_column", _center, maxf(8.0, _burst.radius * 3.2))
-			FlipbookFx.play(&"tidal_crash", _center + Vector3.UP * 0.4, _burst.radius * 2.2)
+			# The drawn geyser is as wide as what it hits.
+			FlipbookFx.play(&"geyser_column", _center, _burst.radius * 2.0)
 			_shake(0.3)
 		AreaBurstDefinition.BurstStyle.THUNDER:
 			Sound.play(&"thunder", _center + Vector3.UP, 2.0)
 			Sound.play(&"zap", _center + Vector3.UP, 4.0)
 			var origin := _center + Vector3.UP * 1.0
-			# Thunderclap's drawn ground crack (flat flipbook) replaces the old radial arcs.
-			FlipbookFx.play(&"thunderclap_ground", _center, _burst.radius * 2.3)
+			FlipbookFx.play(&"thunderclap_ground", _center, _burst.radius * 2.0)
 			FlipbookFx.play(&"ball_detonate", origin, _burst.radius * 1.1)
 			for target in CombatQuery.targets_in_sphere(user, hit_center, _burst.radius, user):
 				LightningArc.strike(origin, target.global_position + Vector3.UP, Color.WHITE, 0.3, 0.06)
@@ -130,8 +126,7 @@ func _detonate() -> void:
 			Sound.play(&"boulder_impact", _center + Vector3.UP, 4.0)
 			Sound.play(&"earth_rumble", _center, 0.0)
 			Vfx.rock_spikes(_center, _burst.radius * 0.85, 12, color, 1.6, 0.5)
-			Vfx.ring(_center, _burst.radius * 1.4, color.lightened(0.35), 0.45, 0.5)
-			Vfx.burst(_center + Vector3.UP * 0.3, color, 30, 9.0, 0.16, 0.8, -18.0, Vector3.UP, 60.0, true)
+			VfxSpawner.play_at("earth/quake", _center, _burst.radius)
 			_shake(0.7)
 	finish()
 

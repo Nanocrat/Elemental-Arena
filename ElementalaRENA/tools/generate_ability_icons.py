@@ -25,6 +25,7 @@ ELEMENTS = {
     "air": ((170, 225, 240), (245, 252, 255)),
     "lightning": ((165, 140, 255), (236, 228, 255)),
     "shadow": ((128, 54, 214), (222, 204, 255)),
+    "steel": ((92, 124, 168), (206, 220, 238)),
 }
 INK = (14, 12, 24, 255)
 
@@ -685,12 +686,106 @@ def shadow_nightfall(i):
     i.a.polygon(crescent(0.0, 0.0, 0.46, math.pi * 0.55, math.pi * 1.45, 0.2), fill=255)
 
 
+def placed(points, x, y, angle):
+    """Unit points drawn along +x, turned to `angle` and moved to (x, y), as pixels."""
+    ca, sa = math.cos(angle), math.sin(angle)
+    return [P(x + px * ca - py * sa, y + px * sa + py * ca) for px, py in points]
+
+
+def throwing_blade(i, x, y, angle, s, handle=None):
+    """Steel's thrown blade, the tip `s` ahead of (x, y): leaf blade, short grip, ring at the end."""
+    handle = handle or i.a
+    i.m.polygon(placed([(0.0, -0.07 * s), (0.3 * s, -0.17 * s), (s, 0.0), (0.3 * s, 0.17 * s), (0.0, 0.07 * s)], x, y, angle), fill=255)
+    handle.polygon(placed([(0.0, -0.055 * s), (0.0, 0.055 * s), (-0.3 * s, 0.055 * s), (-0.3 * s, -0.055 * s)], x, y, angle), fill=255)
+    cx, cy = x - math.cos(angle) * 0.4 * s, y - math.sin(angle) * 0.4 * s
+    ring(handle, cx, cy, 0.14 * s, 0.07 * s)
+
+
+def greatsword(i, x, y, angle, s):
+    """His greatsword, the guard at (x, y) and the point `s` ahead."""
+    w = 0.13 * s
+    i.m.polygon(placed([(0.0, -w), (0.82 * s, -w), (s, w), (0.0, w)], x, y, angle), fill=255)
+    i.c.polygon(placed([(0.1 * s, -0.02 * s), (0.72 * s, -0.02 * s), (0.72 * s, 0.025 * s), (0.1 * s, 0.025 * s)], x, y, angle), fill=255)
+    i.a.polygon(placed([(-0.05 * s, -0.27 * s), (0.05 * s, -0.27 * s), (0.05 * s, 0.27 * s), (-0.05 * s, 0.27 * s)], x, y, angle), fill=255)
+    i.a.polygon(placed([(-0.4 * s, -0.045 * s), (0.0, -0.045 * s), (0.0, 0.045 * s), (-0.4 * s, 0.045 * s)], x, y, angle), fill=255)
+    disc(i.a, x - math.cos(angle) * 0.42 * s, y - math.sin(angle) * 0.42 * s, 0.085 * s)
+
+
+def steel_shrapnel_fan(i):
+    # Five blades leaving one hand in a fan.
+    for k in (-2, 2, -1, 1, 0):
+        a = -math.pi / 2 + k * 0.42
+        i.m.polygon(placed([(0.0, -0.08), (0.24, -0.17), (0.8, 0.0), (0.24, 0.17), (0.0, 0.08)], math.cos(a) * 0.74, 0.72 + math.sin(a) * 0.74, a), fill=255)
+        i.a.polygon(taper([(math.cos(a) * 0.36, 0.72 + math.sin(a) * 0.36), (math.cos(a) * 0.72, 0.72 + math.sin(a) * 0.72)], 0.05, 0.11), fill=255)
+    disc(i.a, 0.0, 0.72, 0.2)
+
+
+def steel_wrecking_swing(i):
+    # Curled into a spinning ball, rolling right.
+    disc(i.m, 0.28, 0.0, 0.7)
+    for k in range(3):
+        i.c.polygon(crescent(0.28 + math.cos(k * 2.094) * 0.3, math.sin(k * 2.094) * 0.3, 0.36, k * 2.094 + 0.2, k * 2.094 + 2.7, 0.15), fill=255)
+    disc(i.a, 0.28, 0.0, 0.17)
+    speed_lines(i.m, -1.0, -0.52, (-0.42, 0.0, 0.42), 0.13)
+    i.a.polygon(taper([(-0.75, 0.88), (0.95, 0.88)], 0.03, 0.12), fill=255)
+
+
+def steel_razor_orbit(i):
+    # Four blades chasing each other round him.
+    for k in range(4):
+        a = math.pi / 2 * k + 0.3
+        throwing_blade(i, math.cos(a) * 0.74, math.sin(a) * 0.74, a + math.pi / 2 + 0.3, 0.72)
+    ring(i.a, 0.0, 0.0, 0.34, 0.1)
+    disc(i.a, 0.0, 0.0, 0.12)
+
+
+def steel_anvil_drop(i):
+    i.m.polygon([P(*p) for p in [(-0.95, -0.42), (-0.42, -0.42), (-0.42, -0.52), (0.78, -0.52), (0.78, -0.2)]
+                 + bezier((0.78, -0.2), (0.4, -0.1), (0.26, 0.08), (0.28, 0.24), 12)
+                 + [(0.56, 0.4), (0.56, 0.6), (-0.46, 0.6), (-0.46, 0.4), (-0.18, 0.24)]
+                 + bezier((-0.18, 0.24), (-0.16, 0.05), (-0.5, -0.06), (-0.95, -0.42), 12)], fill=255)
+    i.a.ellipse([P(-0.85, 0.72), P(0.95, 0.96)], fill=255)
+    for x, y in ((-0.3, -0.98), (0.18, -1.05), (0.66, -0.98)):
+        i.a.polygon(taper([(x, y), (x, -0.66)], 0.02, 0.13), fill=255)
+
+
+def steel_tether(i):
+    # An enemy lashed to a pillar.
+    i.m.polygon([P(0.42, -0.78), P(0.82, -0.78), P(0.82, 0.78), P(0.42, 0.78)], fill=255)
+    for y0, y1 in ((-0.98, -0.76), (0.76, 0.98)):
+        i.m.polygon([P(0.28, y0), P(0.96, y0), P(0.96, y1), P(0.28, y1)], fill=255)
+    figure(i.m, -0.5, 0.1, 0.78)
+    for y in (0.0, 0.24):
+        i.a.polygon(taper([(-0.84, y + 0.06), (-0.16, y - 0.06)], 0.12, 0.12), fill=255)
+        i.a.polygon(taper([(0.34, y - 0.2), (0.9, y - 0.32)], 0.12, 0.12), fill=255)
+    i.a.polygon(taper(bezier((-0.2, 0.06), (0.0, 0.3), (0.2, 0.22), (0.4, -0.08), 30), 0.12, 0.12), fill=255)
+
+
+def steel_sword_throw(i):
+    # The greatsword hurled up and away, still turning over.
+    greatsword(i, -0.28, 0.28, -math.pi / 4, 1.62)
+    i.m.polygon(crescent(-0.1, 0.1, 0.92, math.pi * 0.86, math.pi * 1.42, 0.12), fill=255)
+    i.m.polygon(crescent(-0.1, 0.1, 0.92, -math.pi * 0.14, math.pi * 0.42, 0.12), fill=255)
+
+
+def steel_forge_wheel(i):
+    # The ring of blades closing in on whoever stands inside.
+    for k in range(8):
+        a = 2 * math.pi * k / 8 - math.pi / 2
+        throwing_blade(i, math.cos(a) * 0.84, math.sin(a) * 0.84, a + math.pi, 0.5)
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8 - math.pi / 2
+        i.m.polygon([P(math.cos(b) * q, math.sin(b) * q) for b, q in [(a - 0.2 + 0.04 * j, 0.9) for j in range(11)] + [(a + 0.2 - 0.04 * j, 0.8) for j in range(11)]], fill=255)
+    i.a.polygon(star(0.0, 0.0, 0.28, 0.12, 4, 0.0), fill=255)
+
+
 ICONS = {
     "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb, fire_heat_vent],
     "water": [water_riptide_lash, water_tidal_surf, water_geyser, water_frostbind, water_tidal_mend, water_tidal_wave, water_tide_guard],
     "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield, earth_stone_command],
     "air": [air_gale_burst, air_gust_dash, air_cyclone, air_updraft, air_wind_barrier, air_eye_of_the_storm, air_vacuum],
     "lightning": [lightning_ball, lightning_blink, lightning_thunderclap, lightning_counter, lightning_overcharge, lightning_thunderstorm, lightning_rail_shot],
+    "steel": [steel_shrapnel_fan, steel_wrecking_swing, steel_razor_orbit, steel_anvil_drop, steel_tether, steel_sword_throw, steel_forge_wheel],
     "shadow": [shadow_dusk_blades, shadow_meld, shadow_grasping_dark, shadow_dread_mark, shadow_double, shadow_hungering_dark, shadow_nightfall],
 }
 

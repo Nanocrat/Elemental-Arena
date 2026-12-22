@@ -20,17 +20,13 @@ func activate(aim: AimContext) -> bool:
 	if ground.is_empty():
 		return false
 	_boulder = Node3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = _roller.boulder_radius
-	mesh.height = _roller.boulder_radius * 2.0
-	mesh.radial_segments = 8
-	mesh.rings = 5
-	mesh.material = Vfx.rock_material(_roller.stone_color)
-	var visual := MeshInstance3D.new()
+	Vfx.glide(_boulder)
+	# The rock turns under "Rock"; dust and chips trail from the still parent.
+	var visual := Node3D.new()
 	visual.name = "Rock"
-	visual.mesh = mesh
-	visual.scale = Vector3(1.0, 0.92, 1.05)
+	visual.add_child(StoneArt.rock(Vector3.ONE * _roller.boulder_radius * 2.0, _roller.stone_color, 0))
 	_boulder.add_child(visual)
+	VfxSpawner.play(VfxSpawner.load_recipe("earth/trail"), Transform3D(Basis(), Vector3.DOWN * _roller.boulder_radius * 0.8), _roller.boulder_radius, _boulder)
 	get_tree().current_scene.add_child(_boulder)
 	_boulder.global_position = (ground.position as Vector3) + Vector3.UP * _roller.boulder_radius
 	Vfx.burst(_boulder.global_position, _roller.stone_color, 16, 5.0, 0.14, 0.6, -12.0, Vector3.UP, 60.0, true)
@@ -58,8 +54,6 @@ func _physics_process(delta: float) -> void:
 	_boulder.global_position = next
 	var rock := _boulder.get_node("Rock") as Node3D
 	rock.rotate(_direction.cross(Vector3.DOWN).normalized(), step.length() / _roller.boulder_radius)
-	if int(_elapsed * 10.0) % 2 == 0:
-		Vfx.burst(next - Vector3.UP * _roller.boulder_radius * 0.8, _roller.stone_color.lightened(0.3), 3, 2.0, 0.08, 0.4, -6.0, Vector3.UP, 60.0, true)
 	for target in CombatQuery.targets_in_sphere(user, next, _roller.boulder_radius + 0.35, user):
 		var id := target.get_instance_id()
 		if _hit_ids.has(id):
@@ -71,7 +65,7 @@ func _physics_process(delta: float) -> void:
 
 func _shatter() -> void:
 	if is_instance_valid(_boulder):
-		Vfx.burst(_boulder.global_position, _roller.stone_color, 30, 7.0, 0.18, 0.8, -14.0, Vector3.UP, 80.0, true)
+		VfxSpawner.play_at("earth/pop", _boulder.global_position, _roller.boulder_radius * 1.6)
 		Sound.play(&"rock_crack", _boulder.global_position, 2.0)
 		_boulder.queue_free()
 	_stop()

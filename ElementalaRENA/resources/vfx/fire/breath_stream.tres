@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_7jxsc"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_cone.tres" id="2_2c5fw"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_cone_in.tres" id="3_w8fef"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_6c7bd"]
+
+[sub_resource type="Resource" id="Resource_2sqk5"]
+script = ExtResource("1_7jxsc")
+kind = 0
+role = 1
+mesh_name = &"Cone_Open"
+material = ExtResource("2_2c5fw")
+offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 120)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Resource" id="Resource_gbk7p"]
+script = ExtResource("1_7jxsc")
+kind = 0
+role = 0
+mesh_name = &"Cone_Open"
+material = ExtResource("3_w8fef")
+offset = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.82, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, -170)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("4_6c7bd")
+id = &"fire/breath_stream"
+layers = Array[ExtResource("1_7jxsc")]([SubResource("Resource_2sqk5"), SubResource("Resource_gbk7p")])
+life = 0.5
+loop = true

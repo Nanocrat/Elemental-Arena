@@ -70,32 +70,12 @@ func _recoil(gale: GaleBurstDefinition, flat: Vector3) -> void:
 		movement.launch(-flat * gale.air_recoil + Vector3.UP * gale.air_recoil_up)
 
 func _effects(gale: GaleBurstDefinition, origin: Vector3, direction: Vector3, reflected: int) -> void:
-	var root := get_tree().current_scene
-	var axis_basis := Basis.looking_at(direction, Vector3.UP if absf(direction.y) < 0.95 else Vector3.FORWARD)
-	# Rings face along the blast and travel outward.
-	for index in range(3):
-		var mesh := TorusMesh.new()
-		mesh.inner_radius = 0.85
-		mesh.outer_radius = 1.0
-		mesh.rings = 32
-		mesh.ring_segments = 4
-		var material := Vfx.glow_material(Color(gale.gale_color, 0.55), 1.4)
-		mesh.material = material
-		var ring := MeshInstance3D.new()
-		ring.mesh = mesh
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(ring)
-		var start := origin + direction * (0.6 + index * 0.6)
-		ring.global_transform = Transform3D(axis_basis * Basis(Vector3.RIGHT, PI * 0.5), start)
-		ring.scale = Vector3.ONE * (0.3 + index * 0.2)
-		var tween := ring.create_tween().set_parallel(true)
-		var duration := 0.28 + index * 0.05
-		tween.tween_property(ring, "global_position", start + direction * gale.cone_range * 0.8, duration).set_ease(Tween.EASE_OUT)
-		var spread := tan(deg_to_rad(gale.cone_half_angle_degrees)) * gale.cone_range * 0.8
-		tween.tween_property(ring, "scale", Vector3.ONE * spread, duration).set_ease(Tween.EASE_OUT)
-		tween.tween_property(material, "albedo_color:a", 0.0, duration)
-		tween.chain().tween_callback(ring.queue_free)
-	Vfx.burst(origin + direction * 0.8, gale.gale_color, 40, 20.0, 0.07, 0.35, 0.0, direction, gale.cone_half_angle_degrees * 0.8)
+	# The cone of wind is exactly the cone that hits.
+	var reach := gale.cone_range
+	var mouth := tan(deg_to_rad(gale.cone_half_angle_degrees)) * reach
+	var aim_basis := Basis.looking_at(direction, Vector3.UP if absf(direction.y) < 0.95 else Vector3.FORWARD)
+	VfxSpawner.play(VfxSpawner.load_recipe("air/gale"), Transform3D(aim_basis * Basis.from_scale(Vector3(mouth, mouth, reach)), origin))
+	VfxSpawner.play_at("air/spray", origin + direction * 0.6, minf(reach * 0.4, 3.0), direction)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
 		feel.call("shake", 0.2 + 0.1 * reflected, origin)

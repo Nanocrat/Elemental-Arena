@@ -1,10 +1,10 @@
 extends Node3D
 ## Headless checks for the Grand Dojo greybox: build time, markers (spawns, hazards, gong, racks),
 ## grounding, the 1v1 boundary around the central hall, the AI closing in, and, with the whole map
-## open (FULL), a fighter walking on its own feet to every level: balconies, the perch, both
-## training halls and the courtyard.
+## open (FULL), a fighter walking on its own feet to every level: the gallery, both training
+## halls, the kamiza and the courtyard.
 
-const DOJO_DUEL: PackedScene = preload("res://scenes/arenas/duel_dojo.tscn")
+const DOJO_DUEL: PackedScene = preload("res://scenes/arenas/duel_dojo_v2.tscn")
 
 var _failures: int = 0
 
@@ -72,7 +72,7 @@ func _central_checks() -> void:
 
 	await get_tree().create_timer(1.5).timeout
 	for fighter: CharacterMovement in [player, ai]:
-		_check(absf(fighter.global_position.y - 1.0) < 0.3 and fighter.is_on_floor(),
+		_check(absf(fighter.global_position.y) < 0.3 and fighter.is_on_floor(),
 			"%s stands on the fighting floor (y %.2f)" % [fighter.name, fighter.global_position.y])
 
 	# Every spawn and probe sits on solid ground: a ray down from 1.5 m above lands on it.
@@ -99,14 +99,14 @@ func _central_checks() -> void:
 	await get_tree().create_timer(2.5).timeout
 	player.set_move_direction(Vector3.ZERO)
 	print("  Ran at the east door: x %.1f" % player.global_position.x)
-	_check(player.global_position.x < DojoBuilder.CENTRAL_BOUNDS.end.x + 0.5, "1v1 boundary keeps fighters out of the training halls")
-	player.global_position = Vector3(0.0, 0.6, 27.0)
+	_check(player.global_position.x < DojoV2Builder.HALL_BOUNDS.end.x + 0.5, "1v1 boundary keeps fighters out of the training halls")
+	player.global_position = Vector3(0.0, 0.1, 27.0)
 	player.velocity = Vector3.ZERO
 	player.set_move_direction(Vector3.BACK)
 	await get_tree().create_timer(2.5).timeout
 	player.set_move_direction(Vector3.ZERO)
 	print("  Ran at the main door: z %.1f" % player.global_position.z)
-	_check(player.global_position.z < DojoBuilder.CENTRAL_BOUNDS.end.y + 0.5, "1v1 boundary keeps fighters out of the courtyard")
+	_check(player.global_position.z < DojoV2Builder.HALL_BOUNDS.end.y + 0.5, "1v1 boundary keeps fighters out of the courtyard")
 
 	await _interactive_checks(dojo, player, ai)
 
@@ -214,8 +214,8 @@ func _full_checks() -> void:
 	# A fighter walks there for real (stairs, landings, doors), one goal after another.
 	player.global_position = centre + Vector3(0.0, 0.1, 0.0)
 	player.velocity = Vector3.ZERO
-	for goal in ["VIEW_T1_East", "VIEW_T1_North", "VIEW_T2", "VIEW_T1_West", "VIEW_Hall_West", "VIEW_Courtyard",
-			"VIEW_Gate_Path", "VIEW_Overlook", "VIEW_Courtyard", "VIEW_Hall_East", "VIEW_Dais"]:
+	for goal in ["VIEW_Gallery_East", "VIEW_Gallery_South", "VIEW_Gallery_West", "VIEW_Hall_West", "VIEW_Courtyard",
+			"VIEW_Pond", "VIEW_Gate_Path", "VIEW_Overlook", "VIEW_Courtyard", "VIEW_Hall_East", "VIEW_Dais"]:
 		var target := dojo.marker(goal)
 		var seconds := await _walk_to(player, target, 30.0)
 		var error := player.global_position.distance_to(target)

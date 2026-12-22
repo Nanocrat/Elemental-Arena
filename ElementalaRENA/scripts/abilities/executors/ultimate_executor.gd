@@ -34,9 +34,11 @@ func activate(aim: AimContext) -> bool:
 		_movement.speed_multiplier = 0.5 if _holding else 0.0
 		_movement.face_direction(_forward, _casting_left + 0.2)
 	# Gathering power: glow, rising particles, and a warning where it will land.
-	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 4.0, 7.0, _ult.cast_seconds)
-	Vfx.burst(user.global_position + Vector3.UP * 0.3, _ult.ult_color, 30, 3.0, 0.08, _ult.cast_seconds, 4.0, Vector3.UP, 30.0)
-	Vfx.ring(user.global_position, 2.2, _ult.ult_color, _ult.cast_seconds, 0.25)
+	# (Elements with a painted release have a painted gathering too: ElementFx.ultimate.)
+	if _release_recipe() == null:
+		Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 4.0, 7.0, _ult.cast_seconds)
+		Vfx.burst(user.global_position + Vector3.UP * 0.3, _ult.ult_color, 30, 3.0, 0.08, _ult.cast_seconds, 4.0, Vector3.UP, 30.0)
+		Vfx.ring(user.global_position, 2.2, _ult.ult_color, _ult.cast_seconds, 0.25)
 	_show_warning()
 	add_to_group(&"danger_zone")
 	if _casting_left <= 0.0:
@@ -135,8 +137,9 @@ func _release_ultimate() -> void:
 	if feel != null:
 		feel.call("fov_kick", 10.0, 0.5)
 		feel.call("shake", 0.35, user.global_position)
-	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, _ult.ult_color, 6.0, 9.0, 0.5)
-	Vfx.burst(user.global_position + Vector3.UP, _ult.ult_color, 36, 7.0, 0.09, 0.6, 0.0, Vector3.UP, 180.0)
+		# The element takes over the edges of the screen while the ultimate runs.
+		feel.call("ultimate_screen", _element_id(), 0.6 + _ult.ult_windup + (_ult.ult_duration if _release_recipe() != null else 0.0))
+	VfxSpawner.play(_release_recipe(), Transform3D(Basis(), user.global_position))
 	var release_clips := {UltimateDefinition.Style.CRUCIBLE: &"bend/earth_stomp", UltimateDefinition.Style.HIGH_TIDE: &"bend/double_push",
 		UltimateDefinition.Style.FAULT_LINE: &"bend/earth_stomp", UltimateDefinition.Style.STORM: &"bend/spin_sweep",
 		UltimateDefinition.Style.LIGHTNING_ROD: &"bend/thunder_clap", UltimateDefinition.Style.MASQUERADE: &"bend/ult_gather"}
@@ -171,6 +174,15 @@ func _release_ultimate() -> void:
 			masquerade.setup(user, _ult, _masquerade_slot(_aim))
 			Vfx.scene_root().add_child(masquerade)
 	finish()
+
+func _element_id() -> StringName:
+	var abilities := user.get_node_or_null("AbilityController") as AbilityController
+	var element := abilities.get_element() if abilities != null else null
+	return element.element_id if element != null else &""
+
+## The element's painted release (resources/vfx/<element>/ultimate_release.tres), or null.
+func _release_recipe() -> VfxRecipe:
+	return VfxSpawner.load_recipe("%s/ultimate_release" % _element_id())
 
 func cancel() -> void:
 	if _casting_left > 0.0:
@@ -254,7 +266,7 @@ func _start_storm(aim: AimContext, forward: Vector3) -> void:
 	storm.configure(user, cyclone_definition, forward)
 	Vfx.scene_root().add_child(storm)
 	storm.global_position = spot
-	storm.add_child(StormFunnel.new(_ult.ult_radius, _ult.ult_color))
+	storm.add_child(StormFlashes.new())
 	Sound.play(&"wind_gust", spot + Vector3.UP * 2.0, 6.0)
 
 
@@ -285,7 +297,7 @@ static func _planar_distance(a: Vector3, b: Vector3) -> float:
 ## flames burns (ult_minor_damage) and throws you outward; inside, Fire's cooldowns run faster.
 ## The ring shrinks to ult_end_radius and erupts (ult_damage) on whoever is still in it.
 class CrucibleEffect extends Node3D:
-	const FLAMES: int = 26
+	const FLAMES: int = 14
 	const WALL_HALF_WIDTH: float = 0.75
 	const CROSS_COOLDOWN: float = 1.0
 	var _source: Node3D
@@ -293,6 +305,8 @@ class CrucibleEffect extends Node3D:
 	var _age: float = 0.0
 	var _radius: float = 0.0
 	var _flames: Array[Node3D] = []
+	## The wall of fire (fire/crucible_wall) under a holder scaled (radius, 1, radius) each frame.
+	var _wall_holder: Node3D
 	var _marker: Node3D
 	var _burned_at: Dictionary = {}
 	var _buffed: bool = false
@@ -312,14 +326,15 @@ class CrucibleEffect extends Node3D:
 		danger_center = global_position
 		danger_radius = _radius
 		# The tell: the whole circle glows and sparks rise along its edge before the flames come up.
-		_marker = Vfx.telegraph(global_position, _radius, _ult.ult_color)
-		Vfx.ring(global_position, _radius, _ult.ult_color, _ult.ult_windup, 0.35)
-		Sound.play(&"fire_burst", global_position + Vector3.UP, 6.0)
+		_marker = VfxSpawner.play(VfxSpawner.load_recipe("fire/crucible_warn"), Transform3D(Basis(), global_position), _radius, Vfx.scene_root())
+		Sound.play(&"fire_crucible", global_position + Vector3.UP, 2.0)
 		for index in range(FLAMES):
 			var holder := Node3D.new()
 			add_child(holder)
 			holder.visible = false
 			_flames.append(holder)
+		_wall_holder = Node3D.new()
+		add_child(_wall_holder)
 
 	func _physics_process(delta: float) -> void:
 		if _done:
@@ -330,13 +345,14 @@ class CrucibleEffect extends Node3D:
 			# Sparks along the rim while it gathers.
 			if Engine.get_physics_frames() % 6 == 0:
 				var angle := randf() * TAU
-				Vfx.burst(global_position + Vector3(cos(angle), 0.2, sin(angle)) * _radius, _ult.ult_color, 4, 3.0, 0.07, 0.4, 2.0, Vector3.UP, 20.0)
+				VfxSpawner.play_at("fire/fist_burst", global_position + Vector3(cos(angle), 0.2, sin(angle)) * _radius, 0.7, Vector3.UP)
 			return
 		if _flames[0].visible == false:
 			_raise_flames()
 		var t := clampf((_age - _ult.ult_windup) / _ult.ult_duration, 0.0, 1.0)
 		_radius = lerpf(_ult.ult_radius, _ult.ult_end_radius, t)
 		danger_radius = _radius
+		_wall_holder.scale = Vector3(_radius, 1.0, _radius)
 		_place_flames()
 		_burn_crossers()
 		_update_caster_buff()
@@ -346,9 +362,11 @@ class CrucibleEffect extends Node3D:
 	func _raise_flames() -> void:
 		if is_instance_valid(_marker):
 			_marker.queue_free()
+		_wall_holder.scale = Vector3(_radius, 1.0, _radius)
+		VfxSpawner.play(VfxSpawner.load_recipe("fire/crucible_wall"), Transform3D.IDENTITY, 1.0, _wall_holder)
 		for holder in _flames:
 			holder.visible = true
-			FlipbookFx.play(&"flame_patch", Vector3.ZERO, 2.4, holder)
+			VfxSpawner.play(VfxSpawner.load_recipe("fire/crucible_lick"), Transform3D.IDENTITY, 1.0, holder)
 		Sound.play(&"nova", global_position, 4.0)
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
@@ -364,6 +382,8 @@ class CrucibleEffect extends Node3D:
 			else:
 				spot.y = _flames[index].global_position.y if _flames[index].is_inside_tree() and _age > _ult.ult_windup + 0.1 else global_position.y
 			_flames[index].global_position = spot
+			# A small ring packs the licks together: every other one is enough.
+			_flames[index].visible = index % 2 == 0 or _radius > 5.0
 
 	## Anyone standing in the flames takes the crossing hit and is thrown outward (once a second).
 	func _burn_crossers() -> void:
@@ -381,7 +401,6 @@ class CrucibleEffect extends Node3D:
 			outward.y = 0.0
 			outward = outward.normalized() if outward.length() > 0.1 else Vector3.FORWARD
 			DamageService.apply_hit(body, _ult.ult_minor_damage, source, outward, 9.0, 4.0, 0.3, _ult.ult_color, 1.1)
-			Vfx.burst(body.global_position + Vector3.UP, _ult.ult_color, 14, 5.0, 0.1, 0.4, 2.0, Vector3.UP, 60.0)
 
 	func _update_caster_buff() -> void:
 		if not is_instance_valid(_source):
@@ -411,15 +430,13 @@ class CrucibleEffect extends Node3D:
 			if UltimateExecutor._planar_distance(body.global_position, global_position) <= _radius + 0.4 \
 					and absf(body.global_position.y - global_position.y) < 3.0:
 				DamageService.apply_ability_hit(body, _ult.ult_damage, source, body.global_position - global_position, _ult, _ult.ult_color, 1.6)
-		FlipbookFx.play(&"fire_explosion", global_position + Vector3.UP * (_radius * 0.9), _radius * 2.8)
-		FlipbookFx.play(&"heat_vent_ring", global_position, _radius * 3.0)
-		Vfx.flash_light(global_position + Vector3.UP * 2.0, _ult.ult_color, 14.0, 20.0, 0.6)
+		VfxSpawner.play_at("fire/crucible_erupt", global_position, _radius)
 		Sound.play(&"nova", global_position, 6.0)
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
 			feel.call("shake", 0.7, global_position)
-		for holder in _flames:
-			holder.queue_free()
+		for player in find_children("*", "VfxPlayer", true, false):
+			(player as VfxPlayer).stop(0.2)
 		_flames.clear()
 		var tween := create_tween()
 		tween.tween_interval(0.8)
@@ -445,30 +462,6 @@ class HighTideEffect extends Node3D:
 	const SURF_LIFT: float = 0.45
 	const RISE_SECONDS: float = 0.6
 	const WET_EVERY: float = 0.5
-	const SHADER: String = """
-shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, specular_schlick_ggx;
-uniform vec4 deep : source_color = vec4(0.05, 0.36, 0.66, 1.0);
-uniform vec4 shallow : source_color = vec4(0.42, 0.78, 0.95, 1.0);
-uniform vec4 ice : source_color = vec4(0.86, 0.95, 1.0, 1.0);
-uniform float frost = 0.0;
-uniform float opacity = 0.86;
-void fragment() {
-	vec2 p = UV - vec2(0.5);
-	float r = length(p) * 2.0;
-	// Soft round edge, banded toon ripples that drift outward.
-	float edge = smoothstep(1.0, 0.9, r);
-	// Thin broken ripple lines (angle-wobbled so they don't read as a target).
-	float wobble = sin(atan(p.y, p.x) * 7.0 + TIME * 0.7) * 0.02 + sin(UV.x * 23.0 + UV.y * 17.0 + TIME) * 0.012;
-	float ripple = sin((r + wobble) * 60.0 - TIME * 2.4) * 0.5 + 0.5;
-	ripple = step(0.94, ripple) * step(0.35, fract(sin(floor(atan(p.y, p.x) * 6.0) * 91.7) * 43.1));
-	vec3 water = mix(deep.rgb, shallow.rgb, 0.3 + ripple * 0.35);
-	float crack = step(0.93, fract(sin(dot(floor(UV * 48.0), vec2(12.9898, 78.233))) * 43758.5453)) * frost;
-	ALBEDO = mix(water, ice.rgb, frost) - crack * 0.25;
-	ROUGHNESS = mix(0.15, 0.5, frost);
-	ALPHA = edge * mix(opacity, 0.97, frost);
-}
-"""
 	var _source: Node3D
 	var _ult: UltimateDefinition
 	var _age: float = 0.0
@@ -493,25 +486,24 @@ void fragment() {
 		add_to_group(&"danger_zone")
 		danger_center = global_position
 		_surface_y = global_position.y + DEPTH
-		var plane := PlaneMesh.new()
-		plane.size = Vector2.ONE * _ult.ult_radius * 2.0
-		var shader := Shader.new()
-		shader.code = SHADER
 		_material = ShaderMaterial.new()
-		_material.shader = shader
+		_material.shader = preload("res://shaders/vfx/flood.gdshader")
+		_material.set_shader_parameter(&"radius", _ult.ult_radius)
 		_water = MeshInstance3D.new()
 		_water.name = "Flood"
-		_water.mesh = plane
+		_water.mesh = VfxSpawner.mesh(&"Quad_Card")   # laid flat by its shader
 		_water.material_override = _material
 		_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_water)
 		_water.position.y = -0.1
-		_water.scale = Vector3(0.2, 1.0, 0.2)
+		var full := Vector3(_ult.ult_radius, 1.0, _ult.ult_radius)
+		_water.scale = full * Vector3(0.2, 1.0, 0.2)
 		var tween := create_tween().set_parallel()
 		tween.tween_property(_water, "position:y", DEPTH, RISE_SECONDS).set_ease(Tween.EASE_OUT)
-		tween.tween_property(_water, "scale", Vector3.ONE, RISE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		FlipbookFx.play(&"tidal_crash", global_position + Vector3.UP, 5.0)
-		Vfx.burst(global_position + Vector3.UP * 0.5, _ult.ult_color, 60, 9.0, 0.12, 0.7, -12.0, Vector3.UP, 80.0)
+		tween.tween_property(_water, "scale", full, RISE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		# The wave runs out from the bender to the flood's edge.
+		VfxSpawner.play_at("water/flood_wave", global_position, _ult.ult_radius)
+		FlipbookFx.play(&"geyser_column", global_position, 3.2)
 		Sound.play(&"water_splash", global_position + Vector3.UP, 8.0)
 		Sound.play(&"geyser", global_position, 2.0)
 		GrassFire.extinguish_at(get_tree(), global_position, _ult.ult_radius)
@@ -547,7 +539,7 @@ void fragment() {
 			var angle := randf() * TAU
 			var spot := global_position + Vector3(cos(angle), 0.0, sin(angle)) * randf_range(0.5, _ult.ult_radius * 0.9)
 			spot.y = _surface_y
-			FlipbookFx.play(&"frost_crust", spot, 1.6)
+			FlipbookFx.play(&"ice_burst", spot, 1.8)
 		if _age >= _ult.ult_duration:
 			_freeze()
 
@@ -573,11 +565,11 @@ void fragment() {
 		danger_center = global_position
 		danger_radius = _ult.ult_radius     # the AI tries to get out (or up)
 		create_tween().tween_method(func(value: float) -> void: _material.set_shader_parameter(&"frost", value), 0.0, 0.55, _ult.ult_windup)
-		Sound.play(&"rock_crack", global_position, 2.0)
+		Sound.play(&"ice_freeze", global_position, 2.0)
 		for index in range(3):
 			var tween := create_tween()
 			tween.tween_interval(_ult.ult_windup * float(index) / 3.0)
-			tween.tween_callback(func() -> void: Sound.play(&"rock_crack", global_position + Vector3.UP, -2.0 + index * 2.0, 0.2))
+			tween.tween_callback(func() -> void: Sound.play(&"ice_freeze", global_position + Vector3.UP, -2.0 + index * 2.0, 0.2))
 
 	func _freeze() -> void:
 		_frozen = true
@@ -591,11 +583,11 @@ void fragment() {
 			FlipbookFx.play(&"ice_burst", body.global_position + Vector3.UP, 2.6)
 		_release_caster()
 		_material.set_shader_parameter(&"frost", 1.0)
-		Sound.play(&"rock_crack", global_position, 6.0)
+		Sound.play(&"ice_freeze", global_position, 6.0)
 		Vfx.flash_light(global_position + Vector3.UP * 2.0, Color(0.8, 0.95, 1.0), 8.0, _ult.ult_radius * 1.5, 0.4)
-		for index in range(10):
-			var angle := TAU * float(index) / 10.0
-			FlipbookFx.play(&"ice_burst", global_position + Vector3(cos(angle), 0.0, sin(angle)) * _ult.ult_radius * 0.6 + Vector3.UP * DEPTH, 2.2)
+		# The whole flood locks solid and bursts into ice, out to its edge.
+		VfxSpawner.play_at("ice/shatter", global_position + Vector3.UP * DEPTH, _ult.ult_radius * 0.95)
+		VfxSpawner.play_at("water/ice_finale", global_position + Vector3.UP * DEPTH, _ult.ult_radius * 0.95)
 		var tween := create_tween()
 		tween.tween_interval(0.9)
 		tween.tween_property(_water, "position:y", -0.15, 0.6).set_ease(Tween.EASE_IN)
@@ -627,7 +619,6 @@ class FaultLineEffect extends Node3D:
 	var _spawned: int = 0
 	var _count: int = 0
 	var _hit: Dictionary = {}
-	var _rock: StandardMaterial3D
 
 	func setup(source: Node3D, ult: UltimateDefinition, direction: Vector3) -> void:
 		_source = source
@@ -636,7 +627,6 @@ class FaultLineEffect extends Node3D:
 
 	func _ready() -> void:
 		_count = int((_ult.ult_range - START) / SPACING)
-		_rock = Vfx.rock_material(_ult.ult_color)
 		Sound.play(&"rock_crack", global_position, 6.0)
 		var feel := get_tree().root.get_node_or_null(^"GameFeel")
 		if feel != null:
@@ -660,19 +650,16 @@ class FaultLineEffect extends Node3D:
 		var base: Vector3 = ground.position
 		var height := randf_range(3.0, 4.6) * (0.8 + 0.4 * sin(float(index) / float(maxi(_count, 1)) * PI))
 		var radius := randf_range(0.8, 1.1)
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.05
-		mesh.bottom_radius = radius
-		mesh.height = height
-		mesh.radial_segments = 6
-		mesh.material = _rock
 		# A solid body (static: tween-moved like Stone Wall) so knocked-back fighters splat on it.
 		var spire := StaticBody3D.new()
 		spire.name = "Spire%d" % index
 		add_child(spire)
-		var visual := MeshInstance3D.new()
-		visual.mesh = mesh
-		spire.add_child(visual)
+		var stone := StoneArt.spire(radius * 1.15, height, _ult.ult_color.darkened(0.1 * float(index % 3)))
+		stone.position.y -= height * 0.5
+		spire.add_child(stone)
+		var lean := StoneArt.spire(radius * 0.6, height * 0.55, _ult.ult_color.darkened(0.2))
+		lean.transform = Transform3D(Basis(_direction, 0.45 if index % 2 == 0 else -0.45), right * radius * (-0.6 if index % 2 == 0 else 0.6) - Vector3.UP * height * 0.5) * lean.transform
+		spire.add_child(lean)
 		var shape := CollisionShape3D.new()
 		var cylinder := CylinderShape3D.new()
 		cylinder.radius = radius * 0.6
@@ -688,7 +675,8 @@ class FaultLineEffect extends Node3D:
 		tween.tween_interval(_ult.ult_duration + randf_range(0.0, 0.3))
 		tween.tween_property(spire, "global_position", base - Vector3.UP * height * 0.6, 0.5).set_ease(Tween.EASE_IN)
 		tween.tween_callback(spire.queue_free)
-		Vfx.burst(base + Vector3.UP * 0.3, Color(0.6, 0.52, 0.42), 10, 6.0, 0.12, 0.5, -14.0, Vector3.UP, 60.0, true)
+		# Each spire splits the ground as wide as it hits.
+		VfxSpawner.play_at("earth/quake" if index % 2 == 0 else "earth/pop", base, _ult.ult_radius)
 		if index % 3 == 0:
 			Sound.play(&"rock_crack", base, 0.0, 0.15)
 		var source := _source if is_instance_valid(_source) else null
@@ -700,76 +688,15 @@ class FaultLineEffect extends Node3D:
 			DamageService.apply_ability_hit(target, _ult.ult_damage, source, _direction, _ult, _ult.ult_color, 1.5)
 
 
-class StormFunnel extends Node3D:
-	const SHADER: String = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-uniform vec4 tint : source_color = vec4(0.8, 0.9, 1.0, 1.0);
-uniform float speed = 1.6;
-uniform float opacity = 0.35;
-void fragment() {
-	// Diagonal bands that scroll around the funnel read as spinning wind.
-	float band = sin((UV.x * 6.0 + UV.y * 2.5 - TIME * speed) * 6.2831);
-	float streak = smoothstep(0.35, 1.0, band);
-	float fade = smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.75, UV.y);
-	ALBEDO = mix(tint.rgb * 0.75, vec3(1.0), streak * 0.6);
-	ALPHA = (0.06 + streak * opacity) * fade;
-}
-"""
-	var _funnels: Array[MeshInstance3D] = []
+## Sheet lightning inside Typhoon's walls.
+class StormFlashes extends Node3D:
 	var _flash_left: float = 0.3
 
-	func _init(radius: float, color: Color) -> void:
-		var shader := Shader.new()
-		shader.code = SHADER
-		for index in range(3):
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = radius * (1.3 - index * 0.25)
-			mesh.bottom_radius = 0.7 + index * 0.35
-			mesh.height = 13.0 - index * 2.5
-			mesh.radial_segments = 24
-			mesh.rings = 6
-			mesh.cap_top = false
-			mesh.cap_bottom = false
-			var material := ShaderMaterial.new()
-			material.shader = shader
-			material.set_shader_parameter("tint", color.darkened(0.15 * index))
-			material.set_shader_parameter("speed", 1.2 + index * 0.6)
-			material.set_shader_parameter("opacity", 0.3 - index * 0.06)
-			mesh.material = material
-			var funnel := MeshInstance3D.new()
-			funnel.mesh = mesh
-			funnel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			funnel.position.y = mesh.height * 0.5
-			add_child(funnel)
-			_funnels.append(funnel)
-		var debris := CPUParticles3D.new()
-		debris.amount = 90
-		debris.lifetime = 1.6
-		debris.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		debris.emission_ring_axis = Vector3.UP
-		debris.emission_ring_radius = radius
-		debris.emission_ring_inner_radius = 1.0
-		debris.emission_ring_height = 6.0
-		debris.direction = Vector3.UP
-		debris.spread = 20.0
-		debris.initial_velocity_min = 3.0
-		debris.initial_velocity_max = 7.0
-		debris.orbit_velocity_min = 0.6
-		debris.orbit_velocity_max = 1.0
-		debris.gravity = Vector3.ZERO
-		debris.position.y = 3.0
-		Vfx.style_glow_particles(debris, Color(0.7, 0.8, 0.85), 0.09)
-		add_child(debris)
-		debris.emitting = true
-
 	func _process(delta: float) -> void:
-		for index in range(_funnels.size()):
-			_funnels[index].rotate_y(delta * (2.0 + index * 1.2))
 		_flash_left -= delta
 		if _flash_left <= 0.0:
 			_flash_left = randf_range(0.35, 0.8)
-			Vfx.flash_light(global_position + Vector3(randf_range(-3, 3), randf_range(6, 11), randf_range(-3, 3)), Color(0.85, 0.9, 1.0), 9.0, 22.0, 0.12)
+			Vfx.flash_light(global_position + Vector3(randf_range(-3, 3), randf_range(4, 8), randf_range(-3, 3)), Color(0.85, 1.0, 0.95), 7.0, 20.0, 0.12)
 
 
 # --- Lightning: Lightning Rod -----------------------------------------------------------
@@ -792,6 +719,7 @@ class LightningRodBolt extends Node3D:
 		_direction = direction
 
 	func _ready() -> void:
+		Vfx.glide(self)
 		_bolt = FlipbookFx.play(&"spark_bolt", Vector3.ZERO, 1.6, self)
 		var light := OmniLight3D.new()
 		light.light_color = _ult.ult_color
@@ -860,13 +788,14 @@ class LightningRodMark extends Node3D:
 		name = "LightningRodMark"
 		_cloud = Node3D.new()
 		add_child(_cloud)
-		FlipbookFx.play(&"storm_cloud", Vector3.ZERO, 6.0, _cloud)
+		FlipbookFx.play(&"storm_cloud", Vector3.ZERO, 5.0, _cloud)
 		_cloud.scale = Vector3.ONE * 0.25
 		_marker = Node3D.new()
 		add_child(_marker)
-		FlipbookFx.play(&"storm_marker", Vector3.ZERO, _ult.ult_radius * 2.2, _marker)
+		FlipbookFx.play(&"storm_marker", Vector3.ZERO, _ult.ult_radius * 2.0, _marker)
 		_loop = Sound.loop(&"electric_loop", self, -4.0)
 		Sound.play(&"thunder", _target.global_position, 0.0, 0.2)
+		Vfx.glide(self)
 		_follow(1.0)
 		if is_instance_valid(_caster):
 			var health := HealthComponent.find_on(_caster)
@@ -933,11 +862,11 @@ class LightningRodMark extends Node3D:
 		if not cover.is_empty() and HealthComponent.find_on(cover.get("collider") as Node) == null:
 			# Under cover: the bolt hits the roof.
 			var roof: Vector3 = cover.position
-			FlipbookFx.play(&"storm_strike", roof, (top.y - roof.y) / 0.75)
+			FlipbookFx.play(&"storm_strike", roof, top.y - roof.y)
 			Vfx.burst(roof, _ult.ult_color, 30, 8.0, 0.08, 0.4, -6.0, Vector3.DOWN, 120.0)
 			Vfx.flash_light(roof, _ult.ult_color, 9.0, 12.0, 0.2)
 		else:
-			FlipbookFx.play(&"storm_strike", spot, (top.y - spot.y) / 0.75)
+			FlipbookFx.play(&"storm_strike", spot, top.y - spot.y)
 			Vfx.flash_light(spot + Vector3.UP * 2.0, _ult.ult_color, 12.0, 16.0, 0.25)
 			# Returned to the caster: the hit is the victim's, so damage rules (teams) still apply.
 			var source: Node3D = _caster if not _returned else _victim
@@ -997,13 +926,14 @@ class MasqueradeEffect extends Node3D:
 		for index in range(mini(_ult.copy_count + 1, slots.size())):
 			_offsets.append(turn * slots[index])
 		_slot = clampi(_slot, 0, _offsets.size() - 1)
-		ShadowFx.puff(_source.global_position + Vector3.UP, 80, 2.5, 1.2, 0.9)
-		Sound.play(&"whoosh", _source.global_position, 4.0)
+		VfxSpawner.play_at("shadow/masquerade_split", _source.global_position)
+		Sound.play(&"shadow_whoosh", _source.global_position, 4.0)
 		# The real Shadow steps into his slot (only his own machine moves him; peers get the sync).
 		var formation := _source.global_position
 		var body := _source as CharacterMovement
 		if body != null and not body.net_puppet:
-			body.global_position = formation + _offsets[_slot]
+			# Swept, not set: beside a wall he stops at it instead of landing outside the arena.
+			body.move_and_collide(_offsets[_slot])
 		_build_copies(formation)
 		_source.set_meta(META, _copies)
 		var health := HealthComponent.find_on(_source)
@@ -1111,7 +1041,7 @@ class MasqueradeEffect extends Node3D:
 		var copy := _copies[index]
 		if is_instance_valid(copy):
 			ShadowFx.puff(copy.global_position + Vector3.UP, 30)
-			Sound.play(&"whoosh", copy.global_position, 0.0)
+			Sound.play(&"shadow_whoosh", copy.global_position, 0.0)
 			copy.queue_free()
 		_drop_copy(index)
 
@@ -1165,10 +1095,11 @@ class MasqueradeEffect extends Node3D:
 			var damage := _ult.ult_damage if stacks >= threshold else _ult.eclipse_weak_damage
 			var center := target.global_position + Vector3.UP
 			DamageService.apply_ability_hit(target, damage, source, Vector3.ZERO, _ult, _ult.ult_color, 1.0 + (0.6 if stacks >= threshold else 0.0))
-			ShadowFx.puff(center, 50)
-			Vfx.ring(target.global_position, 3.0, _ult.ult_color, 0.4, 0.4)
-			Vfx.flash_light(center, _ult.ult_color, 8.0, 8.0, 0.35)
-			Sound.play(&"nova", center, 2.0)
+			VfxSpawner.play_at("shadow/eclipse", target.global_position, _ult.ult_radius)
+			var feel := get_tree().root.get_node_or_null(^"GameFeel")
+			if feel != null:
+				feel.call("shake", 0.6, target.global_position)
+			Sound.play(&"shadow_burst", center, 2.0)
 
 	func _disconnect() -> void:
 		if is_instance_valid(_source):

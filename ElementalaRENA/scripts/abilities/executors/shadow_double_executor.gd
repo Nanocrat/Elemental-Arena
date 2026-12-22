@@ -47,9 +47,8 @@ func activate(aim: AimContext) -> bool:
 	add_to_group(GROUP)
 	_double.set_meta(&"anchor_owner", user)
 	_double.add_to_group(ShadowFx.ANCHOR_GROUP)
-	ShadowFx.puff(spot + Vector3.UP * 0.2, 30)
-	Vfx.ring(spot, 1.6, _shadow.shadow_color, 0.4, 0.25)
-	Sound.play(&"wind_gust", spot + Vector3.UP, -8.0, 0.3)
+	VfxSpawner.play_at("shadow/burst", spot, 1.4)
+	Sound.play(&"shadow_cast", spot + Vector3.UP, -8.0, 0.3)
 	return true
 
 ## The double's node (null once it has burst).
@@ -173,7 +172,7 @@ func _mirror(ability: AbilityDefinition) -> void:
 		if melee.effect_style == MeleeAttackDefinition.EffectStyle.INK:
 			InkTrail.follow(_copy_skeleton, melee.trail_bones, melee.startup_seconds + melee.active_seconds + 0.08, melee.effect_color)
 		else:
-			Vfx.burst(origin + Vector3.UP * melee.strike_height + forward * 0.9, _shadow.shadow_color, 10, 5.0, 0.07, 0.25, 0.0, forward, 35.0)
+			VfxSpawner.play_at("shadow/splash", origin + Vector3.UP * melee.strike_height + forward * 0.9, 0.7, forward)
 	elif ability is ShadowDefinition and ability.projectile_scene != null and ability.executor_scene != null \
 			and ability.executor_scene.resource_path.get_file().begins_with("dusk_blades"):
 		var blades := ability as ShadowDefinition
@@ -221,21 +220,7 @@ func _build_double(spot: Vector3) -> Node3D:
 			mesh.transparency = 0.0
 		elif not (node is Skeleton3D or node is Node3D):
 			node.queue_free()
-	var smoke := CPUParticles3D.new()
-	smoke.amount = 24
-	smoke.lifetime = 0.9
-	smoke.local_coords = false
-	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	smoke.emission_sphere_radius = 0.35
-	smoke.direction = Vector3.UP
-	smoke.spread = 25.0
-	smoke.initial_velocity_min = 0.4
-	smoke.initial_velocity_max = 1.0
-	smoke.gravity = Vector3.ZERO
-	Vfx.style_glow_particles(smoke, _shadow.shadow_color, 0.05)
-	holder.add_child(smoke)
-	smoke.position = Vector3.UP * 0.9
-	smoke.emitting = true
+	VfxSpawner.play(VfxSpawner.load_recipe("shadow/fade_wisps"), Transform3D(Basis(), Vector3.UP * 0.9), 1.0, holder)
 	return holder
 
 func _burst() -> void:

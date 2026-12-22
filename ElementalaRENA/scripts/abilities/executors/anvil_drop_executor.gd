@@ -3,10 +3,9 @@ extends AbilityExecutor
 ## Anvil Drop (Steel F, 2026-12-19; replaces Crash Down).
 ## - On the ground: a marker warns for `anvil_warn_seconds` at the aimed spot (within `anvil_range`),
 ##   then a steel anvil slams down there: `anvil_damage` in `anvil_radius` with knockdown.
-## - In the air: Steel rides it down: he dives at `dive_speed`, the anvil comes down with him and the
-##   slam adds `anvil_per_speed` x his speed at the cast (Momentum scales the hit again).
-## Either way the anvil then stands `anvil_seconds` as solid cover and a Grapple anchor (level
-## geometry on layer 1, so the Grapple's anchor rays find it), then sinks away.
+## - In the air: Steel rides it down: he dives at `dive_speed` and the anvil comes down with him.
+## Either way the anvil then stands `anvil_seconds` as solid cover and a Tether anchor (level
+## geometry on layer 1, so the Tether's anchor rays and the thrown sword find it), then sinks away.
 ## Art: the "Anvil" object of steel_props.glb; until it exists, the Greatsword planted point-down.
 
 const MAX_DIVE_SECONDS: float = 1.5
@@ -22,7 +21,6 @@ var landing_point: Vector3
 var _steel: SteelDefinition
 var _movement: CharacterMovement
 var _riding: bool = false
-var _speed: float = 0.0
 var _forward: Vector3 = Vector3.FORWARD
 var _left: float = 0.0
 var _age: float = 0.0
@@ -59,12 +57,11 @@ func activate(aim: AimContext) -> bool:
 ## In the air: dive down and forward; the anvil rides down beside him.
 func _start_ride() -> bool:
 	_riding = true
-	_speed = _movement.velocity.length()
-	if _movement.is_roped():
-		_movement.release_rope(false)
 	_movement.request_zip((_forward * 0.45 + Vector3.DOWN).normalized(), _steel.dive_speed, MAX_DIVE_SECONDS, _movement.base_speed)
 	_left = MAX_DIVE_SECONDS + 0.1
 	_anvil = _make_anvil()
+	if _anvil != null:
+		Vfx.glide(_anvil)
 	_follow_rider()
 	Sound.play(&"wind_gust", user.global_position + Vector3.UP, -2.0, 0.1)
 	return true
@@ -83,29 +80,35 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	if _riding:
 		_follow_rider()
-		if _age > 0.03 and _movement.is_on_floor():
+		if _age > 0.03 and (_movement.is_on_floor() or _hit_a_fighter()):
 			_movement.stop_zip()
 			var ground := CombatQuery.ground_below(user, user.global_position + _forward * RIDE_AHEAD, user, 1.5, 6.0)
 			landing_point = ground.position as Vector3 if not ground.is_empty() else user.global_position
-			_slam(user.global_position, _steel.anvil_damage + _steel.anvil_per_speed * _speed)
+			_slam(user.global_position)
 		elif _left <= 0.0:
 			_abort()
 	elif _left <= 0.0:
-		_slam(landing_point, _steel.anvil_damage)
+		_slam(landing_point)
 
-func _slam(center: Vector3, damage: float) -> void:
+## Diving onto someone's head slides him off it without ever touching the floor: slam right there.
+func _hit_a_fighter() -> bool:
+	for index in range(_movement.get_slide_collision_count()):
+		if _movement.get_slide_collision(index).get_collider() is CharacterMovement:
+			return true
+	return false
+
+func _slam(center: Vector3) -> void:
 	var steel := _steel
 	_steel = null
 	if is_instance_valid(_marker):
 		_marker.queue_free()
 	for target in SteelMoves.enemies_near(user, center + Vector3.UP * 0.6, steel.anvil_radius):
-		DamageService.apply_ability_hit(target, damage, user, target.global_position - center, steel, steel.steel_color)
-	Vfx.ring(center, steel.anvil_radius, steel.steel_color, 0.35, 0.45)
-	Vfx.burst(center, steel.steel_color, int(24 + _speed), 8.0, 0.06, 0.4, -8.0, Vector3.UP, 70.0, true)
+		DamageService.apply_ability_hit(target, steel.anvil_damage * damage_scale, user, target.global_position - center, steel, steel.steel_color)
+	VfxSpawner.play_at("steel/slam", center, steel.anvil_radius)
 	Sound.play(&"metal_impact", center, 4.0, 0.05)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null:
-		feel.call("shake", clampf(0.3 + _speed * 0.012, 0.3, 0.6), center)
+		feel.call("shake", 0.45 if _riding else 0.3, center)
 	if is_instance_valid(_anvil):
 		_anvil.global_position = landing_point
 		_stand(_anvil, steel.anvil_seconds)

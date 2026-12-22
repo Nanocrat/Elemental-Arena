@@ -26,3 +26,9 @@ static func music(track: String) -> void:
 	var sfx := _sfx()
 	if sfx != null:
 		sfx.call("play_music", track)
+
+## Fades the music's intensity layer in (1) or out (0); no effect if the track has none.
+static func music_intensity(amount: float, fade: float = 1.5) -> void:
+	var sfx := _sfx()
+	if sfx != null:
+		sfx.call("set_music_intensity", amount, fade)

@@ -23,7 +23,7 @@ If docs and code disagree, inspect the code, report the discrepancy, and fix the
 
 ## Testing
 Godot console: `C:/Users/celci/Desktop/Godot Engine/Godot_v4.4-stable_win64_console.exe` (call it `$GV`; quote it, the path has a space).
-- Run the relevant suites after a change; run all 15 suites + `bash tools/run_online_test.sh "$GV"` before calling work done (list in `Documentation/04 - Technical Reference/Testing Strategy.md`).
+- While working and after each phase, run only the affected suites. Run all suites + `bash tools/run_online_test.sh "$GV"` once, at the end of normal or large work; small changes (tuning numbers, text, art-only swaps, narrow fixes) need only the affected suites (list in `Documentation/04 - Technical Reference/Testing Strategy.md`).
 - After adding a `class_name` or assets: `"$GV" --headless --path . --import`.
 - Never claim something works without a passing test or visible evidence; say what wasn't verified.
 

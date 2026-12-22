@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_executor")
 ability_id = &"rmb"
 projectile_scene = ExtResource("3_projectile")

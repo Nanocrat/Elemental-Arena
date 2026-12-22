@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/cinder_caldera_builder.gd" id="1_builder"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
+sky_top_color = Color(0.2, 0.17, 0.27, 1)
+sky_horizon_color = Color(0.7, 0.42, 0.34, 1)
+ground_horizon_color = Color(0.7, 0.42, 0.34, 1)
+ground_bottom_color = Color(0.2, 0.16, 0.2, 1)
+
+[sub_resource type="Sky" id="Sky_cinder"]
+sky_material = SubResource("Sky_material")
+
+[sub_resource type="Environment" id="Environment_cinder"]
+background_mode = 2
+sky = SubResource("Sky_cinder")
+ambient_light_source = 3
+ambient_light_energy = 0.8
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_enabled = true
+
+[node name="CinderEnvironment" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_cinder")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.714, -0.536, 0.45, 0, 0.643, 0.766, -0.7, -0.547, 0.459, 0, 20, 0)
+light_color = Color(1, 0.78, 0.6, 1)
+light_energy = 1.1
+shadow_enabled = true
+shadow_blur = 1.6
+directional_shadow_max_distance = 90.0
+
+[node name="Cinder" type="Node3D" parent="."]
+script = ExtResource("1_builder")

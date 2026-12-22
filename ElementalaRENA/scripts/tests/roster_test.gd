@@ -191,6 +191,7 @@ func _test_lightning_and_fire() -> void:
 	var abilities := player.get_node("AbilityController") as AbilityController
 	_check(abilities.get_gauge_name() == "Charge", "Lightning's gauge is Charge")
 	player.set_sprint_active(true)
+	player.aim_forward = Vector3.BACK
 	player.set_move_direction(Vector3.BACK)   # open ground behind him
 	await get_tree().create_timer(1.5).timeout
 	player.set_move_direction(Vector3.ZERO)
@@ -250,6 +251,8 @@ func _test_lightning_and_fire() -> void:
 	abilities.ability_rejected.connect(func(_d: AbilityDefinition, why: StringName) -> void: rejected.append(why))
 	var cast := abilities.begin_ability(&"f", AimContext.new(player.global_position, Vector3.FORWARD))
 	_check(cast and rejected.is_empty(), "Heat Vent casts cold")
+	var blast_wait := abilities.get_ability(&"f").impact_delay() + 0.1  # the blast lands with the release pose
+	await get_tree().create_timer(blast_wait).timeout
 	var cold := rival_health.maximum_health - rival_health.current_health
 	await get_tree().create_timer(1.0).timeout
 	foe.global_position = player.global_position + Vector3(1.5, 0.0, 0.0)
@@ -258,6 +261,7 @@ func _test_lightning_and_fire() -> void:
 	abilities.reset_cooldowns()
 	abilities.add_heat(abilities.get_element().heat_max * 0.9)
 	abilities.begin_ability(&"f", AimContext.new(player.global_position, Vector3.FORWARD))
+	await get_tree().create_timer(blast_wait).timeout
 	var hot := rival_health.maximum_health - rival_health.current_health
 	_check(cold > 0.0 and hot > cold * 2.0, "venting hot hits far harder than venting cold (%.1f vs %.1f)" % [hot, cold])
 	_check(is_zero_approx(abilities.heat), "and leaves him cool")
@@ -511,8 +515,8 @@ func _test_directional_flips() -> void:
 		var player := parts[1] as CharacterMovement
 		var rig := player.get_node("VisualRig") as PlayerAnimationController
 		var name := MatchSettings.ELEMENT_NAMES[element]
-		player.dodge_reference = -player.global_transform.basis.z
-		var forward := player.dodge_reference
+		player.aim_forward = -player.global_transform.basis.z
+		var forward := player.aim_forward
 		for back in [false, true]:
 			await _land(player)
 			player.set_move_direction(Vector3.ZERO)

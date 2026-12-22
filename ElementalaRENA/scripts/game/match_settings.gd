@@ -18,8 +18,8 @@ static func element_combo(index: int) -> BasicAttackComboDefinition:
 	return load("res://resources/abilities/%s_basic_combo.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as BasicAttackComboDefinition
 const RANDOM_ELEMENT: int = -1
 const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena", "Cinder Caldera", "Frostbound Harbour", "Grand Dojo"]
-const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_valley.tscn", "res://scenes/arenas/duel_arena.tscn", "res://scenes/arenas/duel_caldera.tscn",
-	"res://scenes/arenas/duel_harbor.tscn", "res://scenes/arenas/duel_dojo.tscn"]
+const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_verdant_art.tscn", "res://scenes/arenas/duel_arena.tscn", "res://scenes/arenas/duel_caldera.tscn",
+	"res://scenes/arenas/duel_harbor.tscn", "res://scenes/arenas/duel_dojo_v2.tscn"]
 
 # --- Match setup (title screen) ---
 var player_element: int = 0
@@ -142,6 +142,7 @@ var mouse_sensitivity: float = 0.0025
 var controller_look_speed: float = 3.0
 var field_of_view: float = 75.0
 var invert_y: bool = false
+var vibration: bool = true
 ## Cast placed abilities instantly at the crosshair instead of hold-to-aim.
 var quick_cast: bool = false
 ## The name other players see online (asked for on first launch; editable in Settings).
@@ -151,6 +152,13 @@ const NAME_MAX_LENGTH: int = 16
 var master_volume: float = 0.9
 var music_volume: float = 0.6
 var sfx_volume: float = 0.85
+# Accessibility: the defaults leave the game looking and feeling as designed.
+## Softens screen flashes, the ultimates' screen edges and the white flash on a hit fighter.
+var reduce_flashes: bool = false
+## Strength of camera shake and pushes (0 = a still camera, 1 = as designed).
+var screen_shake: float = 1.0
+## Allies and enemies carry a disc or a cross, in colours that also differ in brightness (SquadPlates).
+var team_marks: bool = false
 ## Elements whose training trials are all done (element id -> true), saved with the settings.
 var trials_done: Dictionary = {}
 ## Lifetime record, saved: matches won/played and the best Gauntlet run.
@@ -346,19 +354,24 @@ func _apply_binding(action: String) -> void:
 	for event in events + keep:
 		InputMap.action_add_event(action, event)
 
-func load_settings() -> void:
+## `path` is only given by tests, to stay away from the player's own file.
+func load_settings(path: String = SETTINGS_PATH) -> void:
 	var config := ConfigFile.new()
-	if config.load(SETTINGS_PATH) != OK:
+	if config.load(path) != OK:
 		return
 	mouse_sensitivity = float(config.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 	controller_look_speed = float(config.get_value("controls", "controller_look_speed", controller_look_speed))
 	invert_y = bool(config.get_value("controls", "invert_y", invert_y))
+	vibration = bool(config.get_value("controls", "vibration", vibration))
 	quick_cast = bool(config.get_value("controls", "quick_cast", quick_cast))
 	player_name = clean_name(str(config.get_value("profile", "name", player_name)))
 	field_of_view = float(config.get_value("video", "field_of_view", field_of_view))
 	master_volume = float(config.get_value("audio", "master", master_volume))
 	music_volume = float(config.get_value("audio", "music", music_volume))
 	sfx_volume = float(config.get_value("audio", "sfx", sfx_volume))
+	reduce_flashes = bool(config.get_value("accessibility", "reduce_flashes", reduce_flashes))
+	screen_shake = clampf(float(config.get_value("accessibility", "screen_shake", screen_shake)), 0.0, 1.0)
+	team_marks = bool(config.get_value("accessibility", "team_marks", team_marks))
 	anti_aliasing = int(config.get_value("graphics", "anti_aliasing", anti_aliasing))
 	shadow_quality = int(config.get_value("graphics", "shadow_quality", shadow_quality))
 	render_scale_index = int(config.get_value("graphics", "render_scale", render_scale_index))
@@ -371,17 +384,21 @@ func load_settings() -> void:
 	for action in bindings.keys() + pad_bindings.keys():
 		_apply_binding(action)
 
-func save_settings() -> void:
+func save_settings(path: String = SETTINGS_PATH) -> void:
 	var config := ConfigFile.new()
 	config.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	config.set_value("controls", "controller_look_speed", controller_look_speed)
 	config.set_value("controls", "invert_y", invert_y)
 	config.set_value("controls", "quick_cast", quick_cast)
+	config.set_value("controls", "vibration", vibration)
 	config.set_value("profile", "name", player_name)
 	config.set_value("video", "field_of_view", field_of_view)
 	config.set_value("audio", "master", master_volume)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
+	config.set_value("accessibility", "reduce_flashes", reduce_flashes)
+	config.set_value("accessibility", "screen_shake", screen_shake)
+	config.set_value("accessibility", "team_marks", team_marks)
 	config.set_value("graphics", "anti_aliasing", anti_aliasing)
 	config.set_value("graphics", "shadow_quality", shadow_quality)
 	config.set_value("graphics", "render_scale", render_scale_index)
@@ -391,7 +408,7 @@ func save_settings() -> void:
 	config.set_value("progress", "record", record)
 	config.set_value("input", "bindings", bindings)
 	config.set_value("input", "pad_bindings", pad_bindings)
-	config.save(SETTINGS_PATH)
+	config.save(path)
 	settings_changed.emit()
 
 ## A display name made safe: trimmed, single line, at most NAME_MAX_LENGTH characters.

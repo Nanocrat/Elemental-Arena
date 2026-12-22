@@ -3,7 +3,8 @@ extends Node3D
 ## Spreading grass fires on flammable terrain. Each burning cell hurts whoever stands in it, tries to
 ## ignite neighbouring grass, then burns out into a scorched patch that can't reignite this round.
 ## Terrain opts in by adding a node to the "flammable_terrain" group with is_flammable(Vector3) and
-## ground_height(x, z).
+## ground_height(x, z). A terrain that draws its own burning grass (Verdant Valley) also has
+## grass_lit(cell, seconds) and grass_out(cell, burnt); the flames, embers and scorch here are then left out.
 
 const CELL: float = 1.6
 const MAX_BURNING: int = 70
@@ -28,16 +29,17 @@ class Cell:
 	var embers: MeshInstance3D
 	var generation: int = 0
 	var spreads_left: int = SPREADS_PER_CELL
+	## Seeded by spread_seed and the cell, so a fire lit in the same place spreads alike on every online peer.
+	var rng := RandomNumberGenerator.new()
+
+## Changes each round (the same on every peer), so no spot is a dud in every match.
+var spread_seed: int = MatchSettings.round_number
 
 var _terrain: Node
 var _burning: Dictionary = {}   # Vector2i -> Cell
 var _burnt: Dictionary = {}     # Vector2i -> true
 var _damage_left: float = 0.0
 var _rng := RandomNumberGenerator.new()
-static var _scorch_material: StandardMaterial3D
-static var _scorch_mesh: CylinderMesh
-static var _ember_material: StandardMaterial3D
-static var _ember_mesh: CylinderMesh
 
 ## The scene's grass-fire manager (created on first use).
 static func get_for(tree: SceneTree) -> GrassFire:
@@ -109,15 +111,19 @@ func _ignite_cell(key: Vector2i, source: Node, generation: int) -> bool:
 	cell.position = position
 	cell.source = source
 	cell.generation = generation
-	cell.time_left = BURN_SECONDS * _rng.randf_range(0.8, 1.2)
-	cell.spread_left = SPREAD_INTERVAL * _rng.randf_range(0.5, 1.2)
-	cell.flames = _make_flames()
-	add_child(cell.flames)
-	cell.flames.global_position = position + Vector3.UP * 0.15
-	cell.embers = _make_embers()
-	add_child(cell.embers)
-	cell.embers.global_position = position + Vector3.UP * 0.04
-	cell.embers.rotation.y = _rng.randf() * TAU
+	cell.rng.seed = hash([spread_seed, key])
+	cell.time_left = BURN_SECONDS * cell.rng.randf_range(0.8, 1.2)
+	cell.spread_left = SPREAD_INTERVAL * cell.rng.randf_range(0.5, 1.2)
+	if _terrain.has_method(&"grass_lit"):
+		_terrain.call(&"grass_lit", key, cell.time_left)
+	else:
+		cell.flames = _make_flames()
+		add_child(cell.flames)
+		cell.flames.global_position = position + Vector3.UP * 0.15
+		cell.embers = _make_embers()
+		add_child(cell.embers)
+		cell.embers.global_position = position + Vector3.UP * 0.04
+		cell.embers.rotation.y = _rng.randf() * TAU
 	_burning[key] = cell
 	Sound.play(&"fire_burst", position, -12.0, 0.2)
 	return true
@@ -131,9 +137,9 @@ func _physics_process(delta: float) -> void:
 		cell.spread_left -= delta
 		if cell.spread_left <= 0.0 and cell.spreads_left > 0 and cell.generation < MAX_GENERATION:
 			cell.spread_left = SPREAD_INTERVAL
-			if _rng.randf() < SPREAD_CHANCE:
+			if cell.rng.randf() < SPREAD_CHANCE:
 				cell.spreads_left -= 1
-				var neighbour: Vector2i = (key as Vector2i) + Vector2i(_rng.randi_range(-1, 1), _rng.randi_range(-1, 1))
+				var neighbour: Vector2i = (key as Vector2i) + Vector2i(cell.rng.randi_range(-1, 1), cell.rng.randi_range(-1, 1))
 				_ignite_cell(neighbour, cell.source if is_instance_valid(cell.source) else null, cell.generation + 1)
 		if cell.time_left <= 0.0:
 			_burn_out(key, true)
@@ -160,7 +166,10 @@ func _burn_out(key: Vector2i, scorch: bool) -> void:
 		get_tree().create_timer(0.8, false).timeout.connect(cell.flames.queue_free)
 	if is_instance_valid(cell.embers):
 		cell.embers.queue_free()
-	_add_scorch(cell.position, 1.0 if scorch else 0.6)
+	if _terrain.has_method(&"grass_out"):
+		_terrain.call(&"grass_out", key, scorch)
+	else:
+		_add_scorch(cell.position, 1.0 if scorch else 0.6)
 
 func _make_flames() -> CPUParticles3D:
 	var flames := CPUParticles3D.new()
@@ -182,42 +191,21 @@ func _make_flames() -> CPUParticles3D:
 
 ## Glowing ember bed under a burning patch so the ground itself reads as on fire.
 func _make_embers() -> MeshInstance3D:
-	if _ember_material == null:
-		_ember_material = StandardMaterial3D.new()
-		_ember_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ember_material.albedo_color = Color(1.0, 0.35, 0.05, 0.8)
-		_ember_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ember_material.emission_enabled = true
-		_ember_material.emission = Color(1.0, 0.3, 0.05)
-		_ember_material.emission_energy_multiplier = 1.6
-		_ember_mesh = CylinderMesh.new()
-		_ember_mesh.top_radius = CELL * 0.58
-		_ember_mesh.bottom_radius = CELL * 0.58
-		_ember_mesh.height = 0.02
-		_ember_mesh.radial_segments = 9
-		_ember_mesh.material = _ember_material
-	var embers := MeshInstance3D.new()
-	embers.mesh = _ember_mesh
-	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return embers
+	return _ground_card("fire_ember_bed", CELL * 1.25)
+
+## A painted card (resources/vfx/materials/<material_name>.tres) `width` metres across, lying flat.
+func _ground_card(material_name: String, width: float) -> MeshInstance3D:
+	var card := MeshInstance3D.new()
+	card.mesh = VfxSpawner.mesh(&"Quad_Card")
+	card.material_override = load("res://resources/vfx/materials/%s.tres" % material_name) as Material
+	card.layers = VfxPlayer.RENDER_LAYER
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.basis = Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * width)
+	return card
 
 func _add_scorch(position: Vector3, darkness: float) -> void:
-	if _scorch_material == null:
-		_scorch_material = StandardMaterial3D.new()
-		_scorch_material.albedo_color = Color(0.05, 0.035, 0.025, 0.9)
-		_scorch_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_scorch_material.roughness = 1.0
-		_scorch_mesh = CylinderMesh.new()
-		_scorch_mesh.top_radius = CELL * 0.62
-		_scorch_mesh.bottom_radius = CELL * 0.62
-		_scorch_mesh.height = 0.02
-		_scorch_mesh.radial_segments = 9
-		_scorch_mesh.material = _scorch_material
-	var mark := MeshInstance3D.new()
-	mark.mesh = _scorch_mesh
-	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mark.transparency = 1.0 - darkness * 0.9
+	var mark := _ground_card("fire_scorch", CELL * _rng.randf_range(1.1, 1.45))
+	mark.set_instance_shader_parameter(&"instance_erosion", (1.0 - darkness) * 0.5)
 	add_child(mark)
 	mark.global_position = position + Vector3.UP * 0.03
-	mark.rotation.y = _rng.randf() * TAU
-	mark.scale = Vector3(_rng.randf_range(0.85, 1.2), 1.0, _rng.randf_range(0.85, 1.2))
+	mark.rotate_y(_rng.randf() * TAU)

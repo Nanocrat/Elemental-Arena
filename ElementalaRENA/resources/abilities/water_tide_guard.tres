@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_script")
+urgent = true
 executor_scene = ExtResource("2_executor")
 ability_id = &"e"
 display_name = "Tide Guard"

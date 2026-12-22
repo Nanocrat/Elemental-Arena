@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/vfx/toon_ice.gdshader" id="1_1dk3g"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_1dk3g")
+shader_parameter/clear_view = 1.0
+shader_parameter/clear_margin = null
+shader_parameter/clear_self_margin = null
+shader_parameter/albedo = Color(0.66, 0.88, 1, 1)
+shader_parameter/shade_tint = null
+shader_parameter/shade_threshold = null
+shader_parameter/shade_softness = null
+shader_parameter/mid_band = null
+shader_parameter/mid_strength = null
+shader_parameter/rim_amount = null
+shader_parameter/rim_width = null
+shader_parameter/spec_amount = 0.8
+shader_parameter/spec_size = null
+shader_parameter/emission_color = Color(0.35, 0.65, 1, 1)
+shader_parameter/emission_energy = 0.35

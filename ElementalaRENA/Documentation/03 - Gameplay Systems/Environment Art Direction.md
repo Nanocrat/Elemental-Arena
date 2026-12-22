@@ -38,7 +38,8 @@ Every map has its own theme (gothic valley, volcanic caldera, frozen harbour, Ja
 ## Per-map theme sheets
 Each map adds a short theme sheet here (palette, signature pieces, what it borrows from its concept art). Keep it to a table.
 
-### The Grand Dojo (planned, 2026-12-10)
+### The Grand Dojo (2026-12-10)
+_The 2026-12-22 rework (D79) keeps these roles but is lighter and calmer: honey floor, mostly plain timber and white plaster, red only on pillars, railings, banners and shrine, a sunny autumn afternoon outside. Colours in `tools/blender/grand_dojo_v2/textures.py`._
 Concept art: `Concept Art/Grand Dojo/` (owner-supplied; guides composition, proportions and colour, never traced or used as textures). Full brief → [[Grand Dojo]].
 
 | Role | Material | Colour (sRGB, approximate) | Notes |

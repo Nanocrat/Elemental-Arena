@@ -16,8 +16,8 @@ func setup(candidates: Array[Node3D]) -> void:
 	_candidates = candidates
 	_target = _next_target()
 	if _target != null:
-		global_position = _target.global_position + Vector3(0.0, HEIGHT, DISTANCE)
-		look_at(_target.global_position + Vector3.UP, Vector3.UP)
+		global_position = PlayerAnimationController.smooth_position_of(_target) + Vector3(0.0, HEIGHT, DISTANCE)
+		look_at(PlayerAnimationController.smooth_position_of(_target) + Vector3.UP, Vector3.UP)
 
 func get_target() -> Node3D:
 	return _target
@@ -30,9 +30,9 @@ func _process(delta: float) -> void:
 	var behind := _target.global_transform.basis.z
 	behind.y = 0.0
 	behind = behind.normalized() if behind.length_squared() > 0.01 else Vector3.BACK
-	var goal := _target.global_position + behind * DISTANCE + Vector3.UP * HEIGHT
+	var goal := PlayerAnimationController.smooth_position_of(_target) + behind * DISTANCE + Vector3.UP * HEIGHT
 	global_position = global_position.lerp(goal, minf(SHARPNESS * delta, 1.0))
-	look_at(_target.global_position + Vector3.UP * 1.2, Vector3.UP)
+	look_at(PlayerAnimationController.smooth_position_of(_target) + Vector3.UP * 1.2, Vector3.UP)
 
 func _next_target() -> Node3D:
 	for candidate in _candidates:

@@ -8,6 +8,9 @@ extends ArenaBuilder
 ## Marker name prefixes kept from the greybox's empties.
 var marker_prefixes: Array[String] = ["SPAWN_", "HAZARD_", "INTERACT_", "VIEW_"]
 
+## Invisible wall this far behind the cliff foot, so the cliff faces themselves stay in play.
+const BOUNDARY_SETBACK: float = 1.5
+
 var _markers: Dictionary = {}
 
 ## Marker position in world space by exact name (e.g. "SPAWN_DUEL_1"); Vector3.INF if missing.
@@ -112,3 +115,33 @@ func _load_greybox(path: String, visible_blocks: bool) -> void:
 		for prefix in marker_prefixes:
 			if String(node.name).begins_with(prefix):
 				_markers[String(node.name)] = (node as Node3D).global_position
+
+## The markers starting with `prefix` as a line on the ground (x, z), in name order.
+func _course(prefix: String) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for marker_name in markers(prefix):
+		var at := marker(marker_name)
+		points.append(Vector2(at.x, at.z))
+	return points
+
+## Tall invisible walls along the CLIFF_ markers (the foot of the cliffs), so nobody climbs out of the map.
+func _build_cliff_boundary() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Boundary"
+	add_child(body)
+	var foot := _course("CLIFF_")
+	for i in range(foot.size()):
+		var from := foot[i]
+		var to := foot[(i + 1) % foot.size()]
+		var along := (to - from).normalized()
+		var outward := Vector2(along.y, -along.x)
+		if outward.dot((from + to) * 0.5) < 0.0:
+			outward = -outward
+		var centre := (from + to) * 0.5 + outward * (BOUNDARY_SETBACK + 0.5)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(from.distance_to(to) + 3.0, 60.0, 1.0)
+		shape.shape = box
+		shape.position = Vector3(centre.x, 20.0, centre.y)
+		shape.rotation.y = -along.angle()
+		body.add_child(shape)

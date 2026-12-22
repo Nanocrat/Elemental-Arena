@@ -6,13 +6,18 @@ var _shot: ChargeShotDefinition
 var _movement: CharacterMovement
 var _aim_provider: AimProvider
 var _elapsed: float = 0.0
-var _orb: MeshInstance3D
-var _orb_material: StandardMaterial3D
+var _orb: Node3D
 var _sparks: CPUParticles3D
 var _light: OmniLight3D
 var _full_announced: bool = false
 var _fired: bool = false
 var _frost: CPUParticles3D
+## Blazing Orb: the held fire (fire/orb_charge, then fire/orb_charge_full), drawn at the size the
+## thrown fireball's hitbox will have; _orb_body is that hitbox diameter at scale 1.
+var _fire_orb: VfxPlayer
+var _orb_body: float = 0.5
+## Thrown fireballs are scaled up by this over the held orb's scale.
+const THROWN_SCALE: float = 1.2
 
 func activate(_aim: AimContext) -> bool:
 	_shot = definition as ChargeShotDefinition
@@ -22,32 +27,15 @@ func activate(_aim: AimContext) -> bool:
 	_aim_provider = user.get_node_or_null("AimProvider") as AimProvider
 	if _movement != null:
 		_movement.speed_multiplier = _shot.move_speed_multiplier
-	var mesh: PrimitiveMesh
-	if _shot.icicle:
-		var shard := CylinderMesh.new()
-		shard.top_radius = 0.0
-		shard.bottom_radius = 0.09
-		shard.height = 0.9
-		shard.radial_segments = 6
-		mesh = shard
-	else:
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.2
-		sphere.height = 0.4
-		mesh = sphere
-	_orb_material = Vfx.glow_material(Color(_shot.orb_color, 0.95), 3.0, false)
-	mesh.material = _orb_material
-	_orb = MeshInstance3D.new()
-	# Blazing Orb: the drawn fireball is the orb (the icicle keeps its mesh until Water's pass).
-	if _shot.icicle:
-		_orb.mesh = mesh
-	if _shot.icicle:
-		_orb.rotation.x = -PI * 0.5  # tip points along the aim (-Z)
-	_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_orb = Node3D.new()
 	user.add_child(_orb)
 	_orb.position = Vector3(0.0, 1.2, -0.55)
 	if not _shot.icicle:
-		FlipbookFx.play(&"fireball", Vector3.ZERO, 1.6, _orb)
+		# Held between the hands (placed every frame), the same size the fireball will fly at.
+		_orb.top_level = true
+		_orb.global_position = _hands_midpoint()
+		_orb_body = _thrown_body_diameter()
+		_fire_orb = VfxSpawner.play(VfxSpawner.load_recipe("fire/orb_charge"), Transform3D.IDENTITY, _orb_body * THROWN_SCALE, _orb)
 	_sparks = CPUParticles3D.new()
 	_sparks.amount = 24
 	_sparks.lifetime = 0.5
@@ -64,14 +52,16 @@ func activate(_aim: AimContext) -> bool:
 	Vfx.style_glow_particles(_sparks, _shot.orb_color, 0.05)
 	_orb.add_child(_sparks)
 	_sparks.emitting = _shot.icicle
-	_light = OmniLight3D.new()
-	_light.light_color = _shot.orb_color
-	_light.light_energy = 1.0
-	_light.omni_range = 3.0
-	_orb.add_child(_light)
 	if _shot.icicle:
+		_light = OmniLight3D.new()
+		_light.light_color = _shot.orb_color
+		_light.light_energy = 1.0
+		_light.omni_range = 3.0
+		_orb.add_child(_light)
 		_build_frost()
-		FlipbookFx.play(&"icicle_frost", Vector3.ZERO, 1.4, _orb)
+		# The held lance is the drawn one that flies, tip along the aim, frost gathering round it.
+		FlipbookFx.play(&"frost_bolt", Vector3.ZERO, 0.3, _orb, -user.global_basis.z * 0.9)
+		FlipbookFx.play(&"icicle_frost", Vector3.ZERO, 1.0, _orb)
 	Sound.play(_shot.charge_sound, user.global_position + Vector3.UP, -10.0)
 	return true
 
@@ -99,6 +89,11 @@ func _build_frost() -> void:
 	_frost.emitting = true
 	Vfx.ring(user.global_position + Vector3.UP * 0.05, 1.4, _shot.orb_color, 0.4, 0.25)
 
+## Blazing Orb follows the hands every rendered frame (the pose moves between physics steps).
+func _process(_delta: float) -> void:
+	if _shot != null and not _fired and not _shot.icicle and is_instance_valid(_orb):
+		_orb.global_position = _hands_midpoint()
+
 func charge() -> float:
 	return clampf(_elapsed / maxf(_shot.charge_seconds, 0.01), 0.0, 1.0) if _shot != null else 0.0
 
@@ -110,13 +105,18 @@ func _physics_process(delta: float) -> void:
 	var size := lerpf(_shot.min_scale, _shot.max_scale, amount)
 	if _shot.icicle:
 		size = lerpf(0.7, 2.6, amount)  # the drawn icicle grows far past the shot's size so the draw reads
-		_orb_material.emission_energy_multiplier = lerpf(1.5, 5.0, amount)
 		_orb.position = Vector3(0.15, 1.3, -0.3 - 0.45 * size)  # keep the butt of the icicle at the hands
 		if randf() < 0.3:
 			Vfx.burst(_orb.global_position, Color(0.85, 0.97, 1.0), 2, 1.2, 0.04, 0.35, -2.0, Vector3.UP, 180.0)
-	var pulse := 1.0 + (0.08 * sin(_elapsed * 22.0) if amount >= 1.0 else 0.0)
-	_orb.scale = Vector3.ONE * size * pulse
-	_light.light_energy = lerpf(1.0, 4.0, amount)
+	if _shot.icicle:
+		var pulse := 1.0 + (0.08 * sin(_elapsed * 22.0) if amount >= 1.0 else 0.0)
+		_orb.scale = Vector3.ONE * size * pulse
+		_light.light_energy = lerpf(1.0, 4.0, amount)
+	else:
+		_orb.global_position = _hands_midpoint()
+		_orb.scale = Vector3.ONE * size
+		if is_instance_valid(_fire_orb):
+			_fire_orb.set_intensity(lerpf(0.7, 1.2, amount))
 	if _shot.aim_zoom_degrees > 0.0:
 		user.set_meta(&"aim_zoom", _shot.aim_zoom_degrees * amount)
 	if _aim_provider != null and _movement != null:
@@ -124,11 +124,15 @@ func _physics_process(delta: float) -> void:
 		_movement.face_direction(Vector3(direction.x, 0.0, direction.z), 0.15)
 	if amount >= 1.0 and not _full_announced:
 		_full_announced = true
-		Sound.play(&"nova", user.global_position + Vector3.UP, -6.0)
+		Sound.play(&"ice_cast" if _shot.icicle else &"nova", user.global_position + Vector3.UP, -6.0)
 		if _shot.icicle:
 			Vfx.ring(_orb.global_position, 1.2, _shot.orb_color, 0.25, 0.3)
 		else:
-			FlipbookFx.play(&"fire_jab", _orb.global_position, 1.6)
+			# Full charge: the fire turns blue-white.
+			if is_instance_valid(_fire_orb):
+				_fire_orb.stop(0.08)
+			_fire_orb = VfxSpawner.play(VfxSpawner.load_recipe("fire/orb_charge_full"), Transform3D.IDENTITY, _orb_body * THROWN_SCALE, _orb)
+			VfxSpawner.play_at("fire/fist_burst", _orb.global_position, 1.2)
 		if _shot.icicle:
 			Vfx.burst(_orb.global_position, Color(0.85, 0.97, 1.0), 24, 5.0, 0.06, 0.4, -6.0, Vector3.UP, 180.0)
 			Vfx.ring(user.global_position + Vector3.UP * 0.05, 2.2, _shot.orb_color, 0.35, 0.3)
@@ -157,22 +161,40 @@ func release(aim: AimContext) -> void:
 		projectile.configure(user, lerpf(_shot.min_damage, _shot.max_damage, amount), _shot.projectile_lifetime,
 			direction * lerpf(_shot.min_speed, _shot.max_speed, amount), Vector3.ZERO, _shot.impact_color)
 		projectile.configure_reaction(reaction)
+		if not _shot.icicle:
+			projectile.explosion_recipe = &"fire/orb_explosion"
 		get_tree().current_scene.add_child(projectile)
 		projectile.global_position = origin
-		projectile.scale = Vector3.ONE * lerpf(_shot.min_scale, _shot.max_scale, amount) * 1.2
-	add_heat(lerpf(_shot.min_heat, _shot.max_heat, amount))
+		projectile.scale = Vector3.ONE * lerpf(_shot.min_scale, _shot.max_scale, amount) * THROWN_SCALE
 	var rig := user.get_node_or_null("VisualRig") as PlayerAnimationController
 	if rig != null:
 		rig.play_action(_shot.release_animation, 1.6)
 	Sound.play(_shot.release_sound, origin, lerpf(-4.0, 4.0, amount))
 	if _shot.icicle:
-		FlipbookFx.play(&"ice_burst", origin, lerpf(1.0, 1.8, amount))
+		FlipbookFx.play(&"ice_burst", origin, lerpf(1.2, 2.4, amount))
 	else:
-		FlipbookFx.play(&"fire_jab", origin, lerpf(1.2, 2.2, amount))
+		VfxSpawner.play_at("fire/fist_burst_heavy", origin, lerpf(0.8, 1.6, amount), direction)
 	var feel := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel != null and amount >= 1.0:
 		feel.call("shake", 0.25, origin)
-	_end()
+	add_heat(lerpf(_shot.min_heat, _shot.max_heat, amount))   # last: overheating ends the move at once
+	if _shot != null:
+		_end()
+
+## Midway between the hands (Blazing Orb is held in both).
+func _hands_midpoint() -> Vector3:
+	return (VfxSockets.position_of(user, &"hand_l") + VfxSockets.position_of(user, &"hand_r")) * 0.5
+
+## The thrown fireball's hitbox diameter at scale 1 (read from its scene).
+func _thrown_body_diameter() -> float:
+	if _shot.projectile_scene == null:
+		return 0.5
+	var probe := _shot.projectile_scene.instantiate() as ElementalProjectile
+	if probe == null:
+		return 0.5
+	var diameter := probe.hitbox_diameter()
+	probe.free()
+	return diameter
 
 func _end() -> void:
 	if is_instance_valid(user):
@@ -186,6 +208,9 @@ func _end() -> void:
 		get_tree().create_timer(1.0).timeout.connect(_frost.queue_free)
 	_shot = null
 	finish()
+
+func is_charging() -> bool:
+	return not _fired
 
 func cancel() -> void:
 	if _shot != null:

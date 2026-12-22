@@ -1,8 +1,8 @@
 class_name ElementFx
 extends RefCounted
-## The shared element effect tiers every ability goes through, so all six elements read the same
-## way: CAST (a flare at the caster when an ability starts), WIND-UP (a glow on the caster until a
-## slow move lands, so the target can see it coming), IMPACT (Vfx.element_burst, played by
+## The shared element effect tiers every ability goes through, so all seven elements read the same
+## way: CAST (a flare at the caster when an ability starts), WIND-UP (a glow on the casting hand
+## until a slow move lands, so the target can see it coming), IMPACT (HitFx, played by
 ## DamageService on hits), MARK (a ground mark left by heavy hits, fading out) and the ULTIMATE
 ## moment (a colour wash, camera punch and a big cast). Abilities keep their own bespoke visuals
 ## on top; these tiers only make sure nothing is missing. Nothing here changes time (no hitstop).
@@ -13,12 +13,14 @@ const FLARE_COLORS: Dictionary = {
 	&"air": Color(0.85, 0.97, 1.0), &"lightning": Color(0.62, 0.6, 1.0), &"shadow": Color(0.62, 0.3, 0.95),
 	&"steel": Color(0.62, 0.8, 1.0)}
 const MARK_COLORS: Dictionary = {
-	&"fire": Color(0.09, 0.05, 0.03, 0.85), &"water": Color(0.45, 0.72, 0.95, 0.6), &"earth": Color(0.2, 0.14, 0.09, 0.85),
+	&"fire": Color(1.0, 1.0, 1.0, 0.92), &"water": Color(0.45, 0.72, 0.95, 0.6), &"earth": Color(0.2, 0.14, 0.09, 0.85),
 	&"air": Color(0.92, 0.97, 1.0, 0.55), &"lightning": Color(0.12, 0.1, 0.2, 0.85), &"shadow": Color(0.16, 0.05, 0.26, 0.85),
 	&"steel": Color(0.14, 0.16, 0.2, 0.8)}
-## Marks that glow faintly (embers, charge, ink); the rest are flat stains.
-const MARK_GLOW: Dictionary = {&"fire": 0.35, &"lightning": 0.3, &"shadow": 0.25}
+## Marks that glow faintly (embers, charge, ink); the rest are flat stains. Fire's mark is painted
+## in colour (char with ember cracks, left untinted) and glows only through its glow map.
+const MARK_GLOW: Dictionary = {&"fire": 2.2, &"lightning": 0.3, &"shadow": 0.25}
 const MARK_PATH: String = "res://assets/vfx/marks/%s_mark.png"
+const MARK_GLOW_PATH: String = "res://assets/vfx/marks/%s_mark_glow.png"
 ## Hits at least this strong leave a mark.
 const MARK_MIN_DAMAGE: float = 14.0
 ## Oldest marks go first past this many, so a long fight never piles up decals.
@@ -34,54 +36,26 @@ static var _mark_textures: Dictionary = {}
 static func color_of(element_id: StringName) -> Color:
 	return FLARE_COLORS.get(element_id, Color.WHITE)
 
-## CAST tier: a ring at the caster's feet, a quick light and sparks. `big` for ultimates.
+## CAST tier (resources/vfx/<element>/cast.tres): energy gathers in a swirl around the hands and a
+## ring snaps out at the feet. `big` plays the element's ultimate burst instead.
 static func cast(element_id: StringName, user: Node3D, big: bool = false) -> void:
 	if user == null or not user.is_inside_tree():
 		return
-	var color := color_of(element_id)
-	var feet := user.global_position + Vector3.UP * 0.05
-	Vfx.ring(feet, 2.6 if big else 1.3, Color(color, 0.85), 0.45 if big else 0.28, 0.35 if big else 0.2)
-	Vfx.flash_light(user.global_position + Vector3.UP * 1.2, color, 7.0 if big else 2.5, 7.0 if big else 3.5, 0.35 if big else 0.18)
-	Vfx.burst(user.global_position + Vector3.UP * 1.1, color.lightened(0.3), 26 if big else 8, 6.0 if big else 3.0,
-			0.09, 0.45 if big else 0.3, -3.0, Vector3.UP, 70.0)
-	if big:
-		Vfx.element_burst(element_id, user.global_position, 2.6, 0.7)
+	var id := "%s/%s" % [element_id, "ultimate" if big else "cast"]
+	VfxSpawner.play_at(id, user.global_position, 1.0, -user.global_basis.z)
 
-## WIND-UP tier: a pulsing glow and light on the caster for `seconds`, ending as the move lands.
-static func windup(element_id: StringName, user: Node3D, seconds: float) -> void:
+## WIND-UP tier (resources/vfx/<element>/windup.tres): a core grows on the casting hand for
+## `seconds`, then fades as the move lands. The player is named WindupGlow.
+static func windup(element_id: StringName, user: Node3D, seconds: float, socket: StringName = &"hand_r") -> void:
 	if user == null or not user.is_inside_tree() or seconds < WINDUP_MIN_SECONDS:
 		return
-	var color := color_of(element_id)
-	var light := OmniLight3D.new()
-	light.name = "WindupGlow"
-	light.light_color = color
-	light.light_energy = 0.0
-	light.omni_range = 4.0
-	light.shadow_enabled = false
-	light.position = Vector3.UP * 1.2
-	user.add_child(light)
-	var sparks := CPUParticles3D.new()
-	sparks.name = "WindupSparks"
-	sparks.amount = 24
-	sparks.lifetime = 0.4
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	sparks.emission_sphere_radius = 0.7
-	sparks.direction = Vector3.ZERO
-	sparks.spread = 180.0
-	sparks.initial_velocity_min = 0.0
-	sparks.initial_velocity_max = 0.2
-	sparks.radial_accel_min = -6.0   # drawn in toward the caster: power gathering
-	sparks.radial_accel_max = -4.0
-	sparks.gravity = Vector3.ZERO
-	Vfx.style_glow_particles(sparks, color, 0.1)
-	light.add_child(sparks)
-	sparks.emitting = true
-	var tween := light.create_tween()
-	tween.tween_property(light, "light_energy", 6.0, seconds * 0.8).set_ease(Tween.EASE_IN)
-	tween.tween_callback(func() -> void: sparks.emitting = false)
-	tween.tween_property(light, "light_energy", 0.0, 0.12)
-	tween.tween_interval(0.4)
-	tween.tween_callback(light.queue_free)
+	var glow := VfxSpawner.play_on(VfxSpawner.load_recipe("%s/windup" % element_id), user, socket)
+	if glow == null:
+		return
+	glow.name = "WindupGlow"
+	glow.get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		if is_instance_valid(glow):
+			glow.stop(0.12))
 
 ## MARK tier: a stain of `element_id` on whatever ground is under `position`, fading after a while.
 static func mark(element_id: StringName, position: Vector3, radius: float = 1.4) -> void:
@@ -95,6 +69,9 @@ static func mark(element_id: StringName, position: Vector3, radius: float = 1.4)
 	var decal := GroundDecal.make(texture, Vector2.ONE * radius * 2.0, color, float(MARK_GLOW.get(element_id, 0.0)))
 	decal.name = "ElementMark"
 	decal.size.y = 2.4
+	var glow_path := MARK_GLOW_PATH % element_id
+	if ResourceLoader.exists(glow_path):
+		decal.texture_emission = load(glow_path) as Texture2D
 	root.add_child(decal)
 	decal.global_position = position
 	decal.rotation.y = randf() * TAU
@@ -130,7 +107,7 @@ static func ultimate(element_id: StringName, user: Node3D) -> void:
 	var feel := tree.root.get_node_or_null(^"GameFeel") if tree != null else null
 	if feel != null and user != null and user.is_inside_tree():
 		feel.call("ultimate_moment", user.global_position, color_of(element_id))
-	Sound.play(&"nova", user.global_position if user != null else null, 2.0, 0.0)
+	Sound.play(StringName("%s_ultimate" % element_id), user.global_position if user != null else null, 2.0, 0.0)
 
 static func _mark_texture(element_id: StringName) -> Texture2D:
 	if not _mark_textures.has(element_id):

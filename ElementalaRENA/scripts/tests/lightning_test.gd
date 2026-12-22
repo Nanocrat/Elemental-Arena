@@ -112,14 +112,20 @@ func _test_fire_indicators() -> void:
 	_check(aura != null, "Fire fighters carry a heat aura")
 	abilities.add_heat(30.0)
 	await get_tree().create_timer(0.6).timeout
+	# The aura is built on VFX recipes: a hand flame on each hand socket, and one glow light.
 	var hands: Array = aura.get("_hands")
-	_check(hands.size() == 2 and (hands[0] as CPUParticles3D).emitting and not (aura.get("_embers") as CPUParticles3D).emitting, "warm: flames on the hands only")
+	var on_sockets := hands.size() == 2
+	for flame in hands:
+		on_sockets = on_sockets and flame is VfxPlayer and ((flame as Node).get_parent() == VfxSockets.resolve(player, &"hand_l") \
+				or (flame as Node).get_parent() == VfxSockets.resolve(player, &"hand_r"))
+	_check(on_sockets and aura.find_children("*", "OmniLight3D", false, false).size() == 1, "two hand flames on the hand sockets and one glow light")
+	_check(on_sockets and (hands[0] as VfxPlayer).get_intensity() > 0.1, "warm: the hand flames are lit")
 	abilities.add_heat(60.0)
 	await get_tree().create_timer(1.0).timeout
-	_check((aura.get("_embers") as CPUParticles3D).emitting and (aura.get("_light") as OmniLight3D).light_energy > 0.5, "hot: embers and a glow too")
+	_check((hands[0] as VfxPlayer).get_intensity() > 0.6 and (aura.get("_light") as OmniLight3D).light_energy > 0.5, "hot: the flames swell and glow")
 	abilities.add_heat(50.0)
 	await get_tree().create_timer(0.3).timeout
-	_check(abilities.is_overheated() and (aura.get("_smoke") as CPUParticles3D).emitting and not (hands[0] as CPUParticles3D).emitting, "overheated: the flames gutter into smoke")
+	_check(abilities.is_overheated() and not (hands[0] as VfxPlayer).visible, "overheated: the flames gutter out")
 	MatchSettings.player_element = LIGHTNING
 	await _close(parts)
 
@@ -312,7 +318,7 @@ func _rod_mark(arena: Node) -> UltimateExecutor.LightningRodMark:
 			return mark
 	return null
 
-## The PhotoCraft hit: four tinted one-shot flipbook emitters, a white flash, stronger shake; no hitstop (D40).
+## The lightning hit: the shared impact plus the lightning accent, a white flash, stronger shake; no hitstop (D40).
 func _test_hit_effect() -> void:
 	var kit := load("res://resources/elements/lightning.tres") as ElementDefinition
 	_check(kit.hit_flash > 0.0 and kit.hit_shake_scale > 1.0,
@@ -320,35 +326,13 @@ func _test_hit_effect() -> void:
 	var time_before := Engine.time_scale
 	GameFeel.on_hit(Vector3.ZERO, 30.0, Color.WHITE, 1.0, kit.hit_shake_scale)
 	_check(is_equal_approx(Engine.time_scale, time_before), "a landed hit never changes time (no hitstop)")
-	for layer in Vfx.FLIPBOOK_LAYERS:
-		var texture := load("res://assets/vfx/lightning/lightning_%s.png" % layer) as Texture2D
-		_check(texture != null and texture.get_width() == 1024 and texture.get_height() == 1024, "lightning %s sheet is 1024 px" % layer)
-	Vfx.element_burst(&"lightning", Vector3(0.0, 0.0, 0.0), 1.6, 0.55)
-	var holder: Node = null
-	for child in get_tree().root.get_children():
-		if child.name.begins_with("ElementBurst"):
-			holder = child
-	if holder == null and get_tree().current_scene != null:
-		for child in get_tree().current_scene.get_children():
-			if child.name.begins_with("ElementBurst"):
-				holder = child
-	_check(holder != null, "a lightning hit spawns its flipbook burst")
-	if holder != null:
-		var emitters: Array[CPUParticles3D] = []
-		for child in holder.get_children():
-			if child is CPUParticles3D:
-				emitters.append(child)
-		_check(emitters.size() == 4, "stacked as 4 particle emitters (got %d)" % emitters.size())
-		var ok := emitters.size() == 4
-		for index in range(emitters.size()):
-			var emitter := emitters[index]
-			var material := (emitter.mesh as QuadMesh).material as StandardMaterial3D
-			ok = ok and emitter.emitting and emitter.one_shot and emitter.amount == 1 \
-				and material.particles_anim_h_frames == 4 and material.particles_anim_v_frames == 4 \
-				and not material.particles_anim_loop and material.render_priority == index \
-				and emitter.color == Vfx.ELEMENT_TINTS[&"lightning"][index] \
-				and emitter.angle_min == emitters[0].angle_min
-		_check(ok, "each emitter plays one 4x4 layer once, tinted, glow behind and core in front, all at one angle")
+	# The shared impact (VFX revamp): a medium lightning hit plays the shared tier and its accent.
+	var shared_before := int(VfxSpawner.play_counts.get(&"shared/hit_medium", 0))
+	var accent_before := int(VfxSpawner.play_counts.get(&"lightning/hit_accent", 0))
+	HitFx.play(&"lightning", Vector3.ZERO, 10.0, Vector3.FORWARD)
+	_check(int(VfxSpawner.play_counts.get(&"shared/hit_medium", 0)) == shared_before + 1
+			and int(VfxSpawner.play_counts.get(&"lightning/hit_accent", 0)) == accent_before + 1,
+			"a lightning hit plays the shared impact and the lightning accent")
 	var feel := get_tree().root.get_node(^"GameFeel")
 	var was_enabled: bool = feel.enabled
 	feel.enabled = true
@@ -376,8 +360,11 @@ func _test_ability_effects() -> void:
 	status.apply_burn(parts[1], 2.0, 0.0, 1.0)
 	status.add_static(parts[1], 2, load("res://resources/elements/lightning.tres") as ElementDefinition)
 	await get_tree().process_frame
-	_check(rival.find_child("Flipbook_flame_patch", false, false) != null and rival.find_child("Flipbook_overcharge_sparks", false, false) != null,
-		"a burning, charged fighter wears the drawn flames and sparks")
+	var burn_flames := false
+	for node in rival.find_children("*", "VfxPlayer", true, false):
+		burn_flames = burn_flames or (node as VfxPlayer).recipe_id == &"fire/burn_status"
+	_check(burn_flames and rival.find_child("Flipbook_overcharge_sparks", false, false) != null,
+		"a burning, charged fighter wears the burn flames and the drawn sparks")
 	await _close(parts)
 	var missing: Array[String] = []
 	for name: StringName in FlipbookFx.EFFECTS:
@@ -390,18 +377,18 @@ func _test_ability_effects() -> void:
 	_check(missing.is_empty(), "every lightning ability played its drawn effect (missing: %s)" % ", ".join(missing))
 	var one_shot := FlipbookFx.play(&"spark_snap", Vector3(0, 1, 0), 1.0)
 	var loop := FlipbookFx.play(&"counter_guard", Vector3(0, 1, 0), 2.0)
-	_check(one_shot != null and loop != null and one_shot.get_child_count() == 4, "a flipbook stacks 4 tinted layers")
-	await get_tree().create_timer(0.5).timeout
-	_check(not is_instance_valid(one_shot), "a one-shot frees itself after its 16 frames")
+	_check(one_shot != null and loop != null and one_shot.get("_player") is VfxPlayer and loop.get("_player") is VfxPlayer, "named effects are painted recipes")
+	await get_tree().create_timer(VfxSpawner.load_recipe("lightning/spark_snap").duration() + 0.1).timeout
+	_check(not is_instance_valid(one_shot), "a one-shot frees itself when it has played")
 	_check(is_instance_valid(loop), "a loop keeps playing")
 	loop.stop()
 	await get_tree().create_timer(0.3).timeout
 	_check(not is_instance_valid(loop), "and stop() ends it")
 	var beam := FlipbookFx.play(&"rail_beam", Vector3(0, 1, 0), 0.6, null, Vector3(0, 0, -10))
-	_check(beam != null and beam.get_child_count() == 8 and beam.global_basis.x.normalized().is_equal_approx(Vector3(0, 0, -1)),
-		"a beam is two crossed planes laid along the shot")
+	_check(beam != null and (-beam.global_basis.z).is_equal_approx(Vector3(0, 0, -10)),
+		"a beam lies along the shot, as long as it")
 	var ground := FlipbookFx.play(&"thunderclap_ground", Vector3.ZERO, 4.0)
-	_check(ground != null and (ground.get_child(0) as Sprite3D).axis == Vector3.AXIS_Y, "ground effects lie flat")
+	_check(ground != null and absf((ground.get("_player") as VfxPlayer).body_extent().x - 4.0) < 0.5, "ground effects are drawn to the asked diameter")
 	for node in [beam, ground]:
 		if is_instance_valid(node):
 			node.queue_free()
