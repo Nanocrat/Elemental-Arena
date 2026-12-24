@@ -158,6 +158,14 @@ func _physics_process(delta: float) -> void:
 	var collider := collision.get_collider() as Node
 	if _belongs_to_owner(collider):
 		return
+	match _met_duelist(collider):
+		Duelist.Meet.CAUGHT:
+			_spent = true
+			_release_visual()
+			queue_free()
+			return
+		Duelist.Meet.SLIPPED:
+			return
 	_spent = true
 	var direct := _apply_damage_to_target(collider)
 	if direct != null and _definition != null and _definition.chain_count > 0:
@@ -165,6 +173,21 @@ func _physics_process(delta: float) -> void:
 	_explode(collision.get_position(), direct)
 	_spawn_impact(collision.get_position())
 	queue_free()
+
+func is_catchable() -> bool:
+	return _definition == null or _definition.catchable
+
+## A fighter may catch this out of the air, or slip past it with a last-moment dodge (Duelist, D88).
+func _met_duelist(collider: Node) -> Duelist.Meet:
+	var body := DamageService.find_movement(collider)
+	var duel := Duelist.of(body) if body != null else null
+	var shooter := DamageService.find_movement(get_owner_node())
+	if duel == null or shooter == null or not DamageService.can_damage(shooter, HealthComponent.find_on(body)):
+		return Duelist.Meet.HIT
+	var met := duel.meet_shot(shooter, _damage, _definition == null or _definition.catchable, not shooter.net_puppet)
+	if met == Duelist.Meet.SLIPPED:
+		add_collision_exception_with(body)
+	return met
 
 func _belongs_to_owner(collider: Node) -> bool:
 	if collider == null or not is_instance_valid(_owner_node):

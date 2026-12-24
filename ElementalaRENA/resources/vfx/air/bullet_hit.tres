@@ -1,23 +1,21 @@
-[gd_resource type="Resource" script_class="VfxRecipe" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=5 format=3]
 
-[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_w7o0s"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_air_burst.tres" id="2_uy8n8"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_air_slash.tres" id="3_yo25a"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_air_spark.tres" id="4_js7as"]
-[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="5_0ymmt"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_wxwfv"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_air_burst.tres" id="2_sicl6"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_w7o0s"]
 
-[sub_resource type="Resource" id="Resource_j5l2d"]
-script = ExtResource("1_w7o0s")
+[sub_resource type="Resource" id="Resource_uy8n8"]
+script = ExtResource("1_wxwfv")
 kind = 0
 role = 1
 mesh_name = &"Quad_Card"
-material = ExtResource("2_uy8n8")
-offset = Transform3D(1.95804, 0, 0, 0, 1.95804, 0, 0, 0, 1.95804, 0, 0, 0)
+material = ExtResource("2_sicl6")
+offset = Transform3D(1.54762, 0, 0, 0, 1.54762, 0, 0, 0, 1.54762, 0, 0, 0)
 start = 0.0
-life = 0.4
+life = 0.36
 spin_degrees_per_second = Vector3(0, 0, 0)
 loop = false
-drawn_fill = Vector2(0.715, 0.795)
+drawn_fill = Vector2(0.84, 0.691)
 faces_camera = true
 random_roll = true
 particle_amount = 16
@@ -33,91 +31,9 @@ light_range = 5.0
 decal_color = Color(1, 1, 1, 1)
 decal_radius = 1.0
 
-[sub_resource type="Curve" id="Curve_1xdtj"]
-_limits = [0.0, 10.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.5, 0.08), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
-point_count = 3
-
-[sub_resource type="Resource" id="Resource_xbwbs"]
-script = ExtResource("1_w7o0s")
-kind = 0
-role = 4
-mesh_name = &"Quad_Card"
-material = ExtResource("3_yo25a")
-offset = Transform3D(0.860365, 5.37094e-08, -0.819152, 1.22873, -3.76077e-08, 0.573576, 0, -1.5, -4.37114e-08, 0, 0, 0)
-start = 0.0
-life = 0.3
-erosion_curve = SubResource("Curve_1xdtj")
-spin_degrees_per_second = Vector3(0, 0, 0)
-loop = false
-drawn_fill = Vector2(1, 1)
-faces_camera = false
-random_roll = false
-particle_amount = 16
-particle_draw_mesh = &""
-particle_lifetime = 0.5
-explosiveness = 1.0
-local_coords = false
-trail = false
-trail_lifetime = 0.2
-light_color = Color(1, 0.6, 0.25, 1)
-light_energy = 3.0
-light_range = 5.0
-decal_color = Color(1, 1, 1, 1)
-decal_radius = 1.0
-
-[sub_resource type="Gradient" id="Gradient_iku1b"]
-offsets = PackedFloat32Array(0, 0.3, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_ixdgk"]
-gradient = SubResource("Gradient_iku1b")
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_habxo"]
-particle_flag_align_y = true
-direction = Vector3(0, 0.2, -1)
-spread = 65.0
-initial_velocity_min = 2.0
-initial_velocity_max = 5.0
-gravity = Vector3(0, 0, 0)
-damping_min = 4.0
-damping_max = 5.2
-scale_min = 0.15
-scale_max = 0.4
-color_ramp = SubResource("GradientTexture1D_ixdgk")
-anim_offset_max = 1.0
-
-[sub_resource type="Resource" id="Resource_xhh1a"]
-script = ExtResource("1_w7o0s")
-kind = 1
-role = 5
-mesh_name = &"Quad_Card"
-material = ExtResource("4_js7as")
-offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-start = 0.0
-life = 0.35
-spin_degrees_per_second = Vector3(0, 0, 0)
-loop = false
-drawn_fill = Vector2(1, 1)
-faces_camera = false
-random_roll = false
-particle_amount = 8
-particle_process = SubResource("ParticleProcessMaterial_habxo")
-particle_draw_mesh = &"Quad_Card"
-particle_lifetime = 0.35
-explosiveness = 1.0
-local_coords = false
-trail = false
-trail_lifetime = 0.2
-light_color = Color(1, 0.6, 0.25, 1)
-light_energy = 3.0
-light_range = 5.0
-decal_color = Color(1, 1, 1, 1)
-decal_radius = 1.0
-
 [resource]
-script = ExtResource("5_0ymmt")
+script = ExtResource("3_w7o0s")
 id = &"air/bullet_hit"
-layers = Array[ExtResource("1_w7o0s")]([SubResource("Resource_j5l2d"), SubResource("Resource_xbwbs"), SubResource("Resource_xhh1a")])
+layers = Array[ExtResource("1_wxwfv")]([SubResource("Resource_uy8n8")])
 life = 0.0
 loop = false

@@ -173,10 +173,19 @@ func _ready() -> void:
 			_abort_actions()   # a dodge cuts the attack short: no swing carried through the roll
 		if style == &"air_dodge":
 			_air_dodge()
+		elif style == &"step":
+			_step_dodge()
 		elif DODGE_CLIPS.has(style):
 			play_action(DODGE_CLIPS[style], 1.15, true)
 			Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -10.0))
 	_movement.dash_finished.connect(_on_dash_finished)
+	_movement.long_jumped.connect(func() -> void:
+		play_action(&"bend/long_jump", 1.0, true)
+		Sound.play(&"whoosh", _movement.global_position + Vector3.UP, -5.0, 0.1)
+		Vfx.burst(_movement.global_position + Vector3.UP * 0.1, Color(0.6, 0.56, 0.48), 14, 4.0, 0.07, 0.4, -6.0, Vector3.UP, 70.0, true))
+	_movement.vaulted.connect(func() -> void:
+		play_action(&"bend/vault", 1.0, true)
+		Sound.play(&"land", _movement.global_position + Vector3.UP, -8.0, 0.1))
 	# Fire's heat shows on the body (hand flames, embers, flares) — see HeatAura.
 	var heat_aura := HeatAura.new()
 	heat_aura.name = "HeatAura"
@@ -381,6 +390,7 @@ func _update_sway(delta: float) -> void:
 	_sway = _sway.lerp(wanted.limit_length(MAX_SWAY), 1.0 - exp(-14.0 * delta))
 
 func _process(delta: float) -> void:
+	_keep_pace(delta)
 	if _animation_root == null:
 		return
 	_step_lag *= exp(-14.0 * delta)
@@ -388,6 +398,21 @@ func _process(delta: float) -> void:
 	between.origin.y += _step_lag
 	between.basis *= Basis(Vector3.RIGHT, _sway.x) * Basis(Vector3.BACK, _sway.y)
 	_animation_root.global_transform = between * Transform3D(Basis.from_scale(scale)) * _animation_rest
+	if _feet != null:
+		_feet.body_height = get_smooth_position().y
+
+var _slowed: bool = false
+
+## Held in a Stillness (D93), every clip crawls with the body: the tree is stepped by hand meanwhile.
+func _keep_pace(delta: float) -> void:
+	if _animation_tree == null or _movement == null:
+		return
+	var pace := _movement.get_pace()
+	if (pace < 1.0) != _slowed:
+		_slowed = pace < 1.0
+		_animation_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if _slowed else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	if _slowed:
+		_animation_tree.advance(delta * pace)
 
 ## Where the fighter's feet are on screen this frame (cameras and labels follow this, not the 60 Hz body).
 func get_smooth_position() -> Vector3:
@@ -917,6 +942,20 @@ func _toggle_loop(player: AudioStreamPlayer3D, active: bool, sound: StringName, 
 		return null
 	return player if active else null
 
+## The body thrown back by a blow, in world space, and its way home. Only the model: the fighter stands where he stood.
+var _recoil: Vector3 = Vector3.ZERO
+var _recoil_speed: Vector3 = Vector3.ZERO
+const RECOIL_STIFFNESS: float = 260.0
+const RECOIL_DAMPING: float = 24.0
+
+## Jolts the model `far` metres along `way` and catches its clip for `hold` seconds (HitFeel).
+func recoil(way: Vector3, far: float, hold: float) -> void:
+	if _dead:
+		return
+	_recoil = (_recoil + way * far).limit_length(0.55)
+	_recoil_speed = Vector3.ZERO
+	hold_pose(hold)
+
 func _squash(target_scale: Vector3, duration: float) -> void:
 	if _squash_tween != null and _squash_tween.is_valid():
 		_squash_tween.kill()
@@ -925,6 +964,32 @@ func _squash(target_scale: Vector3, duration: float) -> void:
 	_squash_tween.tween_property(self, "scale", Vector3.ONE, duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 var _screw_left: float = 0.0
+
+const STEP_SOUNDS: Dictionary = {&"fire": &"fire_dash", &"water": &"water_splash", &"earth": &"stone_slide", &"air": &"wind_gust",
+	&"lightning": &"lightning_blink", &"shadow": &"shadow_whoosh", &"steel": &"steel_swing"}
+
+## The element's own dodge along the ground (CharacterMovement.DODGES), with what it leaves behind.
+func _step_dodge() -> void:
+	var element_id := DuelFx.element_id(_movement)
+	play_action(StringName("bend/dg_%s" % element_id), 1.0, true)
+	var travel := Vector3(_movement.velocity.x, 0.0, _movement.velocity.z).normalized()
+	if travel.is_zero_approx():
+		travel = -_movement.global_basis.z
+	var low := _movement.global_position + Vector3.UP * 0.35
+	Sound.play(STEP_SOUNDS.get(element_id, &"whoosh"), low, -5.0, 0.1)
+	DuelFx.trail(_movement, PackedStringArray(["foot_l", "foot_r"]) if element_id != &"lightning" else PackedStringArray(["hand_l", "hand_r"]),
+			_movement.get_dodge_seconds() + 0.1, ElementFx.color_of(element_id), 0.24)
+	VfxSpawner.play_at("%s/spray" % element_id, low, 1.3, -travel)
+	match element_id:
+		&"fire":
+			VfxSpawner.play_at("fire/fist_burst_heavy", low - travel * 0.3, 1.2, -travel)
+		&"earth":
+			Vfx.rock_spikes(_movement.global_position - travel * 0.6, 0.5, 3, Color(0.45, 0.37, 0.28), 0.6, 0.3)
+		&"lightning":
+			var from := _movement.global_position + Vector3.UP
+			VfxSpawner.play_at("lightning/pop", from, 1.0)
+			LightningArc.strike(from, from + travel * 4.6, ElementFx.color_of(element_id), 0.2, 0.06)
+
 
 ## Element air dodges: Fire blasts flame from its hands, Air screws through the air,
 ## Water rides a jet of water, Earth tucks and twists through a spray of rock.
@@ -991,8 +1056,10 @@ func _update_screw(delta: float) -> void:
 	_screw_left = maxf(_screw_left - delta, 0.0)
 	var angle := TAU * SCREW_TURNS * smoothstep(0.0, 1.0, 1.0 - _screw_left / SCREW_SECONDS) if _screw_left > 0.0 else 0.0
 	rotation.z = angle
+	_recoil_speed -= (_recoil * RECOIL_STIFFNESS + _recoil_speed * RECOIL_DAMPING) * minf(delta, 0.03)
+	_recoil += _recoil_speed * minf(delta, 0.03)
 	var pivot := Vector3.UP * 1.0
-	position = (pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO) + Vector3.UP * _visual_y
+	position = _movement.global_basis.inverse() * _recoil + (pivot - transform.basis.orthonormalized() * pivot if _screw_left > 0.0 else Vector3.ZERO) + Vector3.UP * _visual_y
 
 ## Wading sink / surfing lift applied to the model (CharacterMovement.get_visual_offset, eased).
 var _visual_y: float = 0.0
@@ -1013,9 +1080,29 @@ func _update_lean(delta: float) -> void:
 	var target := clampf(-yaw_rate * lean_per_turn_speed * speed_factor, -max_lean_radians, max_lean_radians) if grounded else 0.0
 	rotation.z = lerpf(rotation.z, target, 1.0 - exp(-10.0 * delta))
 
+## Less than this is burning and the like: no blow, so no flash and no flinch.
+const TICK_DAMAGE: float = 1.5
 ## How white a fighter turns on a hit, and with "Reduce flashes" on.
 const HIT_FLASH: float = 0.75
 const REDUCED_HIT_FLASH: float = 0.2
+
+var _wash_material: StandardMaterial3D
+
+## Washes the whole fighter in `color` for `hold` seconds, then lets it dry over `fade`: held in a Stillness, or about to strike.
+func wash(color: Color, hold: float, fade: float) -> void:
+	if _wash_material == null:
+		_wash_material = _flash_material.duplicate() as StandardMaterial3D
+	_wash_material.albedo_color = color
+	for mesh in _character_meshes:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = _wash_material
+	var tween := create_tween()
+	tween.tween_interval(hold)
+	tween.tween_property(_wash_material, "albedo_color:a", 0.0, fade)
+	tween.tween_callback(func() -> void:
+		for mesh in _character_meshes:
+			if is_instance_valid(mesh) and mesh.material_overlay == _wash_material:
+				mesh.material_overlay = null)
 
 func _flash_hit() -> void:
 	for mesh in _character_meshes:
@@ -1325,6 +1412,47 @@ func play_action(animation_name: StringName, speed: float = 1.0, full_body: bool
 		_update_action_legs()
 	return true
 
+var _pose_hold: Tween
+const CATCH_UP: float = 1.9
+
+## Holds the playing clip almost still for `seconds`: a blow biting into its target (DuelFx.bite).
+func hold_pose(seconds: float) -> void:
+	if _animation_tree == null or _dead:
+		return
+	for layer: String in ["Action", "Full"]:
+		if bool(_animation_tree.get("parameters/%s/active" % ("Action" if layer == "Action" else "FullAction"))):
+			var scale_path := "parameters/%sSpeed/scale" % layer
+			var speed := float(_animation_tree.get(scale_path))
+			if speed <= 0.06:
+				continue
+			_animation_tree.set(scale_path, 0.05)
+			_pose_hold = create_tween()
+			_pose_hold.tween_interval(seconds)
+			# Then it springs on and catches up, so the next blow of the clip still lands on time.
+			_pose_hold.tween_callback(func() -> void:
+				if float(_animation_tree.get(scale_path)) <= 0.06:
+					_animation_tree.set(scale_path, speed * CATCH_UP))
+			_pose_hold.tween_interval(seconds / (CATCH_UP - 1.0))
+			_pose_hold.tween_callback(func() -> void:
+				if is_equal_approx(float(_animation_tree.get(scale_path)), speed * CATCH_UP):
+					_animation_tree.set(scale_path, speed))
+
+## Speeds the held clips go back to: a falling slam waits, raised, until it touches down (DuelStrikeExecutor).
+var _paused_speeds: Dictionary = {}
+
+func pause_pose(on: bool) -> void:
+	if _animation_tree == null:
+		return
+	if on and _paused_speeds.is_empty():
+		for path: String in ["parameters/ActionSpeed/scale", "parameters/FullSpeed/scale"]:
+			_paused_speeds[path] = float(_animation_tree.get(path))
+			_animation_tree.set(path, 0.02)
+	elif not on:
+		for path: String in _paused_speeds:
+			if float(_animation_tree.get(path)) <= 0.03:   # another clip may have started since
+				_animation_tree.set(path, _paused_speeds[path])
+		_paused_speeds.clear()
+
 ## Quick, so a fast strike still reaches full stretch.
 const ACTION_HALFLIFE: float = 0.04
 ## Long holds keep the idle's living legs instead of the clip's still ones.
@@ -1346,6 +1474,12 @@ func _update_action_legs() -> void:
 		_smoother.request()
 
 ## Cuts any playing action clip short (held abilities call this when they end).
+## Lets go of a held clip whose name starts with `prefix`.
+func end_clip(prefix: String) -> void:
+	if _animation_tree != null and String(_action_clip.animation).begins_with(prefix) and bool(_animation_tree.get("parameters/Action/active")):
+		_smoother.request(ACTION_HALFLIFE)
+		_animation_tree.set("parameters/Action/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+
 func stop_actions() -> void:
 	_abort_actions()
 
@@ -1355,6 +1489,8 @@ func _on_dash_finished(style: StringName) -> void:
 	if _animation_tree == null or not bool(_animation_tree.get("parameters/FullAction/active")):
 		return
 	var moving := _movement.get_move_direction().length_squared() > 0.01 or Vector2(_movement.velocity.x, _movement.velocity.z).length() > 2.0
+	if style == &"tech":
+		return   # an ability's own dash: its clip goes on
 	if style == &"air_dodge" and not _movement.is_grounded():
 		return  # finish the air dodge pose while still airborne
 	if moving or style in [&"pose", &"roll"]:
@@ -1482,9 +1618,10 @@ func is_sword_stance() -> bool:
 	return _sword_stance
 
 ## The pose shown now has both hands on the greatsword: its swings, stance and runs, not rolls or bare-handed casts.
+const ONE_HANDED_SWORD: Array[StringName] = [&"bend/st_splinter", &"bend/st_thousand"]
 func has_both_hands_on_sword() -> bool:
 	if bool(_animation_tree.get("parameters/FullAction/active")):
-		return _full_clip.animation.begins_with("mixamo/GS_")
+		return _full_clip.animation.begins_with("mixamo/GS_") or _full_clip.animation.begins_with("bend/st_") and not _full_clip.animation in ONE_HANDED_SWORD
 	if bool(_animation_tree.get("parameters/Action/active")):
 		return _action_clip.animation.begins_with("mixamo/GS_")
 	return _sword_stance and _playback.get_current_node() in [STATE_GROUND, STATE_STOP, STATE_TURN]
@@ -1495,7 +1632,18 @@ func get_idle_clip() -> StringName:
 ## Elements whose idle comes from another library (playtest 2026-12-19: Water folds her arms).
 const IDLE_OVERRIDES: Dictionary = {&"water": &"ual2/Idle_FoldArms"}
 
+## This one fighter's own way of standing, whatever the element (Master Oru).
+var own_idle: StringName = &"":
+	set(value):
+		own_idle = value
+		if value != &"" and _source_player != null and _source_player.has_animation(value):
+			_source_player.get_animation(value).loop_mode = Animation.LOOP_LINEAR
+		if _idle_node != null:
+			_idle_node.animation = _idle_for(_model_element)
+
 func _idle_for(element_id: StringName) -> StringName:
+	if own_idle != &"" and _source_player != null and _source_player.has_animation(own_idle):
+		return own_idle
 	if IDLE_OVERRIDES.has(element_id) and _source_player != null and _source_player.has_animation(IDLE_OVERRIDES[element_id]):
 		return IDLE_OVERRIDES[element_id]
 	var clip := StringName("mixamo/Idle_%s" % element_id)
@@ -1697,8 +1845,9 @@ func _update_awareness(delta: float) -> void:
 	var composed := not _movement.is_knocked_down() and not _movement.is_launched() and not _movement.is_wall_splatted() \
 		and not _movement.is_shoved() and not _movement.is_frozen()
 	_face.frozen = _movement.is_frozen()
+	_feet.solid_floor = not _movement.is_wading()
 	_feet.on_ground = composed and _movement.is_grounded() and not _movement.is_wading() and not _movement.is_skating() \
-		and state in [STATE_GROUND, STATE_JUMP_LAND, STATE_STOP, STATE_TURN]
+		and (state in [STATE_GROUND, STATE_JUMP_LAND, STATE_STOP, STATE_TURN] or _movement.is_on_floor() and _movement.velocity.y <= 0.1 and state in [STATE_JUMP_START, STATE_JUMP])
 	_feet.standing = state == STATE_GROUND and _ground_blend < 0.1 and not bool(_animation_tree.get("parameters/FullAction/active"))
 	_watch_left -= delta
 	if _watch_left <= 0.0:
@@ -1725,7 +1874,7 @@ func _bend_from(amount: float, source: Node) -> void:
 
 ## Async: waits a physics frame so the hit's knockback (and so its direction) is known.
 func _on_damaged(amount: float, source: Node) -> void:
-	if _animation_tree == null:
+	if _animation_tree == null or amount < TICK_DAMAGE:
 		return
 	_flash_hit()
 	_bend_from(amount, source)
@@ -1733,7 +1882,7 @@ func _on_damaged(amount: float, source: Node) -> void:
 	# The hit fighter alone squashes from the blow (stronger for bigger hits); time never stops,
 	# so they can still dodge out of the next attack (no hitstop, D40).
 	if amount >= 4.0 and _screw_left <= 0.0:
-		var squash := clampf(0.04 + amount * 0.003, 0.05, 0.12)
+		var squash := clampf(0.06 + amount * 0.005, 0.08, 0.2)
 		_squash(Vector3(1.0 + squash * 0.6, 1.0 - squash, 1.0 + squash * 0.6), 0.32)
 	if _movement != null and (_movement.is_knocked_down() or _movement.is_launched() or _movement.is_wall_splatted()):
 		return

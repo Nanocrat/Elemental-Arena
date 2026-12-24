@@ -30,6 +30,7 @@ const SPECIAL_ABILITY_ID: StringName = &"q"
 
 func _ready() -> void:
 	if ability_controller != null:
+		ability_controller.overdraws = true
 		ability_controller.ability_rejected.connect(_on_ability_rejected)
 	if health != null:
 		health.depleted.connect(_on_depleted)
@@ -57,11 +58,17 @@ var _remembered: StringName = &""
 var _remembered_left: float = 0.0
 ## The key was already let go: fire as a tap, don't wait for a release that has been and gone.
 var _remembered_released: bool = false
+var _catch_down: bool = false
 const DODGE_PRESS: StringName = &"dodge"
 
+## A press while still committed to a move waits this long for the blow to land; one made earlier fumbles the link (D93).
+const LINK_MEMORY: float = 0.22
+
 func _remember(press: StringName) -> void:
+	var early := press != DODGE_PRESS and ability_controller != null and ability_controller.get_refusal(ability_controller.version_for_now(press)) == &"committed"
+	if not (early and not _remembered.is_empty() and _remembered_left > 0.0):   # mashing doesn't buy more time
+		_remembered_left = LINK_MEMORY if early else PRESS_MEMORY
 	_remembered = press
-	_remembered_left = PRESS_MEMORY
 	_remembered_released = false
 
 func _update_remembered(delta: float) -> void:
@@ -69,13 +76,19 @@ func _update_remembered(delta: float) -> void:
 		return
 	_remembered_left -= delta
 	if _remembered == DODGE_PRESS:
-		if movement.get_dodge_cooldown_remaining() <= 0.0:
+		var stunned := movement.is_staggered() and not movement.is_knocked_down()
+		if stunned and _remembered_left <= 0.0:
+			_remembered = &""
+		elif not stunned and movement.get_dodge_cooldown_remaining() <= 0.0:
 			_remembered = &""
 			movement.dodge()
 	elif _remembered_left <= 0.0 or not _must_wait(_remembered):
 		# Free to go, or out of patience: then it casts over the wind-up, or is refused as before.
 		var press := _remembered
 		_remembered = &""
+		if ability_controller.get_refusal(ability_controller.version_for_now(press)) == &"committed":
+			ability_controller.fumble()
+			return
 		if _remembered_released:
 			use_ability(press)
 			ability_controller.release_ability(press, aim_provider.get_aim_context())
@@ -84,7 +97,9 @@ func _update_remembered(delta: float) -> void:
 
 ## Whether pressing `ability_id` now should wait a moment rather than fire or fail.
 func _must_wait(ability_id: StringName) -> bool:
-	match ability_controller.get_refusal(ability_id):
+	match ability_controller.get_refusal(ability_controller.version_for_now(ability_id)):
+		&"committed":
+			return true
 		&"":
 			var ability := ability_controller.get_ability(ability_id)
 			return basic_attack_combo != null and not ability.urgent and basic_attack_combo.is_winding_up() \
@@ -141,11 +156,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _handle_ability_event(event):
 		return
 	elif movement != null and event.is_action_pressed("jump"):
-		movement.jump()
+		var duel := Duelist.of(movement)
+		if duel == null or not duel.try_chase():
+			movement.jump()
+	elif event.is_action_released("catch"):
+		_catch_down = false
+		var guard := Duelist.of(movement)
+		if guard != null:
+			guard.release_guard()
+	elif movement != null and event.is_action_pressed("catch") and not _catch_down:
+		_catch_down = true   # a trigger reports every small movement as another press
+		var catcher := Duelist.of(movement)
+		if catcher != null:
+			catcher.press_guard()
 	elif movement != null and event.is_action_released("jump"):
 		movement.release_jump()
 	elif movement != null and event.is_action_pressed("dodge"):
-		if movement.get_dodge_cooldown_remaining() > 0.0 and movement.get_dodge_cooldown_remaining() <= PRESS_MEMORY:
+		var wait := movement.get_dodge_cooldown_remaining()
+		if movement.is_staggered() and not movement.is_knocked_down():
+			wait = maxf(wait, movement.get_stagger_left())
+		if wait > 0.0 and wait <= PRESS_MEMORY:
 			_remember(DODGE_PRESS)
 		else:
 			movement.dodge()
@@ -179,7 +209,7 @@ func _press_ability(ability_id: StringName) -> void:
 	_cast_or_place(ability_id)
 
 func _cast_or_place(ability_id: StringName) -> void:
-	var ability := ability_controller.get_ability(ability_id)
+	var ability := ability_controller.get_ability(ability_controller.version_for_now(ability_id))
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	var quick := settings != null and bool(settings.get("quick_cast"))
 	# Held ultimates aim themselves while the key is down (UltimateExecutor), so they start on the press.
@@ -278,7 +308,7 @@ func _on_depleted() -> void:
 		movement.set_input_locked(true)
 
 func _on_ability_rejected(ability: AbilityDefinition, reason: StringName) -> void:
-	if reason in [&"cooldown", &"dead", &"staggered", &"overheated", &"already_active", &"locked"]:
+	if reason in [&"cooldown", &"dead", &"staggered", &"overheated", &"already_active", &"locked", &"committed"]:
 		return
 	var ability_name := ability.display_name if ability != null else "Ability"
 	print("%s rejected: %s" % [ability_name, reason])

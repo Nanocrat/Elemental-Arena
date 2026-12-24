@@ -282,7 +282,7 @@ func _test_socket_follows_hand() -> void:
 ## Every map's environment glows only past the HDR threshold (effect cores), with no whole-scene
 ## bloom, so the toon fighters never glow.
 func _test_glow() -> void:
-	for map in ["arena", "caldera", "dojo_v2", "harbor", "verdant_art"]:
+	for map in ["arena", "colosseum_art", "caldera", "dojo_v3", "harbor", "frostbound_art", "verdant_art"]:
 		var path := "res://scenes/arenas/%s_environment.tscn" % map
 		var scene := (load(path) as PackedScene).instantiate()
 		var world := scene as WorldEnvironment if scene is WorldEnvironment else scene.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment

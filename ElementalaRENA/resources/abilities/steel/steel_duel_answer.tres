@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.62, 0.78, 1, 1)
+impact_color = Color(0.62, 0.78, 1, 1)
+tint = Color(0.62, 0.78, 1, 1)
+ability_id = &"duel_answer"
+display_name = "Already Over"
+description = "One step, one line. They find out when you straighten up."
+cast_animation = &"bend/an_steel"
+cast_animation_speed = 1.0
+cast_full_body = true
+cooldown_seconds = 0.0
+duration = 1.0
+catchable = false
+cast_sound = &"steel_swing"
+hit_feel = 1.6
+pick_cone = 60.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.4
+sword_move = true
+beats = Array[Dictionary]([
+{"t": 0.17, "do": "blink", "to": "behind", "dist": 2.2},
+{"t": 0.2, "do": "hit", "dmg": 6, "r": 1.8, "link": 0.65, "sound": "metal_impact", "from": "target"},
+{"t": 0.19, "do": "fx", "id": "steel/crescent", "s": 2.0, "f": 0, "u": 1.1, "from": "target"},
+{"t": 0.62, "do": "hit", "dmg": 22, "r": 1.9, "kb": 2, "stun": 0.4, "kd": 0.8, "feel": 2.2, "sound": "metal_impact", "from": "target"},
+{"t": 0.61, "do": "fx", "id": "steel/crescent", "s": 2.6, "f": 0, "u": 1.1, "yaw": 0, "from": "target"},
+{"t": 0.61, "do": "fx", "id": "steel/crescent", "s": 2.6, "f": 0, "u": 1.1, "yaw": 90, "from": "target"},
+{"t": 0.62, "do": "fx", "id": "steel/hit_accent", "s": 1.6, "f": 0, "u": 1.1, "from": "target"},
+{"t": 0.62, "do": "shake", "s": 0.6},
+{"t": 0.6, "do": "sound", "id": "blade_ring", "db": 0}
+])

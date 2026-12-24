@@ -13,6 +13,7 @@ const LIGHTNING: int = 4
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	await _run()
 	if _failures == 0:
 		print("Roster tests passed.")
@@ -23,7 +24,6 @@ func _run() -> void:
 	await _test_earth()
 	await _test_air()
 	await _test_lightning_and_fire()
-	await _test_kindle()
 	_test_budgets()
 	await _test_fresh_dodge()
 	_test_double_jumps()
@@ -273,36 +273,7 @@ func _test_lightning_and_fire() -> void:
 	await _close(parts)
 
 ## The approved budgets: five stats summing to 30 for every fighter.
-## Fire's Kindle (C, playtest 2026-12-19): warm up, then no heat and +25% damage for 6 s.
-func _test_kindle() -> void:
-	var parts := await _arena(FIRE, EARTH)
-	var player := parts[1] as CharacterMovement
-	var rival := parts[2] as CharacterMovement
-	var abilities := player.get_node("AbilityController") as AbilityController
-	var kindle := abilities.get_ability(&"c") as KindleDefinition
-	_check(kindle != null and kindle.display_name == "Kindle", "Fire C is Kindle (Meteor is gone)")
-	if kindle == null:
-		await _close(parts)
-		return
-	var health := HealthComponent.find_on(rival)
-	var before := health.current_health
-	DamageService.apply_hit(rival, 10.0, player, Vector3.FORWARD)
-	var plain := before - health.current_health
-	_check(abilities.begin_ability(&"c", AimContext.new(player.global_position, Vector3.FORWARD)), "Kindle casts")
-	await get_tree().create_timer(kindle.warmup_seconds * 0.5).timeout
-	_check(not abilities.heat_free, "nothing yet while he heats up")
-	await get_tree().create_timer(kindle.warmup_seconds * 0.5 + 0.2).timeout
-	abilities.heat = 0.0
-	abilities.add_heat(40.0)
-	_check(abilities.heat_free and is_zero_approx(abilities.heat), "after the warm-up nothing adds heat")
-	before = health.current_health
-	DamageService.apply_hit(rival, 10.0, player, Vector3.FORWARD)
-	var boosted := before - health.current_health
-	_check(is_equal_approx(boosted, plain * kindle.damage_bonus), "and he hits 25%% harder (%.1f vs %.1f)" % [boosted, plain])
-	await get_tree().create_timer(kindle.buff_seconds).timeout
-	_check(not abilities.heat_free and not player.has_meta(&"damage_dealt_bonus"), "the buff ends after 6 s")
-	await _close(parts)
-
+## The approved budgets: five stats summing to 30 for every fighter.
 func _test_budgets() -> void:
 	for index in range(MatchSettings.ELEMENT_IDS.size()):
 		var element := load("res://resources/elements/%s.tres" % MatchSettings.ELEMENT_IDS[index]) as ElementDefinition
@@ -345,7 +316,7 @@ func _test_double_jumps() -> void:
 ## A fresh Stone Wall owned by `player`, standing at `ground` and facing `facing`.
 func _wall(arena: Node, player: Node3D, ground: Vector3, facing: Vector3) -> StoneWall:
 	var wall := StoneWall.new()
-	wall.configure(player, load("res://resources/abilities/earth_stone_wall.tres") as StoneWallDefinition, ground, facing)
+	wall.configure(player, load("res://resources/abilities/earth/earth_stone_wall.tres") as StoneWallDefinition, ground, facing)
 	arena.add_child(wall)
 	return wall
 
@@ -449,47 +420,13 @@ func _test_updraft_blast() -> void:
 	_check(flat.length() > 2.5 and rival.global_position.z < start.z, "Updraft blasts a fighter beside it away (%.1f m)" % flat.length())
 	await _close(parts)
 
-## The AI uses the timing moves the range bands skip: Stone Command, Blink, Tide Guard; and in
+## The AI uses the timing moves the range bands skip; and in
 ## crowds it sticks to a target and finishes weak ones.
 func _test_ai_special_moves() -> void:
-	# Earth bot shoves its wall into the player standing behind it.
-	var parts := await _arena(FIRE, EARTH)
-	var arena := parts[0] as Node
-	var player := parts[1] as CharacterMovement
+	# Every bot can double-jump now.
+	var parts := await _arena(FIRE, WATER)
 	var rival := parts[2] as CharacterMovement
 	var brain := rival.get_node("AIFighterBrain") as AIFighterBrain
-	brain.tactic_chance = 1.0
-	brain.target = player
-	brain.aim_provider.target = player
-	var wall := _wall(arena, rival, Vector3(0.0, 0.0, 1.5), Vector3.BACK)
-	await get_tree().create_timer(0.4).timeout
-	var health := HealthComponent.find_on(player)
-	var toward := (player.global_position - rival.global_position)
-	toward.y = 0.0
-	_check(brain.call("_special_moves", toward.length(), toward.normalized()), "Earth AI uses Stone Command on a wall between it and its target")
-	await get_tree().create_timer(0.6).timeout
-	_check(health.current_health < health.maximum_health and (not is_instance_valid(wall) or wall.is_queued_for_deletion()), "and the wall crashes into the target")
-	await _close(parts)
-	# Lightning bot blinks in from far away.
-	parts = await _arena(FIRE, LIGHTNING)
-	player = parts[1] as CharacterMovement
-	rival = parts[2] as CharacterMovement
-	brain = rival.get_node("AIFighterBrain") as AIFighterBrain
-	brain.tactic_chance = 1.0
-	brain.target = player
-	rival.global_position = player.global_position + Vector3(0.0, 0.0, -20.0)
-	await get_tree().create_timer(0.2).timeout
-	var before := rival.global_position.distance_to(player.global_position)
-	toward = player.global_position - rival.global_position
-	toward.y = 0.0
-	brain.call("_special_moves", toward.length(), toward.normalized())
-	await get_tree().create_timer(0.5).timeout
-	_check(rival.global_position.distance_to(player.global_position) < before - 3.0, "Lightning AI blinks to close a long gap")
-	await _close(parts)
-	# Every bot can double-jump now.
-	parts = await _arena(FIRE, WATER)
-	rival = parts[2] as CharacterMovement
-	brain = rival.get_node("AIFighterBrain") as AIFighterBrain
 	var air_jumps := [0]
 	rival.air_jump_started.connect(func() -> void: air_jumps[0] += 1)
 	brain.call("_double_jump")
@@ -500,11 +437,13 @@ func _test_ai_special_moves() -> void:
 	_check(air_jumps[0] == 1, "a Water bot double-jumps (%d)" % air_jumps[0])
 	await _close(parts)
 
-	# Earth bot raises Boulder Shield against a shot.
-	parts = await _arena(FIRE, EARTH)
+	# Air bot walks the circle round a shot.
+	parts = await _arena(FIRE, AIR)
 	rival = parts[2] as CharacterMovement
 	brain = rival.get_node("AIFighterBrain") as AIFighterBrain
-	_check(brain.call("_try_guard"), "Earth AI raises Boulder Shield against an incoming shot")
+	rival.global_position = (parts[1] as Node3D).global_position + Vector3(0.0, 0.0, -6.0)
+	await get_tree().physics_frame
+	_check(brain.call("_try_guard"), "Air AI walks round an incoming shot")
 	await _close(parts)
 
 ## Owner (2026-12-11): Air and Fire front-flip when double-jumping forward and back-flip when
@@ -568,10 +507,10 @@ func _check(condition: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 		print("FAIL: ", label)
 
-## Owner rule (2026-12-11): basic-attack combo hits never stun, launch, knock down or shove; only abilities do.
+## Basic-attack hits never launch, knock down or shove, and stun only by their own auto_hitstun_seconds (D95; this retired one has none).
 func _test_basic_attacks_dont_stun() -> void:
 	for element_name in ["fire", "water", "earth", "air", "lightning", "shadow"]:
-		var combo := load("res://resources/abilities/%s_basic_combo.tres" % element_name) as BasicAttackComboDefinition
+		var combo := load("res://resources/abilities/{0}/{0}_basic_combo.tres".format([element_name])) as BasicAttackComboDefinition
 		var all_basic := combo != null and not combo.attacks.is_empty()
 		if combo != null:
 			for attack in combo.attacks:
@@ -581,7 +520,7 @@ func _test_basic_attacks_dont_stun() -> void:
 	var player := parts[1] as CharacterMovement
 	var rival := parts[2] as CharacterMovement
 	var health := HealthComponent.find_on(rival)
-	var finisher := load("res://resources/abilities/earth_rock_3.tres") as AbilityDefinition
+	var finisher := load("res://resources/abilities/earth/earth_rock_3.tres") as AbilityDefinition
 	var before := health.current_health
 	DamageService.apply_ability_hit(rival, 10.0, player, Vector3(0, 0, -1), finisher)
 	await get_tree().physics_frame

@@ -1,97 +1,135 @@
 class_name PlateButton
 extends Button
-## Menu button in the HUD's tile language: a diamond bullet and serif caps on a dark rounded
-## tile; hovered or focused (or always, for call-to-action buttons) it lights up in its accent
-## colour (see _draw).
-## The text is drawn here, so `text` stays the real button text for code and tests.
+## A word in ink. Focused, hovered or chosen, a brush stroke in its accent is painted behind it;
+## left, the stroke dries away. The words are drawn here, so `text` stays the real button text
+## for code and tests.
 
-## Plate and bullet colour. Element select swaps it live.
-var accent: Color = UiKit.CRIMSON:
+const PAINT_SECONDS: float = 0.20
+const DRY_SECONDS: float = 0.28
+## From the left edge to the first letter; the stroke starts further out.
+const INSET: float = 18.0
+
+## The stroke's colour. Screens swap it live.
+var accent: Color = InkKit.INK:
 	set(value):
 		accent = value
 		queue_redraw()
-## Always show the plate (SELECT / FIGHT); otherwise only when highlighted.
-var always_lit: bool = false
-## Centre the text (call-to-action buttons) instead of leaving it after the bullet.
+## The pick of a group: keeps its stroke without focus.
+var chosen: bool = false:
+	set(value):
+		chosen = value
+		queue_redraw()
 var centered: bool = false
-var font_size: int = 22
+var font_size: int = 26
+var title: bool = true
+## Off for lists where moving the mouse across must not change anything: hovering then only
+## hints at the stroke.
+var hover_focuses: bool = true
 
-var _glow: float = 0.0
+var _stroke: InkBar
+var _painted: float = 0.0
+var _dried: float = 0.0
+var _lit: float = 0.0
+var _hint: float = 0.0
+var _press: float = 0.0
 var _drawn_text: String = ""
 
-func _init(label_text: String = "", plate_accent: Color = UiKit.CRIMSON, text_size: int = 22, lit: bool = false) -> void:
+func _init(label_text: String = "", text_size: int = 26, stroke_accent: Color = InkKit.INK) -> void:
 	text = label_text
-	accent = plate_accent
+	accent = stroke_accent
 	font_size = text_size
-	always_lit = lit
-	centered = lit
 	focus_mode = Control.FOCUS_ALL
 	flat = true
-	custom_minimum_size = Vector2(300, 46)
-	var empty := StyleBoxEmpty.new()
-	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		add_theme_stylebox_override(state, empty)
-	for color_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
-		add_theme_color_override(color_name, Color.TRANSPARENT)
-	pressed.connect(func() -> void: Sound.play(&"ui_click"))
+	clip_text = true   # its width comes from _least_size, not from the hidden text
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	silence(self)
+	_drawn_text = label_text
+	ready.connect(func() -> void: custom_minimum_size = _least_size())
+	_stroke = InkBar.new()
+	_stroke.track = 0.0
+	_stroke.wet = 1.0
+	_stroke.stroke_seed = absi(hash(label_text)) % 40
+	_stroke.show_behind_parent = true
+	_stroke.visible = false
+	add_child(_stroke)
+	pressed.connect(func() -> void:
+		_press = 1.0
+		Sound.play(&"ui_click"))
 	mouse_entered.connect(func() -> void:
+		if disabled:
+			return
 		Sound.play(&"ui_hover", null, -6.0, 0.0)
-		grab_focus())
+		if hover_focuses:
+			grab_focus())
 	focus_entered.connect(func() -> void: Sound.play(&"ui_hover", null, -6.0, 0.0))
 
+## Takes away a button's own look: it draws itself.
+static func silence(button: Button) -> void:
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, empty)
+	for color_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, Color.TRANSPARENT)
+
+func font() -> Font:
+	return InkKit.title_font() if title else InkKit.body_font()
+
+func words_width() -> float:
+	return font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+func _least_size() -> Vector2:
+	return Vector2(words_width() + INSET * 2.0, font_size * 1.55)
+
 func is_lit() -> bool:
-	return always_lit or has_focus() or is_hovered()
+	return not disabled and (chosen or has_focus())
 
 func _process(delta: float) -> void:
+	var step := delta / maxf(Engine.time_scale, 0.01)
 	if text != _drawn_text:
 		_drawn_text = text
+		custom_minimum_size = _least_size()
 		queue_redraw()
-	var target := 1.0 if is_lit() else 0.0
-	if not is_equal_approx(_glow, target):
-		_glow = move_toward(_glow, target, delta * 7.0)
-		queue_redraw()
-
-## HUD tile look (2026-12-10): a dark translucent rounded tile like the ability slots; lit = a
-## brighter tile, a filled accent diamond and a thin accent bar along the bottom that grows
-## (as a cooldown bar refills); call-to-action buttons (always_lit) add a hairline outline.
-func _draw() -> void:
-	var h := size.y
-	var font := UiKit.title_font()
 	var lit := is_lit()
-	var tile := StyleBoxFlat.new()
-	tile.bg_color = Color(0.035, 0.035, 0.05, 0.34 + 0.3 * _glow)
-	tile.set_corner_radius_all(8)
-	tile.anti_aliasing = true
-	if always_lit:
-		tile.set_border_width_all(1)
-		tile.border_color = Color(accent.lightened(0.3), 0.45 + 0.45 * _glow)
-	draw_style_box(tile, Rect2(Vector2.ZERO, size))
-	var bar_width := (size.x - 28.0) * (0.0 if not always_lit else 0.25) + (size.x - 28.0) * (0.75 if always_lit else 1.0) * _glow
-	if bar_width > 0.5:
-		draw_rect(Rect2(14.0, h - 4.0, bar_width, 2.0), Color(accent.lightened(0.2), 0.5 + 0.5 * _glow))
-	var text_color := Color.WHITE if lit else Color(UiKit.TEXT, 0.72 if not disabled else 0.35)
-	var baseline := h * 0.5 + font_size * 0.34
-	var bullet_x := 14.0
-	var text_x := bullet_x + 20.0
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var width := size.x - text_x - 8.0
-	if centered:
-		text_x = (size.x - text_width) * 0.5 + 10.0
-		bullet_x = text_x - 20.0
-		width = text_width + 4.0
-	_diamond(Vector2(bullet_x + 5.0, h * 0.5 - 1.0), 4.5, lit)
-	draw_string(font, Vector2(text_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, text_color)
+	var hint := 1.0 if is_hovered() and not lit and not disabled else 0.0
+	var before := [_painted, _dried, _lit, _hint, _press]
+	if lit:
+		if _dried > 0.0 or _painted <= 0.0:
+			_painted = 0.0
+			_dried = 0.0
+		_painted = minf(_painted + step / PAINT_SECONDS, 1.0)
+	elif _painted > 0.0:
+		_dried = minf(_dried + step / DRY_SECONDS, 1.0)
+		if _dried >= 1.0:
+			_painted = 0.0
+	_lit = move_toward(_lit, 1.0 if lit else 0.0, step / 0.14)
+	_hint = move_toward(_hint, hint, step / 0.14)
+	_press = maxf(_press - step * 5.0, 0.0)
+	if before != [_painted, _dried, _lit, _hint, _press]:
+		_fit_stroke()
+		queue_redraw()
 
-func _diamond(center: Vector2, radius: float, filled: bool) -> void:
-	var points := PackedVector2Array([center + Vector2(0, -radius), center + Vector2(radius, 0), center + Vector2(0, radius), center + Vector2(-radius, 0)])
-	if filled:
-		draw_colored_polygon(points, accent.lightened(0.35))
-	points.append(points[0])
-	draw_polyline(points, accent.lightened(0.35) if filled else Color(UiKit.TEXT_DIM, 0.7), 1.2, true)
+func _fit_stroke() -> void:
+	_stroke.visible = _painted > 0.0
+	if not _stroke.visible:
+		return
+	var width := minf(words_width() + 62.0, size.x + 40.0)
+	var left := (size.x - width) * 0.5 if centered else INSET - 26.0
+	var tall := font_size * 1.72 * (1.0 - 0.10 * _press)
+	_stroke.size = Vector2(width, tall)
+	_stroke.position = Vector2(left, (size.y - tall) * 0.5)
+	_stroke.dried = _dried
+	_stroke.show_values(1.0 - pow(1.0 - _painted, 3.0), 0.0, 0.0, accent)
 
-## A rectangle with pointed left and right ends.
-static func _hex(rect: Rect2, point: float) -> PackedVector2Array:
-	var p := rect.position
-	var s := rect.size
-	return PackedVector2Array([p + Vector2(point, 0), p + Vector2(s.x - point, 0), p + Vector2(s.x, s.y * 0.5),
-		p + Vector2(s.x - point, s.y), p + Vector2(point, s.y), p + Vector2(0, s.y * 0.5)])
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _stroke != null:
+		_fit_stroke()
+
+func _draw() -> void:
+	var color := InkKit.INK.lerp(InkKit.lettering_on(accent), _lit)
+	if disabled:
+		color = Color(InkKit.INK, 0.35)
+	var x := (size.x - words_width()) * 0.5 if centered else INSET + 4.0 * _lit
+	var base := size.y * 0.5 + font_size * 0.34 + _press * 1.5
+	if _hint > 0.0:
+		InkKit.flick(self, Vector2(x, base + 6.0), Vector2(x + words_width() * _hint + 6.0, base + 5.0), 4.0, Color(InkKit.WASH, _hint))
+	draw_string(font(), Vector2(x, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

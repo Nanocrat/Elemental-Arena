@@ -1,22 +1,52 @@
 # HUD and Menus
 
-- **In-match HUD ("Stillness", D77, 2026-12-22):** ink and brush strokes, see the next section. API used by `ArenaMatch`: `setup`, `use_squads`, `use_markers`, `set_score`, `set_stage`, `announce`, `strike`, `end_message`, `message`, `sub_message`, `fade`. The menus still have the older look described further down.
-- `scripts/ui/ui_kit.gd`: theme, fonts, colours, emblems, glyphs, `icon_for()`; plus the menu look from [[Menu UI Design]] (D18): `CRIMSON`, `MENU_ACCENTS`/`menu_accent()`, `plate_fill()` (steel plate for pale Air), `title_font()` (Cinzel, `assets/ui/fonts/`, SIL OFL), `facet_panel()`, `header()`, `key_hints()`, `Diamond`. The theme's buttons/sliders are crimson; the HUD keeps gold `ACCENT`.
-- `scripts/ui/plate_button.gd` (`PlateButton`): diamond bullet + serif caps; angled glowing plate when focused/hovered or `always_lit`. Used for every menu, pause and results button.
-- `scripts/ui/main_menu.gd` (`MainMenu`): the new valley late in the day, floods off and the sun held still (`VerdantValleyBuilder.stand_still()`), waterfall-and-oak main menu (Play / Play Online / Training / Settings / Credits / Quit), showcase fighters staged per element (seen on match setup; hidden under the panel art on select), screen switching (`Screen` MAIN/SELECT/SETUP/CREDITS), Esc steps back one screen. Credits are placeholder text.
-- `scripts/ui/element_select_screen.gd` (`ElementSelectScreen`) + `scripts/ui/splash_art.gd` (`SplashArt`), **splash select, Layout A** (D54, 2026-12-15, back from the panel select of D51): the chosen fighter's **2D splash** fills the screen behind the UI (painted accent backdrop: radial glow, slowly turning speed lines, two brush sweeps, the element name in huge outlined Cinzel; the fighter inked by `shaders/splash_ink.gdshader` with an offset accent shadow; name + motto plate above the cards). A new pick slides the art in; clicking the fighter punches it and emits `stage_clicked` (MainMenu plays the cast sound/effects). Six **portrait cards** along the bottom (the splash cropped to head and shoulders on an accent gradient, name strip, accent bar, diamond). **Click** (or keyboard/controller focus) selects; **hover only brightens a card** and never takes focus or changes the pick (owner, 2026-12-11). Detail panel on the right (motto, description, five stat bars, kit tiles with hover text), SELECT. The 3D showcase fighter is still staged underneath (hidden by the splash) so match setup opens on them. Art: `assets/ui/splash/<id>.png`, in-engine renders with the owner-approved poses (Fire palm strike, Water water-guard, Earth stomp, Air high kick, Lightning bolt throw, Shadow breath stance; Steel lounging on his planted greatsword, D62). **Colours (D62):** a COLOUR row of four swatches above SELECT; the pick (`MatchSettings.player_palette`, kept across fighters) swaps the splash and every portrait card to `<id>_alt<n>.png` and recolours the 3D fighter (`ElementSelectScreen.palette_changed` → `PlayerAnimationController.set_palette`); in a match `PlayerInput` gives the player's own fighter that colour. Cards crop from the top of the figure (splashes may carry empty space above it). All 28 cutouts are rendered by `tools/splash_capture` (restored 2026-12-19 from the 2026-12-13 tool; poses silhouette-matched to the approved art; `-- export` writes `assets/ui/splash/`). Verified by `menu_flow_test`; screenshots `tools/select_capture` → `build/select/`.
-- `scripts/ui/loading_screen.gd`, autoload **`LoadingScreen`** (D55, 2026-12-15): every scene change goes through it (menu → match, round reloads and rematches via `ArenaMatch._reload_arena`, back to the menu, online match start/rematch/return in `NetworkManager`). Layer 120 over everything; shows the player's round fighter in the `SplashArt` style and, for matches, a card: map preview (`assets/ui/maps/map_<i>.png`), map name, mode · NEW MATCH / ROUND n (or TRAINING), the mode hint; a progress bar with a diamond head. Loads the scene with `ResourceLoader.load_threaded_request`, stays up at least 0.9 s for a new match (0.45 s for reloads and the menu), keeps 4 frames rendered under it after the switch (first-frame hitch hidden), then fades out. Repeat requests while busy are ignored. The engine clear colour and boot splash background are the menu's dark base (no grey frames). Verified by `loading_screen_test`; screenshots `tools/loading_capture` → `build/loading/`.
-- Settings (`settings_panel.gd`): two columns; graphics on the right (anti-aliasing Off/FXAA/MSAA 2x/4x, shadows Low/Medium/High, render scale 50-100%, fullscreen, V-sync; `MatchSettings.apply_graphics`, saved under `[graphics]`) and REBIND KEYS (`remap_panel.gd`: keyboard/mouse per action, controller bindings untouched, reset to defaults; `MatchSettings.rebind/binding_text/reset_bindings`, saved under `[input]`). HUD slot labels and the help line read the bindings (`MatchHud.key_label`).
-- Pause menu: MOVE LIST (`move_list_panel.gd`): passive, combo and every slotted move with its bound key and description, from the live loadout.
-- Match end: Victory/Defeat, score, then a stats table (fighter, damage dealt without overkill, knockouts) summed over the match (`MatchSettings.match_stats`, `ArenaMatch._track_stats`).
-- Rebinding also takes controller buttons (`MatchSettings.rebind_pad`, `pad_bindings`; sticks and triggers stay).
-- Credits list the real sources (Quaternius CC0 libraries, Mixamo clips, Cinzel OFL, Godot).
-- `scripts/ui/match_setup_screen.gd` (`MatchSetupScreen`): Rival/Difficulty (vs AI only), Length, element switching as left/right `Picker`s; map cards with previews `assets/ui/maps/map_<i>.png`; FIGHT, or CONTINUE → online lobby.
-- Settings, lobby, pause and results use the same facet panel, header and plate buttons.
-- Status: flow covered by `menu_flow_test`; the look verified by screenshots only.
+**D90:** new icons for all the new moves; names and descriptions come from the ability files.
+
+- **In-match HUD ("Stillness", D77, 2026-12-22):** ink and brush strokes, see the next section. API used by `ArenaMatch`: `setup`, `use_squads`, `use_markers`, `set_score`, `set_stage`, `announce`, `strike`, `end_message`, `message`, `sub_message`, `fade`. The menus share its look since D85.
+- `scripts/ui/ui_kit.gd`: what is left of the older look: ability icons and glyphs (`icon_for`, `glyph_for`, `draw_glyph`), `ELEMENT_COLORS`, and helpers nothing visible uses any more.
+
+**D94:** Settings → Sound has "Timing sounds"; the duel prompt and the HUD help line are hidden in lessons.
+
+## Combat update (D93, 2026-12-23)
+- Under the reticle: the dodge (moved from the bottom left) and the recovery prompt. The reticle also shows links and fumbles.
+- Right of the middle: combo counter with damage, time left and a rank (`ComboCounter`).
+- Fire's smouldering health burns yellow on the bar (`ember` in `ink_bar.gdshader`).
+- Main menu: update tag beside the title and patch notes at the bottom right. Both live in `scripts/ui/patch_notes.gd`: rewrite `UPDATE` and `NOTES` for each published version ([[Publish an Update]]).
+
+## Slots, gauges, lessons (D91, D92, 2026-12-23)
+- `InkSlot`: a dot per use, "+N" for the seconds to the next use while one is left, and a red stroke with "Q: Flow" when a press would spend Flow to cast on cooldown. Before, both looked like a cooldown that didn't work.
+- The passive's gauge sits above the slots; a hit counter stands by the crosshair.
+- `LessonScreen` (menu Training) lists the lessons and free training; `LessonStage` draws letterbox, words, tasks and cues in a lesson. Pictures: `menu_capture.tscn -- lessons`, `tools/lesson_capture/lesson_capture.tscn -- --part=0..5 --out=<folder>`.
+
+## The duel on the HUD (D88, 2026-12-23)
+`DuelMarks` (`scripts/ui/duel_marks.gd`): Flow strokes above the right ability slots, and a prompt under the crosshair when there is something to do (Final Stroke, throw it back, break free, chase). Balance is drawn as strokes under each health plate (`ink_plate.gd`) and over other fighters (`overhead_bars.gd`). Catch can be remapped; the move list and trials cover the new moves. Pictures: `hud_capture.tscn -- --balance`.
+
+## The ink menus (D85, 2026-12-22)
+One painted scroll (`InkLandscape`, `shaders/ink_landscape.gdshader`) lies behind every menu; each screen has a place along it (`MainMenu.PLACES`) and going there scrolls the landscape. There is no 3D scene behind the menus. Approved mockups: `references/ui/stillness/menus/`. Pictures of every screen: `tools/menu_capture` → `build/menus/` (name groups to run only those), loading: `tools/loading_capture` → `build/loading/`.
+
+| Part | Script | What it does |
+|---|---|---|
+| Screens | `InkScreen` | `enter()` / `leave()`, parts arrive one after another (`_arrive`), `put()` places against an edge. **`is_open` is the truth**; `visible` lags while the old screen fades |
+| Motion | `InkMotion` | `arrive`, `arrive_all`: one easing for everything, real time |
+| Words to press | `PlateButton` | A stroke is painted behind the focused or chosen word (`accent`, `chosen`). `hover_focuses = false` in lists where passing the mouse must change nothing |
+| The next step | `SealButton` | Red seal bottom right: Begin, Fight / Next, Start, Rematch. Red means "this one" here, as it means alarm in the fight |
+| Values | `InkPicker`, `InkToggle`, `InkSlider` | Left and right change them; mouse and pad too |
+| Main | `MainMenu` | Play, Play online, Training, Settings, Credits, Quit; the last fighter in ink on the hill, the sun in their pigment; "Play again" repeats the last offline setup (`MatchSettings.last_setup`) |
+| Fighter select | `ElementSelectScreen`, `SplashArt`, `InkEnso` | Splash art in a brush circle, kit and five stats, a row of seals that closes up as fighters are added. **Click or keyboard/pad focus picks; hover never does** (owner, 2026-12-11). Four colour drops (D62). Clicking the fighter shows off |
+| Setup | `MatchSetupScreen`, `InkPicture` | Mode list, painted map, pickers, map row. Draft and Gauntlet hide the rival, Gauntlet the length, Draft the switching; online hides modes, rival and bots |
+| Online | `OnlineConnectPanel`, `OnlineLobbyPanel` | Host or join, then a stroke per player; press the address to copy it |
+| Settings | `SettingsPanel`, `RemapPanel` | Chapters left, page right: Controls, Keys, Sound, Graphics, Accessibility, Name. Used in the main menu and in a match |
+| Pause | `PauseScreen`, `MoveListPanel` | The fighter's moves always beside the list; "Unstick me" lives here. Online the sheet is thinner and the fight goes on |
+| Results | `ResultsScreen` | Verdict on a broad stroke, damage as strokes, hits, knockouts. Change fighter / Change map open the menu there (`MatchSettings.menu_opens_at`, offline) |
+| Loading | `LoadingScreen` (autoload), `InkWipe` | Every scene change goes through it. Strokes lay paper over the screen, the map is painted as it loads (it always finishes, at most `PAINT_SECONDS` longer), strokes take the paper off. Round reloads only show "Round n" |
+| Training | `TrainingPanel`, `TrialsPanel` | Paper sheets; a finished trial is struck through |
+
+**Adding a fighter to the menus:** the colour and character of the HUD (below), a splash per colour, and nothing else; the seal row makes room.
+
+**Button sizes:** a `Button` ignores a script's `_get_minimum_size`, so these controls set `custom_minimum_size` from `_least_size()`.
 
 ## The ink HUD (D77, 2026-12-22)
-Spec and plan: `docs/superpowers/specs/2026-12-22-stillness-fight-hud-design.md`, `docs/superpowers/plans/2026-12-22-stillness-fight-hud.md` (where they differ from this note, this note is right: the owner changed the look along the way). Pictures: `tools/hud_capture` → `build/hud/`.
+Spec and plan: `Documentation/10 - Plans and Specs/specs/2026-12-22-stillness-fight-hud-design.md`, `Documentation/10 - Plans and Specs/plans/2026-12-22-stillness-fight-hud.md` (where they differ from this note, this note is right: the owner changed the look along the way). Pictures: `tools/hud_capture` → `build/hud/`.
 
 **Rules of the look** (`InkKit`): ink lettering with a paper edge; one colour per fighter; red (`InkKit.SEAL`) only for alarms, lost rounds and the K.O.
 
@@ -26,6 +56,8 @@ Spec and plan: `docs/superpowers/specs/2026-12-22-stillness-fight-hud-design.md`
 | Plates | `InkPlate`, `SquadPlates` | Seal with the element's character, name, note, health. Big for you and a duel's rival, small for the rest |
 | Notes | `InkPlate.note` | Allies: "Needs help" under a quarter health. Enemies: "Ultimate ready" for 2 s, then a small breathing ring by the name. Anyone down or gone: "Out" |
 | Abilities | `InkSlot`, `InkRing` | A blot with the icon; paper with the seconds while recovering. The dodge slot reads "Recover" while knocked down. The ring fills with ultimate charge |
+| Over heads | `OverheadBars` | A small stroke in the team's colour with the lost health behind it; a red brush mark over a bot that is after you |
+| Danger | `InkPlate` | A hit jolts the stroke (scaled by Screen shake); under a quarter health it breathes (off with Reduce flashes) |
 | Off screen | `EdgeMarkers` | Arrow, name and distance for allies out of view; ink at the edge with name and move for an enemy out of view who is charging (`AbilityExecutor.is_charging`). Silent for a melded or masked Shadow, while you are blind, and once you are down |
 | Moments | `InkText`, `InkSplash`, `VersusBanner` | Lettering writes itself, lands like a stamp, dries away; drops fly from an impact. All in real time, so slow motion doesn't drag them |
 
@@ -40,14 +72,8 @@ Spec and plan: `docs/superpowers/specs/2026-12-22-stillness-fight-hud-design.md`
 ## Ground markers (Phase 5, 2026-12-10)
 Placement markers (`PlacementIndicator`, while holding a placed ability) and enemy warning circles (`Vfx.telegraph`) are **decals** (`GroundDecal.make`, `scripts/vfx/ground_decal.gd`): projected over a 6 m tall box, so they bend over slopes, steps and ledges instead of floating or clipping; `normal_fade` keeps them off steep walls. Fighter meshes are put on render layer 2 (`GroundDecal.keep_off`, from `PlayerAnimationController` when a model is installed or swapped) and the decals' `cull_mask` skips it, so markers never paint onto a fighter. Marker textures are premultiplied (black where transparent) because decals add the emission texture regardless of alpha. Screenshots `build/phase5/`.
 
-## Minimal restyle (2026-12-10, D24)
-Owner: "sleek and simple/minimalist but with identity". **HUD (replaced by the ink HUD, D77):** ability slots are dark translucent rounded tiles (no frames, no key caps): painted icon, a thin element-coloured accent bar along the bottom that refills with the cooldown, a dark drain over the icon with the seconds while recovering, a small element diamond above the tile that lights when ready, a pulsing outline and "RECAST" when recastable, charge dots, and the key as small text under the tile (`AbilitySlot`). The ultimate is a larger rounded tile whose outline traces clockwise as it charges, with the percentage; ready = icon and breathing glow (`UltimateDial`, 2026-12-11). Health plates use the same tile language (`PlayerPlate`; `MatchHud.draw_round_rect`, `TILE_BG`). Capture: `tools/hud_capture/hud_capture.tscn` → `build/hud/`. Gauges are thin 4 px lines with small spaced labels (`ResourceGauge._draw_bar`). **Menus:** `PlateButton` lost its crimson hex plate: lit = soft accent band fading right, thin accent bar on the left, filled accent diamond and a growing underline; call-to-action buttons add a hairline rounded outline. `UiKit.facet_panel` is a flat see-through panel with a faint hairline. Element select shows the five budget stats as ten-segment bars (DAMAGE, DURABILITY, MOBILITY, CONTROL, RANGE). Screenshots `build/polish/`.
-
-## Element select stages + HUD-tile menus (2026-12-10, D25)
-- **Stages** (`scripts/ui/showcase_stage.gd`, `ShowcaseStage`): element select shows only the chosen fighter, on a stage that represents them: Fire in the Cinder Caldera, Water on the Frostbound Harbour, Earth in the Stone Arena (each loaded on first use and cached), Air before the valley's waterfall (bright breeze), Lightning on its open meadow (storm: dim light, rain, random bolts and thunder), Shadow before the great oak (violet night). While another arena shows, the valley is taken out of the tree (no rebuild on return); valley moods change its Sun/SkyFill and Environment, which are restored on leaving (the Environment can be shared with the match's valley). Each stage has ambient particles and a coloured fill light.
-- **Turning the fighter:** drag on the stage area (`ElementSelectScreen.turn` → `MainMenu.turn_fighter`, 0.012 rad/px) or the right stick (`look_left/right`); a click without dragging (`stage_clicked`) plays the show-off cast. The turn resets on a new pick.
-- **Select screen** (`element_select_screen.gd`): six `ElementTile` portrait cards (the fighter's splash cropped to head and shoulders, name strip, accent bar, diamond lit for the pick; focusable buttons whose `text` is the element name), the detail panel with five ten-segment stats and the kit as a row of `KitTile`s (HUD ability-tile look; hover or focus shows the move's name and description, the passive by default). The old "View kit" toggle, the fighter hit zones and `MainMenu.GlyphIcon` are gone.
-- **Buttons:** `PlateButton` is now a HUD-style tile: dark translucent rounded tile, diamond bullet lit in the accent, a thin accent bar along the bottom that grows on focus; call-to-action buttons keep a hairline outline. The main menu adds the six element emblems under the title.
+## Older looks
+The tile HUD and menus (D24, D25), the panel and splash selects (D51, D54) and the first loading screen (D55) are described in their session logs and in git history. `ShowcaseStage` (3D stages per element) is kept but unused.
 
 ## Accessibility (D81)
 Settings → Accessibility, in the main and pause menus. **Reduce flashes** softens screen flashes, ultimate edges, the white hit flash and `Vfx.flash_light`. **Screen shake** scales shake and the camera push, not the ultimate zoom. **Team marks** adds a disc or cross beside plates, overhead bars and online name tags, using `SquadPlates.team_color`, and recolours the shrine circle. New friend/foe visuals should use `SquadPlates.team_color` and `draw_mark`. Test: `accessibility_test`; pictures: `build/accessibility/`.

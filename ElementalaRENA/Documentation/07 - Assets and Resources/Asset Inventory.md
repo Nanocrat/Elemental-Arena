@@ -12,11 +12,11 @@
 | `ui/fonts/` | HUD (D77): Protest Revolution (headlines), Yusei Magic (small text), Yuji Boku (element characters); menus: Cinzel. All SIL OFL, licences beside them | Google Fonts |
 | `ui/maps/map_4.png` | Grand Dojo map card (new hall, 2026-12-22) | in-game capture |
 | `ui/maps/map_0.png` | Verdant Valley map card (new valley, 2026-12-22) | in-game capture |
-| `ui/icons/earth_stone_command.png` | Stone Command icon (`tools/generate_ability_icons.py`) | generated |
+| `ui/icons/earth/earth_stone_command.png` | Stone Command icon (`tools/generate_ability_icons.py`) | generated |
 | `animations/bending/bending_moves.glb` | + double-jump clips `dj_water/earth/air/lightning/shadow` (2026-12-10) | `tools/blender/build_bending_anims.py` |
 | `environments/terrain/` | `grass.png`, `dirt.png`, `rock.png` (1024², tileable) for the terrain/mountain shader | `tools/blender/build_valley_textures.py` |
 | `audio/` | placeholder sounds | `tools/generate_placeholder_sfx.py` |
-| `ui/icons/` | 51 ability icons, 256 px (Steel's seven added 2026-12-22, uncommitted) | `tools/generate_ability_icons.py` |
+| `ui/icons/<element>/` | 51 ability icons, 256 px (Steel's seven added 2026-12-22, uncommitted) | `tools/generate_ability_icons.py` |
 | `materials/textures/grand_dojo/` | **Unused since D79.** Old Grand Dojo painted tileables: `dojo_lacquer_wood`, `dojo_timber` (512²), `dojo_floor_planks`, `dojo_stone`, `dojo_roof_tile` (1024²), `dojo_paper`, `dojo_glow` (512²), unique-UV banners `dojo_banner_<element>` (512×1024, six elements); used by the dojo art (DojoBuilder attaches them by material name) | `tools/blender/grand_dojo/textures.py` |
 | `materials/textures/stone_arena/` | Stone Arena painted tileables: `stone_floor`, `stone_sandstone`, `stone_slate`, `stone_seat`, `stone_mesa` (1024²), `stone_jade`, `stone_bronze` (512²) | `tools/blender/stone_arena/textures.py` |
 | `environments/stone_arena/` | `stone_greybox.glb` (collision + markers, hidden), `stone_art.glb` (visible kit + props, ~12.5k tris) | `tools/blender/stone_arena/greybox.py`, `build_stone_art.py --export` |

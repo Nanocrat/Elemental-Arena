@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_basic_attack_1.tres" id="3_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_basic_attack_2.tres" id="4_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_basic_attack_3.tres" id="5_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_ball.tres" id="6_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_blink.tres" id="7_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_thunderclap.tres" id="8_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_closed_circuit.tres" id="9_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_overcharge.tres" id="10_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_rod.tres" id="11_ext"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_rail_shot.tres" id="12_ext"]
+
+[ext_resource type="Resource" path="res://resources/duel/lightning_moveset.tres" id="duel_moves"]
+[resource]
+script = ExtResource("1_script")
+element_id = &"lightning"
+display_name = "Lightning"
+abilities = Array[ExtResource("2_ext")]([ExtResource("3_ext"), ExtResource("4_ext"), ExtResource("5_ext"), ExtResource("6_ext"), ExtResource("7_ext"), ExtResource("8_ext"), ExtResource("9_ext"), ExtResource("10_ext"), ExtResource("11_ext"), ExtResource("12_ext")])
+air_jumps = 1
+can_levitate = false
+can_ice_skate = false
+motto = "Charge. Strike. Vanish."
+menu_description = "Build static, then end the exchange in a single flash. Fast but fragile."
+stat_offense = 9
+stat_defense = 2
+stat_range = 6
+stat_mobility = 9
+passive_name = "Static · Charge"
+passive_description = "Every hit adds a Static stack. At 5 stacks they discharge: bonus damage and a short stun, and their basic attacks slow. Running fills Charge; Rail Shot fires it all for up to double damage. Lightning is fast but fragile: 40% more damage taken and a single dodge."
+gravity_scale = 1.0
+air_control = 1.15
+damage_taken = 1.4
+knockback_resistance = 0.0
+static_per_hit = 1
+hit_flash = 0.3
+hit_shake_scale = 1.25
+dodge_charges = 1
+static_threshold = 5
+static_stun_seconds = 1.2
+static_discharge_damage = 20.0
+gauge_name = "Charge"
+gauge_source = 3
+gauge_rate = 8.0
+stat_control = 4
+alt_palettes = Array[Dictionary]([{"LF_Metal_Gold": Color(0.381, 0.896, 0.788, 1), "LF_Spark": Color(1, 0.485, 0.753, 1), "face_iris_lightning": Color(0.906, 0.713, 0.485, 1), "LF_Hair_Spark": Color(1, 0.537, 0.785, 1), "LF_Armor_Steel": Color(0.506, 0.293, 0.307, 1), "LF_Cloth_Violet": Color(0.65, 0.495, 0.272, 1)}, {"LF_Metal_Gold": Color(0.896, 0.381, 0.833, 1), "LF_Spark": Color(0.581, 1, 0.485, 1), "face_iris_lightning": Color(0.485, 0.906, 0.854, 1), "LF_Hair_Spark": Color(0.631, 1, 0.537, 1), "LF_Armor_Steel": Color(0.293, 0.506, 0.35, 1), "LF_Cloth_Violet": Color(0.272, 0.65, 0.621, 1)}, {"LF_Metal_Gold": Color(0.92, 0.9, 0.85, 1), "LF_Spark": Color(1, 0.762, 0.691, 1), "face_iris_lightning": Color(0.918, 1, 0.721, 1), "LF_Hair_Spark": Color(1, 0.782, 0.722, 1), "LF_Armor_Steel": Color(0.608, 0.559, 0.454, 1), "LF_Cloth_Violet": Color(0.687, 0.78, 0.508, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 0.9

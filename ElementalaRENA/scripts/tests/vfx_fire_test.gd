@@ -14,6 +14,7 @@ var _spawned: ElementalProjectile
 var _socket_at_spawn: Vector3
 
 func _ready() -> void:
+	RetiredKits.use()
 	await _run()
 	if _failures == 0:
 		print("VFX fire tests passed.")
@@ -56,7 +57,6 @@ func _run() -> void:
 	await _test_vortex()
 	await _test_heat_vent(0.0)
 	await _test_heat_vent(1.0)
-	await _test_kindle()
 	await _test_orb(false)
 	await _test_orb(true)
 	await _test_crucible()
@@ -344,32 +344,6 @@ func _test_heat_vent(heat: float) -> void:
 	_check(hit_at > 0.0 and hit_at >= definition.impact_delay() - 0.02, "%s lands with the release (hit at %.2f s, release %.2f s)" % [label, hit_at, definition.impact_delay()])
 	_check(ring.size() == 1, "%s draws the flame ring" % label)
 	_check(absf(widest - 3.6) <= 0.36, "%s ring runs out to the 3.6 m blast (%.2f m radius)" % [label, widest])
-
-## Kindle: after the warm-up the forearm flames burn for the whole buff and go with it.
-func _test_kindle() -> void:
-	var abilities := _player.get_node("AbilityController") as AbilityController
-	await get_tree().create_timer(0.5).timeout
-	abilities.reset_cooldowns()
-	abilities.heat = 0.0
-	var definition := abilities.get_ability(&"c") as KindleDefinition
-	_check(abilities.begin_ability(&"c", AimContext.new(_player.global_position + Vector3.UP, -_player.global_basis.z)), "Kindle casts")
-	await get_tree().create_timer(definition.warmup_seconds + 0.3).timeout
-	var buff := _players_of(&"fire/kindle_buff")
-	_check(buff.size() == 2, "Kindle burns on both forearms during the buff (%d)" % buff.size())
-	var on_hands := true
-	for player in buff:
-		var socket := player.get_parent()
-		on_hands = on_hands and (socket == VfxSockets.resolve(_player, &"hand_l") or socket == VfxSockets.resolve(_player, &"hand_r"))
-	_check(on_hands, "Kindle's flames ride the hands")
-	var left := definition.buff_seconds - 0.3
-	while left > 0.0 and abilities.heat_free:
-		await get_tree().physics_frame
-		left -= get_physics_process_delta_time()
-	var after := 0.0
-	while not _players_of(&"fire/kindle_buff").is_empty() and after < 2.0:
-		await get_tree().physics_frame
-		after += get_physics_process_delta_time()
-	_check(not abilities.heat_free and after <= 0.3, "Kindle's flames go with the buff (%.2f s after)" % after)
 
 func _held_orb() -> VfxPlayer:
 	for id: StringName in [&"fire/orb_charge", &"fire/orb_charge_full"]:

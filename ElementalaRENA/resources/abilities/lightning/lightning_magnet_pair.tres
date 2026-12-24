@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.72, 0.6, 1, 1)
+impact_color = Color(0.72, 0.6, 1, 1)
+tint = Color(0.72, 0.6, 1, 1)
+ability_id = &"q"
+display_name = "Magnet Pair"
+description = "Drop a pole either side of them. The line between snaps tight, and they go where the line goes."
+cast_animation = &"bend/li_poles"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.95
+cooldown_seconds = 8.0
+cast_sound = &"electric_loop"
+spot_range = 14.0
+reach = 14.0
+placement_range = 14.0
+placement_radius = 3.4
+catchable = false
+damage = 24.0
+extra_static_stacks = 0
+ai_min_range = 3.0
+ai_max_range = 14.0
+ai_use_chance = 0.26
+beats = Array[Dictionary]([
+{"t": 0.2, "do": "prop", "from": "spot", "mesh": "Pole", "size": 1.1, "x": -3.2, "from_u": 7, "to_u": 0, "secs": 0.1, "hold": 0.95},
+{"t": 0.25, "do": "prop", "from": "spot", "mesh": "Pole", "size": 1.1, "x": 3.2, "from_u": 7, "to_u": 0, "secs": 0.1, "hold": 0.95},
+{"t": 0.3, "do": "sound", "id": "metal_impact", "db": -3},
+{"t": 0.36, "do": "arc", "from": "spot", "x": -3.2, "u": 0.6, "to": {"from": "spot", "x": 3.2, "u": 1.4}, "secs": 0.1, "w": 0.1},
+{"t": 0.42, "do": "arc", "from": "spot", "x": -3.2, "u": 1.1, "to": {"from": "spot", "x": 3.2, "u": 0.7}, "secs": 0.1, "w": 0.1},
+{"t": 0.48, "do": "arc", "from": "spot", "x": -3.2, "u": 1.5, "to": {"from": "spot", "x": 3.2, "u": 1.0}, "secs": 0.1, "w": 0.1},
+{"t": 0.54, "do": "arc", "from": "spot", "x": -3.2, "u": 0.6, "to": {"from": "spot", "x": 3.2, "u": 1.4}, "secs": 0.1, "w": 0.1},
+{"t": 0.6, "do": "arc", "from": "spot", "x": -3.2, "u": 1.1, "to": {"from": "spot", "x": 3.2, "u": 0.7}, "secs": 0.1, "w": 0.1},
+{"t": 0.66, "do": "arc", "from": "spot", "x": -3.2, "u": 1.5, "to": {"from": "spot", "x": 3.2, "u": 1.0}, "secs": 0.1, "w": 0.1},
+{"t": 0.72, "do": "arc", "from": "spot", "x": -3.2, "u": 0.6, "to": {"from": "spot", "x": 3.2, "u": 1.4}, "secs": 0.1, "w": 0.1},
+{"t": 0.6, "do": "clip", "id": "bend/li_poles_snap", "speed": 1.0},
+{"t": 0.7, "do": "hit", "from": "spot", "dmg": 17, "r": 3.4, "pull": true, "kb": 9, "stun": 0.45, "sound": "thunder"},
+{"t": 0.7, "do": "arc", "from": "spot", "x": -3.2, "u": 0.6, "to": {"from": "spot", "x": 3.2, "u": 1.4}, "secs": 0.1, "w": 0.13},
+{"t": 0.76, "do": "arc", "from": "spot", "x": -3.2, "u": 1.1, "to": {"from": "spot", "x": 3.2, "u": 0.7}, "secs": 0.1, "w": 0.13},
+{"t": 0.82, "do": "arc", "from": "spot", "x": -3.2, "u": 1.5, "to": {"from": "spot", "x": 3.2, "u": 1.0}, "secs": 0.1, "w": 0.13},
+{"t": 0.92, "do": "hit", "from": "spot", "dmg": 7, "r": 2.2, "kb": 1, "ku": 5, "stun": 0.35, "sound": "zap"},
+{"t": 0.7, "do": "fx", "from": "spot", "id": "lightning/thunderclap_ground", "s": 1.4, "f": 0, "u": 0.05, "dir": "n"},
+{"t": 0.92, "do": "fx", "from": "spot", "id": "lightning/pop", "s": 2.0, "f": 0, "u": 1.0},
+{"t": 0.7, "do": "shake", "s": 0.35}
+])

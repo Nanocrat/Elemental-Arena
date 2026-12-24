@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"x_air"
+display_name = "The Sky Unscrewed"
+description = "From the air: spin until everyone is spinning with you, then send all of it straight down."
+cast_animation = &"bend/ua_air"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.1
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.55
+damage = 66.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0
+reach = 14.0
+beats = Array[Dictionary]([
+{"t": 0, "do": "armor", "secs": 1.6},
+{"t": 0, "do": "leap", "up": 6},
+{"t": 0.1, "do": "hover", "secs": 1.7},
+{"t": 0.15, "do": "fx", "id": "air/typhoon", "s": 1.0, "f": 0, "u": -1.5, "hold": 1.15},
+{"t": 0.2, "do": "sound", "id": "wind_gust", "db": 4},
+{"t": 0.2, "do": "fx", "id": "air/ultimate_release", "s": 0.8, "f": 0, "u": 0},
+{"t": 0.3, "do": "hit", "dmg": 5, "rep": 6, "gap": 0.17, "r": 8.0, "pull": true, "kb": 16, "ku": 6.5, "stun": 0.34, "sound": "air_impact"},
+{"t": 0.3, "do": "fx", "id": "air/ring", "s": 5.0, "f": 0, "u": 0.2, "dir": "n", "rep": 6, "gap": 0.17},
+{"t": 0.3, "do": "shake", "s": 0.3, "rep": 5, "gap": 0.2},
+{"t": 1.44, "do": "hit", "dmg": 36, "r": 7.5, "ku": -30, "kb": 2, "stun": 0.7, "feel": 2.4, "sound": "wind_gust"},
+{"t": 1.43, "do": "fx", "id": "air/gale", "s": 2.6, "f": 0, "u": 0},
+{"t": 1.44, "do": "fx", "id": "air/pop", "s": 5.0, "f": 0, "u": 0.5},
+{"t": 1.44, "do": "fx", "id": "air/ring", "s": 7.5, "f": 0, "u": 0, "dir": "n"},
+{"t": 1.44, "do": "last"},
+{"t": 1.44, "do": "shake", "s": 1.0}
+])

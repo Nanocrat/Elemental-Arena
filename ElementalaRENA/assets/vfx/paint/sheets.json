@@ -74,10 +74,10 @@
  "gust": {
   "aspect": 1.0,
   "cols": 4,
-  "h": 0.795,
+  "h": 0.691,
   "loop": false,
   "rows": 4,
-  "w": 0.715
+  "w": 0.84
  },
  "ice_lance": {
   "aspect": 2.0,
@@ -202,10 +202,18 @@
  "wind_band": {
   "aspect": 1.0,
   "cols": 8,
-  "h": 0.91,
+  "h": 0.871,
   "loop": true,
   "rows": 4,
   "w": 1.0
+ },
+ "wind_orb": {
+  "aspect": 1.0,
+  "cols": 8,
+  "h": 0.762,
+  "loop": true,
+  "rows": 4,
+  "w": 0.762
  },
  "wisp_band": {
   "aspect": 1.0,

@@ -1,5 +1,5 @@
 extends Node
-## Multi-process checks for the online quality fixes (docs/superpowers/specs/2026-12-22-online-quality-plan.md).
+## Multi-process checks for the online quality fixes (Documentation/10 - Plans and Specs/specs/2026-12-22-online-quality-plan.md).
 ## Run with tools/run_online_quality_test.sh: one `--role=host` and N-1 `--role=client<n>`. Modes:
 ##  trust     what one peer may do to another: smash, push, hit reports, replayed casts (2 players)
 ##  damage    a client's hit does the same damage as the host's; damage stats reach the client (2)
@@ -21,6 +21,7 @@ var _players: int = 2
 ## Where clients connect (through tools/net_lag_proxy.py in the lag test).
 var _join_port: int = PORT
 var _failures: int = 0
+var _earth: ElementDefinition
 ## Barriers reached and values shared between the processes (this node has the same path in each).
 var _arrived: Dictionary = {}
 var _shared: Dictionary = {}
@@ -44,6 +45,12 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	RetiredKits.use()   # the rules under test (guards, catches, areas) are measured with the kits they were written against
+	# No kit holds a guard since D89; the guard rules still stand, so Earth gets Boulder Shield back here.
+	_earth = load("res://resources/elements/earth.tres") as ElementDefinition
+	for index in range(_earth.abilities.size()):
+		if _earth.abilities[index].ability_id == &"rmb":
+			_earth.abilities[index] = load("res://resources/abilities/earth/earth_boulder_shield.tres") as AbilityDefinition
 	MatchSettings.player_element = 0
 	MatchSettings.map_index = 1
 	MatchSettings.rounds_to_win = 2
@@ -173,7 +180,7 @@ func _check_trust(duel: OnlineDuel) -> void:
 
 	# Hit reports.
 	if not _is_host():
-		sync._report_hit.rpc_id(1, them.get_path(), NAN, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 1.0, 0.0, 0.0, 0)
+		sync._report_hit.rpc_id(1, them.get_path(), NAN, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 1.0, 0.0, 0.0, 0, 0.0)
 	await _step("nan_hit_sent")
 	await _seconds(0.3)
 	if _is_host():
@@ -183,14 +190,17 @@ func _check_trust(duel: OnlineDuel) -> void:
 	watch = _watch_fighter(me)
 	await _step("big_hit_ready")
 	if not _is_host():
-		sync._report_hit.rpc_id(1, them.get_path(), 5.0, Vector3.FORWARD, 900.0, 900.0, 60.0, Color.WHITE, 1.0, 60.0, 0.0, 0)
+		sync._report_hit.rpc_id(1, them.get_path(), 5.0, Vector3.FORWARD, 900.0, 900.0, 60.0, Color.WHITE, 1.0, 60.0, 0.0, 0, 0.0)
 	await _step("big_hit_sent")
 	await _seconds(0.4)
 	if _is_host():
 		_check(watch["speed"] > 1.0 and watch["speed"] <= 70.0, "a reported hit's knockback is limited (%.0f m/s)" % watch["speed"])
+	if _is_host():   # back on their feet first: a long combo can't freeze (Duelist.wear_out)
+		await _wait_until(func() -> bool: return not me.is_launched() and me.is_grounded() and not me.is_knocked_down() and not me.is_staggered())
+		await _seconds(1.2)
 	await _step("freeze_ready")
 	if not _is_host():
-		sync._report_hit.rpc_id(1, them.get_path(), 5.0, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 1.0, 0.0, 60.0, 0)
+		sync._report_hit.rpc_id(1, them.get_path(), 5.0, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 1.0, 0.0, 60.0, 0, 0.0)
 	await _step("freeze_sent")
 	await _seconds(0.3)
 	if _is_host():
@@ -263,7 +273,10 @@ func _check_trust(duel: OnlineDuel) -> void:
 func _check_limits() -> void:
 	var push := 0.0
 	var seconds := 0.0
-	for folder in ["res://resources/abilities/", "res://resources/elements/"]:
+	var folders: Array[String] = ["res://resources/elements/"]
+	for element in DirAccess.get_directories_at("res://resources/abilities/"):
+		folders.append("res://resources/abilities/%s/" % element)
+	for folder in folders:
 		for file in DirAccess.get_files_at(folder):
 			if not file.ends_with(".tres"):
 				continue
@@ -281,7 +294,7 @@ func _check_limits() -> void:
 
 ## Client: reports a plain hit straight to the host, past its own checks.
 func _report_plain(sync: NetworkFighterSync, victim: Node3D, amount: float) -> void:
-	sync._report_hit.rpc_id(1, victim.get_path(), amount, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 0.0, 0.0, 0.0, 0)
+	sync._report_hit.rpc_id(1, victim.get_path(), amount, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 0.0, 0.0, 0.0, 0, 0.0)
 
 ## Records the highest speed and stun `fighter` reaches over the next seconds.
 func _watch_fighter(fighter: CharacterMovement) -> Dictionary:
@@ -442,7 +455,7 @@ func _measure_static(duel: OnlineDuel, on_host: bool) -> int:
 	var victim := duel.local_fighter if on_host == _is_host() else duel.remote_fighter
 	await _step(tag)
 	if on_host != _is_host():
-		var definition := load("res://resources/abilities/lightning_thunderclap.tres").duplicate() as AbilityDefinition
+		var definition := load("res://resources/abilities/lightning/lightning_thunderclap.tres").duplicate() as AbilityDefinition
 		definition.knockback_force = 0.0
 		definition.knockup_force = 0.0
 		DamageService.apply_ability_hit(victim, 1.0, duel.local_fighter, Vector3.FORWARD, definition)
@@ -544,7 +557,7 @@ func _check_status(duel: OnlineDuel) -> void:
 		var who := "the host's" if attacker_host else "a client's"
 		for shot in ["dry", "wet"]:
 			if attacker_host == _is_host():
-				DamageService.apply_ability_hit(duel.remote_fighter, 1.0, me, Vector3.FORWARD, load("res://resources/abilities/water_frostbind.tres"), Color.WHITE, 0.0, 1.4)
+				DamageService.apply_ability_hit(duel.remote_fighter, 1.0, me, Vector3.FORWARD, load("res://resources/abilities/water/water_frostbind.tres"), Color.WHITE, 0.0, 1.4)
 			await _step("frost_%s_%s" % [attacker_host, shot])
 			await _seconds(0.3)
 			if attacker_host != _is_host():

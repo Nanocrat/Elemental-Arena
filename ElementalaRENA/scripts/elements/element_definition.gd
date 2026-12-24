@@ -6,6 +6,11 @@ extends Resource
 @export var display_name: String = ""
 @export var abilities: Array[AbilityDefinition] = []
 
+## This element's heavy, launcher, slam, Final Stroke and returned shot (D88).
+@export var duel_moves: DuelMoveset
+## How much more Balance it takes to break this fighter (1 = normal).
+@export_range(0.5, 2.0, 0.05) var poise: float = 1.0
+
 @export_group("Menu")
 ## Shows a WORK IN PROGRESS badge on element select (a fighter still being built, e.g. Steel).
 @export var work_in_progress: bool = false
@@ -41,6 +46,8 @@ extends Resource
 ## Hold sprint on the ground to ice skate (fast, carving, momentum-based).
 @export var can_ice_skate: bool = false
 
+## The passive that runs in the fight (ElementPassive.KINDS); empty = only the traits below.
+@export var passive_id: StringName = &""
 ## Passive name/description shown in menus and the HUD.
 @export var passive_name: String = ""
 @export_multiline var passive_description: String = ""

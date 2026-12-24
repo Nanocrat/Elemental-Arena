@@ -1,15 +1,16 @@
 extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const AIR_COMBO: BasicAttackComboDefinition = preload("res://resources/abilities/air_basic_combo.tres")
-const AIR_ATTACK_1: AbilityDefinition = preload("res://resources/abilities/air_basic_attack_1.tres")
-const AIR_ATTACK_2: AbilityDefinition = preload("res://resources/abilities/air_basic_attack_2.tres")
-const AIR_ATTACK_3: AbilityDefinition = preload("res://resources/abilities/air_basic_attack_3.tres")
+const AIR_COMBO: BasicAttackComboDefinition = preload("res://resources/abilities/air/air_basic_combo.tres")
+const AIR_ATTACK_1: AbilityDefinition = preload("res://resources/abilities/air/air_basic_attack_1.tres")
+const AIR_ATTACK_2: AbilityDefinition = preload("res://resources/abilities/air/air_basic_attack_2.tres")
+const AIR_ATTACK_3: AbilityDefinition = preload("res://resources/abilities/air/air_basic_attack_3.tres")
 
 var _failures: int = 0
 var _started_indices: Array[int] = []
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run_tests.call_deferred()
 
 func _run_tests() -> void:

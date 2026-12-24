@@ -9,6 +9,7 @@ const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air"]
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -31,7 +32,7 @@ func _run() -> void:
 		await _test_knockdown(ability_id)
 	_test_fire_effects()
 	var water_missing: Array[String] = []
-	for name: StringName in [&"splash_hit", &"surf_wake", &"geyser_bubbles", &"geyser_column", &"tidal_crash", &"frost_crust", &"ice_burst", &"heal_swirl", &"wet_drips"]:
+	for name: StringName in [&"splash_hit", &"surf_wake", &"geyser_bubbles", &"geyser_column", &"frost_crust", &"ice_burst", &"wet_drips"]:
 		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
 			water_missing.append(String(name))
 	_check(water_missing.is_empty(), "every water ability played its drawn effect (missing: %s)" % ", ".join(water_missing))
@@ -107,6 +108,9 @@ func _test_ability(element_index: int, ability_id: StringName) -> void:
 		distance = 1.8   # Heat Vent bursts around the caster
 	if ability is HealDefinition:
 		await _test_heal(world, player, ability)
+		return
+	if ability is SignatureDefinition:
+		world.queue_free()  # what they do depends on what follows the cast: signature_test
 		return
 	if ability is GuardDefinition or ability is KindleDefinition:
 		world.queue_free()  # defensive / self-buff, no damage to check (Kindle: roster_test)

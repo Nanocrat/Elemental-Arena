@@ -1,17 +1,35 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/elements/element_definition.gd" id="1_script"]
 [ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="2_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_1.tres" id="3_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_2.tres" id="4_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_basic_attack_3.tres" id="5_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_dusk_blades.tres" id="6_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_meld.tres" id="7_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_grasping_dark.tres" id="8_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_dread_mark.tres" id="9_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_double.tres" id="10_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_hungering_dark.tres" id="11_ext"]
-[ext_resource type="Resource" path="res://resources/abilities/shadow_masquerade.tres" id="12_ext"]
+
+[ext_resource type="Resource" path="res://resources/duel/shadow_moveset.tres" id="duel_moves"]
+
+
+
+
+
+
+
+
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_1.tres" id="shadow_light_1"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_2.tres" id="shadow_light_2"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_3.tres" id="shadow_light_3"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_4.tres" id="shadow_light_4"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_rush.tres" id="shadow_light_rush"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_dodge.tres" id="shadow_light_dodge"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_light_air.tres" id="shadow_light_air"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_crow_feathers.tres" id="shadow_crow_feathers"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_back_of_the_moon.tres" id="shadow_back_of_the_moon"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_grave_hands.tres" id="shadow_grave_hands"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_second_skin.tres" id="shadow_second_skin"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_long_arm.tres" id="shadow_long_arm"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_last_light.tres" id="shadow_last_light"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_stitch.tres" id="shadow_stitch"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_air_1.tres" id="shadow_air_1"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_air_2.tres" id="shadow_air_2"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_air_3.tres" id="shadow_air_3"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_x_air.tres" id="shadow_x_air"]
 
 [resource]
 script = ExtResource("1_script")
@@ -20,16 +38,17 @@ hit_shake_scale = 1.3
 element_id = &"shadow"
 display_name = "Shadow"
 air_jumps = 1
-abilities = Array[ExtResource("2_ext")]([ExtResource("3_ext"), ExtResource("4_ext"), ExtResource("5_ext"), ExtResource("6_ext"), ExtResource("7_ext"), ExtResource("8_ext"), ExtResource("9_ext"), ExtResource("10_ext"), ExtResource("11_ext"), ExtResource("12_ext")])
+abilities = Array[ExtResource("2_ext")]([ExtResource("shadow_light_1"), ExtResource("shadow_light_2"), ExtResource("shadow_light_3"), ExtResource("shadow_light_4"), ExtResource("shadow_light_rush"), ExtResource("shadow_light_dodge"), ExtResource("shadow_light_air"), ExtResource("shadow_crow_feathers"), ExtResource("shadow_back_of_the_moon"), ExtResource("shadow_grave_hands"), ExtResource("shadow_second_skin"), ExtResource("shadow_long_arm"), ExtResource("shadow_last_light"), ExtResource("shadow_stitch"), ExtResource("shadow_air_1"), ExtResource("shadow_air_2"), ExtResource("shadow_air_3"), ExtResource("shadow_x_air")])
 motto = "Fade. Mark. Devour."
-menu_description = "Stack Dread with close palms and blades, blind with your Shadow Double, then cash it in. Slippery and relentless."
+menu_description = "The assassin. Claws up close, a step behind their back, and an arm long enough to bring them to you."
 stat_offense = 8
 stat_defense = 4
 stat_range = 4
 stat_mobility = 8
-passive_name = "Dread"
-passive_description = "Every hit adds a Dread stack. At 4 stacks the target is Night-blind for 1.5 s: their screen goes dark and their cooldowns stop. Dodging makes you Fade into a shadow for 2 s (hard to see, homing loses you), at most once every 8 s; other dodges are ordinary."
-damage_taken = 1.4
+passive_id = &"unseen"
+passive_name = "Unseen"
+passive_description = "Hits on someone who is not facing you, or who is blind or broken, do 35% more and leave Dread; four Dread turn their screen dark. From the front your blows are only blows. Umbra gathers while nobody sees you: full, Back of the Moon fades you out."
+damage_taken = 0.9
 dread_per_hit = 1
 dread_threshold = 4
 dread_max = 6
@@ -37,7 +56,9 @@ night_blind_seconds = 1.5
 fade_seconds = 2.0
 fade_cooldown = 8.0
 gauge_name = "Umbra"
-gauge_source = 1
-gauge_rate = 2.5
+gauge_source = 0
+gauge_rate = 0.0
 stat_control = 6
-alt_palettes = Array[Dictionary]([{"SF_Cloth_Violet": Color(0.722, 0.366, 0.372, 1), "SF_Gem": Color(1, 0.629, 0.626, 1), "face_iris_air": Color(0.931, 0.506, 0.513, 1), "SF_Hair_Tip": Color(0.843, 0.437, 0.45, 1)}, {"SF_Cloth_Violet": Color(0.366, 0.722, 0.716, 1), "SF_Gem": Color(0.626, 0.997, 1, 1), "face_iris_air": Color(0.506, 0.931, 0.924, 1), "SF_Hair_Tip": Color(0.437, 0.843, 0.83, 1)}, {"SF_Cloth_Violet": Color(1, 0.98, 0.926, 1), "SF_Gem": Color(1, 0.986, 0.944, 1), "face_iris_air": Color(1, 0.982, 0.932, 1), "SF_Hair_Tip": Color(1, 0.98, 0.928, 1), "SF_Cloth_Mask": Color(0.8, 0.78, 0.74, 1), "SF_Cloth_Ink": Color(0.55, 0.53, 0.5, 1), "SF_Cloth_Black": Color(0.35, 0.34, 0.33, 1)}])
+alt_palettes = Array[Dictionary]([{"SF_Purple": Color(0.549, 0.165, 0.212, 1), "SF_Bright": Color(0.847, 0.29, 0.314, 1), "SF_Deep": Color(0.353, 0.11, 0.149, 1), "SF_Strap": Color(0.361, 0.271, 0.29, 1), "face_eyes": Color(1, 0.478, 0.439, 1)}, {"SF_Purple": Color(0.122, 0.42, 0.424, 1), "SF_Bright": Color(0.208, 0.71, 0.682, 1), "SF_Deep": Color(0.086, 0.282, 0.282, 1), "SF_Strap": Color(0.271, 0.353, 0.361, 1), "face_eyes": Color(0.49, 1, 0.949, 1)}, {"SF_Purple": Color(0.827, 0.8, 0.749, 1), "SF_Bright": Color(1, 0.957, 0.878, 1), "SF_Deep": Color(0.643, 0.612, 0.569, 1), "SF_Hood": Color(0.541, 0.518, 0.486, 1), "SF_Wrap": Color(0.561, 0.541, 0.518, 1), "SF_Band": Color(0.365, 0.349, 0.333, 1), "SF_Suit": Color(0.294, 0.282, 0.271, 1), "SF_Trouser": Color(0.275, 0.263, 0.251, 1), "SF_Boot": Color(0.294, 0.282, 0.271, 1), "SF_Glove": Color(0.227, 0.216, 0.208, 1), "SF_Strap": Color(0.639, 0.612, 0.573, 1), "face_eyes": Color(1, 0.941, 0.812, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 0.9

@@ -9,3 +9,5 @@ Observed in `scripts/` — follow them:
 - Input and AI never own gameplay rules ([[System Architecture]]).
 - Smallest change that does the job; preserve existing behaviour; no speculative abstractions.
 - GDScript warnings use Godot defaults (no overrides in `project.godot`).
+
+- A lambda that uses `self` must not sit on a tween owned by a node that outlives `self`: Godot 4.4 can crash (signal 11). Make the tween on `self`, or don't touch `self` in it. Signals connected to lambdas are fine.

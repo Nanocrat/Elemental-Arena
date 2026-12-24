@@ -3,7 +3,7 @@
 _Status: approved and implemented (2026-12-09, D18). Current behaviour lives in [[HUD and Menus]]; this note keeps the intent. Once built, fold the result into [[HUD and Menus]]._
 
 ## Intent
-The menus were built piece by piece, so each screen has its own look: the title, the crowded fighter select, the plain pause and results overlays, and separate settings and lobby panels. The owner wants one coherent front end that matches the remade toon fighters. Reference: `Concept Art/UI.png` (main menu and element select), drawn by the owner.
+The menus were built piece by piece, so each screen has its own look: the title, the crowded fighter select, the plain pause and results overlays, and separate settings and lobby panels. The owner wants one coherent front end that matches the remade toon fighters. Reference: `references/concept_art/UI.png` (main menu and element select), drawn by the owner.
 
 **Success:** going from launch to a finished match feels like one game. Every screen uses the same panels, buttons, type and colour rules, and the element select shows off the five new fighters.
 

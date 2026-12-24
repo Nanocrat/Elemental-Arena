@@ -50,13 +50,16 @@ enum BehaviorType { PROJECTILE, AREA, CHANNELLED, MOVEMENT, TERRAIN }
 @export var heat_cost: float = 0.0
 
 @export_group("Hit Reaction")
-## A basic-attack combo hit: it never stuns, launches, knocks down or shoves (owner rule,
-## 2026-12-11: only abilities stun). DamageService ignores the four values below for it.
+## A basic-attack combo hit: it never launches, knocks down or shoves, and stuns only by
+## auto_hitstun_seconds (D95). DamageService ignores the four values below for it.
 @export var basic_attack: bool = false
+## A catch (Duelist, D88) can turn this aside or hold it. Off for moves that must be dodged: heavies,
+## ultimates and lingering zones.
+@export var catchable: bool = true
 ## Swung or thrown with Steel's greatsword: draws it, and its hits build Temper instead of spending it.
 @export var sword_move: bool = false
-## Basic attacks normally only deal damage (D36). These opt one in to a light hit reaction
-## (D46, Shadow's melee string): a small push and this much hitstun (0 = none).
+## What a basic attack does besides damage (D95): a small push (needed for the stun) and this much
+## hitstun (0 = none). It wears out over about one string (Duelist.wear_out).
 @export var auto_knockback: float = 0.0
 @export_range(0.0, 1.0, 0.01) var auto_hitstun_seconds: float = 0.0
 ## Horizontal shove applied to fighters that are hit.

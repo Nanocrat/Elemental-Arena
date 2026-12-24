@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"e"
+display_name = "Thermal"
+description = "Catch a rising wind and go up and along with it, whichever way you hold. Works in the air. Two charges."
+cast_animation = &"bend/ai_thermal"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.32
+cooldown_seconds = 6.5
+max_charges = 2
+urgent = true
+steady = 1.0
+cast_sound = &"wind_gust"
+reach = 7.0
+damage = 5.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+ai_min_range = 0.0
+ai_max_range = 8.0
+ai_use_chance = 0.1
+beats = Array[Dictionary]([
+{"t": 0.02, "do": "dash", "dir": "move", "dist": 6.5, "secs": 0.26, "rise": 3.2, "exit": 8},
+{"t": 0, "do": "fx", "id": "air/column", "s": 1.1, "f": 0, "u": 0, "h": 2.0},
+{"t": 0, "do": "fx", "id": "air/ring", "s": 1.6, "f": 0, "u": 0.1, "dir": "n"},
+{"t": 0.03, "do": "hit", "dmg": 5, "r": 1.9, "ku": 7, "kb": 2, "stun": 0.25, "sound": "air_impact"}
+])

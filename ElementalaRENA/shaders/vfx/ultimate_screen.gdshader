@@ -11,10 +11,10 @@ void fragment() {
 	float turn = atan(p.y, p.x) / TAU;
 	float streak = texture(tiles, vec2(r * 0.45 - TIME * 0.22, turn * 5.0)).r;
 	float cloud = texture(tiles, UV * vec2(1.6, 0.9) + vec2(TIME * 0.03, 0.0)).b;
-	float inner = mix(1.35, 0.90, amount);
+	float inner = mix(1.45, 1.10, amount);
 	float field = r - inner + (streak - 0.5) * 0.42 + (cloud - 0.5) * 0.25;
 	float cover = smoothstep(0.0, 0.03, field);
-	float haze = smoothstep(-0.45, 0.1, field) * 0.35;
+	float haze = smoothstep(-0.25, 0.1, field) * 0.25;
 	vec3 hot = mix(tint.rgb, vec3(1.0, 0.9, 0.7), smoothstep(0.02, 0.25, field) * glow * 0.35);
 	COLOR = vec4(mix(tint.rgb * 0.7, hot, cover), max(cover * mix(0.88, 0.5, glow), haze) * amount);
 }

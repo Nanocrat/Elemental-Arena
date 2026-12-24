@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"x_air"
+display_name = "Strings"
+description = "From the air: hands come up out of the dark and hang them like a puppet. Then you close yours."
+cast_animation = &"bend/ua_shadow"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.25
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.55
+damage = 68.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0
+reach = 20.0
+pick_cone = 70.0
+beats = Array[Dictionary]([
+{"t": 0, "do": "armor", "secs": 1.9},
+{"t": 0, "do": "leap", "up": 5},
+{"t": 0.1, "do": "hover", "secs": 2.0},
+{"t": 0.2, "do": "fx", "id": "shadow/eclipse", "s": 1.0, "f": 0, "u": 2.2},
+{"t": 0.4, "do": "fx", "id": "shadow/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 0.5, "do": "fx", "id": "shadow/grasp_warn", "s": 2.4, "f": 0, "u": 0.05, "dir": "n", "floor": true, "hold": 0.3, "from": "target"},
+{"t": 0.6, "do": "prop", "mesh": "GraveHand", "size": 1.5, "f": 1.5, "x": 0.0, "yaw": 180, "from_u": -3, "to_u": -0.2, "secs": 0.14, "hold": 1.05, "floor": true, "from": "target"},
+{"t": 0.6, "do": "prop", "mesh": "GraveHand", "size": 1.5, "f": -0.7499999999999997, "x": 1.299038105676658, "yaw": -60, "from_u": -3, "to_u": -0.2, "secs": 0.14, "hold": 1.05, "floor": true, "from": "target"},
+{"t": 0.6, "do": "prop", "mesh": "GraveHand", "size": 1.5, "f": -0.7500000000000007, "x": -1.2990381056766578, "yaw": 60, "from_u": -3, "to_u": -0.2, "secs": 0.14, "hold": 1.05, "floor": true, "from": "target"},
+{"t": 0.66, "do": "hit", "dmg": 8, "r": 3.0, "ku": 9, "kb": 0.2, "stun": 0.8, "sound": "shadow_impact", "from": "target"},
+{"t": 0.66, "do": "shake", "s": 0.5},
+{"t": 0.85, "do": "hit", "dmg": 4, "rep": 5, "gap": 0.15, "r": 2.6, "ku": 3.5, "kb": 0.1, "stun": 0.4, "sound": "shadow_impact", "from": "target"},
+{"t": 0.84, "do": "fx", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "rep": 5, "gap": 0.15, "yaw": 0, "yaw_step": 72, "from": "target"},
+{"t": 1.66, "do": "hit", "dmg": 36, "r": 3.0, "ku": -26, "kb": 1, "stun": 0.7, "feel": 2.5, "sound": "shadow_impact", "from": "target"},
+{"t": 1.65, "do": "fx", "id": "shadow/maw", "s": 2.0, "f": 0, "u": 0.6, "hold": 0.3, "from": "target"},
+{"t": 1.65, "do": "fx", "id": "shadow/burst", "s": 2.0, "f": 0, "u": 0.8, "from": "target"},
+{"t": 1.66, "do": "last", "from": "target"},
+{"t": 1.66, "do": "shake", "s": 1.0},
+{"t": 1.66, "do": "sound", "id": "nova", "db": 0}
+])

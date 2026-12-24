@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="SignatureDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/signature_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/stone_rider_executor.tscn" id="2_exec"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/rock_throw.tscn" id="3_shot"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"rmb"
+display_name = "Stone Rider"
+description = "Tear a slab from the floor and ride it, ramming whoever is in the way. Press again to kick off: you go up, the slab goes on."
+cooldown_seconds = 9.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/surf_ride"
+cast_sound = &"earth_rumble"
+hit_color = Color(0.62, 0.45, 0.27, 1)
+impact_color = Color(0.62, 0.45, 0.27, 1)
+tint = Color(0.62, 0.45, 0.27, 1)
+projectile_scene = ExtResource("3_shot")
+cast_full_body = true
+cast_animation_speed = 0.8
+urgent = true
+gauge_armor = true
+behavior_type = 3
+follow_animation = &"bend/slab_kick"
+follow_animation_speed = 1.1
+damage = 10.0
+follow_damage = 16.0
+seconds = 2.0
+radius = 1.7
+speed = 15.0
+projectile_speed = 26.0
+projectile_lifetime = 2.2
+projectile_gravity = Vector3(0, -6, 0)
+projectile_scale = 1.9
+knockback_force = 9.0
+knockup_force = 6.0
+hitstun_seconds = 0.5
+hit_feel = 1.5
+ai_min_range = 4.0
+ai_max_range = 16.0
+ai_use_chance = 0.25

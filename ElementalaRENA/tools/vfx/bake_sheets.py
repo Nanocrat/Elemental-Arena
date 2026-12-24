@@ -856,49 +856,101 @@ def spark_ball(seed=181, frames=32, n=256):
     return out
 
 
-def wind_band(seed=201, frames=32, n=256, lines=15):
-    """Thin sweeping wind lines that tile sideways and race round (loops)."""
+def wind_stroke(s, v, dry, bristle):
+    """Shades one broad stroke of wind, like a loaded flat brush. `s` runs from the dry tail (0) to the
+    head (1), `v` across it (-1 inner edge .. 1 outer, lit edge). Returns (field in stroke widths, heat)."""
+    lift = np.clip((0.75 - s) * 1.3 + dry * 1.2, 0, 1.8)        # how far the bristles have split
+    field = 1 - np.abs(v) - lift * (0.06 + 2.4 * np.clip(bristle - 0.47, 0, 1))
+    # Three flat tones, cut like cel paint: shaded belly, wash, lit outer edge.
+    tone = v + (bristle - 0.5) * 1.1
+    heat = 0.16 + 0.34 * smooth(-0.42, -0.30, tone) + 0.42 * smooth(0.38, 0.50, tone)
+    return field, heat
+
+
+def _bristle(seed):
+    """Streaks along a stroke: 256 across, 256 along (wraps both ways)."""
+    b = ndi.gaussian_filter(np.random.default_rng(seed).standard_normal((256, 256)), (4.5, 70), mode="wrap")
+    return np.clip(0.5 + b / b.std() * 0.2, 0, 1)
+
+
+def _streaks(b, s, v, k):
+    return ndi.map_coordinates(b, [(v * 0.5 + 0.5) * 90 + k * 47, s * 120 + k * 31], order=1, mode="grid-wrap")
+
+
+def wind_band(seed=201, frames=32, n=256, lines=5):
+    """A few broad strokes of wind that tile sideways and race round (loops), open gaps between them."""
     rng = np.random.default_rng(seed)
     order = noise(n, n, 6, seed, 3)
+    b = _bristle(seed)
     yy, xx = np.mgrid[0:n, 0:n] / n
-    spec = [(rng.uniform(0, 1), (j + rng.uniform(0.2, 0.8)) / lines * 0.90 + 0.04, rng.uniform(0.30, 0.85), rng.uniform(0.006, 0.024), rng.integers(1, 3), rng.uniform(0.02, 0.05), rng.uniform(0, 6.3)) for j in range(lines)]
+    spec = [(rng.uniform(0, 1), 0.13 + 0.74 * j / (lines - 1), rng.uniform(0.74, 0.95), [0.085, 0.022, 0.070, 0.018, 0.078][j % 5], rng.uniform(0.02, 0.04), rng.uniform(0, 6.3)) for j in range(lines)]
     out = []
     for i in range(frames):
-        ph = i / frames
-        d = np.full((n, n), -9.0)
-        for x0, y0, ln, wd, sp, wave, off in spec:
-            s = ((xx - x0 - ph * sp) % 1) / ln
-            on = s < 1
+        d, heat = np.full((n, n), -9.0), np.zeros((n, n))
+        for k, (x0, y0, ln, wd, wave, off) in enumerate(spec):
+            s = ((xx - x0 - i / frames) % 1) / ln
             mid = y0 + wave * np.sin(2 * np.pi * (xx + off))
-            w = wd * np.clip(s, 0, 1) ** 0.6 * np.sqrt(np.clip((1 - s) * 7, 0, 1))
-            d = np.where(on, np.maximum(d, w - np.abs(yy - mid) - 0.0015), d)
-        shape = np.clip(0.5 + d * n / 4.5, 0, 1)
-        heat = np.clip(0.55 + d * 26, 0, 1)
-        out.append(pack(shape, heat, order, blur(smooth(0.42, 0.6, shape), n * 0.02, True) * 0.8))
+            w = wd * (0.12 + 0.88 * np.clip(s, 0, 1) ** 0.9) * np.clip((1 - s) * 3.2, 0, 1) ** 0.75 + 1e-4
+            v = (mid - yy) / w
+            f, h = wind_stroke(np.clip(s, 0, 1), v, 0.0, _streaks(b, s, np.clip(v, -1, 1), k))
+            f = np.where(s < 1, f * w, -9.0)
+            heat = np.where(f > d, h, heat)
+            d = np.maximum(d, f)
+        shape = np.clip(0.5 + d * n / 5, 0, 1)
+        out.append(pack(shape, np.clip(heat, 0, 1), order, blur(smooth(0.42, 0.6, shape), n * 0.02, True) * 0.5))
     return out
 
 
-def gust(seed=221, frames=16, n=256, count=13):
-    """Air bursting out of a point: thin crescents that sweep round as they fly apart."""
+def _wind_arms(spec, r, a, b, t):
+    """Curling strokes round a centre: spec rows (angle, reach, sweep, width, tail reach). `t` 0..1 = how dry."""
+    d, heat = np.full(r.shape, -9.0), np.zeros(r.shape)
+    for k, (a0, far, arc, wd, root) in enumerate(spec):
+        s = ((a - a0) % (2 * np.pi)) / arc
+        c = np.clip(s, 0, 1)
+        mid = far * (root + (1 - root) * c ** 0.8)
+        w = wd * (0.08 + 0.92 * c ** 0.9) * np.clip((1 - s) * 2.6, 0, 1) ** 0.75 + 1e-4
+        v = (r - mid) / w
+        f, h = wind_stroke(c, v, t, _streaks(b, s, np.clip(v, -1, 1), k))
+        f = np.where(s < 1, f * w, -9.0)
+        heat = np.where(f > d, h, heat)
+        d = np.maximum(d, f)
+    return d, np.clip(heat, 0, 1)
+
+
+def gust(seed=221, frames=16, n=256, count=5):
+    """Air bursting out of a point: a few broad strokes that curl round as they open, then dry away."""
     rng = np.random.default_rng(seed)
     order = noise(n, n, 6, seed, 3)
+    b = _bristle(seed)
     x, y = grid(n)
     r, a = np.hypot(x, y), np.arctan2(y, x)
-    spec = [(rng.uniform(0, 6.3), rng.uniform(0.30, 0.94), rng.uniform(0.7, 2.1), rng.uniform(0.018, 0.060), rng.uniform(0.8, 1.7), rng.uniform(0, 0.15), rng.uniform(-0.10, 0.10)) for _ in range(count)]
+    spec = [(j / count * 2 * np.pi + rng.uniform(-0.35, 0.35), rng.uniform(0.70, 0.86) if j % 2 == 0 else rng.uniform(0.5, 0.95), rng.uniform(2.5, 3.1) if j % 2 == 0 else rng.uniform(1.6, 2.2),
+             rng.uniform(0.17, 0.21) if j % 2 == 0 else rng.uniform(0.035, 0.05), rng.uniform(0.30, 0.45)) for j in range(count)]
     out = []
     for i in range(frames):
         t = i / (frames - 1)
-        d = np.full((n, n), -9.0)
-        for a0, far, arc, wd, spin, late, ell in spec:
-            u = np.clip((t - late) / (1 - late), 0, 1)
-            rad = far * (0.25 + 0.75 * (1 - (1 - u) ** 3)) * (1 + ell * np.cos(2 * a))
-            s = ((a - a0 - spin * u * 2.2) % (2 * np.pi)) / arc
-            w = wd * smooth(0, 0.12, u) * (1 - u) ** 0.8 * np.clip(s, 0, 1) ** 0.7 * np.sqrt(np.clip((1 - s) * 5, 0, 1))
-            d = np.where(s < 1, np.maximum(d, w - np.abs(r - rad) - 0.001), d)
-        d = np.minimum(d, 0.98 - r)
-        shape = np.clip(0.5 + d * n / 2 / 3.5, 0, 1)
-        heat = np.clip(0.5 + d * 16, 0, 1)
-        out.append(pack(shape, heat, order, blur(smooth(0.42, 0.6, shape), n * 0.025) * 0.8))
+        go = 1 - (1 - min(t * 1.5, 1)) ** 3
+        arms = [(a0 + 1.5 * go, far * (0.35 + 0.65 * go), arc * (0.45 + 0.55 * go), wd * smooth(-0.1, 0.18, t) * (1 - 0.55 * t), root) for a0, far, arc, wd, root in spec]
+        d, heat = _wind_arms(arms, r, a, b, 1.25 * smooth(0.30, 1.0, t))
+        d = np.minimum(d, 0.97 - r)
+        shape = np.clip(0.5 + d * n / 2 / 5, 0, 1)
+        out.append(pack(shape, heat, order, blur(smooth(0.42, 0.6, shape), n * 0.025) * 0.5 * (1 - t)))
+    return out
+
+
+def wind_orb(seed=241, frames=32, n=256):
+    """Wind wound into a ball: three broad commas chasing each other round their eye (loops)."""
+    order = noise(n, n, 6, seed, 3)
+    b = _bristle(seed)
+    x, y = grid(n)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    spec = [(0.0, 0.70, 3.7, 0.22, 0.16), (2.3, 0.66, 3.3, 0.19, 0.18), (4.3, 0.72, 3.5, 0.21, 0.14), (5.6, 0.90, 1.9, 0.035, 0.84)]
+    out = []
+    for i in range(frames):
+        turn = 2 * np.pi * i / frames
+        d, heat = _wind_arms([(a0 + turn, far, arc, wd, root) for a0, far, arc, wd, root in spec], r, a, b, 0.0)
+        shape = np.clip(0.5 + d * n / 2 / 5, 0, 1)
+        out.append(pack(shape, heat, order, blur(smooth(0.42, 0.6, shape), n * 0.03) * 0.5))
     return out
 
 
@@ -952,6 +1004,7 @@ SHEETS = {
     "spark_ball": (spark_ball, 8, 4, dict(seed=181)),
     "wind_band": (wind_band, 8, 4, dict(seed=201)),
     "gust": (gust, 4, 4, dict(seed=221)),
+    "wind_orb": (wind_orb, 8, 4, dict(seed=241)),
 }
 
 

@@ -96,6 +96,11 @@ CLIPS = {
     "Shadow_Combo1": ("uppercut_jab_palm.fbx", True, "SHADOW1"),
     "Shadow_Combo2": ("uppercut_jab_palm.fbx", True, "SHADOW2"),
     "Shadow_Combo3": ("uppercut_jab_palm.fbx", True, "SHADOW3"),
+    # Fire's duel moves (D88): the whole flip kick (its airborne part is Lightning's double jump), a barrage
+    # of eight punches for the Final Stroke and the big advancing roundhouse.
+    "Fire_FlipKick": ("flip_kick.fbx", True, None),
+    "Fire_Barrage": ("eight_punch.fbx", True, None),
+    "Fire_Roundhouse": ("roundhouse_adv.fbx", True, None),
     # Splash-art poses (single frame, never played in a match). Steel (2026-12-19): "Male Sitting Pose",
     # leaning back with the hands behind the head.
     "Pose_Lounge": ("lounge_pose.fbx", True, None),

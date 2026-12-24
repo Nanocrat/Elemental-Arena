@@ -12,8 +12,8 @@ const DRY: Array = [[0.0, 0.0], [0.55, 0.08], [1.0, 1.0]]
 static var m: Dictionary = {}
 
 static func build() -> void:
-	m["splat"] = B.paint("paint_ink_splat", "ink_splat", "ink", {"soft_distance": 0.1, "clear_view": 1.0})
-	m["splat_b"] = B.paint("paint_ink_splat_b", "ink_splat_b", "ink", {"soft_distance": 0.1, "clear_view": 1.0})
+	m["splat"] = B.paint("paint_ink_splat", "ink_splat", "ink", {"soft_distance": 0.1, "clear_view": 1.0, "lens_clear": B.BURST_LENS})
+	m["splat_b"] = B.paint("paint_ink_splat_b", "ink_splat_b", "ink", {"soft_distance": 0.1, "clear_view": 1.0, "lens_clear": B.BURST_LENS})
 	m["splat_flat"] = B.paint("paint_ink_splat_flat", "ink_splat_b", "ink", {"billboard_mode": 0, "soft_distance": 0.0})
 	m["splat_fleck"] = B.paint("paint_ink_splat_fleck", "ink_splat", "ink", {"is_particle": true, "soft_distance": 0.1})
 	m["tendril"] = B.paint("paint_ink_tendril", "ink_tendril", "ink", {"billboard_mode": 2, "soft_distance": 0.05, "clear_view": 1.0})
@@ -32,17 +32,15 @@ static func build() -> void:
 	m["rim"] = B.arc("paint_ink_rim", "ink", {"thickness": 0.09, "torn": 1.8, "tile": Vector2(4, 1), "looping": true, "flow": 0.9, "billboard_mode": 1, "heat_shift": -0.2})
 	m["close"] = B.arc("paint_ink_close", "violet", {"thickness": 0.10, "grow_time": 0.95, "start_reach": 1.0, "reach": 0.15, "torn": 1.0, "tile": Vector2(6, 1)})
 	m["blade"] = B.arc("paint_ink_blade", "ink", {"sweep": 0.46, "thickness": 0.62, "torn": 0.7, "tile": Vector2(3, 1), "looping": true, "flow": 0.8, "heat_shift": -0.34})
-	m["slash"] = B.arc("paint_ink_slash", "ink", {"sweep": 0.6, "thickness": 0.45, "draw_time": 0.5, "torn": 1.0, "heat_shift": -0.36})
-	var brush := {"tiles": B.SHEETS % "tiles"}
-	brush.merge(B._palette_params("ink", {}))
-	B.fresh("res://shaders/vfx/vfx_brush.gdshader", "ink_brush", brush)
+	m["slash"] = B.arc("paint_ink_slash", "ink", {"sweep": 0.6, "thickness": 0.45, "draw_time": 0.5, "torn": 1.0, "heat_shift": -0.36, "clear_view": 1.0})
+	B.brush("ink_brush", "ink")
 	_common()
 	_kit()
 	_masquerade()
 	_tiers()
 
 static func _drops(amount: int, life: float, process: ParticleProcessMaterial, loop: bool = false, start: float = 0.0, glint: bool = false) -> VfxLayer:
-	return B.flecks(m["glint" if glint else "drop"], amount, life, start, process, 0.0 if loop else 1.0, loop)
+	return B.flecks(m["glint" if glint else "drop"], B.specks(amount), life, start, process, 0.0 if loop else 1.0, loop)
 
 ## A flat painted card on the ground whose drawing reaches `radius` metres.
 static func _flat(sheet_name: String, material: Material, role: VfxLayer.Role, start: float, life: float, radius: float,

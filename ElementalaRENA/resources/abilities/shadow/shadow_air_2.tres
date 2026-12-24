@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"shadow_air_2"
+display_name = "Ten Blades"
+description = ""
+cast_animation = &"bend/sh_a2"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+cooldown_seconds = 0.0
+duration = 0.38
+cast_sound = &"shadow_whoosh"
+cast_sound_volume_db = -7.0
+hit_feel = 1.1
+pick_cone = 80.0
+reach = 5.5
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.3
+beats = Array[Dictionary]([
+{"t": 0.15, "do": "hit", "dmg": 5.5, "r": 1.75, "reach": 2.2, "sound": "shadow_impact", "bite": 0.05},
+{"t": 0.13999999999999999, "do": "fx", "id": "shadow/flick", "s": 1.5, "f": 1.0, "u": 1.2}
+])

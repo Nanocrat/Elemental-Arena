@@ -68,7 +68,8 @@ void fragment() {
 	float field = min(rim, clamp(inner, 0.0, 1.0)) * step(0.004, width);
 	float heat = clamp(0.98 - inside * 0.85 + (t.g - 0.45) * 0.35, 0.0, 1.0);
 	float glow = exp(-abs(r - outer) * 14.0) * body * smoothstep(1.0, 0.9, r);
-	float fade = vfx_soft_fade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+	// Anything sweeping past the lens thins out instead of filling the screen.
+	float fade = smoothstep(0.5, 2.2, -VERTEX.z) * vfx_soft_fade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 	float order = t.b * 0.7 + t.r * 0.3;
 	fade *= 1.0 - clear_view_open(VERTEX, VIEW_MATRIX, order) * 0.8;
 	vec4 c = vfx_paint(field, heat, order, glow, v_erode, intensity, fade);

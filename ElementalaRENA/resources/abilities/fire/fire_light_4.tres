@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(1, 0.45, 0.1, 1)
+impact_color = Color(1, 0.45, 0.1, 1)
+tint = Color(1, 0.45, 0.1, 1)
+ability_id = &"fire_light_4"
+display_name = "Knee and Axe"
+description = ""
+cast_animation = &"bend/fi_l4"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+auto_knockback = 0.6
+auto_hitstun_seconds = 0.45
+cooldown_seconds = 0.0
+duration = 0.84
+cast_sound_volume_db = -7.0
+hit_feel = 1.4
+pick_cone = 60.0
+cast_sound = &"fire_burst"
+trail_bones = PackedStringArray("foot_r")
+heat_cost = 6.0
+trail_width = 0.24
+reach = 3.0
+beats = Array[Dictionary]([
+{"t": 0.05, "do": "lunge", "dist": 2.0, "until": 0.42},
+{"t": 0.24, "do": "hit", "dmg": 3, "r": 1.2, "reach": 1.6, "sound": "hit_light"},
+{"t": 0.24, "do": "fx", "id": "fire/pop", "s": 0.8, "f": 0.9, "u": 1.2},
+{"t": 0.48, "do": "hit", "dmg": 7, "r": 1.7, "reach": 2.2, "sound": "fire_impact"},
+{"t": 0.46, "do": "fx", "id": "fire/fist_burst_heavy", "s": 1.6, "f": 1.5, "u": 0.6},
+{"t": 0.48, "do": "fx", "id": "fire/ring", "s": 1.8, "f": 1.5, "u": 0.05, "dir": "n"},
+{"t": 0.49, "do": "fx", "id": "fire/scorch_patch", "s": 1.2, "f": 1.5, "u": 0.03, "dir": "n", "hold": 1.2},
+{"t": 0.48, "do": "shake", "s": 0.3}
+])

@@ -9,6 +9,7 @@ group is rewritten with the .ico's images (icons 1..n).
 import ctypes
 import struct
 import sys
+import time
 from ctypes import wintypes
 
 RT_ICON = 3
@@ -105,4 +106,11 @@ def main(exe: str, ico: str) -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    for attempt in range(10):   # a virus scanner may still hold the freshly copied exe
+        try:
+            main(sys.argv[1], sys.argv[2])
+            break
+        except OSError:
+            if attempt == 9:
+                raise
+            time.sleep(2.0)

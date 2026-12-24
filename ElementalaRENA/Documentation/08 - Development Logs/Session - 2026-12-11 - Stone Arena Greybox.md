@@ -22,7 +22,7 @@ Map 1 was a 48 m walled square made from Godot primitives; team modes used compu
 - Integration (owner: "Approve, integrate"): art exported; `GreyboxArenaBuilder._load_art_scene` shared with the dojo; standing stones' art rises with their blocks; `arena_environment.tscn` replaced by the new arena (legacy walled square removed; `duel_stone.tscn` / `stone_environment.tscn` folded back into `duel_arena.tscn` / `arena_environment.tscn`); new map card; glow threshold 1.5.
 
 ## Files Modified
-`scripts/arena/greybox_arena_builder.gd` (new), `scripts/arena/stone_arena_builder.gd` (new), `scripts/arena/dojo_builder.gd`, `scripts/arena/dojo_breakable.gd`, `scripts/arena/arena_match.gd`, `scenes/arenas/stone_environment.tscn` (new), `scenes/arenas/duel_stone.tscn` (new), `scripts/tests/stone_test.gd` + `scenes/tests/stone_test.tscn` (new), `tools/blender/stone_arena/greybox.py` (new), `assets/environments/stone_arena/stone_greybox.glb` (new); docs: Stone Arena, Maps, Arena Architecture, Testing Strategy, Current State.
+`scripts/arena/shared/greybox_arena_builder.gd` (new), `scripts/arena/older_maps/stone_arena_builder.gd` (new), `scripts/arena/grand_dojo/dojo_builder.gd`, `scripts/arena/grand_dojo/dojo_breakable.gd`, `scripts/arena/shared/arena_match.gd`, `scenes/arenas/stone_environment.tscn` (new), `scenes/arenas/duel_stone.tscn` (new), `scripts/tests/stone_test.gd` + `scenes/tests/stone_test.tscn` (new), `tools/blender/stone_arena/greybox.py` (new), `assets/environments/stone_arena/stone_greybox.glb` (new); docs: Stone Arena, Maps, Arena Architecture, Testing Strategy, Current State.
 
 ## Tests Performed
 `stone_test`, `dojo_test`, `modes_test`, `match_flow_test`: all pass. Full suites + online test not run for this phase.

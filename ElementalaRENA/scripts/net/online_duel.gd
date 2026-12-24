@@ -7,8 +7,8 @@ extends Node3D
 ## D47) are placed by ArenaMatch like its offline multi-fighter modes.
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
-const ENVIRONMENTS: Array[String] = ["res://scenes/arenas/verdant_art_environment.tscn", "res://scenes/arenas/arena_environment.tscn",
-	"res://scenes/arenas/caldera_environment.tscn", "res://scenes/arenas/harbor_environment.tscn", "res://scenes/arenas/dojo_v2_environment.tscn"]
+const ENVIRONMENTS: Array[String] = ["res://scenes/arenas/verdant_art_environment.tscn", "res://scenes/arenas/colosseum_art_environment.tscn",
+	"res://scenes/arenas/caldera_environment.tscn", "res://scenes/arenas/frostbound_art_environment.tscn", "res://scenes/arenas/dojo_v3_environment.tscn"]
 ## Spawn [position, yaw] per map, host first.
 const SPAWNS: Array = [
 	[[Vector3(0.0, 3.0, 22.0), 0.0], [Vector3(0.0, 3.0, -22.0), PI]],

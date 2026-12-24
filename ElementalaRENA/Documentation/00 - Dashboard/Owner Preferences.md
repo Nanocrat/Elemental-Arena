@@ -15,3 +15,5 @@ Stated by the owner; follow unless told otherwise.
 - Never overwrite existing characters or production files without permission; don't modify the original Lightning fighter.
 - Fire keeps its single left pauldron (layered plates, flame points, gem).
 - Only abilities stun; basic attacks never stun, launch or knock down (2026-12-11, D36).
+- Tests and captures must leave the computer usable: low graphics, at most two Godot runs at a time (2026-12-24).
+- Effects stay readable: the painted brush look, but never so much that fighters are hard to see (2026-12-24, D98).

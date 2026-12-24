@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_x_air.tres" id="fire_x_air"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(1, 0.45, 0.1, 1)
+impact_color = Color(1, 0.45, 0.1, 1)
+tint = Color(1, 0.45, 0.1, 1)
+ability_id = &"x"
+display_name = "Phoenix Descent"
+description = "Leap on wings of fire, hang over them, and come down fist first. Where you land keeps burning."
+cast_animation = &"bend/fi_phoenix"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 1.9
+spot_range = 16.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.4
+damage = 72.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+aerial = ExtResource("fire_x_air")
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 15.0
+ai_use_chance = 0.6
+beats = Array[Dictionary]([
+{"t": 0.05, "do": "warn", "from": "spot", "r": 5.0, "secs": 1.35},
+{"t": 0.1, "do": "fx", "id": "fire/orb_charge_full", "s": 1.8, "f": 0, "u": 1.0, "hold": 0.45},
+{"t": 0.58, "do": "leap", "up": 15},
+{"t": 0, "do": "armor", "secs": 1.6},
+{"t": 0.58, "do": "fx", "id": "fire/column", "s": 1.8, "f": 0, "u": 0, "h": 3.0},
+{"t": 0.6, "do": "wear", "mesh": "Wings", "size": 1.25, "f": -0.25, "u": 1.25, "secs": 0.95},
+{"t": 0.6, "do": "sound", "id": "wind_gust", "db": 2},
+{"t": 0.92, "do": "hang", "secs": 0.2},
+{"t": 1.12, "do": "drop", "to": "spot", "speed": 42, "drift": 30},
+{"t": 1.15, "do": "hit", "dmg": 54, "r": 5.0, "ku": 10, "kb": 5, "stun": 0.6, "kd": 0.8, "feel": 2.2, "sound": "fire_impact"},
+{"t": 1.14, "do": "fx", "id": "fire/crucible_erupt", "s": 0.9, "f": 0, "u": 0},
+{"t": 1.14, "do": "fx", "id": "fire/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 1.15, "do": "fx", "id": "fire/ring", "s": 5.0, "f": 0, "u": 0.1, "dir": "n"},
+{"t": 1.15, "do": "shake", "s": 1.0},
+{"t": 1.15, "do": "last"},
+{"t": 1.15, "do": "sound", "id": "boulder_impact", "db": 2},
+{"t": 1.2, "do": "zone", "r": 4.6, "secs": 3.5, "every": 0.5, "dmg": 2.5, "recipe": "fire/crucible_lick", "size": 2.0}
+])

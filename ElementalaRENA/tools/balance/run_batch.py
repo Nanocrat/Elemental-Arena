@@ -19,8 +19,8 @@ ELEMENTS = ["fire", "water", "earth", "air", "lightning", "shadow", "steel"]
 ## What decides a fight: rules, numbers and AI (not menus, tests or looks).
 WATCHED = ["scripts/abilities", "scripts/actors", "scripts/ai", "scripts/combat", "scripts/elements", "scripts/game",
            "resources/abilities", "resources/elements", "resources/actors", "scenes/actors", "scenes/abilities",
-           "scripts/arena/stone_arena_builder.gd", "scripts/arena/dojo_breakable.gd", "scripts/arena/greybox_arena_builder.gd",
-           "scripts/arena/arena_builder.gd", "scenes/arenas/duel_arena.tscn", "scenes/arenas/arena_environment.tscn"]
+           "scripts/arena/older_maps/stone_arena_builder.gd", "scripts/arena/grand_dojo/dojo_breakable.gd", "scripts/arena/shared/greybox_arena_builder.gd",
+           "scripts/arena/shared/arena_builder.gd", "scenes/arenas/duel_arena.tscn", "scenes/arenas/arena_environment.tscn"]
 ERROR = re.compile(r"SCRIPT ERROR|Debugger Break|Parse Error|Parser Error")
 lock = threading.Lock()
 

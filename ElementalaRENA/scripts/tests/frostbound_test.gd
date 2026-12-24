@@ -1,5 +1,5 @@
 extends Node3D
-## Headless checks for the reworked Frostbound Harbour (greybox stage): grounded, mirrored and spaced spawns, the
+## Headless checks for the reworked Frostbound Harbour (layout and look): grounded, mirrored and spaced spawns, the
 ## boundary, the thin ice (flush, solid, and a basin under it that can be walked out of), every way up walked on
 ## both sides, paths that never need the thin ice, and the AI closing in on the floor, a deck, the quay and a sheet.
 ## The parts don't depend on each other: `-- --part=ground`, `--part=ice`, `--part=paths` or `--part=ai` runs one alone.
@@ -38,6 +38,7 @@ func _run() -> void:
 	var brain := ai.get_node("AIFighterBrain") as AIFighterBrain
 	brain.active = false
 	player.get_node("PlayerInput").set_process(false)
+	_harbour.stand_still()                                      # the hazards have a test of their own
 	await _wait(1.2)
 
 	for prefix in EXPECTED:

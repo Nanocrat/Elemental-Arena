@@ -1,7 +1,7 @@
 extends Node
 ## Captures the in-match HUD (Lightning player unless --element says otherwise) to build/hud/. Needs a window (no --headless):
 ## $GV --path . res://tools/hud_capture/hud_capture.tscn [-- --element=steel --map=0..4|all
-##   --mode=duel|ffa|2v2|3v3|koth --blind --messages --film]
+##   --mode=duel|ffa|2v2|3v3|koth --balance --combo --blind --messages --film --moments]
 ## Shots: abilities recovering with fighters hidden behind you, then an ultimate being cast.
 ## --strokes shows brush strokes alone on paper, stone and black.
 
@@ -54,8 +54,69 @@ func _capture(map: int) -> void:
 		arena.queue_free()
 		await get_tree().process_frame
 		return
+	if _args.has("combo"):   # a string running, health smouldering, the dodge coming back (D93)
+		await get_tree().create_timer(1.0).timeout
+		rival.global_position = player.global_position + Vector3(0, 0, -2.4)
+		var plain := load("res://resources/abilities/shadow/shadow_basic_attack_1.tres") as AbilityDefinition
+		DamageService.apply_ability_hit(player, 60.0, rival, Vector3.BACK, plain, Color.WHITE)
+		player.shake_off()
+		for hit in range(7):
+			HealthComponent.find_on(rival).reset_to_full()
+			DamageService.apply_ability_hit(rival, 7.0, player, Vector3.ZERO, plain, Color.WHITE)
+			await get_tree().create_timer(0.12).timeout
+		player.dodge()
+		await get_tree().create_timer(0.35).timeout
+		await _shot("hud_combo")
+		player.apply_knockdown(1.5)
+		await get_tree().create_timer(0.5).timeout
+		await _shot("hud_down")
+		arena.queue_free()
+		await get_tree().process_frame
+		return
 	if _args.has("messages"):
 		await _capture_messages(arena_match)
+		arena.queue_free()
+		await get_tree().process_frame
+		return
+	if _args.has("balance"):   # the duel's marks (D88)
+		await get_tree().create_timer(1.0).timeout
+		rival.global_position = player.global_position + Vector3(0, 0, -3.2)
+		var duel := Duelist.of(player)
+		duel.balance = 46.0
+		duel.add_flow(2.4)
+		var theirs := Duelist.of(rival)
+		theirs.balance = 30.0
+		await get_tree().create_timer(0.3).timeout
+		await _shot("hud_balance")
+		await get_tree().create_timer(0.3).timeout
+		theirs.strain(500.0)
+		await get_tree().create_timer(0.4).timeout
+		await _shot("hud_broken")
+		arena.queue_free()
+		await get_tree().process_frame
+		return
+	if _args.has("moments"):   # Flow spent and parries, as the other side sees them (D95)
+		await get_tree().create_timer(1.0).timeout
+		var enemy := Duelist.of(rival)
+		for kind: StringName in [&"free", &"overdraw", &"turned", &"mine"]:
+			enemy.flow = 3.0
+			await get_tree().create_timer(1.8).timeout
+			var ahead := -get_viewport().get_camera_3d().global_basis.z
+			ahead.y = 0.0
+			rival.global_position = player.global_position + ahead.normalized() * 5.0 + Vector3.UP * 0.05
+			rival.velocity = Vector3.ZERO
+			await get_tree().create_timer(0.2).timeout
+			print(kind, " gap %.1f" % rival.global_position.distance_to(player.global_position))
+			if kind == &"free":
+				enemy.spend_flow(2)
+			elif kind == &"overdraw":
+				enemy.spend_flow(1)
+			if kind == &"mine":
+				DuelFx.play(&"turned", player)
+			else:
+				DuelFx.play(kind, rival)
+			await get_tree().create_timer(0.28).timeout
+			await _shot("hud_moment_%s" % kind)
 		arena.queue_free()
 		await get_tree().process_frame
 		return

@@ -273,14 +273,14 @@ func _test_elements() -> void:
 	await _wait(0.8)
 	_check(is_equal_approx(_theirs.current_health, before), "an upright flame does not reach 5 m")
 	_player.global_position = vent.global_position + Vector3(0.0, 0.3, -4.0)
-	elements.react(_player, _ability("air_gale_burst"), _aim(far))
+	elements.react(_player, _ability("air_wind_plate"), _aim(far))
 	await _wait(1.0)
 	_check(_theirs.current_health < before, "a gust bends it that far (%.1f)" % (before - _theirs.current_health))
 	await _until(func() -> bool: return not vent.is_lit(), 3.0)
 	# Water: a crossing, and vents on demand.
 	var middle := Vector3(channel.course[20].x, 0.0, channel.course[20].y)
 	await _drop(_player, _beside(channel, 20, 7.0) + Vector3.UP * 0.5)
-	elements.react(_player, _ability("water_ice_snipe"), _aim(middle))
+	elements.react(_player, _ability("water_glacier_lance"), _aim(middle))
 	await _wait(0.5)
 	_check(elements.plate_count() == 1 and _floor_at(middle) > channel.surface_y, "Water cools the lava into a crossing (%.2f)" % _floor_at(middle))
 	_mine.set_health(_mine.maximum_health)
@@ -292,17 +292,17 @@ func _test_elements() -> void:
 	_check(_floor_at(middle) < channel.surface_y, "and melts again")
 	await _drop(_player, vent.global_position + Vector3(5.0, 0.4, 0.0))
 	await _until(func() -> bool: return vent.stage == CinderVent.Stage.CALM, 3.0)
-	elements.react(_player, _ability("water_geyser"), _aim(vent.global_position))
+	elements.react(_player, _ability("water_needle_rain"), _aim(vent.global_position))
 	_check(vent.stage == CinderVent.Stage.HISS, "Water sets a vent off at once")
 	# Lightning: sparks round a column. Earth: a quake topples it.
 	var column := _caldera.columns[1]
 	await _drop(_player, column.global_position + Vector3(9.0, 0.4, 0.0))
 	await _drop(_ai, column.global_position + Vector3(0.0, 0.4, 2.8))
 	before = _theirs.current_health
-	elements.react(_player, _ability("lightning_chain"), _aim(column.global_position))
+	elements.react(_player, _ability("lightning_magnet_pair"), _aim(column.global_position))
 	await _wait(1.0)
 	_check(column.is_charged() and _theirs.current_health < before, "Lightning makes the ore spark at a fighter beside it (%.1f)" % (before - _theirs.current_health))
-	elements.react(_player, _ability("earth_seismic_slam"), _aim(column.global_position))
+	elements.react(_player, _ability("earth_quake_drum"), _aim(column.global_position))
 	_check(column.stage == CinderColumn.Stage.ROCKING, "Earth's quake topples it")
 	_check(_caldera.columns[2].stage == CinderColumn.Stage.STANDING, "but not one across the map")
 
@@ -347,7 +347,7 @@ func _beside(channel: LavaChannel, index: int, metres: float) -> Vector3:
 	return Vector3(on.x + way.x, 0.0, on.y + way.y)
 
 func _ability(file: String) -> AbilityDefinition:
-	return load("res://resources/abilities/%s.tres" % file) as AbilityDefinition
+	return load("res://resources/abilities/%s/%s.tres" % [file.get_slice("_", 0), file]) as AbilityDefinition
 
 func _aim(at: Vector3) -> AimContext:
 	var origin := _player.global_position + Vector3.UP * 1.3

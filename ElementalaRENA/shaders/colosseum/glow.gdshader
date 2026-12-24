@@ -3,7 +3,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
 
-uniform vec3 dark : source_color = vec3(0.40, 0.40, 0.38);
+uniform vec3 dark : source_color = vec3(0.27, 0.27, 0.26);
 instance uniform vec3 colour : source_color = vec3(0.24, 0.95, 0.62);
 instance uniform float power = 0.0;
 

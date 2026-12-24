@@ -67,18 +67,17 @@ func _brightness(color: Color, rows: Array) -> float:
 	var seen := Vector3(linear.r, linear.g, linear.b)
 	return Vector3(0.2126, 0.7152, 0.0722).dot(Vector3(clampf(seen.dot(rows[0]), 0.0, 1.0), clampf(seen.dot(rows[1]), 0.0, 1.0), clampf(seen.dot(rows[2]), 0.0, 1.0)))
 
-## The panel opens from Settings and works with the arrow keys, which the pad's D-pad shares. BACK is not
-## pressed, because it saves to the player's file.
+## The Accessibility page of the settings works with the arrow keys, which the pad's D-pad shares.
+## Back is not pressed, because it saves to the player's file.
 func _test_panel() -> void:
-	var holder := CenterContainer.new()
-	add_child(holder)
 	var settings := SettingsPanel.new()
-	holder.add_child(settings)
+	add_child(settings)
+	settings.open()
 	await get_tree().process_frame
-	(settings.find_child("Accessibility", true, false) as PlateButton).pressed.emit()
+	var tab := settings.find_child("Accessibility", true, false) as PlateButton
+	tab.pressed.emit()
 	await get_tree().process_frame
-	var panel := holder.get_child(1) as SettingsPanel.AccessibilityPanel
-	_check(panel != null and panel.visible and not settings.visible, "ACCESSIBILITY opens its own panel")
+	_check(tab.chosen and (settings.find_child("ReduceFlashes", true, false) as Control).is_visible_in_tree(), "Accessibility opens its page")
 	_check(_focus_name() == "ReduceFlashes", "with the first option focused")
 	await _press(&"ui_right")
 	_check(MatchSettings.reduce_flashes, "right switches Reduce flashes on")
@@ -91,12 +90,8 @@ func _test_panel() -> void:
 	await _press(&"ui_right")
 	_check(MatchSettings.team_marks, "right switches Team marks on")
 	await _press(&"ui_down")
-	var focused := get_viewport().gui_get_focus_owner() as Button
-	_check(focused != null and focused.text == "BACK", "and down again reaches BACK")
-	panel.visible = false
-	panel.closed.emit()
-	_check(settings.visible and _focus_name() == "Accessibility", "closing it returns to Settings on the same button")
-	holder.queue_free()
+	_check(_focus_name() == "Accessibility", "and down again returns to the page's name in the list")
+	settings.queue_free()
 	_set_options(false, 1.0, false)
 	await get_tree().process_frame
 
@@ -108,8 +103,8 @@ func _test_flashes(arena: Node) -> void:
 	MatchSettings.reduce_flashes = false
 	_check(is_equal_approx(full[0], 0.3), "by default a screen flash keeps its strength (%.2f)" % full[0])
 	_check(is_equal_approx(reduced[0], 0.3 * GameFeel.REDUCED_FLASH), "reduced, a quarter of it is left (%.3f)" % reduced[0])
-	_check(is_equal_approx(full[1], 0.32), "by default an ultimate washes the screen (%.2f)" % full[1])
-	_check(is_equal_approx(reduced[1], 0.32 * GameFeel.REDUCED_FLASH), "reduced, faintly (%.3f)" % reduced[1])
+	_check(is_equal_approx(full[1], 0.2), "by default an ultimate washes the screen (%.2f)" % full[1])
+	_check(is_equal_approx(reduced[1], 0.2 * GameFeel.REDUCED_FLASH), "reduced, faintly (%.3f)" % reduced[1])
 	_check(full[2] > 0.95, "by default an ultimate's edges close in fully (%.2f)" % full[2])
 	_check(reduced[2] > 0.2 and reduced[2] <= GameFeel.REDUCED_EDGES + 0.001, "reduced, they stay near the border (%.2f)" % reduced[2])
 	_check(is_equal_approx(full[3], 0.75), "by default a hit fighter flashes white (%.2f)" % full[3])

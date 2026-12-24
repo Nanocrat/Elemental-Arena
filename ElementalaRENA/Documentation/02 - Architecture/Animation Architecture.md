@@ -24,3 +24,20 @@
 Sources: `assets/animations/` — UAL1, UAL2, `bending/` (built by `tools/blender/build_bending_anims.py`), `Wall_Parkour/` (preview scenes only), `wall_run/wall_run.glb` (library "wallrun", WallRun_L/R; fallback only since D52), `mixamo/combat_moves.glb` (library "mixamo": FrontFlip, RoundhouseKick, HurricaneKick, SpinBackKick, Jab, Cross, Hook, Uppercut, plus idles, double jumps and the D52 wall moves WallRun_L/R (looped, Wall_Run state), WallJump_L/R (leaving a wall run, by wall side) Shadow_Combo1-3 (D64: Shadow's autos, cut from one continuous Mixamo take like the greatsword), the D61 greatsword clips GS_Combo1-3 (Steel's autos since D63: one continuous Mixamo take cut into three overlapping clips), GS_SlashQuick / GS_Attack / GS_SlashWide (Steel's former autos, unused), GS_Idle (sword stance, looped via `LOOPED_MIXAMO`), GS_Run (unused: it steps backwards), GS_Sheath (draw reversed), plus unused GS_SlashStep / GS_HighSpin, and WallKick (Wall_Jump state; `CharacterMovement.last_wall_jump_from_run` / `last_wall_jump_normal` pick the clip); built by `tools/blender/retarget_mixamo.py` from Mixamo FBXs, which are not in the repo).
 Owner priority: animation quality ([[Owner Preferences]]). Workflows: [[Bending Animations]], [[Hero Models]].
 Verification: suites exercise states; `tools/anim_audit/` plays every move of every fighter and scores jumps, sinking feet and arms inside the body, and can save frame sheets ([[Bending Animations]]).
+
+## Duel and signature clips (D88, D89, 2026-12-23)
+`tools/blender/duel_moves.py` (the heavies, launchers, slams, catches and Final Strokes of all seven fighters) and `tools/blender/signature_moves.py` (11 clips for the signature moves) are run by `build_bending_anims.py` in its own namespace. `BEND_ONLY="clip clip"` builds a few, `BEND_SHEET=1` renders a picture at every key. Build to a temporary file, then copy over `bending_moves.glb`; the full build takes a few minutes.
+
+## Guard, parry and master clips (D91, 2026-12-23)
+`tools/blender/guard_moves.py`: `gd_<element>` (held guard), `gd_hit`, `pr_<element>` (parries), `ms_*` (Master Oru's gestures).
+
+## Air clips and feet (D93, 2026-12-23)
+- Air strings, answers and air ultimates: `tools/blender/air_moves.py`. While stilled, the AnimationTree is stepped by hand at the fighter's own pace (`_keep_pace`).
+- `FootPlacement` measured only the ball of the foot, so heels and toes went up to 5 cm into the floor while running and 11 cm on landing. It now lifts by the lowest of heel, ball and toe, at once on contact; Fire's and Lightning's long boots have their own toe length (`LONG_TOES`). Measured on the shoe meshes with `tools/foot_check/foot_check.tscn`: at most 2.6 cm for a few frames. `floor_check.tscn` compares a map's visible floor with the walked one.
+
+## Kit clips (D90, 2026-12-23)
+New hand-keyed clips for every new ability, ultimate, light string, opener and dodge step, built by the same `build_bending_anims.py` run. Prefix = element (`sh_feathers`, `sh_l2`). Contact sheets: `tools/duel_capture`, which also takes `step`, `step_side`, `long_jump` and `vault`.
+
+## Feet on the visible floor (D94, 2026-12-24)
+Replaces the heel, ball and toe guesses of D93. `FootPlacement` reads each fighter's soles off the shoe mesh itself, finds the ground under each foot, and raises the whole body when a foot would go through the floor (hits, throws, getting up). Stairs: fighters walk a hidden smooth slope, so feet sank up to 24 cm into the drawn steps (Oru on the dojo's dais stairs). `GreyboxArenaBuilder._add_steps()` puts the drawn steps on their own layer (`FootPlacement.STEPS_LAYER`) that only feet read; only `GB_Stair*` blocks are covered.
+Measured with `tools/foot_check/foot_check.tscn` (seven fighters) and `lesson_feet.tscn` (Oru through a played lesson): no frame deeper than 2 cm.

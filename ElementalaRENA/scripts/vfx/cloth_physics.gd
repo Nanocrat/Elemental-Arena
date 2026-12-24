@@ -11,6 +11,9 @@ const PARTS: Dictionary = {
 	"sash": [2.2, 0.6, 1.6, 0.015],
 	"tail": [3.0, 0.45, 0.5, 0.03],
 	"hair": [3.2, 0.45, 0.0, 0.0],
+	"hood": [20.0, 0.4, 0.0, 0.0],
+	"robe": [3.0, 0.6, 1.8, 0.11],   # skirts over wide trousers: further off the legs
+	"cord": [2.0, 0.55, 2.0, 0.075],   # thick rope ends with tassels
 }
 ## Body capsules cloth can't pass: bone, the bone its far end sits at, radius, how far along the bone
 ## it starts (thighs start low, or they puff the coat out at the hips).

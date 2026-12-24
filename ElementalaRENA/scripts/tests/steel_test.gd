@@ -1,7 +1,7 @@
 extends Node3D
 ## Headless checks for the Steel element (D56, E/R/F rework 2026-12-19, Sword Throw and Temper D65):
 ## kit, Temper, Shrapnel Fan and planted blades, Razor Orbit, Sword Throw (hit, stick, pull, call
-## back), Tether (leash), Wrecking Swing, Anvil Drop, The Forge Wheel and an AI playing Steel.
+## back), Wrecking Swing, Anvil Drop, The Forge Wheel and an AI playing Steel.
 
 const DUEL_ARENA: PackedScene = preload("res://scenes/arenas/duel_arena.tscn")
 const STEEL: int = 6
@@ -10,6 +10,7 @@ const WATER: int = 1
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -22,7 +23,6 @@ func _run() -> void:
 	await _test_razor_orbit()
 	await _test_sword_throw()
 	await _test_sky_cleave()
-	await _test_tether()
 	await _test_wrecking_swing()
 	await _test_anvil_drop()
 	await _test_forge_wheel()
@@ -122,7 +122,11 @@ func _test_temper() -> void:
 	await get_tree().physics_frame
 	await get_tree().process_frame
 	_check(sword._sword.get_node_or_null("TemperGlow") != null and player.get_net_flags() & CharacterMovement.NET_TEMPERED != 0, "the blade glows, for online rivals too")
+	var move := abilities.get_ability(&"c")
+	var executor := move.executor_scene
+	move.executor_scene = load("res://scenes/abilities/executors/walk_circle_executor.tscn")   # one that needs an enemy
 	_check(not abilities.begin_ability(&"c", _aim_at(player, player.global_position + Vector3(20.0, 1.0, 0.0))) and abilities.is_tempered(), "a cast that fails doesn't spend it")
+	move.executor_scene = executor
 	# The same Anvil Drop with and without Temper.
 	var dealt: Array[float] = []
 	for cast in range(2):
@@ -165,7 +169,7 @@ func _test_greatsword() -> void:
 	var dealt := before - _health(rival).current_health
 	_check(dealt >= 8.0, "the first swing hits (%.1f)" % dealt)
 	_check(player.get_node("VisualRig").is_sword_stance(), "drawn, he stands in the two-handed sword stance")
-	await get_tree().create_timer(SteelGreatsword.HOLD_SECONDS + 0.3).timeout
+	await get_tree().create_timer(SteelGreatsword.HOLD_SECONDS - 0.2).timeout   # the swing itself took the first 0.7 s
 	_check(sword.is_sheathing(), "after a few seconds without swinging he sheathes it (reversed draw)")
 	await get_tree().create_timer(SteelGreatsword.SHEATH_LENGTH / SteelGreatsword.SHEATH_SPEED).timeout
 	_check(not sword.is_drawn() and not player.get_node("VisualRig").is_sword_stance(), "the greatsword is back on his back and the stance ends")
@@ -311,29 +315,6 @@ func _test_sky_cleave() -> void:
 		dealt.append(health.maximum_health - health.current_health)
 	_check(dealt[0] > 0.0 and dealt[1] > dealt[0] * 1.7, "a full charge hits about twice as hard (%.1f vs %.1f)" % [dealt[1], dealt[0]])
 	rival.set_physics_process(true)
-	await _close(parts)
-
-func _test_tether() -> void:
-	var parts := await _arena()
-	var player := parts[1] as CharacterMovement
-	var rival := parts[2] as CharacterMovement
-	var abilities := _abilities(player)
-	_check(not abilities.begin_ability(&"c", _aim_at(player, player.global_position + Vector3(20.0, 1.0, 0.0))), "Tether with no enemy in front fails")
-	var before := _health(rival).current_health
-	_check(abilities.begin_ability(&"c", _aim_at(player, rival.global_position + Vector3.UP)), "Tether fires at the enemy")
-	await get_tree().create_timer(0.4).timeout
-	_check(rival.is_leashed() and _health(rival).current_health < before, "the cable latches: leashed and hurt")
-	var anchor := rival.get_leash_anchor()
-	var away := rival.global_position - anchor
-	away.y = 0.0
-	_check(away.length() <= SteelDefinition.new().tether_max_length + 0.5, "the cable is at most %.0f m long (%.1f m)" % [SteelDefinition.new().tether_max_length, away.length()])
-	rival.set_move_direction(away.normalized())
-	await get_tree().create_timer(1.0).timeout
-	rival.set_move_direction(Vector3.ZERO)
-	var reach := Vector2(rival.global_position.x - anchor.x, rival.global_position.z - anchor.z).length()
-	_check(reach <= SteelDefinition.new().tether_max_length + 0.4, "running away doesn't stretch it (%.1f m from the anchor)" % reach)
-	await get_tree().create_timer(3.4).timeout
-	_check(not rival.is_leashed(), "the tether runs out after 4 s")
 	await _close(parts)
 
 func _test_wrecking_swing() -> void:

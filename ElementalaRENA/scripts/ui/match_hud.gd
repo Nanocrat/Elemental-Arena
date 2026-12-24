@@ -22,7 +22,6 @@ const RIVAL_RED: Color = Color(1.0, 0.33, 0.27)
 const SIDE: float = 45.0
 const TOP: float = 16.0
 const SLOT_DIAMETER: float = 62.0
-const DODGE_DIAMETER: float = 45.0
 ## Centre messages sit this far from the middle of the screen (up).
 const MESSAGE_RISE: float = -90.0
 const BLIND_FADE_IN: float = 0.25
@@ -53,7 +52,8 @@ var _slots: Array[InkSlot] = []
 var _ultimate: InkRing
 var _gauge: ResourceGauge
 ## Dodge, and while knocked down the wake-up roll.
-var _dodge: InkSlot
+var _dodge: DodgeMark
+var _combo: ComboCounter
 var _help: Label
 var _banner: Control
 var _banner_stroke: InkBar
@@ -89,7 +89,7 @@ func setup(player: Node3D, opponent: Node3D, show_crosshair: bool, _online: bool
 		crosshair.fighter = player
 		_root.add_child(crosshair)
 	fade = ColorRect.new()
-	fade.color = Color(0, 0, 0, 1)
+	fade.color = InkKit.GROUND
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(fade)
@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 	_gauge.refresh()
 	var movement := _player as CharacterMovement
 	if movement != null:
-		_dodge.refresh_dodge(movement, pigment)
+		_dodge.refresh(movement, delta)
 	var blind := 1.0 if StatusEffects.is_blind(_player) else 0.0
 	var fade_time := BLIND_FADE_IN if blind > _blind_veil.modulate.a else BLIND_FADE_OUT
 	_blind_veil.modulate.a = move_toward(_blind_veil.modulate.a, blind, delta / fade_time)
@@ -242,8 +242,6 @@ func _build_bottom() -> void:
 	bar.add_theme_constant_override("separation", 12)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bar)
-	_dodge = InkSlot.new(key_label("dodge"), DODGE_DIAMETER)
-	bar.add_child(_dodge)
 	# Left group: the element gauge sits right above the first three slots.
 	var left := VBoxContainer.new()
 	left.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -266,14 +264,35 @@ func _build_bottom() -> void:
 		_slots.append(slot)
 	_ultimate = InkRing.new()
 	bar.add_child(_ultimate)
-	bar.add_child(right_slots)
+	# Right group: Flow sits above it, as the gauge does on the left.
+	var right := VBoxContainer.new()
+	right.size_flags_vertical = Control.SIZE_SHRINK_END
+	right.add_theme_constant_override("separation", 8)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(DuelMarks.new(_player, DuelMarks.Part.FLOW))
+	right.add_child(right_slots)
+	bar.add_child(right)
+	_dodge = DodgeMark.new()
+	_dodge.name = "DodgeMark"
+	_root.add_child(_dodge)
+	_combo = ComboCounter.new(_player)
+	_combo.name = "ComboCounter"
+	_root.add_child(_combo)
+	var prompt := DuelMarks.new(_player, DuelMarks.Part.PROMPT)
+	prompt.name = "DuelPrompt"
+	prompt.set_anchors_preset(Control.PRESET_CENTER)
+	prompt.offset_left = -200.0
+	prompt.offset_right = 200.0
+	prompt.offset_top = 84.0
+	prompt.offset_bottom = 120.0
+	_root.add_child(prompt)
 
-	_help = _label("%s combo, %s special, %s %s %s %s %s abilities, %s ultimate\n%s jump, %s sprint, %s dodge (while down: recover), Esc pause" % [
-		key_label("basic_attack"), key_label("secondary"), key_label("special_ability"), key_label("ability_e"), key_label("ability_r"),
+	_help = _label("%s combo (hold: heavy), %s guard (just in time: parry), %s special, %s %s %s %s %s abilities, %s ultimate\n%s jump, %s sprint, %s dodge (while down: recover), Esc pause" % [
+		key_label("basic_attack"), key_label("catch"), key_label("secondary"), key_label("special_ability"), key_label("ability_e"), key_label("ability_r"),
 		key_label("ability_f"), key_label("ability_c"), key_label("ultimate"), key_label("jump").capitalize(), key_label("sprint").capitalize(),
 		key_label("dodge").capitalize()], 14, false)
 	_help.offset_left = SIDE
-	_help.offset_top = TOP + InkPlate.BIG_SIZE.y + 4.0
+	_help.offset_top = TOP + InkPlate.BIG_SIZE.y + 14.0
 	_root.add_child(_help)
 
 ## Ink lettering with a paper edge, as a Label.
@@ -534,7 +553,7 @@ class RoundMarks extends Control:
 		InkKit.text(self, Vector2(-120.0, 70.0), caption, 16, false, 240.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-## The element resource (heat, float, ice) and Shadow's Umbra or Steel's Temper as thin strokes of
+## The passive (ElementPassive.gauge), then the element resource (heat, ice) as thin strokes of
 ## ink above the left ability slots; an element without one shows its passive's name.
 class ResourceGauge extends Control:
 	const ROW_HEIGHT: float = 32.0
@@ -562,20 +581,24 @@ class ResourceGauge extends Control:
 		var movement := _fighter as CharacterMovement
 		var element := _abilities.get_element() if _abilities != null else null
 		_bars.clear()
+		var passive := ElementPassive.of(_fighter)
+		var own := passive.gauge() if passive != null else []
+		if not own.is_empty():
+			_bars.append([own[0], own[1], own[2], own[4]])
 		if _abilities != null and _abilities.uses_heat():
 			var heat := _abilities.get_heat_fraction()
 			if _abilities.is_overheated():
 				_bars.append(["Overheated", heat, InkKit.SEAL, ""])
 			else:
 				_bars.append(["Heat %d%%" % roundi(heat * 100.0), heat, InkKit.INK, "x%.1f" % _abilities.get_cooldown_rate()])
-		elif movement != null and movement.can_levitate:
+		elif own.is_empty() and movement != null and movement.can_levitate:
 			_bars.append(["Float", movement.get_levitate_fraction(), InkKit.INK, ""])
 		elif movement != null and movement.can_ice_rail:
 			_bars.append(["Ice", movement.get_rail_fraction(), InkKit.INK, ""])
 		if _abilities != null and _abilities.uses_gauge():
 			var fraction := _abilities.get_gauge_fraction()
 			_bars.append([_abilities.get_gauge_name().capitalize() + (", full" if fraction >= 0.999 else ""), fraction, InkKit.INK, ""])
-		_notches = element.temper_hits if element != null and element.gauge_source == ElementDefinition.GaugeSource.TEMPER else 1
+		_notches = int(own[3]) if not own.is_empty() else element.temper_hits if element != null and element.gauge_source == ElementDefinition.GaugeSource.TEMPER else 1
 		custom_minimum_size.y = ROW_HEIGHT * maxi(_bars.size(), 1)
 		for index in range(_strokes.size()):
 			_strokes[index].visible = index < _bars.size()
@@ -594,7 +617,7 @@ class ResourceGauge extends Control:
 			var top := index * ROW_HEIGHT
 			InkKit.text(self, Vector2(2.0, top + 14.0), _bars[index][0], 14, false, -1.0, HORIZONTAL_ALIGNMENT_LEFT, _bars[index][2])
 			InkKit.text(self, Vector2(0.0, top + 14.0), _bars[index][3], 14, false, size.x, HORIZONTAL_ALIGNMENT_RIGHT)
-			for cut in range(1, _notches):
+			for cut in range(1, _notches if index == 0 else 1):
 				var x := size.x * cut / _notches
 				draw_line(Vector2(x + 2.0, top + 17.0), Vector2(x - 2.0, top + 33.0), InkKit.PAPER, 3.0, true)
 
@@ -610,7 +633,6 @@ class Crosshair extends Control:
 	var _heavy: bool = false
 
 	func _ready() -> void:
-		set_process(false)
 		GameFeel.hit_dealt.connect(_on_hit_dealt)
 
 	func _on_hit_dealt(by: Node3D, _at: Vector3, amount: float) -> void:
@@ -618,21 +640,44 @@ class Crosshair extends Control:
 			return
 		_heavy = amount >= HEAVY_HIT
 		hit_left = HIT_SECONDS
-		set_process(true)
+
+	## Seconds of the answer to a well timed link (ink) or a fumbled one (red).
+	const LINK_SECONDS: float = 0.35
+	var link_left: float = 0.0
+	var fumble_left: float = 0.0
+	## 0 free .. 1 tied up in a move: the brackets open until it has landed.
+	var _tied: float = 0.0
 
 	func _process(delta: float) -> void:
 		hit_left = maxf(hit_left - delta, 0.0)
-		set_process(hit_left > 0.0)
+		link_left = maxf(link_left - delta, 0.0)
+		fumble_left = maxf(fumble_left - delta, 0.0)
+		if _abilities == null and is_instance_valid(fighter):
+			_abilities = fighter.get_node_or_null("AbilityController") as AbilityController
+			if _abilities != null:
+				_abilities.linked.connect(func(_move: AbilityDefinition) -> void: link_left = LINK_SECONDS)
+				_abilities.fumbled.connect(func() -> void:
+					fumble_left = LINK_SECONDS
+					Sound.play(&"wood_crack", null, -9.0, 0.05))
+		var tied := 1.0 if _abilities != null and _abilities.is_committed() else 0.0
+		_tied = move_toward(_tied, tied, delta * 12.0)
 		queue_redraw()
+
+	var _abilities: AbilityController
 
 	func _init() -> void:
 		set_anchors_preset(Control.PRESET_CENTER)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		for layer in [[5.5, InkKit.PAPER], [2.6, InkKit.INK]]:
+		var linked := link_left / LINK_SECONDS
+		var stumble := fumble_left / LINK_SECONDS
+		var wide := 15.0 + 5.0 * _tied - 4.0 * linked
+		var span := 0.62 - 0.2 * _tied + 0.5 * linked
+		var shake := Vector2(sin(stumble * 30.0) * 5.0 * stumble, 0.0)
+		for layer in [[5.5 + 3.0 * linked, InkKit.PAPER], [2.6 + 3.0 * linked, InkKit.SEAL if stumble > 0.0 else InkKit.INK]]:
 			for side in [0.0, PI]:
-				draw_arc(Vector2.ZERO, 15.0, side - 0.62, side + 0.62, 12, layer[1], layer[0], true)
+				draw_arc(shake, wide, side - span, side + span, 12, layer[1], layer[0], true)
 			draw_circle(Vector2.ZERO, 1.0 + float(layer[0]) * 0.5, layer[1])
 		if hit_left <= 0.0:
 			return
@@ -644,3 +689,128 @@ class Crosshair extends Control:
 			for quarter in range(4):
 				var out := Vector2.from_angle(PI * 0.25 + PI * 0.5 * quarter)
 				draw_line(out * inner, out * (inner + length), Color(layer[1] as Color, alpha), layer[0], true)
+
+
+## Under the reticle: a short brush stroke for each dodge, inked in as it comes back and faint while there is nothing to
+## say. Launched or knocked down it is the recovery instead, which both share one long cooldown.
+class DodgeMark extends Control:
+	const STROKE: float = 34.0
+	const GAP: float = 7.0
+	const FAINT: float = 0.4
+	var _filled: float = 1.0
+	var _uses: int = 1
+	var _most: int = 1
+	var _caption: String = ""
+	var _text: String = ""
+	var _shown: float = 0.0
+	var _bloom: float = 0.0
+	var _recovering: bool = false
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_CENTER)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func refresh(movement: CharacterMovement, delta: float) -> void:
+		_recovering = movement.is_knocked_down()
+		var left := movement.get_wakeup_cooldown() if _recovering else movement.get_dodge_cooldown_remaining()
+		var total := movement.wakeup_roll_cooldown if _recovering else movement.get_dodge_cooldown_total()
+		_most = 1 if _recovering else maxi(movement.dodge_charges_max, 1)
+		_uses = (1 if left <= 0.0 else 0) if _recovering or _most == 1 else movement.get_dodge_charges()
+		var filled := 1.0 if left <= 0.0 or _uses >= _most else clampf(1.0 - left / maxf(total, 0.1), 0.0, 0.99)
+		if filled >= 1.0 and _filled < 1.0:
+			_bloom = 1.0
+		_filled = filled
+		_bloom = maxf(_bloom - delta * 2.6, 0.0)
+		_caption = "Recover" if _recovering else MatchHud.key_label("dodge")
+		_text = "" if left <= 0.0 else (("%.1f" % left) if left < 1.0 else str(ceili(left)))
+		var wanted := 1.0 if _recovering or _filled < 1.0 or _bloom > 0.0 else FAINT
+		_shown = move_toward(_shown, wanted, delta * (9.0 if wanted > _shown else 1.6))
+		queue_redraw()
+
+	func state() -> Dictionary:
+		return {"filled": _filled, "text": _text, "caption": _caption, "uses": _uses, "shown": _shown}
+
+	func _draw() -> void:
+		var width := STROKE * (1.7 if _most == 1 else 1.0)
+		var across := _most * width + (_most - 1) * GAP
+		for index in range(_most):
+			var from := Vector2(index * (width + GAP) - across * 0.5, 36.0)
+			var along := Vector2(width, -2.5)
+			var share := 1.0 if index < _uses else (_filled if index == _uses else 0.0)
+			InkKit.flick(self, from, from + along, 8.5 + 4.0 * _bloom, Color(InkKit.PAPER, 0.85 * _shown))
+			InkKit.flick(self, from, from + along, 3.0, Color(InkKit.INK, 0.25 * _shown))
+			if share > 0.03:
+				var ink := InkKit.INK if share >= 1.0 else InkKit.SEAL
+				InkKit.flick(self, from, from + along * share, 4.8 + 4.0 * _bloom, Color(ink, _shown))
+		if _recovering:
+			var words := "%s  Recover" % MatchHud.key_label("dodge") if _text == "" else "Recover in %s" % _text
+			InkKit.text(self, Vector2(-120.0, 62.0), words, 17, false, 240.0, HORIZONTAL_ALIGNMENT_CENTER, InkKit.SEAL if _text == "" else InkKit.INK)
+
+
+## Blows in a row, brushed large to the right of the fight: the count, what it has done, a word for how it is going and
+## a stroke that dries as the time to land the next one runs out.
+class ComboCounter extends Control:
+	const RANKS: Array = [[3, "Flowing"], [6, "Fierce"], [10, "Relentless"], [15, "Unbroken"], [22, "Masterpiece"]]
+	const LINGER: float = 1.1
+	var fighter: Node3D
+	var count: int = 0
+	var damage: float = 0.0
+	var _pop: float = 0.0
+	var _rank_pop: float = 0.0
+	var _left: float = 0.0
+	var _over_for: float = 0.0
+
+	func _init(who: Node3D) -> void:
+		fighter = who
+		set_anchors_preset(Control.PRESET_CENTER)
+		offset_left = 250.0
+		offset_right = 250.0
+		offset_top = -70.0
+		offset_bottom = -70.0
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	static func rank_of(hits: int) -> String:
+		var word := ""
+		for rank: Array in RANKS:
+			if hits >= int(rank[0]):
+				word = rank[1]
+		return word
+
+	func _process(delta: float) -> void:
+		var now := HitFeel.string_of(fighter) if is_instance_valid(fighter) else 0
+		if now > 0:
+			if now != count:
+				_pop = 1.0
+				if rank_of(now) != rank_of(count) and now > count:
+					_rank_pop = 1.0
+			count = now
+			damage = HitFeel.string_damage(fighter)
+			_left = HitFeel.string_left(fighter)
+			_over_for = 0.0
+		elif count > 0:
+			_left = 0.0
+			_over_for += delta
+			if _over_for > LINGER:
+				count = 0
+		_pop = maxf(_pop - delta * 6.0, 0.0)
+		_rank_pop = maxf(_rank_pop - delta * 3.0, 0.0)
+		visible = count >= 2
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		var alpha := clampf((LINGER - _over_for) / 0.35, 0.0, 1.0)
+		var red := count >= 10
+		var ink := Color(InkKit.SEAL if red else InkKit.INK, alpha)
+		var grown := minf(64.0 + count * 1.8, 100.0) * (1.0 + 0.3 * _pop)
+		var digits := str(count)
+		InkKit.text(self, Vector2(0.0, 0.0), digits, roundi(grown), true, -1.0, HORIZONTAL_ALIGNMENT_LEFT, ink)
+		var wide := InkKit.title_font().get_string_size(digits, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(grown)).x
+		InkKit.text(self, Vector2(wide + 12.0, -4.0), "hits", 24, true, -1.0, HORIZONTAL_ALIGNMENT_LEFT, Color(InkKit.INK, alpha))
+		InkKit.flick(self, Vector2(0.0, 18.0), Vector2(150.0, 13.0), 9.0, Color(InkKit.PAPER, 0.85 * alpha))
+		if _left > 0.03:
+			InkKit.flick(self, Vector2(0.0, 18.0), Vector2(150.0 * _left, 18.0 - 5.0 * _left), 5.5, ink)
+		InkKit.text(self, Vector2(0.0, 42.0), "%d damage" % roundi(damage), 18, false, -1.0, HORIZONTAL_ALIGNMENT_LEFT, Color(InkKit.INK, alpha))
+		var word := rank_of(count)
+		if word != "":
+			InkKit.text(self, Vector2(0.0, 74.0), word, roundi(28.0 * (1.0 + 0.4 * _rank_pop)), true, -1.0, HORIZONTAL_ALIGNMENT_LEFT, ink)

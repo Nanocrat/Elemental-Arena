@@ -1,24 +1,30 @@
-[gd_resource type="Resource" script_class="VfxRecipe" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_i6qth"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_air_burst.tres" id="2_i6qth"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_wind_orb.tres" id="2_i6qth"]
 [ext_resource type="Material" path="res://resources/vfx/materials/el_air_spark.tres" id="3_tn5d5"]
 [ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_bitsn"]
 
-[sub_resource type="Resource" id="Resource_7otk7"]
+[sub_resource type="Curve" id="Curve_7otk7"]
+_limits = [0.0, 10.0, 0.0, 1.0]
+_data = [Vector2(0, 0.85), 0.0, 0.0, 0, 0, Vector2(0.5, 1.1), 0.0, 0.0, 0, 0, Vector2(1, 0.85), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_bitsn"]
 script = ExtResource("1_i6qth")
 kind = 0
 role = 1
 mesh_name = &"Quad_Card"
 material = ExtResource("2_i6qth")
-offset = Transform3D(0.699301, 0, 0, 0, 0.699301, 0, 0, 0, 0.699301, 0, 0, 0)
+offset = Transform3D(0.590551, 0, 0, 0, 0.590551, 0, 0, 0, 0.590551, 0, 0, 0)
 start = 0.0
-life = 0.4
+life = 0.8
+scale_curve = SubResource("Curve_7otk7")
 spin_degrees_per_second = Vector3(0, 0, 0)
 loop = true
-drawn_fill = Vector2(0.715, 0.795)
+drawn_fill = Vector2(0.762, 0.762)
 faces_camera = true
-random_roll = true
+random_roll = false
 particle_amount = 16
 particle_draw_mesh = &""
 particle_lifetime = 0.5
@@ -32,14 +38,14 @@ light_range = 5.0
 decal_color = Color(1, 1, 1, 1)
 decal_radius = 1.0
 
-[sub_resource type="Gradient" id="Gradient_bitsn"]
+[sub_resource type="Gradient" id="Gradient_wwxma"]
 offsets = PackedFloat32Array(0, 0.7, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_wwxma"]
-gradient = SubResource("Gradient_bitsn")
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_gy0ba"]
+gradient = SubResource("Gradient_wwxma")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_gy0ba"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_l5wln"]
 particle_flag_align_y = true
 emission_shape = 1
 emission_sphere_radius = 0.42
@@ -50,10 +56,10 @@ initial_velocity_max = -0.9
 gravity = Vector3(0, 0, 0)
 scale_min = 0.07
 scale_max = 0.14
-color_ramp = SubResource("GradientTexture1D_wwxma")
+color_ramp = SubResource("GradientTexture1D_gy0ba")
 anim_offset_max = 1.0
 
-[sub_resource type="Resource" id="Resource_l5wln"]
+[sub_resource type="Resource" id="Resource_dyvp5"]
 script = ExtResource("1_i6qth")
 kind = 1
 role = 5
@@ -67,8 +73,8 @@ loop = true
 drawn_fill = Vector2(1, 1)
 faces_camera = false
 random_roll = false
-particle_amount = 8
-particle_process = SubResource("ParticleProcessMaterial_gy0ba")
+particle_amount = 4
+particle_process = SubResource("ParticleProcessMaterial_l5wln")
 particle_draw_mesh = &"Quad_Card"
 particle_lifetime = 0.35
 explosiveness = 0.0
@@ -84,6 +90,6 @@ decal_radius = 1.0
 [resource]
 script = ExtResource("4_bitsn")
 id = &"air/windup"
-layers = Array[ExtResource("1_i6qth")]([SubResource("Resource_7otk7"), SubResource("Resource_l5wln")])
+layers = Array[ExtResource("1_i6qth")]([SubResource("Resource_bitsn"), SubResource("Resource_dyvp5")])
 life = 0.4
 loop = true

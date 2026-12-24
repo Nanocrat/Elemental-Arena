@@ -6,6 +6,7 @@ var _failures: int = 0
 var _started_indices: Array[int] = []
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run_tests.call_deferred()
 
 func _run_tests() -> void:

@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_jscht"]
+[ext_resource type="Material" path="res://resources/vfx/materials/steel_crescent.tres" id="2_ak3ui"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_6oy0g"]
+
+[sub_resource type="Resource" id="Resource_fo2hj"]
+script = ExtResource("1_jscht")
+kind = 0
+role = 1
+mesh_name = &"Quad_Card"
+material = ExtResource("2_ak3ui")
+offset = Transform3D(0.788011, 2.69114e-08, -0.615662, 0.615662, -3.4445e-08, 0.788011, 0, -1, -4.37114e-08, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[sub_resource type="Resource" id="Resource_136we"]
+script = ExtResource("1_jscht")
+kind = 0
+role = 2
+mesh_name = &"Quad_Card"
+material = ExtResource("2_ak3ui")
+offset = Transform3D(0.566409, -3.16894e-08, 0.788011, -0.72497, -2.47585e-08, 0.615662, 0, -0.92, -4.37114e-08, 0, 0, 0)
+start = 0.0
+life = 0.5
+spin_degrees_per_second = Vector3(0, 0, 0)
+loop = true
+drawn_fill = Vector2(1, 1)
+faces_camera = false
+random_roll = false
+particle_amount = 16
+particle_draw_mesh = &""
+particle_lifetime = 0.5
+explosiveness = 1.0
+local_coords = false
+trail = false
+trail_lifetime = 0.2
+light_color = Color(1, 0.6, 0.25, 1)
+light_energy = 3.0
+light_range = 5.0
+decal_color = Color(1, 1, 1, 1)
+decal_radius = 1.0
+
+[resource]
+script = ExtResource("3_6oy0g")
+id = &"steel/crescent"
+layers = Array[ExtResource("1_jscht")]([SubResource("Resource_fo2hj"), SubResource("Resource_136we")])
+life = 0.5
+loop = true

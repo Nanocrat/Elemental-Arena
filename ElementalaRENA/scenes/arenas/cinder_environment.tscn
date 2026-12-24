@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/cinder_caldera_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/cinder_caldera/cinder_caldera_builder.gd" id="1_builder"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.2, 0.17, 0.27, 1)

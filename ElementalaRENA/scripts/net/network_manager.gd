@@ -334,7 +334,8 @@ func route_hit(target: Node, amount: float, source: Node, push: Vector3, knockba
 	var victim := health.get_parent() as Node3D
 	if victim == null:
 		return DamageService.ROUTE_DROP
-	sync.report_hit(victim, amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, DamageService.pending_extra_static)
+	sync.report_hit(victim, amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, DamageService.pending_extra_static,
+			DamageService.pending_move != null and DamageService.pending_move.basic_attack)
 	var feel_node := get_tree().root.get_node_or_null(^"GameFeel")
 	if feel_node != null:
 		feel_node.call("on_hit", victim.global_position, amount, color, feel)

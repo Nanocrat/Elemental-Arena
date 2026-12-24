@@ -5,7 +5,7 @@ extends RefCounted
 ## attacker's element accent (resources/vfx/<element>/hit_accent.tres). Sized by hit strength.
 
 const TIER_IDS: Array[String] = ["shared/hit_light", "shared/hit_medium", "shared/hit_heavy", "shared/hit_ultimate"]
-const TIER_SIZE: Array[float] = [0.75, 1.0, 1.3, 1.8]
+const TIER_SIZE: Array[float] = [0.8, 1.0, 1.15, 1.35]
 ## Impacts burst at chest height above the hit fighter's feet.
 const CHEST_HEIGHT: float = 1.0
 

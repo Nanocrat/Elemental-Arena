@@ -1,120 +1,137 @@
 class_name MatchSetupScreen
-extends Control
-## Match setup after element select: rival, difficulty, length and element switching as
-## left/right pickers, the map as preview cards, then FIGHT (or CONTINUE to the online lobby).
-## Writes straight into MatchSettings. Takes the selected element's accent.
+extends InkScreen
+## Match setup after element select: the modes down the left, the map painted in the middle with
+## its name, how the match is played on the right, the maps along the foot, then Fight (or Next,
+## on the way to the online lobby). Writes straight into MatchSettings.
 
 signal fight
 signal back
 
 const LENGTH_NAMES: Array[String] = ["Single round", "Best of 3", "Best of 5"]
-const MAP_PREVIEW: String = "res://assets/ui/maps/map_%d.png"
+## One line per map, in MatchSettings.MAP_NAMES order.
+const MAP_LINES: Array[String] = ["Breakable branches and a river that carries you.", "The floor moves and the braziers fall.",
+	"Lava underfoot and nowhere cool to stand.", "Thin ice, a whale beneath it, and a wind that carries you.", "Pillars, a gallery, and braziers waiting to tip."]
+const PICTURE: Vector2 = Vector2(600.0, 340.0)
+const GROUND: float = 124.0
 
 var online: bool = false
-var accent: Color = UiKit.CRIMSON
 
-var _header: HBoxContainer
-var _panel: PanelContainer
-var _mode: Picker
+var _title: InkText
+var _back_button: PlateButton
+var _modes: Array[PlateButton] = []
 var _mode_hint: Label
-var _rival: Picker
-var _difficulty: Picker
-var _length: Picker
-var _switching: Picker
-var _map_cards: Array[MapCard] = []
-var _fight_button: PlateButton
+var _picture: InkPicture
+var _map_name: InkText
+var _map_line: Label
+var _maps: Array[PlateButton] = []
+var _map_row: HBoxContainer
+var _rival: InkPicker
+var _difficulty: InkPicker
+var _length: InkPicker
+var _switching: InkPicker
+var _ground: InkBar
+var _fight_button: SealButton
 
 func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.025, 0.05, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-	_header = UiKit.header("Match setup", accent, 20)
-	_header.position = Vector2(44, 34)
-	add_child(_header)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	_panel = UiKit.facet_panel(accent)
-	center.add_child(_panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	_panel.add_child(column)
-	_mode = Picker.new("MODE", MatchSettings.MODE_NAMES, MatchSettings.game_mode, _set_mode)
-	column.add_child(_mode)
-	_mode_hint = UiKit.label("", 13, UiKit.TEXT_DIM, 4)
+	super()
+	_back_button = PlateButton.new("Back", 18)
+	_back_button.title = false
+	_back_button.pressed.connect(func() -> void: back.emit())
+	put(_back_button, Rect2(48, 26, 90, 34))
+	_title = InkText.new(true, 44)
+	_title.text = "Set the match"
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	put(_title, Rect2(64, 62, 420, 70))
+	for index in range(MatchSettings.MODE_NAMES.size()):
+		var button := PlateButton.new(MatchSettings.MODE_NAMES[index], 23)
+		button.hover_focuses = false
+		button.pressed.connect(set_mode.bind(index))
+		# Keys and pad: walking the list picks as it goes.
+		button.focus_entered.connect(set_mode.bind(index))
+		put(button, Rect2(48, 152 + index * 42, 250, 38))
+		_modes.append(button)
+	_mode_hint = InkKit.paragraph("", 15, 230.0)
 	_mode_hint.name = "ModeHint"
-	_mode_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_mode_hint)
-	_rival = Picker.new("RIVAL", ["Random"] + MatchSettings.ELEMENT_NAMES, MatchSettings.rival_element + 1,
+	put(_mode_hint, Rect2(66, 460, 230, 90))
+	_picture = InkPicture.new()
+	put(_picture, Rect2(-PICTURE.x * 0.5 - 10.0, 96, PICTURE.x, PICTURE.y), Vector2(0.5, 0.0))
+	_map_name = InkText.new(true, 44)
+	put(_map_name, Rect2(-330, 442, 640, 62), Vector2(0.5, 0.0))
+	_map_line = InkKit.label("", 16)
+	_map_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	put(_map_line, Rect2(-330, 508, 640, 26), Vector2(0.5, 0.0))
+	_rival = _picker(0, "Rival", ["Random"] + MatchSettings.ELEMENT_NAMES, MatchSettings.rival_element + 1,
 		func(index: int) -> void: MatchSettings.rival_element = index - 1)
-	column.add_child(_rival)
-	_difficulty = Picker.new("DIFFICULTY", MatchSettings.DIFFICULTY_NAMES, MatchSettings.ai_difficulty,
+	_difficulty = _picker(1, "Bots", MatchSettings.DIFFICULTY_NAMES, MatchSettings.ai_difficulty,
 		func(index: int) -> void: MatchSettings.ai_difficulty = index)
-	column.add_child(_difficulty)
-	_length = Picker.new("LENGTH", LENGTH_NAMES, clampi(MatchSettings.rounds_to_win - 1, 0, 2),
+	_length = _picker(2, "Length", LENGTH_NAMES, clampi(MatchSettings.rounds_to_win - 1, 0, 2),
 		func(index: int) -> void: MatchSettings.rounds_to_win = index + 1)
-	column.add_child(_length)
-	_switching = Picker.new("SWITCH ELEMENTS (1-%d)" % MatchSettings.ELEMENT_IDS.size(), ["Off", "On"], 1 if MatchSettings.free_element_switching else 0,
+	_switching = _picker(3, "Switch elements mid-fight", ["Off", "On"], 1 if MatchSettings.free_element_switching else 0,
 		func(index: int) -> void: MatchSettings.free_element_switching = index == 1)
-	column.add_child(_switching)
-	var map_caption := UiKit.label("ARENA", 13, UiKit.TEXT_DIM, 0)
-	map_caption.add_theme_font_override("font", UiKit.title_font())
-	column.add_child(_spacer(6))
-	column.add_child(map_caption)
-	var maps := HBoxContainer.new()
-	maps.add_theme_constant_override("separation", 12)
-	column.add_child(maps)
+	_ground = put_ground(GROUND)
+	_map_row = HBoxContainer.new()
+	_map_row.add_theme_constant_override("separation", 6)
+	put(_map_row, Rect2(48, -88, 1000, 44), Vector2(0.0, 1.0))
 	for index in range(MatchSettings.MAP_NAMES.size()):
-		var card := MapCard.new(index)
-		card.pressed.connect(select_map.bind(index))
-		# Keyboard/controller: moving onto a card picks it (no extra confirm needed).
-		card.focus_entered.connect(select_map.bind(index))
-		maps.add_child(card)
-		_map_cards.append(card)
-	column.add_child(_spacer(8))
-	_fight_button = PlateButton.new("FIGHT", accent, 26, true)
-	_fight_button.custom_minimum_size = Vector2(320, 56)
-	_fight_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var button := PlateButton.new(MatchSettings.MAP_NAMES[index], 20)
+		button.hover_focuses = false
+		button.pressed.connect(select_map.bind(index))
+		button.focus_entered.connect(select_map.bind(index))
+		_map_row.add_child(button)
+		_maps.append(button)
+	_fight_button = SealButton.new("Fight", 28)
 	_fight_button.pressed.connect(func() -> void: fight.emit())
-	column.add_child(_fight_button)
-	var back_button := PlateButton.new("BACK", UiKit.CRIMSON, 16)
-	back_button.custom_minimum_size = Vector2(150, 36)
-	back_button.anchor_top = 1.0
-	back_button.anchor_bottom = 1.0
-	back_button.offset_left = 30
-	back_button.offset_right = 180
-	back_button.offset_top = -66
-	back_button.offset_bottom = -30
-	back_button.pressed.connect(func() -> void: back.emit())
-	add_child(back_button)
+	put(_fight_button, Rect2(-148, -112, 88, 88), Vector2.ONE)
+	ready.connect(func() -> void:
+		for button in _maps:
+			button.focus_neighbor_bottom = button.get_path_to(_fight_button)
+		_maps[-1].focus_neighbor_right = _maps[-1].get_path_to(_fight_button)
+		_fight_button.focus_neighbor_left = _fight_button.get_path_to(_maps[-1])
+		for button in _modes:
+			button.focus_neighbor_left = button.get_path_to(_back_button))
 	select_map(MatchSettings.map_index)
 
-## Show the screen for vs AI or online (online hides Rival/Difficulty and says CONTINUE).
-func open(is_online: bool, element_accent: Color) -> void:
+func _picker(place: int, caption: String, names: Array, selected: int, on_change: Callable) -> InkPicker:
+	var picker := InkPicker.new(caption, names, selected, on_change)
+	put(picker, Rect2(-282, 128 + place * 84, 224, 62), Vector2(1.0, 0.0))
+	return picker
+
+## Show the screen for vs AI or online (online hides the modes, Rival and Bots, and says Next).
+func open(is_online: bool, pigment: Color) -> void:
 	online = is_online
-	accent = element_accent
 	if online:
 		MatchSettings.game_mode = MatchSettings.GameMode.DUEL
-	_mode.index = MatchSettings.game_mode
-	_mode.visible = not online
+	for button in _modes:
+		button.visible = not online
+		button.accent = pigment
+	for picker: InkPicker in [_rival, _difficulty, _length, _switching]:
+		picker.accent = pigment
+	for button in _maps:
+		button.accent = pigment
+	# What "Play again" may have changed since the pickers were made.
+	_rival.index = MatchSettings.rival_element + 1
+	_difficulty.index = MatchSettings.ai_difficulty
+	_length.index = clampi(MatchSettings.rounds_to_win - 1, 0, 2)
+	_switching.index = 1 if MatchSettings.free_element_switching else 0
 	_difficulty.visible = not online
-	_fight_button.text = "CONTINUE" if online else "FIGHT"
-	_fight_button.accent = accent
-	(_header.get_child(0) as UiKit.Diamond).color = accent
-	_header.get_child(0).queue_redraw()
-	(_panel.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(accent, 0.45)
-	for picker in [_mode, _rival, _difficulty, _length, _switching]:
-		(picker as Picker).accent = accent
-	_set_mode(MatchSettings.game_mode)
-	visible = true
-	(_length if online else _mode).grab_focus()
+	_fight_button.text = "Next" if online else "Fight"
+	set_mode(MatchSettings.game_mode)
+	enter()
+	(_length if online else _modes[MatchSettings.game_mode] as Control).grab_focus()
 
-func _set_mode(index: int) -> void:
+func _arrive() -> void:
+	_title.write(0.45, 0.05)
+	InkMotion.arrive(_back_button)
+	InkMotion.arrive_all(_modes + [_mode_hint], 0.06)
+	InkMotion.arrive_all([_rival, _difficulty, _length, _switching], 0.12, Vector2(26.0, 0.0))
+	_picture.show_picture(_picture.picture, 0.9, false)
+	_map_name.write(0.4, 0.25)
+	InkMotion.arrive(_map_line, 0.35, Vector2(0.0, 12.0))
+	paint(_ground, 0.8)
+	InkMotion.arrive(_map_row, 0.2, Vector2(0.0, 26.0))
+	InkMotion.arrive(_fight_button, 0.4, Vector2(0.0, 30.0))
+
+func set_mode(index: int) -> void:
 	MatchSettings.game_mode = index
 	var draft := index == MatchSettings.GameMode.ELEMENT_DRAFT
 	var gauntlet := index == MatchSettings.GameMode.GAUNTLET
@@ -122,109 +139,25 @@ func _set_mode(index: int) -> void:
 	_rival.visible = not online and not draft and not gauntlet
 	_length.visible = not gauntlet
 	_switching.visible = not draft
-	_mode_hint.visible = not online
-	_mode_hint.text = MatchSettings.MODE_HINTS[clampi(index, 0, MatchSettings.MODE_HINTS.size() - 1)]
-	select_map(MatchSettings.map_index)
+	for place in range(_modes.size()):
+		_modes[place].chosen = place == index
+	var pickers := [_rival, _difficulty, _length, _switching].filter(func(picker: InkPicker) -> bool: return picker.visible)
+	for button in _modes:
+		button.focus_neighbor_right = button.get_path_to(pickers[0])
+	# Left and right change a picker's value, so up is the way back to the modes.
+	(pickers[0] as Control).focus_neighbor_top = pickers[0].get_path_to(_back_button if online else _modes[index])
+	_mode_hint.text = "You choose the mode in the lobby, once your friends are in." if online \
+		else MatchSettings.MODE_HINTS[clampi(index, 0, MatchSettings.MODE_HINTS.size() - 1)]
 
 func select_map(index: int) -> void:
+	var changed := MatchSettings.map_index != index or _picture.picture == null
 	MatchSettings.map_index = index
-	for card in _map_cards:
-		card.set_state(card.index == index, accent)
-
-func _spacer(height: float) -> Control:
-	var spacer := Control.new()
-	spacer.custom_minimum_size.y = height
-	return spacer
-
-
-## A row you change with left/right (or click): "RIVAL      ‹ Random ›".
-class Picker extends PlateButton:
-	var options: Array
-	var index: int
-	var _on_change: Callable
-
-	func _init(title: String, option_names: Array, selected: int, on_change: Callable) -> void:
-		super(title, UiKit.CRIMSON, 17)
-		options = option_names
-		index = clampi(selected, 0, options.size() - 1)
-		_on_change = on_change
-		custom_minimum_size = Vector2(640, 42)
-		pressed.connect(func() -> void: step(1))
-
-	func step(direction: int) -> void:
-		index = posmod(index + direction, options.size())
-		_on_change.call(index)
-		queue_redraw()
-
-	func _gui_input(event: InputEvent) -> void:
-		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-			Sound.play(&"ui_click")
-			step(-1 if event.is_action_pressed("ui_left") else 1)
-			accept_event()
-
-	func _draw() -> void:
-		super()
-		var font := UiKit.display_font()
-		var value := "‹   %s   ›" % String(options[index]).to_upper()
-		var baseline := size.y * 0.5 + 7.0
-		draw_string(font, Vector2(size.x - 300.0, baseline), value, HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 18,
-			Color.WHITE if is_lit() else UiKit.TEXT_DIM)
-
-
-## A map choice: preview image (if captured) and name; the chosen one is framed in the accent.
-class MapCard extends Button:
-	var index: int
-	var _preview: Texture2D
-	var _chosen: bool = false
-	var _accent: Color = UiKit.CRIMSON
-
-	func _init(map_index: int) -> void:
-		index = map_index
-		text = MatchSettings.MAP_NAMES[map_index]
-		custom_minimum_size = Vector2(176, 128)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		focus_mode = Control.FOCUS_ALL
-		flat = true
-		var empty := StyleBoxEmpty.new()
-		for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-			add_theme_stylebox_override(state, empty)
-		for color_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-			add_theme_color_override(color_name, Color.TRANSPARENT)
-		var path := MAP_PREVIEW % map_index
-		if ResourceLoader.exists(path):
-			_preview = load(path) as Texture2D
-		mouse_entered.connect(func() -> void:
-			Sound.play(&"ui_hover", null, -6.0, 0.0)
-			queue_redraw())
-		mouse_exited.connect(func() -> void: queue_redraw())
-		focus_entered.connect(func() -> void: queue_redraw())
-		focus_exited.connect(func() -> void: queue_redraw())
-		pressed.connect(func() -> void: Sound.play(&"ui_click"))
-
-	func set_state(chosen: bool, accent: Color) -> void:
-		_chosen = chosen
-		_accent = accent
-		queue_redraw()
-
-	func _draw() -> void:
-		var image := Rect2(Vector2.ZERO, Vector2(size.x, size.y - 28.0))
-		var lit := (_chosen or has_focus() or is_hovered()) and not disabled
-		if _preview != null:
-			# Crop to fill the card without squashing the 16:9 capture.
-			var texture_size := _preview.get_size()
-			var scale := maxf(image.size.x / texture_size.x, image.size.y / texture_size.y)
-			var source_size := image.size / scale
-			var source := Rect2((texture_size - source_size) * 0.5, source_size)
-			draw_texture_rect_region(_preview, image, source, Color(1, 1, 1, 1.0 if lit or _chosen else (0.2 if disabled else 0.6)))
-		else:
-			draw_rect(image, Color(0.14, 0.13, 0.18))
-		if _chosen:
-			draw_rect(image.grow(2.0), _accent.lightened(0.25), false, 3.0)
-		else:
-			draw_rect(image, Color(UiKit.TEXT, 0.6) if lit else Color(1, 1, 1, 0.12), false, 1.0)
-		var font := UiKit.title_font()
-		var font_size := 13
-		while font_size > 9 and font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > size.x - 4.0:
-			font_size -= 1
-		draw_string(font, Vector2(0, size.y - 7.0), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size,
-			Color.WHITE if _chosen else (UiKit.TEXT if lit else UiKit.TEXT_DIM))
+	for place in range(_maps.size()):
+		_maps[place].chosen = place == index
+	if not changed and _map_name.text == MatchSettings.MAP_NAMES[index]:
+		return
+	_map_name.say(MatchSettings.MAP_NAMES[index], 44, InkKit.INK)
+	_map_line.text = MAP_LINES[index] if index < MAP_LINES.size() else ""
+	_picture.show_picture(InkPicture.of_map(index), 0.7 if is_open else 0.0)
+	if is_open:
+		_map_name.write(0.35)

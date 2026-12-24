@@ -3,7 +3,7 @@ and the plate of crust Water makes.
 
 Run:
   blender -b --factory-startup --python tools/blender/cinder_caldera/hazards.py -- <project_root>
-Writes assets/environments/cinder_caldera/caldera_hazards.glb. Materials get their shaders in scripts/arena/caldera_art.gd.
+Writes assets/environments/cinder_caldera/caldera_hazards.glb. Materials get their shaders in scripts/arena/cinder_caldera/caldera_art.gd.
 """
 
 import json

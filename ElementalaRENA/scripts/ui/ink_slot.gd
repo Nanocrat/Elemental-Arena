@@ -1,7 +1,8 @@
 class_name InkSlot
 extends Control
-## One ability (or the dodge) at the bottom of the HUD: an ink blot with the icon left in paper,
-## the key underneath. Recovering, it turns to paper with the seconds in the middle.
+## One ability at the bottom of the HUD: an ink blot with the icon left in paper,
+## the key underneath. Recovering, it turns to paper with the seconds in the middle. An ability with several uses shows
+## a dot for each (and the seconds to the next one); one that a stroke of Flow would cast anyway says so in red.
 
 const SHADER: Shader = preload("res://shaders/ink_slot.gdshader")
 const BLEED: float = 8.0
@@ -18,6 +19,11 @@ var _text: String = ""
 var _caption: String = ""
 ## Uses left, for abilities that hold more than one; -1 for the rest.
 var _uses: int = -1
+var _most: int = 1
+## Seconds until the next use comes back, while some are left.
+var _next_use: float = 0.0
+## Still recovering, but a press spends a stroke of Flow and casts it (Duelist.try_overdraw).
+var _by_flow: bool = false
 var _pop: float = 0.0
 
 func _init(key: String, diameter: float) -> void:
@@ -46,26 +52,20 @@ func refresh(abilities: AbilityController, ability_id: StringName, pigment: Colo
 	_set_icon(UiKit.icon_for(ability))
 	_glyph = UiKit.glyph_for(ability)
 	_uses = abilities.get_charges(ability_id) if ability.max_charges > 1 else -1
+	_most = ability.max_charges
+	_next_use = abilities.get_recharge_remaining(ability_id) if _uses > 0 and _uses < _most else 0.0
 	var again := abilities.can_recast(ability_id)
+	_by_flow = not again and abilities.would_overdraw(ability_id)
 	# A long key (RMB) and "again" would run into the next slot's label.
 	_caption = _key if not again else ("Again" if _key.length() > 1 else "%s again" % _key)
+	if _by_flow:
+		_caption = "%s: Flow" % _key
 	var left := abilities.get_cooldown_remaining(ability_id)
 	_show(0.0 if again or _uses > 0 else left, ability.cooldown_seconds / abilities.get_cooldown_rate(), pigment, again)
 
-## The dodge; while knocked down the same key is the recovery roll, with its own cooldown.
-func refresh_dodge(movement: CharacterMovement, pigment: Color) -> void:
-	_glyph = &"dash"
-	_uses = movement.get_dodge_charges() if movement.dodge_charges_max > 1 else -1
-	if movement.is_knocked_down():
-		_caption = "Recover"
-		_show(movement.get_wakeup_cooldown(), movement.wakeup_roll_cooldown, pigment, false)
-	else:
-		_caption = _key
-		_show(0.0 if _uses > 0 else movement.get_dodge_cooldown_remaining(), movement.get_dodge_cooldown_total(), pigment, false)
-
 ## What the slot shows now: `filled` (1 = ready), the `text` in the middle, and the `caption` below.
 func state() -> Dictionary:
-	return {"filled": _filled, "text": _text, "caption": _caption, "uses": _uses}
+	return {"filled": _filled, "text": _text, "caption": _caption, "uses": _uses, "flow": _by_flow, "next_use": _next_use}
 
 func _show(left: float, total: float, pigment: Color, again: bool) -> void:
 	var was_ready := _filled >= 1.0
@@ -95,5 +95,15 @@ func _draw() -> void:
 	elif _icon == null:
 		UiKit.draw_glyph(self, _glyph, middle, _diameter * 0.26, InkKit.PAPER)
 	if _uses >= 0:
-		InkKit.text(self, Vector2(_diameter - 13.0, _diameter - 2.0), str(_uses), 18, true)
-	InkKit.text(self, Vector2(-30.0, _diameter + 18.0), _caption, 16, false, _diameter + 60.0, HORIZONTAL_ALIGNMENT_CENTER)
+		for index in range(_most):   # a dot for each use, filled while it is there
+			var dot := Vector2(middle.x + (index - (_most - 1) * 0.5) * 15.0, -5.0)
+			draw_circle(dot, 6.5, InkKit.PAPER, true, -1.0, true)
+			draw_circle(dot, 4.8, InkKit.INK, true, -1.0, true)
+			if index >= _uses:
+				draw_circle(dot, 3.2, InkKit.PAPER, true, -1.0, true)
+		if _next_use > 0.0:
+			InkKit.text(self, Vector2(_diameter - 16.0, _diameter - 1.0), "+%d" % ceili(_next_use), 16, true)
+	if _by_flow:
+		InkKit.flick(self, Vector2(_diameter * 0.2, _diameter * 0.86), Vector2(_diameter * 0.8, _diameter * 0.8), 9.0, InkKit.PAPER)
+		InkKit.flick(self, Vector2(_diameter * 0.22, _diameter * 0.86), Vector2(_diameter * 0.78, _diameter * 0.8), 5.5, InkKit.SEAL)
+	InkKit.text(self, Vector2(-30.0, _diameter + 18.0), _caption, 16, false, _diameter + 60.0, HORIZONTAL_ALIGNMENT_CENTER, InkKit.SEAL if _by_flow else InkKit.INK)

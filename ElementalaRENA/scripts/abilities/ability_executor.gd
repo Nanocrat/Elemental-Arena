@@ -24,6 +24,34 @@ func release(_aim: AimContext) -> void:
 func is_winding_up() -> bool:
 	return false
 
+## Seconds until the next blow lands (INF: none coming), and how far it reaches. A dodge just before
+## that is a last-moment one (Duelist).
+func seconds_to_impact() -> float:
+	return INF
+
+func threat_range() -> float:
+	return 0.0
+
+## True while the fighter is tied up in this move (D93): no other ability starts until it has landed or run its course.
+func commits() -> bool:
+	return false
+
+## It landed, and the next move may come straight out of it.
+func has_connected() -> bool:
+	return false
+
+func has_fumbled() -> bool:
+	return false
+
+## The next button came far too early: this move now runs its full course, hit or not.
+func fumble() -> void:
+	pass
+
+## Seconds that pass for this fighter in a physics step (next to none while someone holds them in Stillness).
+func paced(delta: float) -> float:
+	var movement := user as CharacterMovement
+	return delta * movement.get_pace() if movement != null else delta
+
 ## True while the player holds the button to charge it up.
 func is_charging() -> bool:
 	return false

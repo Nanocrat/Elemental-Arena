@@ -1,11 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/verdant_valley_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/verdant_valley/verdant_valley_builder.gd" id="1_builder"]
 
 [ext_resource type="Shader" path="res://shaders/valley/sky.gdshader" id="2_sky"]
 [ext_resource type="Texture2D" path="res://assets/materials/textures/verdant_valley/verdant_noise.png" id="3_noise"]
 
-[ext_resource type="Script" path="res://scripts/arena/valley_sun.gd" id="4_sun"]
+[ext_resource type="Script" path="res://scripts/arena/verdant_valley/valley_sun.gd" id="4_sun"]
 
 [sub_resource type="ShaderMaterial" id="Sky_material"]
 shader = ExtResource("2_sky")

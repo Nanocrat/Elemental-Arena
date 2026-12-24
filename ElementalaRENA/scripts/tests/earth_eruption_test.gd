@@ -1,14 +1,15 @@
 extends Node3D
 
-const EARTH_ATTACK_1: EarthAttackDefinition = preload("res://resources/abilities/earth_basic_attack_1.tres")
-const EARTH_ATTACK_2: EarthAttackDefinition = preload("res://resources/abilities/earth_basic_attack_2.tres")
-const EARTH_ATTACK_3: EarthAttackDefinition = preload("res://resources/abilities/earth_basic_attack_3.tres")
+const EARTH_ATTACK_1: EarthAttackDefinition = preload("res://resources/abilities/earth/earth_basic_attack_1.tres")
+const EARTH_ATTACK_2: EarthAttackDefinition = preload("res://resources/abilities/earth/earth_basic_attack_2.tres")
+const EARTH_ATTACK_3: EarthAttackDefinition = preload("res://resources/abilities/earth/earth_basic_attack_3.tres")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 
 var _failures: int = 0
 var _combo_stages: Array[int] = []
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run_tests.call_deferred()
 
 func _run_tests() -> void:

@@ -127,7 +127,7 @@ func _test_main_menu() -> void:
 	await get_tree().process_frame
 	var buttons := menu.find_children("*", "Button", true, false)
 	var names := buttons.map(func(b: Node) -> String: return (b as Button).text)
-	_check(names.has("PLAY") and names.has("PLAY ONLINE") and names.has("FIGHT"), "title screen shows Play, Play Online and FIGHT")
+	_check(names.has("Play") and names.has("Play online") and names.has("Fight"), "the menus have Play, Play online and Fight")
 	var select := menu.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is ElementSelectScreen)[0] as ElementSelectScreen
 	_check(select.plate_count() == MatchSettings.ELEMENT_IDS.size(), "fighter select has a plate per element")
 	select.select(3, true)
@@ -199,10 +199,6 @@ func _test_bending_animations() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(cast_e and bool(tree.get("parameters/FullAction/active")), "full-body bending moves play on the full-body layer (Earth stomp)")
-	var cast_q := abilities.begin_ability(&"q", aim)  # Stone Wall: upper-body earth raise
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_check(cast_q and bool(tree.get("parameters/Action/active")), "upper-body bending moves play over locomotion (Earth raise)")
 	arena.queue_free()
 	await get_tree().process_frame
 

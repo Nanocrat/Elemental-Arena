@@ -1654,6 +1654,10 @@ def build(name, keys):
     return action
 
 
+# The duel and signature moves live in their own files; they add to MOVES, PIVOT and UNPLANTED above.
+for part in ("duel_moves.py", "signature_moves.py", "kit_moves.py", "guard_moves.py", "air_moves.py"):
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), part), encoding="utf8").read(), part, "exec"))
+
 built = [build(name, keys) for name, keys in MOVES.items() if not ONLY or name in ONLY]
 
 
@@ -1676,9 +1680,13 @@ if PREVIEW_DIR:
     cam.rotation_euler = (Vector((0, 0, 0.95)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     for action in built:
         ARM.animation_data.action = action
-        scene.frame_set(round(PEAKS[action.name] * FPS))
-        scene.render.filepath = os.path.join(PREVIEW_DIR, f"anim_{action.name}.png")
-        bpy.ops.render.render(write_still=True)
+        # BEND_SHEET=1: a picture at every key; otherwise one at the clip's peak.
+        times = [time for time, _ in MOVES[action.name]] if os.environ.get("BEND_SHEET") else [PEAKS.get(action.name, 0.2)]
+        for index, time in enumerate(times):
+            scene.frame_set(round(time * FPS))
+            suffix = f"_{index:02d}" if len(times) > 1 else ""
+            scene.render.filepath = os.path.join(PREVIEW_DIR, f"anim_{action.name}{suffix}.png")
+            bpy.ops.render.render(write_still=True)
 
 
 # ------------------------------------------------------------------ export only the new moves

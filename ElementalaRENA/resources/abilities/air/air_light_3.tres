@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"air_light_3"
+display_name = "Crescent Wheel"
+description = ""
+cast_animation = &"bend/ai_l3"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+auto_knockback = 0.6
+auto_hitstun_seconds = 0.15
+cooldown_seconds = 0.0
+duration = 0.52
+cast_sound_volume_db = -7.0
+hit_feel = 1.0
+pick_cone = 60.0
+cast_sound = &"wind_gust"
+reach = 16.0
+trail_bones = PackedStringArray("foot_r")
+trail_width = 0.45
+beats = Array[Dictionary]([
+{"t": 0.3, "do": "shot", "dmg": 8, "recipe": "air/bullet", "size": 1.5, "speed": 33, "life": 16, "r": 0.675, "home": 45, "impact": "air/bullet_hit", "sound": "wind_gust", "pierce": true},
+{"t": 0.29, "do": "fx", "id": "air/spray", "s": 1.6, "f": 1.0, "u": 1.2},
+{"t": 0.3, "do": "hit", "dmg": 2, "r": 1.3, "reach": 1.6}
+])

@@ -15,11 +15,21 @@ signal ultimate_charge_changed(charge: float, maximum: float)
 ## Pressed again while still active (e.g. detonating Ball Lightning); mirrored online.
 signal ability_recast(ability_id: StringName, aim: AimContext)
 signal ultimate_cast(ability: AbilityDefinition)
+## An ability came straight out of a move that had just landed (the player's timing, not luck: see `fumble`).
+signal linked(ability: AbilityDefinition)
+## The next ability was pressed long before this one was done.
+signal fumbled
 ## The stance changed (Steel's Forged Blade: &"sword"; empty = base kit). Slots now resolve to
 ## that form's variants, so the HUD refreshes its icons.
 signal form_changed(form: StringName)
 
 const ULTIMATE_ID: StringName = &"x"
+## The ultimate thrown from the air is a move of its own (TechniqueDefinition.aerial, D93).
+const AIR_ULTIMATE_ID: StringName = &"x_air"
+
+static func is_ultimate(ability_id: StringName) -> bool:
+	return ability_id == ULTIMATE_ID or ability_id == AIR_ULTIMATE_ID
+
 ## Meter gained per point of damage dealt / taken, and per second of fighting.
 ## Roster Design Philosophy (D22): about one ultimate per fighter, late in a 60-90 s round;
 ## landing more hits still gets it sooner. Calibrated with the pacing simulation: in a ~70 s
@@ -71,10 +81,38 @@ var _next_fade_msec: int = 0
 
 func _ready() -> void:
 	_user = get_node_or_null(user_path) as Node3D
-	_apply_element_traits()
 	var movement := _user as CharacterMovement
 	if movement != null:
 		movement.dodged.connect(_on_dodged)
+		_duelist = Duelist.new()
+		_duelist.name = Duelist.NODE_NAME
+		movement.add_child.call_deferred(_duelist)
+	_apply_element_traits()
+
+var _duelist: Duelist
+
+## Whether one of this fighter's blows reaches something `gap` away within `seconds`.
+func blow_lands_within(seconds: float, gap: float) -> bool:
+	for executor: AbilityExecutor in _active_executors.values():
+		var left := executor.seconds_to_impact()
+		if left >= 0.0 and left <= seconds and gap <= executor.threat_range():
+			return true
+	return false
+
+## The blows of this fighter that reach something `gap` away within `seconds`, each [its id, seconds left, the move].
+func coming_blows(seconds: float, gap: float) -> Array:
+	var blows: Array = []
+	for executor: AbilityExecutor in _active_executors.values():
+		if not is_instance_valid(executor) or executor.definition == null:
+			continue
+		var left := executor.seconds_to_impact()
+		if left >= 0.0 and left <= seconds and gap <= executor.threat_range():
+			blows.append([executor.get_instance_id(), left, executor.definition])
+	return blows
+
+## One of the moves still running has landed.
+func has_connected() -> bool:
+	return _active_executors.values().any(func(executor: AbilityExecutor) -> bool: return is_instance_valid(executor) and executor.has_connected())
 
 ## Shadow's Fade: a dodge leaves the bender half-invisible for a moment, at most once per
 ## `fade_cooldown`; the dodges in between are plain dodges.
@@ -100,6 +138,8 @@ func _apply_element_traits() -> void:
 	var movement := get_node_or_null(user_path) as CharacterMovement
 	if movement != null:
 		movement.apply_element_traits(get_element())
+		var element := get_element()
+		ElementPassive.give.call_deferred(movement, element.passive_id if element != null else &"")
 
 func _process(delta: float) -> void:
 	# Online clients receive their meter from the host instead of filling it themselves.
@@ -162,6 +202,9 @@ const ARMOR_COST: float = 50.0
 const ARMOR_SECONDS: float = 1.0
 
 func _try_armor(definition: AbilityDefinition) -> void:
+	var passive := ElementPassive.of(_user)
+	if passive != null and definition.gauge_armor:
+		passive.brace()
 	if not definition.gauge_armor or not uses_gauge() or gauge < ARMOR_COST or _user == null:
 		return
 	if get_element().gauge_source != ElementDefinition.GaugeSource.DAMAGE_TAKEN:
@@ -191,6 +234,11 @@ func is_tempered() -> bool:
 	if body != null and body.net_puppet:
 		return body.net_flags & CharacterMovement.NET_TEMPERED != 0
 	return gauge >= GAUGE_MAX - 0.01
+
+## Whether Steel's blade glows: a full Temper, or White-Hot (WhiteHotPassive).
+func is_blade_hot() -> bool:
+	var hot := ElementPassive.of(_user) as WhiteHotPassive
+	return hot.is_hot() if hot != null else is_tempered()
 
 func _update_gauge(delta: float) -> void:
 	if not uses_gauge():
@@ -224,10 +272,11 @@ func get_heat_fraction() -> float:
 func is_overheated() -> bool:
 	return _overheat_left > 0.0
 
-## Cooldowns recover faster the hotter a heat element runs.
+## Cooldowns recover faster the hotter a heat element runs, or as the passive says (Rekindle).
 func get_cooldown_rate() -> float:
 	if not uses_heat() or is_overheated():
-		return cooldown_rate_bonus
+		var passive := ElementPassive.of(_user)
+		return cooldown_rate_bonus * (passive.cooldown_rate() if passive != null else 1.0)
 	return (1.0 + get_element().heat_cooldown_bonus * get_heat_fraction()) * cooldown_rate_bonus
 
 func add_heat(amount: float) -> void:
@@ -333,7 +382,7 @@ func get_refusal(ability_id: StringName) -> StringName:
 	if is_melded() and not _active_executors.has(ability_id):
 		return &"melded"
 	var user_movement := _user as CharacterMovement
-	if user_movement != null and (user_movement.is_staggered() or user_movement.is_frozen()) and not user_movement.net_puppet:
+	if user_movement != null and (user_movement.is_staggered() or user_movement.is_frozen() or user_movement.is_stilled()) and not user_movement.net_puppet:
 		return &"staggered"
 	if _active_executors.has(ability_id):
 		if user_movement != null and user_movement.is_frozen():
@@ -347,13 +396,67 @@ func get_refusal(ability_id: StringName) -> StringName:
 			return &"cooldown"
 	elif float(_cooldown_left.get(_slot_key(ability_id), 0.0)) > 0.0:
 		return &"cooldown"
-	if ability_id == ULTIMATE_ID and not _remote_cast and not is_ultimate_ready():
+	if is_ultimate(ability_id) and not _remote_cast and not is_ultimate_ready():
 		return &"charging"
+	if not definition.urgent and is_committed():
+		return &"committed"
 	return &""
 
+## One move at a time (D93): until an ability has landed, or run its course, the fighter is in it. A blow that lands opens
+## the way to the next at once; one that misses leaves them standing there. Escapes (`urgent`) always work.
+func is_committed() -> bool:
+	if _remote_cast or (_user as CharacterMovement) != null and (_user as CharacterMovement).net_puppet:
+		return false
+	for executor: AbilityExecutor in _active_executors.values():
+		if is_instance_valid(executor) and executor.commits():
+			return true
+	return false
+
+## The next ability was pressed so early that the moment to link it is gone: this move runs its full course.
+func fumble() -> void:
+	var fresh := false
+	for executor: AbilityExecutor in _active_executors.values():
+		if is_instance_valid(executor) and executor.commits() and not executor.has_fumbled():
+			executor.fumble()
+			fresh = true
+	if fresh:
+		fumbled.emit()
+
+## The move a press of `ability_id` would start right now: the ultimate has another form in the air.
+func version_for_now(ability_id: StringName) -> StringName:
+	var technique := _find_ability(ability_id) as TechniqueDefinition
+	var body := _user as CharacterMovement
+	return technique.aerial.ability_id if technique != null and technique.aerial != null and body != null and not body.is_grounded() else ability_id
+
+## A stroke of Flow casts an ability that is still on cooldown (Duelist). Only for whoever may spend it:
+## `overdraws` is on for the player; the AI turns it on when it means to.
+var overdraws: bool = false
+
+## Pressing this ability now would spend a stroke of Flow (the HUD says so).
+func would_overdraw(ability_id: StringName) -> bool:
+	if not overdraws or _duelist == null or is_ultimate(ability_id) or get_refusal(ability_id) != &"cooldown":
+		return false
+	return _duelist.can_overdraw(get_cooldown_remaining(ability_id))
+
+func _overdraw(ability_id: StringName) -> bool:
+	if not overdraws or _duelist == null or is_ultimate(ability_id) or DuelMoveset.IDS.has(ability_id):
+		return false
+	var definition := _find_ability(ability_id)
+	if definition == null or definition.basic_attack or not _duelist.try_overdraw(get_cooldown_remaining(ability_id)):
+		return false
+	if definition.max_charges > 1:
+		_charges[ability_id] = 1
+	else:
+		_cooldown_left.erase(_slot_key(ability_id))
+	return true
+
 func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
+	if not _remote_cast:
+		ability_id = version_for_now(ability_id)
 	var definition := _find_ability(ability_id)
 	var refusal := get_refusal(ability_id)
+	if refusal == &"cooldown" and _overdraw(ability_id):
+		refusal = &""
 	if not refusal.is_empty():
 		ability_rejected.emit(definition, refusal)
 		return false
@@ -361,6 +464,8 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 		(_active_executors[ability_id] as AbilityExecutor).call("recast", aim)
 		ability_recast.emit(ability_id, aim)
 		return true
+	var links := not definition.basic_attack and not is_ultimate(ability_id) and _active_executors.values().any(
+			func(executor: AbilityExecutor) -> bool: return is_instance_valid(executor) and executor.has_connected())
 	var instance := definition.executor_scene.instantiate()
 	if instance == null:
 		push_error("Ability '%s' executor scene failed to instantiate." % ability_id)
@@ -379,7 +484,7 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	executor.completed.connect(_on_executor_completed.bind(ability_id, executor))
 	_active_executors[ability_id] = executor
 	_activating_ids[ability_id] = true
-	var tempered := is_tempered() and not definition.sword_move and ability_id != ULTIMATE_ID
+	var tempered := is_tempered() and not definition.sword_move and not is_ultimate(ability_id)
 	if tempered:
 		executor.damage_scale = 1.0 + get_element().temper_bonus
 	var activated := executor.activate(aim)
@@ -404,7 +509,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 	_face_aim(aim)
 	Sound.play(definition.cast_sound, _user.global_position + Vector3.UP, definition.cast_sound_volume_db)
 	add_heat(definition.heat_cost)
-	if ability_id == ULTIMATE_ID:
+	if links:
+		linked.emit(definition)
+	if is_ultimate(ability_id):
 		set_ultimate_charge(0.0)
 		ultimate_cast.emit(definition)
 	_play_cast_fx(ability_id, definition)
@@ -421,9 +528,9 @@ func begin_ability(ability_id: StringName, aim: AimContext) -> bool:
 ## Abilities without their own cast sound get the element's. Basic attacks get none of this.
 func _play_cast_fx(ability_id: StringName, definition: AbilityDefinition) -> void:
 	var element := get_element()
-	if element == null or definition.basic_attack or not _user.is_inside_tree():
+	if element == null or definition.basic_attack or definition is DuelStrikeDefinition or not _user.is_inside_tree():
 		return
-	if ability_id == ULTIMATE_ID:
+	if is_ultimate(ability_id):
 		ElementFx.ultimate(element.element_id, _user)
 		return
 	ElementFx.cast(element.element_id, _user)
@@ -464,7 +571,7 @@ func recast_remote(ability_id: StringName, aim: AimContext) -> void:
 		active.call("recast", aim)
 
 ## Seconds until the ability can be used again (0 when ready or unknown).
-## True while `ability_id` is out and pressing it again recasts it (Shadow Double's swap,
+## True while `ability_id` is out and pressing it again recasts it (Crow Feathers' step,
 ## Ball Lightning's detonate); the HUD makes that slot glow.
 func can_recast(ability_id: StringName) -> bool:
 	var active := _active_executors.get(ability_id) as AbilityExecutor
@@ -474,6 +581,29 @@ func can_recast(ability_id: StringName) -> bool:
 func has_recast(ability_id: StringName) -> bool:
 	var active := _active_executors.get(ability_id) as AbilityExecutor
 	return is_instance_valid(active) and active.has_method("recast")
+
+## What a signature move that is out wants next (SignatureExecutor.follow_up), as [ability id, what], or empty: for the AI.
+func signature_follow_up() -> Array:
+	for ability_id: StringName in _active_executors:
+		var executor := _active_executors[ability_id] as SignatureExecutor
+		if is_instance_valid(executor):
+			var wanted := executor.follow_up()
+			if not wanted.is_empty():
+				return [ability_id, wanted]
+	return []
+
+## Seconds until this fighter's next blow lands (INF: none on its way).
+func next_impact() -> float:
+	var soonest := INF
+	for executor: AbilityExecutor in _active_executors.values():
+		var left := executor.seconds_to_impact()
+		if left >= 0.0:
+			soonest = minf(soonest, left)
+	return soonest
+
+## True while `ability_id` is running.
+func is_active(ability_id: StringName) -> bool:
+	return _active_executors.has(ability_id)
 
 func get_cooldown_remaining(ability_id: StringName) -> float:
 	var definition := _find_ability(ability_id)
@@ -507,6 +637,9 @@ func _slot_key(ability_id: StringName) -> StringName:
 func reset_cooldowns() -> void:
 	_cooldown_left.clear()
 	_charges.clear()
+	var passive := ElementPassive.of(_user)
+	if passive != null:
+		passive.reset()
 
 func get_ability(ability_id: StringName) -> AbilityDefinition:
 	return _find_ability(ability_id)
@@ -610,4 +743,6 @@ func _find_ability(ability_id: StringName) -> AbilityDefinition:
 			return ability
 		if ability.form.is_empty():
 			base = ability
+	if base == null and loadout != null and loadout.element != null and loadout.element.duel_moves != null:
+		return loadout.element.duel_moves.find(ability_id)
 	return base

@@ -198,8 +198,8 @@ const PALETTES: Dictionary = {
 		"backing": Color(0.06, 0.03, 0.02, 0.8), "halo": Color(0, 0, 0), "halo_strength": 0.0, "hot_boost": 1.0},
 	"dust": {"stops": [[0.0, Color(0.30, 0.22, 0.15)], [0.4, Color(0.50, 0.40, 0.29)], [0.7, Color(0.68, 0.57, 0.43)], [1.0, Color(0.87, 0.79, 0.64)]],
 		"backing": Color(0.20, 0.14, 0.09, 0.35), "halo": Color(0, 0, 0), "halo_strength": 0.0, "hot_boost": 1.0},
-	"air": {"stops": [[0.0, Color(0.42, 0.66, 0.60)], [0.4, Color(0.74, 0.92, 0.86)], [1.0, Color(1.0, 1.0, 1.0)]],
-		"backing": Color(0.14, 0.32, 0.32, 0.42), "halo": Color(0.6, 0.95, 0.85), "halo_strength": 0.3, "hot_boost": 1.25},
+	"air": {"stops": [[0.0, Color(0.20, 0.42, 0.44)], [0.35, Color(0.50, 0.76, 0.73)], [0.65, Color(0.80, 0.94, 0.89)], [1.0, Color(1.0, 1.0, 1.0)]],
+		"backing": Color(0.07, 0.20, 0.22, 0.6), "halo": Color(0.6, 0.95, 0.85), "halo_strength": 0.3, "hot_boost": 1.0},
 	"bolt": {"stops": [[0.0, Color(0.12, 0.06, 0.50)], [0.35, Color(0.36, 0.30, 1.0)], [0.65, Color(0.70, 0.78, 1.0)], [1.0, Color(1.0, 1.0, 1.0)]],
 		"backing": Color(0.05, 0.02, 0.20, 0.6), "halo": Color(0.40, 0.32, 1.0), "halo_strength": 0.4, "hot_boost": 1.9},
 	"steel": {"stops": [[0.0, Color(0.08, 0.12, 0.22)], [0.3, Color(0.28, 0.42, 0.64)], [0.6, Color(0.66, 0.82, 0.98)], [1.0, Color(1.0, 1.0, 1.0)]],
@@ -239,6 +239,18 @@ static func palette_ramp(palette: String) -> Texture2D:
 ## Fire is thick enough to hide a fighter, so it opens round them (vfx_clear_view.gdshaderinc).
 const CLEARS_VIEW: Array[String] = ["fire", "charged", "smoke"]
 
+## How loud effects are, all elements together (the calm pass): the glow round shapes, how far their
+## hottest colour burns past white, and the share of loose sparks, drops and embers kept.
+const GLOW: float = 0.5
+const HEAT: float = 0.45
+const SPECKS: float = 0.5
+## Big bursts thin out this near the camera (metres), so one going off on the player isn't a wall.
+const BURST_LENS: float = 6.0
+
+## `amount` sparks, toned down.
+static func specks(amount: int) -> int:
+	return maxi(roundi(amount * SPECKS), 2)
+
 static func _palette_params(palette: String, overrides: Dictionary) -> Dictionary:
 	var story: Dictionary = PALETTES[palette]
 	var params := {"ramp": palette_ramp(palette), "backing": story["backing"], "halo": story["halo"],
@@ -246,6 +258,8 @@ static func _palette_params(palette: String, overrides: Dictionary) -> Dictionar
 	if palette in CLEARS_VIEW:
 		params["clear_view"] = 1.0
 	params.merge(overrides, true)
+	params["halo_strength"] = float(params["halo_strength"]) * GLOW
+	params["hot_boost"] = 1.0 + (float(params["hot_boost"]) - 1.0) * HEAT
 	return params
 
 ## A material that paints `sheet_name` in `palette`. billboard_mode: 1 faces the camera, 2 stands
@@ -255,6 +269,12 @@ static func paint(save_as: String, sheet_name: String, palette: String, override
 	var params := {"sheet": SHEETS % sheet_name, "grid": Vector2(info["cols"], info["rows"]), "looping": info["loop"], "billboard_mode": 1}
 	params.merge(_palette_params(palette, overrides), true)
 	return fresh(PAINT, save_as, params)
+
+## The brush a limb, blade or path paints with (vfx_brush.gdshader). A limb's strokes open in front of fighters.
+static func brush(save_as: String, palette: String, overrides: Dictionary = {}) -> Material:
+	var params := {"tiles": SHEETS % "tiles"}
+	params.merge(_palette_params(palette, {"clear_view": 1.0, "clear_margin": 0.4, "clear_self_margin": 0.2}.merged(overrides, true)))
+	return fresh("res://shaders/vfx/vfx_brush.gdshader", save_as, params)
 
 ## The toon ice of standing crystals (a lit solid, not a painted card).
 static func toon_ice() -> Material:

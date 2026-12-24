@@ -11,8 +11,9 @@ GODOT_GUI="${1:-/c/Users/celci/Desktop/Godot Engine/Godot_v4.4-stable_win64.exe}
 GODOT_CONSOLE="${GODOT_GUI%.exe}_console.exe"
 cd "$(dirname "$0")/.."
 OUT=build/ElementalArena
-rm -rf "$OUT" build/ElementalArena.zip
 mkdir -p "$OUT"
+# Empties the folder instead of removing it: an open Explorer window holds the folder itself.
+rm -rf "${OUT:?}"/* build/ElementalArena.zip
 "$GODOT_CONSOLE" --headless --export-pack "Windows Desktop" "$OUT/ElementalArena.pck"
 cp "$GODOT_GUI" "$OUT/ElementalArena.exe"
 # Swap the stock Godot icon in the copied runtime for the game icon (tools/make_game_icon.py).

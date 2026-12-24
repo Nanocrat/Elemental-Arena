@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_sbm73"]
 [ext_resource type="Material" path="res://resources/vfx/materials/el_steel_ring.tres" id="2_36cbf"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_steel_burst.tres" id="3_1f2wb"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_steel_release.tres" id="3_1f2wb"]
 [ext_resource type="Material" path="res://resources/vfx/materials/el_steel_spark.tres" id="4_m3ay8"]
 [ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="5_x2lc4"]
 
@@ -162,7 +162,7 @@ loop = false
 drawn_fill = Vector2(1, 1)
 faces_camera = false
 random_roll = false
-particle_amount = 32
+particle_amount = 16
 particle_process = SubResource("ParticleProcessMaterial_e0ux1")
 particle_draw_mesh = &"Quad_Card"
 particle_lifetime = 0.85

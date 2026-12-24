@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
+[ext_resource type="Resource" uid="uid://c4f5ph14oi8e3" path="res://resources/abilities/fire/fire_dragons_breath.tres" id="3_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_heat_vent.tres" id="f_fire"]
+[ext_resource type="Resource" uid="uid://da0lrkryi3kv2" path="res://resources/abilities/fire/fire_basic_attack_1.tres" id="4_ability"]
+[ext_resource type="Resource" uid="uid://viq4abxqwlyf" path="res://resources/abilities/fire/fire_basic_attack_2.tres" id="5_ability"]
+[ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire/fire_basic_attack_3.tres" id="6_ability"]
+[ext_resource type="Resource" uid="uid://7n17tpyh2k5k" path="res://resources/abilities/fire/fire_flame_dash.tres" id="7_ability"]
+[ext_resource type="Resource" uid="uid://d0a7f1757gh88" path="res://resources/abilities/fire/fire_inferno_nova.tres" id="8_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_paper_sun.tres" id="10_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_crucible.tres" id="ult_fire"]
+
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_blazing_orb.tres" id="rmb_fire"]
+[ext_resource type="Resource" path="res://resources/duel/fire_moveset.tres" id="duel_moves"]
+[resource]
+script = ExtResource("1_element_script")
+air_jump_scale = 0.8
+element_id = &"fire"
+display_name = "Fire"
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("f_fire"), ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_fire"), ExtResource("rmb_fire")])
+air_jumps = 1
+can_levitate = false
+can_ice_skate = false
+motto = "Burn. Break. Overwhelm."
+menu_description = "The juggernaut: the hardest hitter, slow to move. Build Heat, then burn everything in front of you."
+stat_offense = 9
+stat_defense = 6
+stat_range = 6
+stat_mobility = 4
+passive_name = "Heat"
+passive_description = "Every move heats you up and speeds your cooldowns; autos included. Hot (60%+), Flame Dash leaves a raging trail. Max it out and you overheat: stunned for 2 seconds and scorched for 25. Your fire hits also burn enemies for 1 second."
+gravity_scale = 1.0
+air_control = 1.0
+levitate_seconds = 2.5
+damage_taken = 1.0
+knockback_resistance = 0.0
+can_ice_rail = false
+ice_rail_seconds = 4.0
+burn_seconds = 1.0
+burn_tick_damage = 2.0
+burn_tick_interval = 0.25
+uses_heat = true
+heat_max = 100.0
+heat_decay_per_second = 14.0
+heat_decay_delay = 0.8
+heat_cooldown_bonus = 1.5
+overheat_seconds = 3.0
+overheat_self_damage = 25.0
+overheat_stun_seconds = 2.0
+overheat_blast_radius = 4.0
+overheat_blast_damage = 14.0
+stat_control = 5
+alt_palettes = Array[Dictionary]([{"FF_Metal_Ember": Color(0.313, 0.405, 0.955, 1), "FF_Armor_Crimson": Color(0.19, 0.508, 0.665, 1), "FF_Cloth_Crimson": Color(0.221, 0.577, 0.774, 1), "FF_Cloth_DarkRed": Color(0.152, 0.409, 0.506, 1), "face_iris_ember": Color(0.248, 0.373, 0.964, 1), "face_brows_fire": Color(0.19, 0.486, 0.68, 1), "FF_Hair_Dark": Color(0.152, 0.423, 0.527, 1), "FF_Hair_Crimson": Color(0.221, 0.588, 0.809, 1), "FF_Hair_Ember": Color(0.272, 0.381, 0.978, 1), "FF_Gem_Ember": Color(0.221, 0.361, 1, 1)}, {"FF_Metal_Ember": Color(0.991, 1, 0.597, 1), "FF_Armor_Crimson": Color(0.2, 0.18, 0.2, 1), "FF_Cloth_Crimson": Color(0.16, 0.15, 0.17, 1), "FF_Cloth_DarkRed": Color(0.1, 0.09, 0.1, 1), "face_iris_ember": Color(1, 0.996, 0.554, 1), "face_brows_fire": Color(0.36, 0.24, 0.14, 1), "FF_Hair_Dark": Color(0.606, 0.462, 0.347, 1), "FF_Hair_Crimson": Color(0.931, 0.746, 0.525, 1), "FF_Hair_Ember": Color(0.995, 1, 0.567, 1), "FF_Gem_Ember": Color(1, 0.994, 0.533, 1)}, {"FF_Metal_Ember": Color(0.359, 0.907, 0.691, 1), "FF_Armor_Crimson": Color(0.225, 0.632, 0.259, 1), "FF_Cloth_Crimson": Color(0.262, 0.735, 0.313, 1), "FF_Cloth_DarkRed": Color(0.178, 0.481, 0.185, 1), "face_iris_ember": Color(0.303, 0.916, 0.655, 1), "face_brows_fire": Color(0.227, 0.646, 0.288, 1), "FF_Hair_Dark": Color(0.18, 0.501, 0.189, 1), "FF_Hair_Crimson": Color(0.266, 0.769, 0.33, 1), "FF_Hair_Ember": Color(0.325, 0.929, 0.684, 1), "FF_Gem_Ember": Color(0.284, 0.95, 0.663, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 1.1

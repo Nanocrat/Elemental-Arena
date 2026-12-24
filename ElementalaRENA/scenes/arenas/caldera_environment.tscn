@@ -1,6 +1,6 @@
 [gd_scene load_steps=6 format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/caldera_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/older_maps/caldera_builder.gd" id="1_builder"]
 [ext_resource type="Texture2D" path="res://assets/environments/skies/sky_caldera.png" id="sky_tex"]
 
 [sub_resource type="PanoramaSkyMaterial" id="Sky_material"]

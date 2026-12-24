@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.62, 0.78, 1, 1)
+impact_color = Color(0.62, 0.78, 1, 1)
+tint = Color(0.62, 0.78, 1, 1)
+ability_id = &"e"
+display_name = "Vault"
+description = "Plant the point and go over the top of it: heels first, then the sword comes down after you."
+cast_animation = &"bend/st_vault"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.98
+cooldown_seconds = 9.0
+urgent = true
+cast_sound = &"steel_swing"
+reach = 9.0
+damage = 22.0
+steady = 1.0
+wields = true
+ai_min_range = 3.0
+ai_max_range = 10.0
+ai_use_chance = 0.22
+beats = Array[Dictionary]([
+{"t": 0.08, "do": "leap", "up": 8.5, "ahead": 10},
+{"t": 0.08, "do": "fx", "id": "steel/clash", "s": 1.0, "f": 0.8, "u": 0.1},
+{"t": 0.08, "do": "sound", "id": "metal_impact", "db": -2},
+{"t": 0.3, "do": "hit", "dmg": 7, "r": 1.7, "f": 0.6, "kb": 1, "stun": 0.4, "sound": "hit_heavy"},
+{"t": 0.56, "do": "drop", "speed": 34, "drift": 16},
+{"t": 0.57, "do": "clip", "id": "bend/st_vault_land", "speed": 1.0},
+{"t": 0.62, "do": "hit", "dmg": 15, "r": 2.6, "f": 1.2, "ku": 4, "kb": 4, "stun": 0.45, "feel": 1.8, "sound": "metal_impact"},
+{"t": 0.61, "do": "fx", "id": "steel/crush", "s": 1.2, "f": 1.4, "u": 0.1},
+{"t": 0.62, "do": "fx", "id": "steel/ring", "s": 2.6, "f": 1.2, "u": 0.06, "dir": "n"},
+{"t": 0.62, "do": "shake", "s": 0.6}
+])

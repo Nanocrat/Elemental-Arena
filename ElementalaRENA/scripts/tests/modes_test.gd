@@ -21,6 +21,8 @@ func _run() -> void:
 	await _test_valley()
 	_test_draft_and_gauntlet_rules()
 	await _test_king_of_the_hill()
+	for map in range(MatchSettings.MAP_SCENES.size()):
+		await _test_shrine(map)
 	await _test_gauntlet_carry()
 
 ## Element Draft and Gauntlet bookkeeping in MatchSettings (D41).
@@ -83,6 +85,18 @@ func _test_king_of_the_hill() -> void:
 	hill.progress[player] = 0.97
 	await get_tree().create_timer(1.0).timeout
 	_check(arena_match.state != ArenaMatch.State.FIGHTING and MatchSettings.player_score == 1, "a full meter takes the round")
+	await _close(parts)
+
+## The shrine lies on the ground on every map, and a fighter dropped on it can hold it.
+func _test_shrine(map: int) -> void:
+	var parts := await _arena(MatchSettings.GameMode.KING_OF_THE_HILL, map, true)
+	var hill := (parts[1] as ArenaMatch).get_hill()
+	var player := (parts[1] as ArenaMatch).player as CharacterMovement
+	player.global_position = hill.global_position + Vector3.UP * 0.5
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(1.0).timeout
+	_check(player.is_on_floor() and absf(player.global_position.y - hill.global_position.y) < 0.5 and hill.holder == player,
+		"%s: the shrine lies on the ground and can be held (%.1v)" % [MatchSettings.MAP_NAMES[map], hill.global_position])
 	await _close(parts)
 
 func _test_gauntlet_carry() -> void:
@@ -167,7 +181,7 @@ func _rival_plate_visible(arena_match: ArenaMatch) -> bool:
 
 func _kill(fighter: Node3D) -> void:
 	var health := HealthComponent.find_on(fighter)
-	DamageService.apply_damage(health, health.current_health + 50.0)
+	DamageService.apply_damage(health, health.current_health * 3.0 + 50.0)
 
 func _test_ffa() -> void:
 	var parts := await _arena(MatchSettings.GameMode.FFA)

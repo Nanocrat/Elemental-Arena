@@ -1,8 +1,8 @@
 extends Node3D
 
-const WATER_ATTACK_1: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_1.tres")
-const WATER_ATTACK_2: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_2.tres")
-const WATER_ATTACK_3: WaterWhipDefinition = preload("res://resources/abilities/water_basic_attack_3.tres")
+const WATER_ATTACK_1: WaterWhipDefinition = preload("res://resources/abilities/water/water_basic_attack_1.tres")
+const WATER_ATTACK_2: WaterWhipDefinition = preload("res://resources/abilities/water/water_basic_attack_2.tres")
+const WATER_ATTACK_3: WaterWhipDefinition = preload("res://resources/abilities/water/water_basic_attack_3.tres")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/actors/player/player.tscn")
 const STEP: float = 1.0 / 60.0
 
@@ -10,6 +10,7 @@ var _failures: int = 0
 var _started_indices: Array[int] = []
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run_tests.call_deferred()
 
 func _run_tests() -> void:

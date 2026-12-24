@@ -15,7 +15,7 @@ Owner: draw an anime lightning hit in PhotoCraft's CLI from code (no image gener
 - Decision D37.
 
 ## Files Modified
-`tools/generate_lightning_hit_photocraft.py` (new), `tools/generate_element_flipbooks.py`, `assets/vfx/lightning/*.png`, `scripts/vfx/vfx.gd`, `scripts/combat/game_feel.gd`, `scripts/combat/damage_service.gd`, `scripts/elements/element_definition.gd`, `resources/elements/lightning.tres`, `scripts/tests/lightning_test.gd`, `scripts/tests/lightning_hit_visual_test.gd` + `.tscn` (new), `previews/` (new).
+`tools/generate_lightning_hit_photocraft.py` (new), `tools/generate_element_flipbooks.py`, `assets/vfx/lightning/*.png`, `scripts/vfx/vfx.gd`, `scripts/combat/game_feel.gd`, `scripts/combat/damage_service.gd`, `scripts/elements/element_definition.gd`, `resources/elements/lightning.tres`, `scripts/tests/lightning_test.gd`, `scripts/tests/lightning_hit_visual_test.gd` + `.tscn` (new), `references/previews/` (new).
 
 ## Tests Performed
 `lightning_test` (+9 checks: sheets, 4 emitters/tints/order/angle, flash peak and real-time fade, tuning). Rendered `lightning_hit_visual_test` captures. Full run: 21 of 22 suites pass and the online test passes. `ai_behaviour_test` (fire bolt trial) fails with or without this change, so it was already broken (see [[Testing Strategy]]). Exe rebuilt.

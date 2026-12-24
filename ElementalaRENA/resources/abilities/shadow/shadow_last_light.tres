@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+[ext_resource type="Resource" path="res://resources/abilities/shadow/shadow_x_air.tres" id="shadow_x_air"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"x"
+display_name = "Last Light"
+description = "Pinch out the light. In the dark you strike from every side at once, and the last blow turns the day back on."
+cast_animation = &"bend/sh_last"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.45
+reach = 16.0
+pick_cone = 70.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.5
+damage = 70.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+aerial = ExtResource("shadow_x_air")
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 12.0
+ai_use_chance = 0.6
+beats = Array[Dictionary]([
+{"t": 0.25, "do": "fx", "id": "shadow/eclipse", "s": 1.0, "f": 0, "u": 2.2},
+{"t": 0.6, "do": "fx", "id": "shadow/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 0.62, "do": "fade", "secs": 0.9},
+{"t": 0, "do": "armor", "secs": 2.3},
+{"t": 0.72, "do": "hit", "dmg": 4, "r": 9.0, "slow": 0.4, "slow_secs": 1.6, "link": 0.3},
+{"t": 0.78, "do": "blink", "to": "behind", "dist": 1.7, "yaw": 0},
+{"t": 0.79, "do": "clip", "id": "bend/sh_l1", "speed": 1.5},
+{"t": 0.89, "do": "hit", "from": "target", "dmg": 8, "r": 1.6, "stun": 0.35, "kb": 0.3, "sound": "shadow_impact"},
+{"t": 0.89, "do": "fx", "from": "target", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "yaw": 0},
+{"t": 0.88, "do": "fx", "from": "target", "id": "shadow/blade_hit", "s": 1.2, "f": 0, "u": 1.1},
+{"t": 0.98, "do": "blink", "to": "behind", "dist": 1.7, "yaw": 72},
+{"t": 0.99, "do": "clip", "id": "bend/sh_l2", "speed": 1.5},
+{"t": 1.09, "do": "hit", "from": "target", "dmg": 8, "r": 1.6, "stun": 0.35, "kb": 0.3, "sound": "shadow_impact"},
+{"t": 1.09, "do": "fx", "from": "target", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "yaw": 72},
+{"t": 1.08, "do": "fx", "from": "target", "id": "shadow/blade_hit", "s": 1.2, "f": 0, "u": 1.1},
+{"t": 1.16, "do": "blink", "to": "behind", "dist": 1.7, "yaw": -72},
+{"t": 1.17, "do": "clip", "id": "bend/sh_l1", "speed": 1.5},
+{"t": 1.27, "do": "hit", "from": "target", "dmg": 8, "r": 1.6, "stun": 0.35, "kb": 0.3, "sound": "shadow_impact"},
+{"t": 1.27, "do": "fx", "from": "target", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "yaw": -72},
+{"t": 1.26, "do": "fx", "from": "target", "id": "shadow/blade_hit", "s": 1.2, "f": 0, "u": 1.1},
+{"t": 1.32, "do": "blink", "to": "behind", "dist": 1.7, "yaw": 144},
+{"t": 1.33, "do": "clip", "id": "bend/sh_l2", "speed": 1.5},
+{"t": 1.43, "do": "hit", "from": "target", "dmg": 8, "r": 1.6, "stun": 0.35, "kb": 0.3, "sound": "shadow_impact"},
+{"t": 1.43, "do": "fx", "from": "target", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "yaw": 144},
+{"t": 1.42, "do": "fx", "from": "target", "id": "shadow/blade_hit", "s": 1.2, "f": 0, "u": 1.1},
+{"t": 1.46, "do": "blink", "to": "behind", "dist": 1.7, "yaw": -144},
+{"t": 1.47, "do": "clip", "id": "bend/sh_l1", "speed": 1.5},
+{"t": 1.57, "do": "hit", "from": "target", "dmg": 8, "r": 1.6, "stun": 0.35, "kb": 0.3, "sound": "shadow_impact"},
+{"t": 1.57, "do": "fx", "from": "target", "id": "shadow/flick", "s": 2.0, "f": 0, "u": 1.1, "yaw": -144},
+{"t": 1.56, "do": "fx", "from": "target", "id": "shadow/blade_hit", "s": 1.2, "f": 0, "u": 1.1},
+{"t": 1.66, "do": "blink", "to": "behind", "dist": 1.9},
+{"t": 1.67, "do": "clip", "id": "bend/sh_l4", "speed": 1.0},
+{"t": 2.06, "do": "hit", "from": "target", "dmg": 26, "r": 1.9, "ku": 7, "kb": 4, "stun": 0.6, "kd": 0.8, "feel": 2.4, "sound": "shadow_impact"},
+{"t": 2.05, "do": "fx", "from": "target", "id": "shadow/burst", "s": 1.6, "f": 0, "u": 0.8},
+{"t": 2.06, "do": "last", "from": "target"},
+{"t": 2.06, "do": "shake", "s": 0.9},
+{"t": 2.06, "do": "sound", "id": "nova", "db": 0}
+])

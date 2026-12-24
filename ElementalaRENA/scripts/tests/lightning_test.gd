@@ -8,6 +8,7 @@ const LIGHTNING: int = 4
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -231,28 +232,12 @@ func _test_clap_step_overcharge() -> void:
 	var rival := parts[2] as CharacterMovement
 	var abilities := player.get_node("AbilityController") as AbilityController
 	var health := HealthComponent.find_on(rival)
-	var my_health := HealthComponent.find_on(player)
 	rival.global_position = player.global_position + Vector3(0, 0, -2.5)
 	await get_tree().physics_frame
 	_check(abilities.begin_ability(&"r", _aim_at(player, rival)), "Thunderclap")
 	await get_tree().create_timer(0.35).timeout
 	_check(health.current_health < health.maximum_health and rival.is_staggered(), "Thunderclap hits and stuns")
 	await get_tree().create_timer(1.0).timeout
-	# Counter Surge: a hit during the window is cancelled and punished from behind.
-	health.reset_to_full()
-	my_health.reset_to_full()
-	_check(abilities.begin_ability(&"f", _aim_at(player, rival)), "Counter Surge")
-	await get_tree().physics_frame
-	var landed := DamageService.apply_hit(player, 20.0, rival, Vector3.FORWARD, 8.0, 0.0, 0.3)
-	await get_tree().physics_frame
-	_check(not landed and my_health.current_health == my_health.maximum_health, "the hit during the counter is cancelled")
-	_check(health.current_health < health.maximum_health and rival.is_staggered(), "the attacker gets zapped and stunned")
-	var to_player := player.global_position - rival.global_position
-	_check(to_player.dot(-rival.global_transform.basis.z) < 0.0, "you reappear behind them")
-	await get_tree().create_timer(1.0).timeout
-	# Outside the window hits land normally.
-	DamageService.apply_hit(player, 10.0, rival, Vector3.FORWARD)
-	_check(my_health.current_health < my_health.maximum_health, "after the window, hits land again")
 	# Overcharge buffs and then wears off.
 	_check(abilities.begin_ability(&"c", AimContext.new(player.global_position, Vector3.FORWARD)), "Overcharge")
 	await get_tree().physics_frame
@@ -351,7 +336,7 @@ func _test_hit_effect() -> void:
 func _test_ability_effects() -> void:
 	# The kit tests don't land a third auto, so land a Bolt Finisher hit directly.
 	var parts := await _arena()
-	var finisher := load("res://resources/abilities/lightning_basic_attack_3.tres") as AbilityDefinition
+	var finisher := load("res://resources/abilities/lightning/lightning_basic_attack_3.tres") as AbilityDefinition
 	DamageService.apply_ability_hit(parts[2], 8.5, parts[1], Vector3.FORWARD, finisher, Color.WHITE)
 	_check(finisher.hit_flipbook == &"finisher_slash", "Bolt Finisher hits show the slash, Sparks the snap")
 	# Drawn effects layered on fighters: Burn flames and Static sparks attach to the body.
@@ -368,8 +353,8 @@ func _test_ability_effects() -> void:
 	await _close(parts)
 	var missing: Array[String] = []
 	for name: StringName in FlipbookFx.EFFECTS:
-		# Lightning's effects only; the double-jump zap is played by the animation rig, not a kit move.
-		if FlipbookFx.element_of(name) != &"lightning" or name == &"jump_zap":
+		# Lightning's effects only; the double-jump zap is played by the animation rig, and the counter's are out of the kit (D89).
+		if FlipbookFx.element_of(name) != &"lightning" or name in [&"jump_zap", &"counter_guard", &"counter_cross"]:
 			continue
 		if int(FlipbookFx.play_counts.get(name, 0)) == 0:
 			missing.append(String(name))

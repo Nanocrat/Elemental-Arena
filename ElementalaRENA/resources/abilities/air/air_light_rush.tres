@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"air_light_rush"
+display_name = "Gliding Edge"
+description = ""
+cast_animation = &"bend/ai_rush"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+auto_knockback = 0.6
+auto_hitstun_seconds = 0.15
+cooldown_seconds = 0.0
+duration = 0.6
+cast_sound_volume_db = -7.0
+hit_feel = 1.0
+pick_cone = 60.0
+cast_sound = &"wind_gust"
+reach = 7.0
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.5
+steady = 0.5
+beats = Array[Dictionary]([
+{"t": 0, "do": "lunge", "dist": 6.0, "until": 0.36},
+{"t": 0.23, "do": "hit", "dmg": 9, "r": 1.4, "reach": 2.4, "sound": "air_impact"},
+{"t": 0.22, "do": "fx", "id": "air/spray", "s": 1.8, "f": 1.2, "u": 1.0},
+{"t": 0.23, "do": "fx", "id": "air/flick", "s": 1.8, "f": 1.5, "u": 1.0}
+])

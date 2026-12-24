@@ -30,7 +30,7 @@ The owner: Steel "isn't even holding the sword properly", and the greatsword aut
 - **Step-in**: only toward a `CharacterMovement` (an enemy), never whatever the aim ray hit. Heavy swings (`swing_travel` > 0) stop at half their reach instead of 1.5 m, so the greatsword isn't swung from inside the enemy.
 
 ## Files Modified
-`scripts/vfx/steel_greatsword.gd`, `scripts/actors/player_animation_controller.gd`, `scripts/actors/character_movement.gd`, `scripts/abilities/melee_ability_executor.gd`, `scripts/abilities/melee_attack_definition.gd`, `resources/abilities/steel_basic_attack_1..3.tres`, `resources/abilities/steel_basic_combo.tres`, `tools/blender/retarget_mixamo.py`, `assets/animations/mixamo/combat_moves.glb`, `scripts/tests/steel_test.gd`.
+`scripts/vfx/steel_greatsword.gd`, `scripts/actors/player_animation_controller.gd`, `scripts/actors/character_movement.gd`, `scripts/abilities/melee_ability_executor.gd`, `scripts/abilities/melee_attack_definition.gd`, `resources/abilities/steel_basic_attack_1..3.tres`, `resources/abilities/steel/steel_basic_combo.tres`, `tools/blender/retarget_mixamo.py`, `assets/animations/mixamo/combat_moves.glb`, `scripts/tests/steel_test.gd`.
 
 ## Tests Performed
 - In-game captures at fixed 60 fps (temporary scenes, deleted):

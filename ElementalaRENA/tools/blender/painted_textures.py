@@ -1,6 +1,6 @@
 """Stylised "hand-painted" tileable textures, generated with numpy (no image tool in the loop).
 
-Style follows ElementalArena_Texture_StarterPack/: one unified hue per material; big chamfered
+Style follows references/texture_starter_pack/: one unified hue per material; big chamfered
 blocks or planks separated by dark mortar/gaps; a light bevel rim on edges facing the upper-left
 light and a dark rim on the others; faces made of broad flat facets (Voronoi cells) instead of noise;
 a few restrained cracks with a lit lip. Low-frequency detail only.

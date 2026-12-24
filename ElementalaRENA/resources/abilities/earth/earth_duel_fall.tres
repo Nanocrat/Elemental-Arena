@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_fall"
+display_name = "Mountain Falls"
+description = "Land like the mountain you are."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fall_earth"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.62, 0.45, 0.27, 1)
+color = Color(0.62, 0.45, 0.27, 1)
+kind = 2
+hit_times = PackedFloat32Array(0.1)
+hit_damage = PackedFloat32Array(22)
+duration = 0.85
+reach = 3.0
+radius = 3.3
+strain = 32.0
+lunge_distance = 0.0
+lunge_from = 0.05
+lunge_until = 0.12
+stop_distance = 1.5
+shape = 1
+knockback_force = 6.0
+knockup_force = 5.0
+hitstun_seconds = 0.5
+knockdown_seconds = 0.0
+hit_feel = 1.6
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.45
+strike_sound = &"boulder_impact"
+swing_sound = &"whoosh"
+effects = Array[Dictionary]([{"t": 0.08, "id": "earth/quake", "f": 0.2, "u": 0.05, "s": 2.6, "dir": "n"}, {"t": 0.1, "id": "spikes", "f": 0.9, "u": 0, "s": 1.8, "n": 8, "h": 1.4}, {"t": 0.1, "id": "earth/spray", "f": 0.2, "u": 0.3, "s": 2.2, "dir": "u"}, {"t": 0.1, "id": "shake", "f": 0, "u": 0, "s": 0.6}])

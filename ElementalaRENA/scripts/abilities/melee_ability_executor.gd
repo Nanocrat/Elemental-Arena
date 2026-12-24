@@ -100,6 +100,12 @@ static func _skeleton_of(body: Node) -> Skeleton3D:
 func is_winding_up() -> bool:
 	return _attack != null and _elapsed < _startup
 
+func seconds_to_impact() -> float:
+	return _startup - _elapsed if is_winding_up() else INF
+
+func threat_range() -> float:
+	return _attack.attack_range + 1.0 if _attack != null else 0.0
+
 func cancel() -> void:
 	if is_winding_up() and is_instance_valid(_effect_root):
 		_effect_root.queue_free()
@@ -169,6 +175,8 @@ func _damage_collider(collider: Node) -> void:
 				_hit_target_ids[target_id] = true
 				if _attack.effect_style == MeleeAttackDefinition.EffectStyle.INK:
 					ShadowFx.ink_splash(target_body.global_position + Vector3.UP * _attack.strike_height, _forward, _attack.effect_color)
+			elif DamageService.intercepted:
+				_hit_target_ids[target_id] = true
 			return
 		target = target.get_parent()
 

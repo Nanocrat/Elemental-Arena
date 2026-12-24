@@ -14,7 +14,7 @@ Read first: `Documentation/02 - Architecture/Arena Architecture.md`, `04 - Techn
 3. Check the import: scale (1 unit = 1 m; a 1.8 m reference capsule next to a door), orientation, normals, material names intact.
 
 ## Build the map in code (existing pattern)
-- `scripts/arena/<map>_builder.gd` extends `ArenaBuilder`: loads the kit GLB, instances pieces by name at grid positions (follow `ValleyBuilder._load_models` and how `castle_builder.gd` places kit pieces), swaps materials by name to `ToonStyle.world(false, false, softness, texture)`, adds collision, boundary (`_build_box_boundary` / `_build_ring_boundary`) and the nav bake.
+- `scripts/arena/<map>/<map>_builder.gd` extends `ArenaBuilder`: loads the kit GLB, instances pieces by name at grid positions (follow `ValleyBuilder._load_models` and how `castle_builder.gd` places kit pieces), swaps materials by name to `ToonStyle.world(false, false, softness, texture)`, adds collision, boundary (`_build_box_boundary` / `_build_ring_boundary`) and the nav bake.
 - Collision is built in Godot, simple and gameplay-shaped: `BoxShape3D` for floors, walls, balconies; hidden slope colliders over stairs; convex shapes for props (`Mesh.create_convex_shape()`, cached). Not trimesh of the visual mesh unless it's a static piece with no simpler fit.
 - Spawns: read `SPAWN_*` empties from the greybox/kit GLB, or define them as constants in the builder; register them the way `OnlineDuel.SPAWNS` expects. Multi-player spawn sets wait for the FFA/team mode code.
 - Hazards join `terrain_hazards` with `crosses()`.

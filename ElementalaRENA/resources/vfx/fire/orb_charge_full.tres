@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="VfxRecipe" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_3nbuv"]
-[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_hot_ball.tres" id="2_6oumn"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_hot_orb.tres" id="2_6oumn"]
 [ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_hot_ember.tres" id="3_si38h"]
 [ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_fwurb"]
 
@@ -73,7 +73,7 @@ loop = true
 drawn_fill = Vector2(1, 1)
 faces_camera = false
 random_roll = false
-particle_amount = 14
+particle_amount = 7
 particle_process = SubResource("ParticleProcessMaterial_ws1d1")
 particle_draw_mesh = &"Quad_Card"
 particle_lifetime = 0.45

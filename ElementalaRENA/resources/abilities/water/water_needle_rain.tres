@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"r"
+display_name = "Needle Rain"
+description = "Icicles fall over a wide circle, slowing everyone in it. The last volley freezes whoever is still Wet."
+cast_animation = &"bend/wa_needles"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 1.0
+cooldown_seconds = 13.0
+cast_sound = &"water_splash"
+spot_range = 15.0
+reach = 15.0
+placement_range = 15.0
+placement_radius = 4.0
+catchable = false
+damage = 24.0
+again = Array[Dictionary]([
+
+])
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.2
+beats = Array[Dictionary]([
+{"t": 0.3, "do": "warn", "from": "spot", "r": 4.0, "secs": 0.5},
+{"t": 0.7, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 0.0, "x": 0.0, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 0.79, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -1.85, "x": 1.7, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 0.88, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 0.14, "x": -1.55, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 0.97, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 1.8, "x": 2.35, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.06, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -2.16, "x": -0.38, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.15, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 0.81, "x": -0.52, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.24, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -0.7, "x": 2.6, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.33, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -0.84, "x": -1.62, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.42, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 2.92, "x": 1.07, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.51, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -2.22, "x": 0.91, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.6, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 0.58, "x": -1.23, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.69, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": 0.85, "x": 2.73, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 1.78, "do": "prop", "from": "spot", "mesh": "Icicle", "size": 1.25, "f": -1.79, "x": -1.04, "from_u": 9.0, "to_u": 0.5, "secs": 0.16, "hold": 0.7},
+{"t": 0.88, "do": "hit", "from": "spot", "dmg": 2.5, "rep": 5, "gap": 0.18, "r": 4.0, "wet": true, "slow": 0.7, "slow_secs": 0.8, "link": 0.08, "sound": "water_impact"},
+{"t": 0.86, "do": "fx", "from": "spot", "id": "ice/pop", "s": 1.1, "f": 1, "u": 0.2},
+{"t": 1.13, "do": "fx", "from": "spot", "id": "ice/pop", "s": 1.1, "f": -1.6, "u": 0.2},
+{"t": 1.4, "do": "fx", "from": "spot", "id": "ice/pop", "s": 1.1, "f": 1.8, "u": 0.2},
+{"t": 1.67, "do": "fx", "from": "spot", "id": "ice/pop", "s": 1.1, "f": -0.5, "u": 0.2},
+{"t": 1.95, "do": "hit", "from": "spot", "dmg": 12, "r": 4.0, "freeze": 1.0, "stun": 0.3, "feel": 1.5, "sound": "rock_crack"},
+{"t": 1.93, "do": "fx", "from": "spot", "id": "ice/field", "s": 4.0, "f": 0, "u": 0.04, "dir": "n", "hold": 1.0},
+{"t": 1.93, "do": "fx", "from": "spot", "id": "water/ice_burst", "s": 1.6, "f": 0, "u": 0.1}
+])

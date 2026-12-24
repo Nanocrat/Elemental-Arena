@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"water_air_3"
+display_name = "The Whole Wave"
+description = ""
+cast_animation = &"bend/wa_a3"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+cooldown_seconds = 0.0
+duration = 0.62
+cast_sound = &"water_splash"
+cast_sound_volume_db = -7.0
+hit_feel = 1.8
+pick_cone = 80.0
+reach = 5.5
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.3
+spikes = true
+beats = Array[Dictionary]([
+{"t": 0.28, "do": "hit", "dmg": 8, "r": 1.75, "reach": 2.2, "sound": "flood_roar", "bite": 0.1},
+{"t": 0.27, "do": "fx", "id": "water/flick", "s": 1.9, "f": 1.0, "u": 1.2},
+{"t": 0.28, "do": "fx", "id": "water/pop", "s": 1.6, "f": 1.1, "u": 0.8},
+{"t": 0.28, "do": "shake", "s": 0.35},
+{"t": 0.28, "do": "fx", "id": "water/spray", "s": 1.4, "f": 1.0, "u": 0.6}
+])

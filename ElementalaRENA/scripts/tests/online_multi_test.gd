@@ -178,7 +178,13 @@ func _check_ultimate(duel: OnlineDuel) -> void:
 		var aim := AimContext.new(origin, (client_fighter.global_position + Vector3.UP - origin).normalized())
 		aim.target_position = client_fighter.global_position + Vector3.UP
 		aim.has_target_position = true
-		_check(abilities.begin_ability(&"x", aim), "host casts %s online" % abilities.get_ability(&"x").display_name)
+		if OS.get_cmdline_user_args().has("--air"):
+			host_fighter.apply_knockback(Vector3.UP * 6.0, 0.0)
+			await _wait_until(func() -> bool: return not host_fighter.is_grounded())
+			await _seconds(0.25)
+		var version := abilities.version_for_now(&"x")
+		_check(OS.get_cmdline_user_args().has("--air") == (version == AbilityController.AIR_ULTIMATE_ID), "in the air it is the other ultimate")
+		_check(abilities.begin_ability(&"x", aim), "host casts %s online" % abilities.get_ability(version).display_name)
 	_check(await _wait_until(func() -> bool: return health.current_health < health.maximum_health, 12.0), "the ultimate hurts the client's fighter on this machine (%.0f)" % health.current_health)
 	await _seconds(2.0)
 

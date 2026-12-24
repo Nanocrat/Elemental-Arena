@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"water_light_4"
+display_name = "Laid-Down Wave"
+description = ""
+cast_animation = &"bend/wa_l4"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+auto_knockback = 0.6
+auto_hitstun_seconds = 0.5
+cooldown_seconds = 0.0
+duration = 0.9
+cast_sound_volume_db = -7.0
+hit_feel = 1.4
+pick_cone = 60.0
+cast_sound = &"water_splash"
+reach = 6.5
+trail_bones = PackedStringArray("hand_r", "hand_l")
+beats = Array[Dictionary]([
+{"t": 0.38, "do": "shot", "dmg": 10, "prop": "Wave", "size": 0.75, "speed": 17, "life": 6.5, "r": 1.1, "u": 0.1, "level": true, "pierce": true, "wet": true, "sound": "water_splash", "impact": "water/splash_hit"},
+{"t": 0.38, "do": "fx", "id": "water/spray", "s": 2, "f": 1.4, "u": 0.5},
+{"t": 0.4, "do": "shake", "s": 0.25}
+])

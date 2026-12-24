@@ -6,7 +6,7 @@ the ship is the bow, the west half the stern; the north block is the quay with i
 Run:
   blender -b --factory-startup --python tools/blender/frostbound_harbour/art.py -- <project_root>
 Writes assets/environments/frostbound_harbour/harbour_art.glb. Materials are named only; shaders and textures are
-assigned in Godot (scripts/arena/frostbound_art.gd). ART_DecoSolid* meshes get collision.
+assigned in Godot (scripts/arena/frostbound_harbour/frostbound_art.gd). ART_DecoSolid* meshes get collision.
 
 What the hazards stage moves is a mesh of its own: ART_ThinIce_<A|B>_<1|2> (origin: middle of its top),
 ART_Anchor_<1|2> with its chain (origin: where it hangs from), ART_Boom_<1|2> (origin: at the mast), ART_Beam (the lamp).
@@ -26,9 +26,12 @@ from mathutils import Vector, noise
 from mathutils.geometry import delaunay_2d_cdt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "verdant_valley"))
+sys.path[:0] = [os.path.join(HERE, "..", "verdant_valley"), HERE]
 import art as valley  # noqa: E402  (boulders and far ranges)
 import kit as k  # noqa: E402
+
+import dressing  # noqa: E402
+import nature  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("harbour_greybox", os.path.join(HERE, "greybox.py"))
 g = importlib.util.module_from_spec(_spec)
@@ -264,69 +267,11 @@ def build_sheet(name, half):
     return bag.build("ART_ThinIce_%s_%d" % (name, half), (x, 0.0, z))
 
 
-def build_cliffs(side, tag, rng):
-    """Glacier wall: folded faces near the collision face, a heavy snow lip and a drifted plateau."""
-    path = [Vector(p) for p in ((17.5, -51), (14.2, -42))] + [Vector(p) for p in lay.RIM[1:6]] + [Vector(p) for p in ((24.3, 42), (21.0, 51))]
-    line = []
-    for a, b in zip(path, path[1:]):
-        n = max(1, round((b - a).length / 1.25))
-        line += [a.lerp(b, i / n) for i in range(n)]
-    line.append(path[-1])
-    corners = [path[2], path[6]]                                       # where the wall turns away: columns too near would fold over each other
-    from_corner = lambda p: min((p - c).length for c in corners)
-    line = [p for p in line if from_corner(p) < 0.01 or from_corner(p) > 3.0]
-    ways = [(b - a).normalized() for a, b in zip(line, line[1:])]
-    sign = 1.0 if Vector((ways[len(ways) // 2].y, -ways[len(ways) // 2].x)).dot(line[len(line) // 2]) > 0 else -1.0
-    bag = Bag(side, rng)
-    seed = 0.0 if side > 0 else 40.0
-    columns = []
-    for i, p in enumerate(line):
-        way = (ways[max(0, i - 1)] + ways[min(i, len(ways) - 1)]).normalized()
-        out = Vector((way.y, -way.x)) * sign
-        run = i * 1.25
-        top = g.CLIFF_TOP + 3.2 * nz(p.x, p.y, 0.08, 9.0 + seed) + 1.6 * nz(run, 0.0, 0.33, 2.0 + seed)
-        fold = 0.6 * abs(nz(run, 0.0, 0.31, 3.0 + seed)) + 0.35 * nz(run, 0.0, 0.8, 6.0 + seed)
-        column = []
-        for y in (-1.0, 0.0, 1.3, 2.9, 4.6, 6.6, 8.8, 11.2, top - 1.6, top - 0.5):
-            free = 0.18 + 1.5 * smooth(5.0, 14.0, y)                   # near the ground the ice keeps to the wall you run on
-            back = -0.2 + (y + 2.0) * (g.CLIFF_RUN + 0.2) / (g.CLIFF_TOP + 2.0) + free * (2.2 * fold + 0.9 * nz(run, y, 0.42, 8.0 + seed)) - 0.06
-            column.append((p + out * back, y))
-        lip = column[-1][0]
-        ridge = 0.8 * nz(run, 0.0, 0.5, 13.0 + seed)
-        room = 0.9 * from_corner(p)
-        for back, y in ((-0.75, top - 0.35), (-0.95, top + 0.25), (-0.35, top + 0.85), (1.8, top + 1.3 + ridge), (4.5, top + 1.0 + ridge), (13.0, top - 1.5), (15.0, -1.0)):
-            column.append((lip + out * min(back, room), y))
-        columns.append(column)
-    snow_from, flip = 9, 0.0
-    for i in [len(columns) // 2] + list(range(len(columns) - 1)):       # the first pass only settles which way the grid winds
-        a, b = columns[i], columns[i + 1]
-        shade = rng.uniform(0.35, 0.65)
-        for r in range(len(a) - 1):
-            quad = [np.array((c[q][0].x, c[q][1], c[q][0].y)) for c, q in ((a, r), (b, r), (b, r + 1), (a, r + 1))]
-            if not flip:
-                flip = -1.0 if np.dot(np.cross(quad[1] - quad[0], quad[2] - quad[0]), quad[0] * (1, 0, 1)) > 0 else 1.0
-                break
-            col = (shade + rng.uniform(-0.1, 0.1), rng.random(), 1.0 if r > snow_from else 0.0, 1.0)
-            for tri in ((0, 1, 2), (0, 2, 3)) if (i + r) % 2 else ((0, 1, 3), (1, 2, 3)):
-                p, q, t = (quad[c] for c in tri)
-                bag.face([p, q, t], "Frost_Cliff", col, out=np.cross(q - p, t - p) * flip)
-        if flip and rng.random() < 0.75 and 2 < i < len(columns) - 4:           # icicles behind the lip
-            y = columns[i][9][1] - 0.1
-            spot = columns[i][9][0] - Vector((ways[i].y, -ways[i].x)) * sign * 0.35
-            bag.icicles((spot.x, y, spot.y), (spot.x + ways[i].x * 1.2, y, spot.y + ways[i].y * 1.2), 3, 2.0, 0.09)
-    return [bag.build("ART_Cliff_" + tag)]
-
-
 def build_ridges(side, tag, rng):
     """Pressure ridges: slabs heaved up out of the floor, filling the greybox blocks."""
     bag = Bag(side, rng)
-    for (x, z, hx, hz, h), count in ((lay.WAIST, 7), (lay.TALL, 6)):
-        for i in range(count):
-            t = (i + 0.5) / count * 2 - 1
-            tall = h * (rng.uniform(0.86, 1.0) if i % 2 == 0 else rng.uniform(0.6, 0.85))
-            size = (hx * 1.75, tall + 0.7, hz * 2.0 / count * 1.75)
-            bm = k.chunk((x * side, (tall - 0.7) / 2, (z + t * hz * 0.82) * side), size, rng.uniform(-0.16, 0.16), rng, bevel=0.09, jitter=0.06, tilt=0.12)
-            bag.lump_here(bm, "Frost_Ice", bag.tint(rng.uniform(0.35, 0.75), 0.7))
+    for (x, z, hx, hz, h), count in ((lay.WAIST, 5), (lay.TALL, 4)):
+        nature.upthrust(bag, bag, rng, x, z, hx, hz, h, count)
         for _ in range(9):                                             # rubble round the foot, ankle high
             a, r = rng.uniform(0, math.tau), rng.uniform(0.95, 1.2)
             px, pz = (x + math.cos(a) * (hx + 0.3) * r) * side, (z + math.sin(a) * (hz + 0.25) * r) * side
@@ -452,13 +397,27 @@ def build_ship(side, tag, rng):
         hull.beam(K(end + 0.05, 3.55, -2.2), K(end + 0.05, 3.55, 2.2), 0.24, 0.3, col=hull.tint(0.5, 0.9, 0.0))
         for n in (-1.25, 0.0, 1.25):                                   # the captain's windows
             lit = [K(end + 0.03, 1.55, n - 0.42), K(end + 0.03, 1.55, n + 0.42), K(end + 0.03, 2.95, n + 0.42), K(end + 0.03, 2.95, n - 0.42)]
-            hull.face(lit, "Frost_Glow", (0.7, rng.random(), 0.0, 1.0), out=along)
+            hull.face(lit, "Frost_Glow", (0.8, rng.random(), 1.0, 1.0), out=along, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+            dressing.halo(hull, K(end + 0.4, 2.2, n), 3.0, 0.24)
             for off in (-0.45, 0.0, 0.45):
                 hull.beam(K(end + 0.07, 1.45, n + off), K(end + 0.07, 3.05, n + off), 0.09, 0.09, col=hull.tint(0.45, 0.0), up=along)
             for y in (1.5, 2.25, 3.0):
                 hull.beam(K(end + 0.07, y, n - 0.48), K(end + 0.07, y, n + 0.48), 0.09, 0.09, col=hull.tint(0.45, 0.5))
         hull.icicles(K(end + 0.2, 3.4, -2), K(end + 0.2, 3.4, 2), 14, 0.8)
-    out = [hull.build("ART_Hull_" + tag)]
+        for n in (-1.9, -0.63, 0.63, 1.9):                             # carved pilasters between them, a gilded cornice above
+            hull.beam(K(end + 0.10, 0.75, n), K(end + 0.10, 3.45, n), 0.2, 0.14, col=hull.tint(0.72, 0.0), up=along)
+        for n in np.linspace(-1.75, 1.75, 8):
+            hull.beam(K(end + 0.16, 3.78, n), K(end + 0.16, 4.02, n), 0.2, 0.14, col=hull.tint(0.95, 0.5), up=along, chamfer=0.3)
+        hull.beam(K(end + 0.10, 4.2, -2.1), K(end + 0.10, 4.2, 2.1), 0.12, 0.12, col=hull.tint(0.95, 0.6))
+    lamps = []
+    dressing.splinters(hull, K, rng, hull_off, None)
+    if bow:
+        dressing.figurehead(None, hull, K, end)
+    for n in ((-1.55, 1.55) if not bow else (0.0,)):                   # stern lanterns; one on the bow post
+        post = K(end - 0.1, top + RAIL_H, n)
+        hull.beam(post, post + up * 0.95, 0.12, 0.12, "Frost_Iron", hull.tint(0.4, 0.3), up=along, chamfer=0)
+        lantern(hull, post + up * 1.2, lamps, tag if n >= 0 else None)
+    out = [hull.build("ART_Hull_" + tag)] + lamps
 
     solid = Bag(side, rng)
     for at, tall in RIBS:
@@ -504,10 +463,10 @@ def build_ship(side, tag, rng):
         for a in (plank0 + 0.4, plank1 - 0.4):
             plank.beam(K(a, -0.4, -w - t), K(a, y, -w - t), 0.22, 0.22, col=plank.tint(0.3, 0.0), up=along)
     out.append(plank.build("ART_Gangplank_" + tag))
-    return out + build_rigging(side, tag, half, bow, rng)
+    return out + build_rigging(side, tag, half, bow, rng, lamps)
 
 
-def build_rigging(side, tag, half, bow, rng):
+def build_rigging(side, tag, half, bow, rng, lamps):
     """Mast, yards, ropes, the cargo boom and its anchor."""
     top = lay.DECK_Y
     north = K(0, 0, 1) - K(0, 0, 0)
@@ -520,8 +479,7 @@ def build_rigging(side, tag, half, bow, rng):
     if bow:
         ring = [(math.cos(math.tau * q / 8), math.sin(math.tau * q / 8)) for q in range(8)]
         mast.sweep([(*K(m, 13.3, off), 0.5), (*K(m, 13.6, off), 0.95), (*K(m, 14.4, off), 1.05)], ring, "Frost_Timber", mast.tint(0.5, 0.9))   # crow's nest
-        for look in (north, -north):                                   # pennant, seen from both sides
-            mast.flat([K(m, 17.3, off), K(m + 0.02, 16.4, off), K(m + 2.0, 16.3, off + 0.45), K(m + 1.5, 16.75, off + 0.3), K(m + 2.1, 17.1, off + 0.5)], "Frost_Cloth", mast.tint(0.4, 0.0, 0.0), look, K(1, 0, 0) - K(0, 0, 0), np.array((0, 1.0, 0)), 2)
+        dressing.flag(mast, K(m + 0.05, peak - 0.45, off), 2.6, 0.8)
     else:
         for q in range(5):                                             # snapped off: splinters
             a = math.tau * q / 5
@@ -545,7 +503,22 @@ def build_rigging(side, tag, half, bow, rng):
             mast.rope(feet[0] + (head - feet[0]) * t, feet[-1] + (head - feet[-1]) * t, r=0.03)
     mast.rope(head, K(33.6, 6.4, 0) if bow else K(29.6, top + RAIL_H, 0), 0.5, 0.05, 6)
     mast.rope(head, K(18.4, 5.4, -3.4), 0.9, 0.05, 6)                  # a broken stay, frozen to a rib
-    out = [mast.build("ART_Mast_" + tag)]
+    # What is left of the sails, frozen as the storm left them.
+    if bow:
+        dressing.sail(mast, K(m - 0.62, 10.75, off - 3.9), K(m - 0.62, 11.45, off + 3.7), (3.6, 4.5, 4.1, 3.3, 4.2, 2.4, 1.2, 1.9, 0.8), K(-0.75, 0, 0) - K(0, 0, 0), holes=((3, 3), (5, 2)))
+        dressing.sail(mast, K(m - 0.6, 15.1, off - 2.5), K(m - 0.6, 14.85, off + 2.4), (2.4, 2.9, 1.6, 2.5, 2.7, 1.3), K(-0.5, 0, 0) - K(0, 0, 0), 0.62)
+        dressing.cargo_net(None, mast, K(m - 0.45, 10.3, off - 4.1), 3.4)
+    else:
+        dressing.sail(mast, K(m - 0.6, 11.75, off - 3.5), K(m - 0.6, 8.95, off + 3.3), (5.6, 4.9, 5.4, 3.7, 2.9, 1.5, 0.9), K(-0.7, 0, 0) - K(0, 0, 0), holes=((2, 3), (3, 2)))
+    for p, y in ((m + 0.42, 7.15),):                                   # a lantern the watch left burning
+        mast.beam(K(m, y + 0.45, off), K(p + 0.2, y + 0.45, off), 0.09, 0.1, "Frost_Iron", mast.tint(0.4, 0.4))
+        lantern(mast, K(p + 0.12, y, off), lamps, tag)
+    for foot, s in ((21.2, -1), (22.6, 1), (23.0, -1)):                # rime on the shrouds
+        a = K(foot, top + RAIL_H, s * 3.35)
+        for t in np.linspace(0.18, 0.66, 5):
+            q = a + (head - a) * t
+            mast.icicles(q, q + (head - a) * 0.09, 2, 0.8, 0.045)
+    out = [mast.build("ART_Mast_" + tag)] + lamps[-1:]
 
     boom = Bag(side, rng)
     heel, tip = K(m, PIVOT + 0.2, off + 0.3), K(lay.ANCHOR[0], PIVOT + 0.2, lay.ANCHOR[1])
@@ -653,11 +626,14 @@ def lantern(bag, at, lamps, tag):
     ring = lambda r, h: [(x + math.cos(math.tau * (q + 0.5) / 4) * r, h, z + math.sin(math.tau * (q + 0.5) / 4) * r) for q in range(4)]
     bag.solid(ring(0.26, y + 0.2), ring(0.07, y + 0.4), "Frost_Iron", bag.tint(0.4, 0.8))
     bag.solid(ring(0.22, y - 0.26), ring(0.22, y - 0.19), "Frost_Iron", bag.tint(0.4, 0.0))
-    lamps.append(empty("FX_Lamp_%s_%02d" % (tag, len(lamps) + 1), at, bag.side))
+    dressing.halo(bag, (x, y, z + 0.16), 3.4, 0.55)
+    if tag:                                                            # None: too far off to light anything
+        lamps.append(empty("FX_Lamp_%s_%02d" % (tag, len(lamps) + 1), at, bag.side))
 
 
 def window(bag, x, y, z, w, h, lit=0.7):
-    bag.face([(x - w / 2, y, z + 0.02), (x + w / 2, y, z + 0.02), (x + w / 2, y + h, z + 0.02), (x - w / 2, y + h, z + 0.02)], "Frost_Glow", (lit, bag.rng.random(), 0.0, 1.0), out=(0, 0, 1))
+    bag.face([(x - w / 2, y, z + 0.02), (x + w / 2, y, z + 0.02), (x + w / 2, y + h, z + 0.02), (x - w / 2, y + h, z + 0.02)], "Frost_Glow", (lit, bag.rng.random(), 1.0, 1.0), out=(0, 0, 1), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    dressing.halo(bag, (x, y + h * 0.45, z + 0.3), 2.0 + w, 0.20)
     for dx in (-w / 2, 0.0, w / 2):
         bag.beam((x + dx, y - 0.05, z + 0.06), (x + dx, y + h + 0.05, z + 0.06), 0.08, 0.1, col=bag.tint(0.4, 0.0), up=(0, 0, 1), chamfer=0)
     for dy in (0.0, h / 2, h):
@@ -723,6 +699,9 @@ def crane(bag, x, z, base, tall, tip):
     bag.icicles(foot + (tip - foot) * 0.3, tip, 10, 1.4, 0.1)
 
 
+BACK_HOUSES = ((-24, -56), (-15.5, -60), (-6.5, -55), (0.5, -62), (8.5, -57), (-19, -70), (-9, -73), (4, -76), (-24, -49), (5, -51))
+
+
 def build_town(rng):
     """The north shore: warehouses behind the quay, the hillside above them, two cranes."""
     lamps = []
@@ -745,11 +724,18 @@ def build_town(rng):
     for x in (-19.4, -10.0, -4.2, 0.6, 6.4):                      # lanterns on brackets
         bag.beam((x, 5.25, z), (x, 5.25, z + 0.6), 0.1, 0.12, "Frost_Iron", bag.tint(0.4, 0.4))
         lantern(bag, (x, 4.85, z + 0.55), lamps, "N")
+    poles = (-15.6, -8.9, -2.4, 4.6)                                    # lantern line over the quay, high over everyone's head
+    for x in poles:
+        dressing.pole(bag, (x, y - 0.1, z + 0.28), 6.1, 0.08)
+    for a, b in zip(poles, poles[1:]):
+        dressing.garland(bag, (a, y + 5.75, z + 0.28), (b, y + 5.75, z + 0.28), 0.8, 4)
+    dressing.flag(bag, (poles[0], y + 6.0, z + 0.28), 2.0, 0.7)
+    dressing.flag(bag, (poles[3], y + 6.0, z + 0.28), 2.0, 0.7)
     objects = [bag.build("ART_Quayside")]
 
     back = Bag(1.0, rng)
     xs, zs = np.linspace(-62, 22, 15), np.linspace(-42, -96, 9)
-    lift = lambda x, zz: 1.5 + 15.0 * smooth(-42, -92, zz) + 3.0 * nz(x, zz, 0.05, 4.0) * smooth(-42, -60, zz) + 7.0 * smooth(-24, -46, x)
+    lift = nature.town_lift
     for a, b in zip(xs, xs[1:]):
         for c, d in zip(zs, zs[1:]):
             q = [(a, lift(a, c), c), (b, lift(b, c), c), (b, lift(b, d), d), (a, lift(a, d), d)]
@@ -763,6 +749,10 @@ def build_town(rng):
     crane(back, 5.0, -51.0, 3.0, 15.0, (11.0, 20.5, -44.0))
     objects.append(back.build("ART_Hillside"))
     return objects + lamps
+
+
+def me_module():
+    return sys.modules[__name__]
 
 
 def build_breakwater(rng):
@@ -799,6 +789,26 @@ def build_breakwater(rng):
     for x in (-17.0, -6.0, 5.6):                                       # lanterns on brackets, as on the quay
         bag.beam((x, 5.25, z), (x, 5.25, z + 0.6), 0.1, 0.12, "Frost_Iron", bag.tint(0.4, 0.4))
         lantern(bag, (x, 4.85, z + 0.55), lamps, "S")
+    top1 = 6.4
+    posts = (-26.0, -20.4, -14.8, -9.2, -3.6, 2.0, 7.6)
+    for x in posts:                                                    # a line of lanterns along the first step of the wall
+        dressing.pole(bag, (x, top1 - 0.1, z - 0.55), 2.5)
+    for a, b in zip(posts, posts[1:]):
+        dressing.garland(bag, (a, top1 + 2.35, z - 0.55), (b, top1 + 2.35, z - 0.55), 0.7, 4)
+    for x in (posts[0], posts[3], posts[6]):
+        dressing.flag(bag, (x, top1 + 3.6, z - 0.55), 2.0, 0.7, red=x != posts[3])
+        dressing.pole(bag, (x, top1 + 2.4, z - 0.55), 1.7, 0.05)
+    dressing.net_drape(bag, -13.8, -10.4, 5.9, 3.3, z + 0.1)
+    dressing.net_drape(bag, -1.4, 1.8, 5.7, 3.4, z + 0.1)
+    for x, turn, red in ((-23.4, 0.05, True), (-11.6, -0.06, False), (5.0, 0.04, True)):
+        dressing.rowing_boat(bag, (x, 8.6, z - 2.1), 3.6, turn, 0.55, red)
+    for x in (-24.6, -18.2, -5.8, 6.9):                                # mooring rings and iron ladders
+        for q in range(6):
+            t0, t1 = math.tau * q / 6, math.tau * (q + 1) / 6
+            bag.beam((x + math.cos(t0) * 0.24, 4.1 + math.sin(t0) * 0.24, z + 0.12), (x + math.cos(t1) * 0.24, 4.1 + math.sin(t1) * 0.24, z + 0.12), 0.07, 0.07, "Frost_Iron", bag.tint(0.5, 0.4), chamfer=0)
+    dressing.turret(me_module(), bag, -21.5, z - 7.6, 9.4, 7.4, lamps)
+    dressing.tall_ship(me_module(), bag, -6.0, z - 17.0, 19.0, ((-4.5, 21.5), (3.4, 18.5)), lamps)
+    dressing.tall_ship(me_module(), bag, 13.5, z - 24.0, 16.0, ((-3.0, 19.0), (3.2, 23.0)), lamps)
     return [bag.build("ART_SeaWall")] + lamps
 
 
@@ -858,26 +868,23 @@ def build_sea(rng):
         x, z = math.cos(a) * r, math.sin(a) * r
         ice.lump_here(valley.placed_boulder(rng, x, -3.0, z, wide, tall, 14), "Frost_Berg", ice.tint(0.6, 0.8))
         ice.lump_here(valley.placed_boulder(rng, x + wide * 0.8, -3.0, z + 4, wide * 0.55, tall * 0.45, 11), "Frost_Berg", ice.tint(0.5, 0.8))
-    far = valley.build_far(rng)
-    for ob in far:
-        ob.data.materials[0] = k.material("Frost_Far")
-        for v in ob.data.vertices:                                     # the ranges sink into the sea to the south
-            south = -v.co.y / (math.hypot(v.co.x, v.co.y) + 1e-6)
-            v.co.z = v.co.z * smooth(0.35, -0.3, south) - 2.0
-    return [sea, ice.build("ART_DriftIce")] + far
+    return [sea, ice.build("ART_DriftIce")]
 
 
 def main():
     root = sys.argv[sys.argv.index("--") + 1]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rng = np.random.default_rng(61)
+    me = sys.modules[__name__]
     groups = {"floor": build_floor(), "sheets": [build_sheet(n, h) for n in lay.SHEETS for h in (1, 2)]}
     for side, tag in ((1.0, "E"), (-1.0, "W")):
-        groups["cliffs" + tag] = build_cliffs(side, tag, rng)
+        groups["cliffs" + tag] = nature.build_wall(me, side, tag, rng)
         groups["ridges" + tag] = build_ridges(side, tag, rng)
         groups["ship" + tag] = build_ship(side, tag, rng)
         groups["quay" + tag] = build_quay(side, "N" if side > 0 else "S", rng)
     groups.update(town=build_town(rng), breakwater=build_breakwater(rng), lighthouse=build_lighthouse(rng), sea=build_sea(rng))
+    keep_off = [(19.0, -39.5, 5.5)] + [(x, z - 3, 5.0) for x, z in BACK_HOUSES] + [(x, z - 4, 4.0) for x, z in BACK_HOUSES]
+    groups.update(land=nature.build_land(me, rng), firs=nature.build_firs(me, rng, keep_off), mountains=nature.build_mountains(me, rng))
     everything = [o for group in groups.values() for o in group]
     names = [o.name for o in everything]
     moving = ["ART_ThinIce_%s_%d" % (n, h) for n in "AB" for h in (1, 2)] + ["ART_%s_%d" % (n, h) for n in ("Anchor", "Boom") for h in (1, 2)] + ["ART_Beam"]

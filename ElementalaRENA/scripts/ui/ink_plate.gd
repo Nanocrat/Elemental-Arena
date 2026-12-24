@@ -25,6 +25,9 @@ var _mirrored: bool = false
 var _ally: bool = false
 var _track: MatchHud.HealthTrack
 var _bar: InkBar
+var _bar_home: Vector2
+## Seconds spent under NEEDS_HELP: the stroke breathes, so danger shows without reading a number.
+var _low_for: float = 0.0
 var _pigment: Color = InkKit.INK
 var _element_id: StringName = &""
 var _name: String = ""
@@ -33,6 +36,11 @@ var _health: int = 0
 var _alive: bool = true
 ## Seconds since an enemy's ultimate filled up; below 0 while it is not ready.
 var _ready_for: float = -1.0
+## An enemy's Flow strokes, and the ones they just spent (burning for FLOW_BURN seconds).
+const FLOW_BURN: float = 1.5
+var _flow: int = 0
+var _flow_lost: int = 0
+var _flow_burn: float = 0.0
 
 func setup(fighter: Node3D, plate_size: Size, mirrored: bool, ally: bool) -> void:
 	_fighter = fighter
@@ -48,6 +56,7 @@ func setup(fighter: Node3D, plate_size: Size, mirrored: bool, ally: bool) -> voi
 	_bar.stroke_seed = fighter.get_index() % 20
 	_bar.size = bar_size
 	_bar.position = Vector2(0.0 if _big or mirrored else SEAL + 8.0, size.y - bar_size.y - (0.0 if _big else 7.0))
+	_bar_home = _bar.position
 	_bar.show_behind_parent = true
 	add_child(_bar)
 
@@ -61,6 +70,7 @@ func refresh(delta: float, pigment: Color) -> void:
 		if _name == "" or not Network.is_online():
 			_name = name_of(_fighter)
 		_track.step(delta)
+		_watch_flow(delta)
 		_alive = _track.health == null or _track.health.is_alive()
 		_health = ceili(_track.health.current_health) if _track.health != null else 0
 		var ready_now := not _ally and _alive and abilities != null and abilities.is_ultimate_ready()
@@ -73,7 +83,14 @@ func refresh(delta: float, pigment: Color) -> void:
 		_note = note(_ally, false, 0.0, false)
 		_track.shown = 0.0
 		_track.trail = 0.0
-	_bar.show_values(_track.shown, _track.trail, _track.flash, pigment)
+	_low_for = _low_for + delta if _alive and _track.shown < NEEDS_HELP else 0.0
+	var breath := 0.0 if MatchSettings.reduce_flashes else 0.22 * (0.5 - 0.5 * cos(_low_for * 5.0))
+	# Fire's smouldering wound stays on the bar until it is won back or lost (RekindlePassive).
+	var ember := RekindlePassive.ember_end(_fighter) if is_instance_valid(_fighter) else 0.0
+	_bar.show_values(_track.shown, _track.trail, maxf(_track.flash, breath), pigment, ember)
+	# A hit knocks the stroke: a short, quickly settling jolt.
+	var jolt := _track.flash * _track.flash * MatchSettings.screen_shake * (5.0 if _big else 3.0)
+	_bar.position = _bar_home + Vector2(sin(_track.flash * 21.0), 0.6 * cos(_track.flash * 27.0)) * jolt
 	modulate.a = 1.0 if _alive or _big else 0.55
 	queue_redraw()
 
@@ -102,7 +119,35 @@ func shown_note() -> String:
 func shows_ultimate() -> bool:
 	return _ready_for >= 0.0
 
+## Balance (Duelist, D88): a thin stroke under the health bar.
+func _draw_balance() -> void:
+	var duel := Duelist.of(_fighter) if is_instance_valid(_fighter) else null
+	if duel == null or not _alive:
+		return
+	var left := _bar_home.x + 6.0
+	var right := left + _bar.size.x * (0.7 if _big else 0.6)
+	if _mirrored:
+		right = _bar_home.x + _bar.size.x - 6.0
+		left = right - _bar.size.x * (0.7 if _big else 0.6)
+	var y := _bar_home.y + _bar.size.y + (4.0 if _big else 2.5)
+	DuelMarks.draw_balance(self, Vector2(right if _mirrored else left, y), Vector2(left if _mirrored else right, y), \
+		duel.balance_fraction(), duel.is_broken(), 5.0 if _big else 3.0, Time.get_ticks_msec() / 1000.0)
+	if not _ally:
+		var length := _bar.size.x * (0.075 if _big else 0.1)
+		DuelMarks.draw_flow(self, Vector2(left - 10.0 if _mirrored else right + 10.0, y), -1.0 if _mirrored else 1.0, _flow, _flow_lost, \
+			_flow_burn / FLOW_BURN, 5.0 if _big else 3.0, length)
+
+func _watch_flow(delta: float) -> void:
+	var duel := Duelist.of(_fighter)
+	var strokes := duel.flow_strokes() if duel != null else 0
+	_flow_burn = maxf(_flow_burn - delta, 0.0)
+	if strokes < _flow and _alive:
+		_flow_lost = _flow - strokes
+		_flow_burn = FLOW_BURN
+	_flow = strokes
+
 func _draw() -> void:
+	_draw_balance()
 	if MatchSettings.team_marks:
 		SquadPlates.draw_mark(self, Vector2(size.x + MARK_GAP if _mirrored else -MARK_GAP, 17.0 if _big else 7.0 + SEAL * 0.5), _ally, 8.0)
 	if _big:

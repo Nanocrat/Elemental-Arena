@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.62, 0.78, 1, 1)
+impact_color = Color(0.62, 0.78, 1, 1)
+tint = Color(0.62, 0.78, 1, 1)
+ability_id = &"f"
+display_name = "Splinter"
+description = "Rap the blade with a knuckle and seven pieces of it hang round you, cutting whoever comes close. Press again to send them."
+cast_animation = &"bend/st_splinter"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.6
+cooldown_seconds = 11.0
+steady = 0.5
+cast_sound = &"steel_swing"
+reach = 16.0
+follow_animation = &"bend/st_splinter_go"
+again = Array[Dictionary]([
+{"t": 0.1, "do": "clear"},
+{"t": 0.12, "do": "shot", "dmg": 4, "count": 7, "spread": 30, "prop": "Shard", "size": 1.1, "speed": 44, "life": 18, "r": 0.38, "kb": 1.5, "stun": 0.18, "home": 40, "sound": "blade_ring", "hit_sound": "metal_impact"},
+{"t": 0.12, "do": "fx", "id": "steel/spray", "s": 1.8, "f": 1.0, "u": 1.2}
+])
+again_duration = 0.42
+again_from = 0.4
+again_until = 3.6
+damage = 16.0
+wields = true
+ai_min_range = 0.0
+ai_max_range = 14.0
+ai_use_chance = 0.22
+beats = Array[Dictionary]([
+{"t": 0.3, "do": "wear", "mesh": "Shard", "size": 1.0, "f": 1.15, "x": 0.0, "u": 1.25, "tilt": 0, "secs": 3.2},
+{"t": 0.32, "do": "wear", "mesh": "Shard", "size": 1.0, "f": 0.72, "x": 0.9, "u": 1.4, "tilt": 0, "secs": 3.2},
+{"t": 0.34, "do": "wear", "mesh": "Shard", "size": 1.0, "f": -0.26, "x": 1.12, "u": 1.25, "tilt": 0, "secs": 3.2},
+{"t": 0.36, "do": "wear", "mesh": "Shard", "size": 1.0, "f": -1.04, "x": 0.5, "u": 1.4, "tilt": 0, "secs": 3.2},
+{"t": 0.38, "do": "wear", "mesh": "Shard", "size": 1.0, "f": -1.04, "x": -0.5, "u": 1.25, "tilt": 0, "secs": 3.2},
+{"t": 0.4, "do": "wear", "mesh": "Shard", "size": 1.0, "f": -0.26, "x": -1.12, "u": 1.4, "tilt": 0, "secs": 3.2},
+{"t": 0.42, "do": "wear", "mesh": "Shard", "size": 1.0, "f": 0.72, "x": -0.9, "u": 1.25, "tilt": 0, "secs": 3.2},
+{"t": 0.3, "do": "sound", "id": "blade_ring", "db": 2},
+{"t": 0.3, "do": "fx", "id": "steel/pop", "s": 1.4, "f": 0.4, "u": 1.4},
+{"t": 0.35, "do": "zone", "follow": true, "r": 1.9, "secs": 3.2, "every": 0.45, "dmg": 2.2, "edge": false}
+])

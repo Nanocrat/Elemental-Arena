@@ -203,7 +203,7 @@ func _strike_along(from: Vector3, to: Vector3) -> bool:
 		if health == null or not health.is_alive() or not DamageService.can_damage(owner_fighter, health):
 			continue
 		_hit[target.get_instance_id()] = true
-		if DamageService.apply_ability_hit(target, damage, owner_fighter, velocity if state == State.FLYING else from - to, definition, color):
+		if DamageService.apply_ability_hit(target, damage, owner_fighter, velocity if state == State.FLYING else to - from, definition, color):
 			Vfx.burst(target.global_position + Vector3.UP, color, 8, 4.0, 0.04, 0.25, 0.0, Vector3.UP, 180.0)
 			if not pierce and state == State.FLYING:
 				return false

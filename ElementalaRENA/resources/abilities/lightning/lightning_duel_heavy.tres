@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_heavy"
+display_name = "Grounding Elbow"
+description = "Closer than they thought you could get."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"mixamo/Elbow"
+cast_animation_speed = 1.15
+cast_start_seconds = 0.2
+cast_full_body = true
+catchable = false
+hit_color = Color(0.55, 0.5, 1, 1)
+color = Color(0.55, 0.5, 1, 1)
+kind = 0
+hit_times = PackedFloat32Array(0.39)
+hit_damage = PackedFloat32Array(19)
+duration = 0.78
+reach = 3.0
+radius = 1.4
+strain = 34.0
+lunge_distance = 5.0
+lunge_from = 0.14
+lunge_until = 0.34
+stop_distance = 1.15
+shape = 0
+knockback_force = 9.0
+knockup_force = 3.0
+hitstun_seconds = 0.45
+knockdown_seconds = 0.0
+hit_feel = 1.6
+trail_bones = PackedStringArray("lowerarm_r")
+trail_width = 0.4
+strike_sound = &"thunder"
+swing_sound = &"lightning_blink"
+effects = Array[Dictionary]([{"t": 0.04, "id": "lightning/windup", "f": 0, "u": 1.2, "s": 1.4, "socket": "hand_r", "hold": 0.3}, {"t": 0.3, "id": "lightning/zap_arc", "f": 0.6, "u": 1.2, "s": 1.4}, {"t": 0.39, "id": "lightning/pop", "f": 0.9, "u": 1.2, "s": 1.7}, {"t": 0.39, "id": "lightning/spark_snap", "f": 1.1, "u": 1.2, "s": 1.7}, {"t": 0.4, "id": "lightning/spray", "f": 1.0, "u": 1.2, "s": 1.7}])

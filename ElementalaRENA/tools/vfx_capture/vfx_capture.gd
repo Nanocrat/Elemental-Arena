@@ -7,7 +7,10 @@ extends Node3D
 ##   --mode=recipes --recipes=fire/fireball,fire/hit_accent
 ##   --mode=basics --element=water   (the three basic attacks)
 ##   --mode=ability --element=fire --abilities=all|<id>,<id>   (player casts at the rival)
+##   --mode=clash --abilities=...   (both fighters strike each other at once: how busy a real exchange gets)
 ##   --view=player   (through the player's own camera with the HUD on, as it looks in a match)
+## Runs on low graphics; `--full` uses the player's settings (final pictures). At most two at a time.
+## `--foe=<element>` picks the rival's element (random otherwise).
 ## `--rival=N --aside=N` place the rival N metres ahead and to the right.
 ## `--cell=N` is each frame's width in pixels (400; 640 with --big).
 ## `--every=N` keeps every Nth rendered frame (with --fixed-fps 30, every=2 is 15 frames a second).
@@ -23,6 +26,8 @@ var _player_spot: Vector3
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_args[arg.get_slice("=", 0).trim_prefix("--")] = arg.get_slice("=", 1)
+	if not _args.has("full"):
+		_go_easy()
 	await _setup_arena()
 	var rows: Array = []
 	match String(_args.get("mode", "hits")):
@@ -50,6 +55,11 @@ func _ready() -> void:
 		"ability":
 			for id: String in _ability_ids():
 				rows.append([id, func() -> void: _cast(StringName(id))])
+		"clash":
+			for id: String in _ability_ids():
+				rows.append([id, func() -> void:
+					_cast(StringName(id))
+					_cast(&"f", _rival, _player)])
 	var sheets: Array[Image] = []
 	for row: Array in rows:
 		sheets.append(await _capture_row(row[0], row[1]))
@@ -61,6 +71,8 @@ func _setup_arena() -> void:
 	MatchSettings.game_mode = MatchSettings.GameMode.DUEL
 	MatchSettings.map_index = 1
 	MatchSettings.player_element = maxi(MatchSettings.ELEMENT_IDS.find(StringName(_args.get("element", "fire"))), 0)
+	if _args.has("foe"):
+		MatchSettings.rival_element = MatchSettings.ELEMENT_IDS.find(StringName(_args["foe"]))
 	MatchSettings.start_new_match()
 	_arena = (load(MatchSettings.get_map_scene()) as PackedScene).instantiate()
 	(_arena.get_node("ArenaMatch") as ArenaMatch).countdown_enabled = false
@@ -74,7 +86,7 @@ func _setup_arena() -> void:
 	_rival.global_position = _player.global_position + _player.global_basis.z * -float(_args.get("rival", "5")) + _player.global_basis.x * float(_args.get("aside", "0"))
 	_rival_spot = _rival.global_position
 	_player_spot = _player.global_position
-	if String(_args.get("mode", "hits")) != "ability":
+	if String(_args.get("mode", "hits")) not in ["ability", "clash"]:
 		_rival.process_mode = Node.PROCESS_MODE_DISABLED
 	if _player_view():
 		await get_tree().create_timer(0.3).timeout
@@ -91,6 +103,17 @@ func _setup_arena() -> void:
 	_camera.current = true
 	await get_tree().create_timer(0.3).timeout
 
+## Half-resolution 3D, no anti-aliasing, small hard shadows and a frame cap, so captures leave the computer usable.
+## Set on the engine only: the player's saved graphics options are never touched.
+func _go_easy() -> void:
+	var view := get_viewport()
+	view.scaling_3d_scale = 0.5
+	view.msaa_3d = Viewport.MSAA_DISABLED
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+	Engine.max_fps = 40
+
 func _player_view() -> bool:
 	return String(_args.get("view", "side")) == "player"
 
@@ -103,12 +126,12 @@ func _ability_ids() -> Array[String]:
 			out.append(String(definition.ability_id))
 	return out
 
-func _cast(ability_id: StringName) -> void:
-	var controller := _player.get_node("AbilityController") as AbilityController
+func _cast(ability_id: StringName, by: Node3D = _player, at: Node3D = _rival) -> void:
+	var controller := by.get_node("AbilityController") as AbilityController
 	controller.reset_cooldowns()
 	controller.set_ultimate_charge(1000.0)
-	var origin := _player.global_position + Vector3.UP * 1.2
-	var point := _rival.global_position + Vector3.UP * 1.0
+	var origin := by.global_position + Vector3.UP * 1.2
+	var point := at.global_position + Vector3.UP * 1.0
 	var aim := AimContext.new(origin, point - origin)
 	aim.target_position = point
 	aim.has_target_position = true

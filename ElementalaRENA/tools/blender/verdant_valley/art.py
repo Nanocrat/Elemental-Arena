@@ -3,7 +3,7 @@
 Run:
   blender -b --factory-startup --python tools/blender/verdant_valley/art.py -- <project_root>
 Writes assets/environments/verdant_valley/verdant_art.glb. Materials are named only; shaders and
-textures are assigned in Godot (scripts/arena/verdant_art.gd). ART_DecoSolid* meshes get collision.
+textures are assigned in Godot (scripts/arena/verdant_valley/verdant_art.gd). ART_DecoSolid* meshes get collision.
 """
 
 import json

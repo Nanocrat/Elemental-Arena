@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"shadow_light_dodge"
+display_name = "Out of the Floor"
+description = ""
+cast_animation = &"bend/sh_dodge"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+auto_knockback = 0.6
+auto_hitstun_seconds = 0.4
+cooldown_seconds = 0.0
+duration = 0.46
+cast_sound_volume_db = -7.0
+hit_feel = 1.2
+pick_cone = 60.0
+cast_sound = &"shadow_whoosh"
+reach = 4.5
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.15
+beats = Array[Dictionary]([
+{"t": 0, "do": "lunge", "dist": 3.0, "until": 0.13},
+{"t": 0.13, "do": "hit", "dmg": 9, "r": 1.4, "reach": 2.0, "sound": "shadow_impact"},
+{"t": 0.11, "do": "fx", "id": "shadow/uppercut", "s": 1.0, "f": 1.0, "u": 0.8},
+{"t": 0.02, "do": "fx", "id": "shadow/puff", "s": 1.2, "f": 0, "u": 0.3}
+])

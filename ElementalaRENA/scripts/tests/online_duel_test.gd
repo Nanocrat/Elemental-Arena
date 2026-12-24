@@ -4,7 +4,7 @@ extends Node
 ## both peers loading the duel with matching fighters, movement streaming, cast mirroring,
 ## host-side damage reaching the client, and knockback forwarded to the fighter's owner; then, in
 ## the rematch, the client switches to Shadow: Grasping Dark's Dread and root land on the host and
-## show on the client, and the Shadow Double swap's mist blinds the host's fighter.
+## show on the client, and enough of it blinds the host's fighter.
 ## The driver lives under the scene root so it survives the switch into the duel scene.
 
 const PORT: int = 7791
@@ -67,19 +67,19 @@ func _run_host() -> void:
 	var my_health := HealthComponent.find_on(me)
 	var impacts_before := _hit_impacts()
 	_check(await _wait_until(func() -> bool: return them.get_node("NetSync").casts_received > 0), "client's cast is mirrored on the host")
-	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client's fireball damages the host (resolved on the host)")
+	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client's flying kick damages the host (resolved on the host)")
 	_check(them.get_node("NetSync").hits_reported > 0, "the client's own machine decided that hit and reported it")
 	await _seconds(0.5)
 	_check(_hit_impacts() - impacts_before == 1, "the host shows the client's hit impact once (%d)" % (_hit_impacts() - impacts_before))
 	var their_health := HealthComponent.find_on(them)
 	var cast := _cast_at(me, them)
-	_check(cast, "host casts a fireball at the client")
-	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's fireball damages the client's fighter")
+	_check(cast, "host casts a flying kick at the client")
+	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's flying kick damages the client's fighter")
 	await _seconds(0.4)
 	# Holding a charge move must be visible to the client's off-screen warnings.
 	var abilities := me.get_node("AbilityController") as AbilityController
 	abilities.reset_cooldowns()
-	_check(_cast_at(me, them, &"rmb"), "host holds Blazing Orb")
+	_check(_cast_at(me, them, &"rmb"), "host holds Comet Kick")
 	await _seconds(0.8)
 	abilities.cancel_ability(&"rmb")
 	# Statuses and poses the host applies must show on the client.
@@ -92,6 +92,8 @@ func _run_host() -> void:
 	await _host_shadow_phase()
 	await _host_stone_phase()
 	await _host_steel_phase()
+	await _host_duel_phase()
+	await _host_signature_phase()
 	# Wait for the client to finish its own checks and disconnect.
 	await _wait_until(func() -> bool: return Network.players.size() < 2 or not Network.is_online())
 
@@ -128,7 +130,7 @@ func _run_client() -> void:
 	_check(not tags.is_empty() and ((tags[0] as NameTags).entries.size() == 1) and String((tags[0] as NameTags).entries[0][1]) == "HostTester",
 		"the host's name floats over their fighter")
 	var hud := duel.match_node.get_node("HUD") as MatchHud
-	_check(hud._opponent_plate.shown_name() == "HostTester", "and stands on their health plate")
+	_check(await _wait_until(func() -> bool: return hud._opponent_plate.shown_name() == "HostTester", 3.0), "and stands on their health plate")
 	_check((duel.get_node("NameTags") as CanvasLayer).layer < hud.layer, "names lie under the HUD, so the blind darkness covers them")
 	var model_scene := (them.get_node("VisualRig") as PlayerAnimationController).element_models.get(&"fire") as PackedScene
 	_check(model_scene != null and model_scene.resource_path.contains("_rival_"), "the enemy wears the recoloured rival model")
@@ -137,19 +139,18 @@ func _run_client() -> void:
 	var their_health := HealthComponent.find_on(them)
 	var my_health := HealthComponent.find_on(me)
 	var impacts_before := _hit_impacts()
-	_check(_cast_at(me, them), "client casts a fireball at the host")
+	_check(_cast_at(me, them), "client casts a flying kick at the host")
 	_check(await _wait_until(func() -> bool: return their_health.current_health < their_health.maximum_health), "host's health drop reaches the client")
 	_check(_hit_impacts() - impacts_before == 1, "the client shows its own hit impact (%d)" % (_hit_impacts() - impacts_before))
 	impacts_before = _hit_impacts()
-	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client takes damage from the host's fireball")
+	_check(await _wait_until(func() -> bool: return my_health.current_health < my_health.maximum_health), "client takes damage from the host's flying kick")
 	_check(await _wait_until(func() -> bool: return _hit_impacts() > impacts_before), "the client shows the host's hit impact")
-	_check(await _wait_until(func() -> bool: return me.get_node("NetSync").hits_received > 0), "host forwards the knockback to the client")
 	_check(await _wait_until(func() -> bool:
 		var status := me.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.burning), "the host's Fire burn shows on the client's fighter")
 	_check(await _wait_until(func() -> bool:
 		var charging := (them.get_node("AbilityController") as AbilityController).get_charging_ability()
-		return charging != null and charging.ability_id == &"rmb"), "the client can tell that the host is charging Blazing Orb")
+		return charging != null and charging.ability_id == &"rmb"), "the client can tell that the host is charging Comet Kick")
 	_check(await _wait_until(func() -> bool:
 		var status := me.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.frozen_left > 0.0 and me.is_staggered()), "a freeze the host applies locks the client's own fighter")
@@ -160,6 +161,8 @@ func _run_client() -> void:
 	await _client_shadow_phase()
 	await _client_stone_phase()
 	await _client_steel_phase()
+	await _client_duel_phase()
+	await _client_signature_phase()
 	await _seconds(0.3)
 
 ## Rematch duel: the client plays Shadow against the host's fighter.
@@ -169,12 +172,14 @@ func _host_shadow_phase() -> void:
 	var me := duel.local_fighter
 	var them := duel.remote_fighter
 	me.global_position = Vector3(0.0, 0.1, 3.0)
+	me.aim_forward = Vector3.BACK   # his back to them: Dread only comes from behind (D91)
+	me.look_at(me.global_position + Vector3.BACK, Vector3.UP)
 	var their_abilities := them.get_node("AbilityController") as AbilityController
 	_check(await _wait_until(func() -> bool: return their_abilities.get_element() != null and their_abilities.get_element().element_id == &"shadow"),
 		"the client's switch to Shadow reaches the host")
 	var status := StatusEffects.for_target(me)
-	_check(await _wait_until(func() -> bool: return status.dread_stacks >= 1 and me.is_slowed()), "the client's Grasping Dark adds Dread and roots the host's fighter")
-	_check(await _wait_until(func() -> bool: return StatusEffects.is_blind(me)), "the client's Shadow Double mist blinds the host's fighter")
+	_check(await _wait_until(func() -> bool: return status.dread_stacks >= 1 and me.is_slowed()), "the client's Grave Hands add Dread and hold the host's fighter")
+	_check(await _wait_until(func() -> bool: return StatusEffects.is_blind(me)), "and enough of it blinds the host's fighter")
 	await _seconds(1.0)
 
 func _client_shadow_phase() -> void:
@@ -187,45 +192,63 @@ func _client_shadow_phase() -> void:
 	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, 3.0)) < 1.0), "the host's fighter is in place")
 	await _seconds(0.5)
 	var abilities := me.get_node("AbilityController") as AbilityController
-	_check(abilities.begin_ability(&"r", _ground_aim(me, them.global_position)), "client casts Grasping Dark on the host")
+	_check(abilities.begin_ability(&"r", _ground_aim(me, them.global_position)), "client casts Grave Hands on the host")
 	_check(await _wait_until(func() -> bool:
 		var status := them.get_node_or_null("StatusEffects") as StatusEffects
 		return status != null and status.dread_stacks >= 1), "the host's Dread count shows on the client")
-	_check(await _wait_until(func() -> bool: return abilities.gauge > 0.0), "the client's Umbra fills from damage the host resolved")
+	_check(await _wait_until(func() -> bool: return (ElementPassive.of(me) as UnseenPassive).umbra > 0.1), "the client's Umbra fills behind the host's back")
 	await _seconds(1.2)
-	var spot := them.global_position + Vector3(0.0, 0.0, -1.6)
-	_check(abilities.begin_ability(&"c", _ground_aim(me, spot)), "client summons its Shadow Double by the host")
-	await _seconds(0.3)
-	_check(abilities.begin_ability(&"c", _ground_aim(me, spot)), "client swaps into the double")
-	await get_tree().physics_frame
-	_check(Vector2(me.global_position.x - spot.x, me.global_position.z - spot.z).length() < 1.0, "the client rises where its double stood")
+	_check(abilities.begin_ability(&"q", _ground_aim(me, them.global_position + Vector3.UP)), "client throws Crow Feathers at the host")
+	_check(await _wait_until(func() -> bool: return abilities.can_recast(&"q"), 2.0), "one of them marks the host's fighter")
+	_check(abilities.begin_ability(&"q", _ground_aim(me, them.global_position)), "client follows its feather")
+	await _seconds(0.1)
+	_check(me.global_position.distance_to(them.global_position) < 2.5, "and stands behind the host")
 	await _seconds(2.0)
 
-## The host (as Earth) raises a Stone Wall and smashes it: the wall must appear and break on the
-## client too (deterministic stone names + Network.broadcast_smash).
+## The second kit (D90) across the wire: for a few moves of different kinds the client's puppet must play them and the client's
+## own fighter must feel them.
+const KIT_MOVES: Array = [[0, &"q", 1.6, "Ember Rush"], [2, &"q", 5.0, "Monolith"], [2, &"r", 2.5, "Quake Drum"], [3, &"r", 5.0, "Bell Jar"], [4, &"q", 5.0, "Magnet Pair"], [1, &"q", 4.0, "Undertow"]]
+
 func _host_stone_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
 	var me := duel.local_fighter
-	(me.get_node("PlayerInput") as PlayerInput).select_element(2)
-	await _seconds(0.5)
+	var them := duel.remote_fighter
 	var abilities := me.get_node("AbilityController") as AbilityController
-	abilities.reset_cooldowns()
-	_check(abilities.begin_ability(&"q", _ground_aim(me, me.global_position + Vector3(6.0, 0.0, 0.0))), "host raises a Stone Wall")
-	var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1") as Node3D
-	_check(wall != null, "the wall has its network name")
-	await _seconds(1.5)
-	StoneWall.smash(wall, null)
-	await _seconds(1.0)
+	var health := HealthComponent.find_on(them)
+	for move: Array in KIT_MOVES:
+		(me.get_node("PlayerInput") as PlayerInput).select_element(move[0])
+		me.global_position = Vector3(0.0, 0.1, float(move[2]) - 1.0)
+		me.velocity = Vector3.ZERO
+		_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, -1.0)) < 0.6 and them.is_grounded() and not them.is_staggered(), 8.0), "the client's fighter is in place")
+		health.reset_to_full()
+		abilities.reset_cooldowns()
+		await _seconds(0.5)
+		var aim := _ground_aim(me, them.global_position + Vector3.UP)
+		aim.hit_node = them
+		_check(abilities.begin_ability(move[1], aim), "the host casts %s" % move[3])
+		_check(await _wait_until(func() -> bool: return health.current_health < health.maximum_health - 4.0, 3.0), "%s hurts the client's fighter" % move[3])
+		await _seconds(2.2)
 
 func _client_stone_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
-	_check(await _wait_until(func() -> bool: return duel.get_node_or_null(^"StoneWall_Fighter_1_1") != null), "the host's Stone Wall appears on the client under the same name")
-	_check(await _wait_until(func() -> bool:
-		var wall := duel.get_node_or_null(^"StoneWall_Fighter_1_1")
-		return wall == null or wall.is_queued_for_deletion()), "the host smashing it breaks it on the client too")
+	var me := duel.local_fighter
+	var abilities := duel.remote_fighter.get_node("AbilityController") as AbilityController
+	for move: Array in KIT_MOVES:
+		var id := StringName(MatchSettings.ELEMENT_IDS[move[0]])
+		_check(await _wait_until(func() -> bool: return abilities.get_element() != null and abilities.get_element().element_id == id, 10.0), "the host's fighter turns to %s" % id)
+		await _wait_until(func() -> bool: return me.is_grounded() and not me.is_staggered() and not me.is_knocked_down())
+		me.global_position = Vector3(0.0, 0.1, -1.0)
+		me.velocity = Vector3.ZERO
+		var stirred := [false]
+		var feel := func(_impulse: Vector3) -> void: stirred[0] = true
+		me.knocked_back.connect(feel)
+		_check(await _wait_until(func() -> bool: return abilities.is_active(move[1]), 8.0), "%s plays on the client" % move[3])
+		_check(await _wait_until(func() -> bool: return stirred[0], 3.0), "and moves or holds the client's own fighter")
+		me.knocked_back.disconnect(feel)
+		await _wait_until(func() -> bool: return not abilities.is_active(move[1]), 4.0)
 
-## The host (as Steel) swings its greatsword, then throws it and flies to it: the client's puppet must
-## draw, sheathe, throw and follow too.
+## The host (as Steel) swings its greatsword, then holds and lets go of the Long Blade: the client's puppet must
+## draw, sheathe and swing too.
 func _host_steel_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
 	var me := duel.local_fighter
@@ -235,18 +258,13 @@ func _host_steel_phase() -> void:
 	_check(combo.request_attack(), "host swings Steel's greatsword")
 	await _seconds(5.0)
 	var abilities := me.get_node("AbilityController") as AbilityController
-	for hit in range(3):
-		abilities.add_temper()
-	# Away from the rival: hitting them would drop the sword right here.
-	var away := me.global_position - duel.remote_fighter.global_position
-	away.y = 0.0
-	var spot := me.global_position + away.normalized() * 8.0
-	_check(abilities.begin_ability(&"rmb", _ground_aim(me, spot)), "host throws the greatsword")
-	await _seconds(1.0)
-	var from := me.global_position
-	_check(abilities.begin_ability(&"rmb", _ground_aim(me, spot)), "host flies to it")
+	(ElementPassive.of(me) as WhiteHotPassive).warm(1.0)
+	await _seconds(0.6)
+	var aim := _ground_aim(me, duel.remote_fighter.global_position)
+	_check(abilities.begin_ability(&"rmb", aim), "host lets the Long Blade grow")
+	await _seconds(0.8)
+	abilities.release_ability(&"rmb", aim)
 	await _seconds(2.0)
-	_check(me.global_position.distance_to(from) > 2.0, "and gets there (%.1f m, %s -> %s, rival %s)" % [me.global_position.distance_to(from), from, me.global_position, duel.remote_fighter.global_position])
 
 func _client_steel_phase() -> void:
 	var duel := get_tree().current_scene as OnlineDuel
@@ -256,10 +274,131 @@ func _client_steel_phase() -> void:
 	_check(await _wait_until(func() -> bool: return rig.get_model_element() == &"steel"), "the host's switch to Steel shows on the client")
 	_check(await _wait_until(func() -> bool: return sword.is_drawn()), "the host's greatsword swing draws the sword on the client's puppet")
 	_check(await _wait_until(func() -> bool: return not sword.is_drawn()), "and it goes back on the puppet's back after")
-	_check(await _wait_until(func() -> bool: return sword.is_thrown()), "the host's Sword Throw leaves the puppet empty-handed")
-	_check((them.get_node("AbilityController") as AbilityController).is_tempered(), "the client sees the host's blade tempered")
-	var from := them.global_position
-	_check(await _wait_until(func() -> bool: return not sword.is_thrown() and them.global_position.distance_to(from) > 4.0), "the puppet flies to the sword and has it back (thrown %s, moved %.1f m)" % [sword.is_thrown(), them.global_position.distance_to(from)])
+	var abilities := them.get_node("AbilityController") as AbilityController
+	_check(await _wait_until(func() -> bool: return (ElementPassive.of(them) as WhiteHotPassive).is_hot()), "the client sees the host's blade white-hot")
+	_check(await _wait_until(func() -> bool: return abilities.is_active(&"rmb")), "the host's Long Blade plays on the client")
+	_check(await _wait_until(func() -> bool: return sword.is_drawn()), "with the sword in its hands")
+	_check(await _wait_until(func() -> bool: return not abilities.is_active(&"rmb")), "and ends when the host lets go")
+
+## The duel mechanics (D88) across the wire: the client catches the host's blow, then the host breaks the client's
+## Balance, lands the Final Stroke, launches and chases.
+func _host_duel_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	(me.get_node("PlayerInput") as PlayerInput).select_element(5)
+	me.global_position = Vector3(0.0, 0.1, 1.1)
+	me.velocity = Vector3.ZERO
+	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, -1.1)) < 0.6), "the client's fighter steps up")
+	me.face_direction(Vector3.FORWARD, 1.0)
+	var theirs := Duelist.of(them)
+	_check(await _wait_until(func() -> bool: return theirs.is_catching()), "the host sees the client's catch open")
+	var blow := load("res://resources/abilities/shadow/shadow_basic_attack_1.tres") as AbilityDefinition
+	var own := HealthComponent.find_on(me)
+	var own_before := own.current_health
+	_check(not DamageService.apply_ability_hit(them, 10.0, me, Vector3.FORWARD, blow, Color.WHITE) and me.is_staggered(), "the host's caught blow does nothing and throws it back")
+	_check(await _wait_until(func() -> bool: return theirs.flow_strokes() >= 1), "the client's new Flow shows on the host")
+	_check(await _wait_until(func() -> bool: return own.current_health < own_before - 4.0, 1.5), "and the parried blow hurts the host (%.0f)" % (own_before - own.current_health))
+	# The guard (D91): the host sees it, and a blow on it loses most of its damage.
+	_check(await _wait_until(func() -> bool: return theirs.is_guarding(), 4.0), "the host sees the client's guard")
+	var guarded := HealthComponent.find_on(them)
+	var full := guarded.current_health
+	DamageService.apply_ability_hit(them, 20.0, me, Vector3.FORWARD, blow, Color.WHITE)
+	_check(guarded.current_health < full and guarded.current_health > full - 10.0, "a guarded blow of 20 does %.0f" % (full - guarded.current_health))
+	await _seconds(1.2)
+	var abilities := me.get_node("AbilityController") as AbilityController
+	var health := HealthComponent.find_on(them)
+	health.reset_to_full()
+	theirs.strain(100.0)
+	theirs.strain(100.0)
+	_check(await _wait_until(func() -> bool: return theirs.is_broken()), "the client's broken Balance shows on the host")
+	var before := health.current_health
+	var combo := me.get_node("BasicAttackComboController") as BasicAttackComboController
+	_check(combo.request_attack() and abilities.is_active(DuelMoveset.FINISHER), "the host starts the Final Stroke")
+	_check(await _wait_until(func() -> bool: return not abilities.is_active(DuelMoveset.FINISHER) and health.current_health < before - 40.0), "and it lands (%.0f damage)" % (before - health.current_health))
+	await _wait_until(func() -> bool: return them.is_grounded() and not them.is_staggered() and not them.is_knocked_down())
+	await _seconds(0.8)
+	me.global_position = them.global_position + Vector3(0.0, 0.05, 2.0)
+	me.velocity = Vector3.ZERO
+	await _seconds(0.3)
+	var aim := _ground_aim(me, them.global_position)
+	aim.hit_node = them
+	_check(abilities.begin_ability(DuelMoveset.RISE, aim), "the host throws its launcher")
+	_check(await _wait_until(func() -> bool: return Duelist.of(me).can_chase() and not abilities.is_active(DuelMoveset.RISE) and them.global_position.y > 0.8, 3.0), "the client is launched")
+	_check(Duelist.of(me).try_chase(), "the host chases")
+	var close := await _wait_until(func() -> bool: return me.global_position.y > 1.5 and me.global_position.distance_to(them.global_position) < 2.6, 1.0)
+	_check(close, "and meets them in the air (%.1f m apart, %.1f m up)" % [me.global_position.distance_to(them.global_position), me.global_position.y])
+	await _seconds(1.0)
+
+func _client_duel_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	me.global_position = Vector3(0.0, 0.1, -1.1)
+	me.velocity = Vector3.ZERO
+	var mine := Duelist.of(me)
+	var health := HealthComponent.find_on(me)
+	_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, 1.1)) < 0.6), "the host's fighter steps up")
+	await _seconds(0.6)
+	var before := health.current_health
+	_check(mine.press_catch(), "the client opens a catch")
+	_check(await _wait_until(func() -> bool: return mine.flow_strokes() >= 1, 2.0), "the host's blow is caught on the client's own machine")
+	_check(health.current_health >= before, "and costs nothing")
+	me.aim_forward = Vector3.BACK   # facing the host: a guard doesn't cover the back
+	me.face_direction(Vector3.BACK, 1.5)
+	await _seconds(0.9)
+	mine.raise_guard()
+	_check(await _wait_until(func() -> bool: return health.current_health < before, 4.0), "the client blocks a blow")
+	mine.release_guard()
+	_check(await _wait_until(func() -> bool: return mine.is_broken() and me.is_staggered()), "strain sent by the host breaks the client's Balance")
+	_check(await _wait_until(func() -> bool: return not mine.is_broken(), 4.0), "the Final Stroke (or time) ends it")
+	_check(await _wait_until(func() -> bool: return me.is_launched() and me.global_position.y > 1.5), "the launcher throws the client's own fighter up")
+	await _seconds(1.5)
+
+## The host's signature moves (D89): what the second press does has to reach the client's own fighter.
+func _host_signature_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	var abilities := me.get_node("AbilityController") as AbilityController
+	var health := HealthComponent.find_on(them)
+	for element: int in [1, 5]:
+		(me.get_node("PlayerInput") as PlayerInput).select_element(element)
+		me.global_position = Vector3(0.0, 0.1, 1.5)
+		me.velocity = Vector3.ZERO
+		health.reset_to_full()
+		_check(await _wait_until(func() -> bool: return them.global_position.distance_to(Vector3(0.0, 0.1, -1.0)) < 0.6 and them.is_grounded() and not them.is_staggered(), 8.0), "the client's fighter is in place")
+		await _seconds(0.4)
+		var aim := _ground_aim(me, them.global_position + Vector3.UP)
+		aim.hit_node = them
+		var slot: StringName = &"c" if element == 1 else &"f"
+		_check(abilities.begin_ability(slot, aim), "the host casts %s" % abilities.get_ability(slot).display_name)
+		await _seconds(1.2)
+		var before := health.current_health
+		_check(abilities.can_recast(slot) and abilities.begin_ability(slot, aim), "and its follow-up")
+		_check(await _wait_until(func() -> bool: return health.current_health < before - 5.0, 2.0), "which hurts the client's fighter")
+		await _seconds(1.6)
+
+func _client_signature_phase() -> void:
+	var duel := get_tree().current_scene as OnlineDuel
+	var me := duel.local_fighter
+	var them := duel.remote_fighter
+	var rig := them.get_node("VisualRig") as PlayerAnimationController
+	var abilities := them.get_node("AbilityController") as AbilityController
+	for element: StringName in [&"water", &"shadow"]:
+		_check(await _wait_until(func() -> bool: return rig.get_model_element() == element, 10.0), "the host's fighter turns to %s" % element)
+		await _wait_until(func() -> bool: return me.is_grounded() and not me.is_staggered() and not me.is_knocked_down())
+		me.global_position = Vector3(0.0, 0.1, -1.0)
+		me.velocity = Vector3.ZERO
+		var slot: StringName = &"c" if element == &"water" else &"f"
+		_check(await _wait_until(func() -> bool: return abilities.is_active(slot), 8.0), "its signature move plays on the client")
+		if element == &"water":
+			_check(await _wait_until(func() -> bool: return me.is_slowed(), 3.0), "the pool slows the client's own fighter")
+			_check(await _wait_until(func() -> bool: return StatusEffects.for_target(me).frozen_left > 0.0, 4.0), "and freezes it")
+		else:
+			_check(await _wait_until(func() -> bool: return me.is_leashed(), 3.0), "the client's own fighter is stitched")
+			_check(await _wait_until(func() -> bool: return not me.is_leashed(), 5.0), "and let go when the thread is pulled")
+		_check(await _wait_until(func() -> bool: return not abilities.is_active(slot), 4.0), "the move is over on the client too")
 
 func _ground_aim(caster: Node3D, point: Vector3) -> AimContext:
 	var origin := caster.global_position + Vector3.UP * 1.3
@@ -276,7 +415,7 @@ func _wait_for_rematch(old_duel: OnlineDuel) -> bool:
 			return false
 		return scene.match_node.state == ArenaMatch.State.FIGHTING)
 
-func _cast_at(caster: CharacterMovement, target: CharacterMovement, ability_id: StringName = &"fire_basic_1") -> bool:
+func _cast_at(caster: CharacterMovement, target: CharacterMovement, ability_id: StringName = &"fire_light_rush") -> bool:
 	var origin := caster.global_position + Vector3.UP * 1.3
 	var aim := AimContext.new(origin, (target.global_position + Vector3.UP * 1.0 - origin).normalized())
 	var abilities := caster.get_node("AbilityController") as AbilityController

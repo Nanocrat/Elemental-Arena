@@ -21,6 +21,11 @@ var dried: float = 0.0:
 	set(value):
 		dried = value
 		_ink.set_shader_parameter("dried", value)
+## 1 keeps the stroke solid to its end, for words on top of it.
+var wet: float = 0.0:
+	set(value):
+		wet = value
+		_ink.set_shader_parameter("wet", value)
 ## Gives each bar its own ragged end.
 var stroke_seed: int = 0:
 	set(value):
@@ -36,8 +41,11 @@ func _init() -> void:
 	material = _ink
 	resized.connect(_fit_brush)
 
-## `fraction` and `trail` from 0 to 1; `flash` from 0 to 1 whitens the stroke on a hit.
-func show_values(fraction: float, trail: float, flash: float, pigment: Color) -> void:
+## `fraction` and `trail` from 0 to 1; `flash` from 0 to 1 whitens the stroke on a hit. `ember`: how far a smouldering
+## wound burns past the health (0 = none).
+func show_values(fraction: float, trail: float, flash: float, pigment: Color, ember: float = 0.0) -> void:
+	_ink.set_shader_parameter("ember", clampf(ember, 0.0, 1.0))
+	_ink.set_shader_parameter("ember_pulse", 0.25 if MatchSettings.reduce_flashes else 1.0)
 	_ink.set_shader_parameter("fill", clampf(fraction, 0.0, 1.0))
 	_ink.set_shader_parameter("trail", clampf(trail, 0.0, 1.0))
 	_ink.set_shader_parameter("flash", clampf(flash, 0.0, 1.0))

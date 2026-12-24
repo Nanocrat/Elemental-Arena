@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_heavy"
+display_name = "Battering Ram"
+description = "Stamp, breathe, and drive both fists through the wall."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/hvy_earth"
+cast_animation_speed = 0.8
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.62, 0.45, 0.27, 1)
+color = Color(0.62, 0.45, 0.27, 1)
+kind = 0
+hit_times = PackedFloat32Array(0.54)
+hit_damage = PackedFloat32Array(28)
+duration = 1.08
+reach = 3.4
+radius = 1.3
+strain = 44.0
+lunge_distance = 2.4
+lunge_from = 0.4
+lunge_until = 0.52
+stop_distance = 1.5
+shape = 0
+knockback_force = 12.0
+knockup_force = 3.0
+hitstun_seconds = 0.45
+knockdown_seconds = 0.0
+hit_feel = 1.6
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.42
+strike_sound = &"boulder_impact"
+swing_sound = &"earth_rumble"
+effects = Array[Dictionary]([{"t": 0.28, "id": "earth/pop", "f": 0.0, "u": 0.1, "s": 1.3, "dir": "u"}, {"t": 0.28, "id": "shake", "f": 0, "u": 0, "s": 0.18}, {"t": 0.52, "id": "spikes", "f": 1.6, "u": 0, "s": 1.0, "n": 4, "h": 1.5}, {"t": 0.54, "id": "earth/spray", "f": 1.4, "u": 1.1, "s": 2.0}, {"t": 0.54, "id": "earth/pop", "f": 1.6, "u": 1.1, "s": 1.8}])

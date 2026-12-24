@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.78, 0.6, 0.36, 1)
+impact_color = Color(0.78, 0.6, 0.36, 1)
+tint = Color(0.78, 0.6, 0.36, 1)
+ability_id = &"c"
+display_name = "Grindstone"
+description = "Bowl a millstone along the floor. At the end of its run it turns round and grinds its way home."
+cast_animation = &"bend/ea_millstone"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.8
+cooldown_seconds = 11.0
+gauge_armor = true
+cast_sound = &"stone_slide"
+reach = 15.0
+damage = 26.0
+trail_bones = PackedStringArray("hand_r")
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.24
+beats = Array[Dictionary]([
+{"t": 0.36, "do": "shot", "dmg": 12, "prop": "Millstone", "size": 0.95, "spin": Vector3(-11.0, 0.0, 0.0), "speed": 15, "life": 15, "r": 1.15, "u": 0.95, "level": true, "pierce": true, "back": true, "stay": 0.35, "kb": 6, "ku": 3, "stun": 0.35, "back_dmg": 14, "back_kb": 9, "back_ku": 5, "back_stun": 0.45, "sound": "earth_rumble", "hit_sound": "boulder_impact", "impact": "earth/rock_hit"},
+{"t": 0.36, "do": "fx", "id": "earth/pop", "s": 1.4, "f": 1.0, "u": 0.2},
+{"t": 0.36, "do": "shake", "s": 0.3}
+])

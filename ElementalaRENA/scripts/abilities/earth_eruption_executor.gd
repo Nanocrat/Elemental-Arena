@@ -37,6 +37,12 @@ func activate(aim: AimContext) -> bool:
 		return false
 	return true
 
+func seconds_to_impact() -> float:
+	return _attack.startup_seconds - _elapsed if _attack != null and _elapsed < _attack.startup_seconds else INF
+
+func threat_range() -> float:
+	return _attack.target_range + 1.0 if _attack != null else 0.0
+
 func _physics_process(delta: float) -> void:
 	if _attack == null:
 		return

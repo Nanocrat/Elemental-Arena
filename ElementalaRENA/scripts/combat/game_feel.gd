@@ -7,6 +7,8 @@ extends Node
 signal shake_requested(strength: float, origin: Vector3)
 ## `fighter` just landed a blow (on the machine that decided it).
 signal hit_dealt(fighter: Node3D, at: Vector3, amount: float)
+## The player's own blow landed: the view is shoved along `way` and punches in by `zoom` degrees (HitFeel).
+signal punch(way: Vector3, shove: float, zoom: float)
 signal fov_kick_requested(amount: float, duration: float)
 
 ## Turn off to make tests/time-sensitive tools deterministic.
@@ -99,7 +101,7 @@ func screen_flash(alpha: float, seconds: float = 0.09, tint: Color = Color.WHITE
 func ultimate_moment(position: Vector3, color: Color) -> void:
 	if not enabled:
 		return
-	screen_flash(0.32, 0.45, color.lightened(0.2))
+	screen_flash(0.2, 0.35, color.lightened(0.2))
 	fov_kick(-9.0, 0.55)
 	shake(0.45, position)
 
@@ -140,10 +142,46 @@ func ultimate_screen(element_id: StringName, seconds: float) -> void:
 	var reach := REDUCED_EDGES if MatchSettings.reduce_flashes else 1.0
 	_edge_tween = create_tween()
 	_edge_tween.tween_property(edge, "shader_parameter/amount", reach, REDUCED_EDGES_IN if MatchSettings.reduce_flashes else 0.18).set_ease(Tween.EASE_OUT)
-	_edge_tween.tween_property(edge, "shader_parameter/amount", 0.55 * reach, 0.6)
+	_edge_tween.tween_property(edge, "shader_parameter/amount", 0.4 * reach, 0.6)
 	_edge_tween.tween_interval(maxf(seconds - 0.8, 0.0))
 	_edge_tween.tween_property(edge, "shader_parameter/amount", 0.0, 0.5)
 	_edge_tween.tween_callback(func() -> void: _edge_rect.visible = false)
+
+var _ink_rect: ColorRect
+var _ink_tween: Tween
+const REDUCED_INK: float = 0.45
+
+## The world turns into an ink painting for `seconds` (Duelist, D88); the elements keep their colours.
+## `edges` 1 leaves the middle of the screen as it is. Drawn under the HUD; time is never touched.
+func ink_world(amount: float, seconds: float, edges: float) -> void:
+	if not enabled:
+		return
+	if _ink_rect == null:
+		var layer := CanvasLayer.new()
+		layer.name = "InkWorld"
+		layer.layer = -2
+		add_child(layer)
+		_ink_rect = ColorRect.new()
+		_ink_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ink_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/vfx/ink_world.gdshader")
+		material.set_shader_parameter(&"tiles", load("res://assets/vfx/paint/tiles.png"))
+		_ink_rect.material = material
+		layer.add_child(_ink_rect)
+	var painting := _ink_rect.material as ShaderMaterial
+	painting.set_shader_parameter(&"edges", edges)
+	if _ink_tween != null:
+		_ink_tween.kill()
+	_ink_rect.visible = true
+	var calm := MatchSettings.reduce_flashes
+	_ink_tween = create_tween()
+	var paint := func(value: float) -> void: painting.set_shader_parameter(&"amount", value)
+	var full := amount * (REDUCED_INK if calm else 1.0)
+	_ink_tween.tween_method(paint, 0.0, full, 0.35 if calm else 0.1)
+	_ink_tween.tween_interval(maxf(seconds, 0.0))
+	_ink_tween.tween_method(paint, full, 0.0, 0.45).set_ease(Tween.EASE_IN)
+	_ink_tween.tween_callback(func() -> void: _ink_rect.visible = false)
 
 func _exit_tree() -> void:
 	VfxSpawner.release()
@@ -154,9 +192,8 @@ func on_hit(position: Vector3, amount: float, color: Color, feel: float = 1.0, s
 	Vfx.damage_number(position + Vector3.UP * 1.9, amount, color.lightened(0.35))
 	if feel <= 0.0:
 		return
-	Sound.play(&"hit_heavy" if amount * feel >= 24.0 else &"hit_light", position + Vector3.UP, clampf(-6.0 + amount * 0.2, -6.0, 3.0), 0.12)
+	Sound.play(&"hit_heavy" if amount * feel >= 24.0 else &"hit_light", position + Vector3.UP, clampf(-9.0 + amount * 0.2, -9.0, 1.0), 0.12)
 	# A low thump under solid hits, for weight.
 	if amount * feel >= 12.0:
 		Sound.play(&"land", position + Vector3.UP * 0.5, clampf(-12.0 + amount * 0.25, -10.0, -2.0), 0.1)
-	Vfx.burst(position + Vector3.UP * 1.0, color, 10, 5.0, 0.07, 0.3, -4.0)
 	shake(clampf(0.12 + amount * 0.006, 0.12, 0.5) * feel * shake_scale, position)

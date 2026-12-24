@@ -1,25 +1,25 @@
 [gd_resource type="Resource" script_class="VfxRecipe" load_steps=11 format=3]
 
-[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_388eb"]
-[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_slash.tres" id="2_dlkap"]
-[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_ember.tres" id="3_388eb"]
-[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="5_1233m"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_dlkap"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_slash.tres" id="2_388eb"]
+[ext_resource type="Material" path="res://resources/vfx/materials/paint_fire_ember.tres" id="3_84u6h"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_71lxs"]
 
-[sub_resource type="Curve" id="Curve_84u6h"]
+[sub_resource type="Curve" id="Curve_iko1e"]
 _limits = [0.0, 10.0, 0.0, 1.0]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.6, 0.1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 3
 
-[sub_resource type="Resource" id="Resource_71lxs"]
-script = ExtResource("1_388eb")
+[sub_resource type="Resource" id="Resource_1233m"]
+script = ExtResource("1_dlkap")
 kind = 0
 role = 1
 mesh_name = &"Quad_Card"
-material = ExtResource("2_dlkap")
+material = ExtResource("2_388eb")
 offset = Transform3D(1.46722, 1.36322e-08, -0.207912, 0.296604, 0.463525, 0.930274, 0.0963724, -1.42658, 0.302264, 0, 0.95, 0)
 start = 0.0
 life = 0.32
-erosion_curve = SubResource("Curve_84u6h")
+erosion_curve = SubResource("Curve_iko1e")
 spin_degrees_per_second = Vector3(0, 0, 0)
 loop = false
 drawn_fill = Vector2(1, 1)
@@ -38,14 +38,14 @@ light_range = 5.0
 decal_color = Color(1, 1, 1, 1)
 decal_radius = 1.0
 
-[sub_resource type="Gradient" id="Gradient_iko1e"]
+[sub_resource type="Gradient" id="Gradient_aps08"]
 offsets = PackedFloat32Array(0, 0.4, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_1233m"]
-gradient = SubResource("Gradient_iko1e")
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_4pdev"]
+gradient = SubResource("Gradient_aps08")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_aps08"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_iak0t"]
 particle_flag_align_y = true
 emission_shape = 6
 emission_ring_axis = Vector3(0, 1, 0)
@@ -60,15 +60,15 @@ initial_velocity_max = 2.8
 gravity = Vector3(0, 1, 0)
 scale_min = 0.1
 scale_max = 0.2
-color_ramp = SubResource("GradientTexture1D_1233m")
+color_ramp = SubResource("GradientTexture1D_4pdev")
 anim_offset_max = 1.0
 
-[sub_resource type="Resource" id="Resource_4pdev"]
-script = ExtResource("1_388eb")
+[sub_resource type="Resource" id="Resource_adokn"]
+script = ExtResource("1_dlkap")
 kind = 1
 role = 5
 mesh_name = &"Quad_Card"
-material = ExtResource("3_388eb")
+material = ExtResource("3_84u6h")
 offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 start = 0.0
 life = 0.45
@@ -77,8 +77,8 @@ loop = false
 drawn_fill = Vector2(1, 1)
 faces_camera = false
 random_roll = false
-particle_amount = 8
-particle_process = SubResource("ParticleProcessMaterial_aps08")
+particle_amount = 4
+particle_process = SubResource("ParticleProcessMaterial_iak0t")
 particle_draw_mesh = &"Quad_Card"
 particle_lifetime = 0.45
 explosiveness = 1.0
@@ -92,8 +92,8 @@ decal_color = Color(1, 1, 1, 1)
 decal_radius = 1.0
 
 [resource]
-script = ExtResource("5_1233m")
+script = ExtResource("4_71lxs")
 id = &"fire/cast"
-layers = Array[ExtResource("1_388eb")]([SubResource("Resource_71lxs"), SubResource("Resource_4pdev")])
+layers = Array[ExtResource("1_dlkap")]([SubResource("Resource_1233m"), SubResource("Resource_adokn")])
 life = 0.0
 loop = false

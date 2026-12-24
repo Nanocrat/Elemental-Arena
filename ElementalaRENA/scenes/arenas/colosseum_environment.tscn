@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/colosseum_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/hollow_colosseum/colosseum_builder.gd" id="1_builder"]
 
 [sub_resource type="Environment" id="Environment_colosseum"]
 background_mode = 1

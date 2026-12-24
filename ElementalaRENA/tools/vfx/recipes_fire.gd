@@ -16,12 +16,14 @@ static var m: Dictionary = {}
 static func build() -> void:
 	for tone: String in ["fire", "charged"]:
 		var p := "fire_" if tone == "fire" else "fire_hot_"
-		m[p + "ball"] = B.paint("paint_%sball" % p, "ball", tone, {"fps": 24.0, "soft_distance": 0.15})
-		m[p + "comet"] = B.paint("paint_%scomet" % p, "comet", tone, {"fps": 24.0, "along_flow": true, "billboard_mode": 0, "soft_distance": 0.15})
+		m[p + "ball"] = B.paint("paint_%sball" % p, "ball", tone, {"fps": 24.0, "soft_distance": 0.15, "clear_view": 0.0, "pull": 0.7, "heat_shift": -0.2})   # a ball stays whole in front of anyone
+		# At full charge it swallows the whole body (ultimates), so it opens and its fighter shows inside.
+		m[p + "orb"] = B.paint("paint_%sorb" % p, "ball", tone, {"fps": 24.0, "soft_distance": 0.15, "heat_shift": -0.2, "clear_view": 0.75, "clear_margin": -0.3, "clear_self_margin": -0.3})
+		m[p + "comet"] = B.paint("paint_%scomet" % p, "comet", tone, {"fps": 24.0, "along_flow": true, "billboard_mode": 0, "soft_distance": 0.15, "clear_view": 0.0, "pull": 0.3})
 		m[p + "flame"] = B.paint("paint_%sflame" % p, "flame", tone, {"fps": 20.0, "billboard_mode": 2, "soft_distance": 0.1})
 		m[p + "flame_fleck"] = B.paint("paint_%sflame_fleck" % p, "flame", tone, {"fps": 20.0, "is_particle": true, "billboard_mode": 1})
-		m[p + "blast"] = B.paint("paint_%sblast" % p, "blast", tone, {"soft_distance": 0.2})
-		m[p + "blast_b"] = B.paint("paint_%sblast_b" % p, "blast_b", tone, {"soft_distance": 0.2})
+		m[p + "blast"] = B.paint("paint_%sblast" % p, "blast", tone, {"soft_distance": 0.2, "lens_clear": B.BURST_LENS})
+		m[p + "blast_b"] = B.paint("paint_%sblast_b" % p, "blast_b", tone, {"soft_distance": 0.2, "lens_clear": B.BURST_LENS})
 		m[p + "blast_fleck"] = B.paint("paint_%sblast_fleck" % p, "blast_b", tone, {"is_particle": true})
 		m[p + "ember"] = B.sliver("paint_%sember" % p, tone)
 	m["smoke"] = B.paint("paint_smoke", "smoke", "smoke", {"edge_soft": 0.16, "opacity": 0.8, "soft_distance": 0.6})
@@ -32,7 +34,7 @@ static func build() -> void:
 	m["wall"] = B.paint("paint_fire_wall", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 22.0, "near_clear": 0.75, "fps": 20.0, "soft_distance": 0.1})
 	m["wall_back"] = B.paint("paint_fire_wall_back", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 15.0, "near_clear": 1.0, "fps": 16.0, "heat_shift": -0.12, "opacity": 0.55, "halo_strength": 0.8})
 	m["ring_wall"] = B.paint("paint_fire_ring_wall", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 20.0, "fps": 24.0, "soft_distance": 0.05})
-	m["tornado"] = B.paint("paint_fire_tornado", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 6.0, "fps": 24.0})
+	m["tornado"] = B.paint("paint_fire_tornado", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 6.0, "fps": 24.0, "clear_margin": 0.4, "clear_self_margin": 0.3, "near_clear": 0.55, "lens_clear": B.BURST_LENS})
 	m["tornado_open"] = B.paint("paint_fire_tornado_open", "flame_band", "fire", {"mapping": 1, "billboard_mode": 0, "repeat_around": 6.0, "fps": 24.0, "near_clear": 0.9})
 	B.paint("fire_grass_flame", "flame", "fire")
 	# The bed of a burning patch of ground and the scorch it leaves (GrassFire lays them flat).
@@ -87,7 +89,7 @@ static func _mark(radius: float, life: float, loop: bool = false) -> VfxLayer:
 	return layer
 
 static func _embers(amount: int, life: float, start: float, process: ParticleProcessMaterial, loop: bool = false, tone: String = "fire_") -> VfxLayer:
-	return B.flecks(m[tone + "ember"], amount, life, start, process, 0.0 if loop else 1.0, loop)
+	return B.flecks(m[tone + "ember"], B.specks(amount), life, start, process, 0.0 if loop else 1.0, loop)
 
 static func _wall(material: Material, role: VfxLayer.Role, start: float, life: float, radius: float, height: float,
 		scale_points: Array, erosion_points: Array, spin: float = 0.0, loop: bool = false) -> VfxLayer:
@@ -263,7 +265,7 @@ static func _orb() -> void:
 	for full in [false, true]:
 		var tone := "fire_hot_" if full else "fire_"
 		B.save("fire/orb_charge_full" if full else "fire/orb_charge", [
-			B.card("ball", m[tone + "ball"], R.BODY, 0.0, 0.3, 1.0, [[0.0, 0.98], [0.5, 1.02], [1.0, 0.98]], [], Vector3.ZERO, true),
+			B.card("ball", m[tone + ("orb" if full else "ball")], R.BODY, 0.0, 0.3, 1.0, [[0.0, 0.98], [0.5, 1.02], [1.0, 0.98]], [], Vector3.ZERO, true),
 			_embers(14, 0.45, 0.0, B.process(Vector3.ZERO, 180.0, Vector2(-1.8, -1.2), Vector3.ZERO, Vector2(0.12, 0.26),
 				{"radius": 1.2, "align": true, "erode_from": 0.6}), true, tone),
 			B.light(COLD if full else WARM, 1.6, 3.0, 0.0, 1.0, STEADY),

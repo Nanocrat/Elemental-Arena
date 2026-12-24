@@ -5,7 +5,7 @@ Everything on one half is built twice, the second time turned 180 degrees, with 
 Run:
   blender -b --factory-startup --python tools/blender/cinder_caldera/art.py -- <project_root>
 Writes assets/environments/cinder_caldera/caldera_art.glb. Materials are named only; shaders and textures are
-assigned in Godot (scripts/arena/caldera_art.gd). ART_DecoSolid* meshes get collision.
+assigned in Godot (scripts/arena/cinder_caldera/caldera_art.gd). ART_DecoSolid* meshes get collision.
 
 Vertex colours of Caldera_Rock: r = tone, g = random, b = heat (glowing joints), a = 1 plain, 0 veined with ore.
 """

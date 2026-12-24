@@ -59,12 +59,27 @@ static func find_target(user: Node3D, direction: Vector3, reach: float, cone_deg
 			best = body
 	return best
 
+## A blow with the body: the enemy near the aim, else whoever stands right in front. Toe to toe, the spot under the
+## crosshair can lie well to the side of an enemy the fighter is squarely facing, and the blow used to swing past them (D91).
+const CLOSE_RANGE: float = 3.2
+const CLOSE_CONE: float = 80.0
+
+static func find_blow_target(user: Node3D, direction: Vector3, reach: float, cone_degrees: float) -> CharacterMovement:
+	var found := find_target(user, direction, reach, cone_degrees)
+	var movement := user as CharacterMovement
+	if found != null or movement == null:
+		return found
+	var facing := movement.aim_forward if movement.aim_forward.length_squared() > 0.01 else -user.global_basis.z
+	return find_target(user, facing, minf(reach, CLOSE_RANGE), CLOSE_CONE)
+
 ## How far an auto reaches, for the pick.
 static func reach_of(definition: AbilityDefinition) -> float:
 	if definition is EarthAttackDefinition:
 		return (definition as EarthAttackDefinition).target_range
 	if definition is MeleeAttackDefinition:
 		return (definition as MeleeAttackDefinition).attack_range + EXTRA_REACH
+	if definition is TechniqueDefinition:
+		return (definition as TechniqueDefinition).reach + EXTRA_REACH
 	if definition.projectile_scene != null:
 		return PROJECTILE_REACH
 	return 6.0
@@ -76,7 +91,7 @@ static func assist(user: Node3D, aim: AimContext, definition: AbilityDefinition)
 	var direction := aim.direction
 	if aim.has_target_position:
 		direction = aim.target_position - user.global_position
-	if definition.projectile_scene != null:
+	if definition.projectile_scene != null or definition is TechniqueDefinition and (definition as TechniqueDefinition).reach > 10.0:
 		return _ranged_assist(user, aim, direction)
 	var target := find_target(user, direction, reach_of(definition))
 	if target == null:

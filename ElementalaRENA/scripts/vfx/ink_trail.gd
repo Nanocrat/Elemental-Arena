@@ -5,11 +5,16 @@ extends Node3D
 ## ribbon, and a point only shows ink while that limb moves fast, so listing both hands or both
 ## feet still traces just the one that strikes. Replaces the generic purple arc for INK attacks.
 
-const SAMPLES: int = 16
+const SAMPLES: int = 24
+const KEEP_SECONDS: float = 0.16
+## A stroke is never longer than this (m): a dash would paint one across the arena.
+const MAX_LENGTH: float = 2.4
+## Share of the authored width that is drawn.
+const WIDTH_SCALE: float = 0.6
 ## Below this limb speed (m/s) no ink is laid.
 const MIN_SPEED: float = 1.2
 const FULL_SPEED: float = 6.0
-const DRY_SECONDS: float = 0.22
+const DRY_SECONDS: float = 0.14
 
 var _skeleton: Skeleton3D
 var _bones: Array[int] = []
@@ -21,10 +26,12 @@ var _age: float = 0.0
 var _points: Array = []
 var _last: Array[Vector3] = []
 var _mesh: ImmediateMesh
-const BRUSH: String = "res://resources/vfx/materials/ink_brush.tres"
+const BRUSH: String = "res://resources/vfx/materials/%s_brush.tres"
+var _brush: StringName = &"ink"
 
-## Starts a trail on `skeleton` for `bone_names` lasting `seconds` (plus drying time).
-static func follow(skeleton: Skeleton3D, bone_names: PackedStringArray, seconds: float, color: Color, width: float = 0.2) -> InkTrail:
+## Starts a trail on `skeleton` for `bone_names` lasting `seconds` (plus drying time), painted with
+## `brush`: "ink" (Shadow) or another element's id.
+static func follow(skeleton: Skeleton3D, bone_names: PackedStringArray, seconds: float, color: Color, width: float = 0.2, brush: StringName = &"ink") -> InkTrail:
 	var root := Vfx.scene_root()
 	if root == null or skeleton == null or not skeleton.is_inside_tree():
 		return null
@@ -39,7 +46,8 @@ static func follow(skeleton: Skeleton3D, bone_names: PackedStringArray, seconds:
 		return null
 	trail._seconds = seconds
 	trail._color = color
-	trail._width = width
+	trail._width = width * WIDTH_SCALE
+	trail._brush = &"ink" if brush == &"shadow" else brush
 	root.add_child(trail)
 	return trail
 
@@ -49,9 +57,10 @@ func _ready() -> void:
 	_mesh = ImmediateMesh.new()
 	var instance := MeshInstance3D.new()
 	instance.mesh = _mesh
-	instance.material_override = load(BRUSH) as Material
+	instance.material_override = load(BRUSH % _brush) as Material
 	instance.layers = VfxPlayer.RENDER_LAYER
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.set_instance_shader_parameter(&"dressing", 1.0)
 	add_child(instance)
 	for bone in _bones:
 		_points.append([])
@@ -69,14 +78,23 @@ func _process(delta: float) -> void:
 			var now := _bone_position(_bones[index])
 			var speed := now.distance_to(_last[index]) / maxf(delta, 0.001)
 			_last[index] = now
-			points.append([now, clampf(inverse_lerp(MIN_SPEED, FULL_SPEED, speed), 0.0, 1.0)])
-			if points.size() > SAMPLES:
+			points.append([now, clampf(inverse_lerp(MIN_SPEED, FULL_SPEED, speed), 0.0, 1.0), _age])
+			# As long as the last KEEP_SECONDS, whatever the frame rate.
+			while points.size() > SAMPLES or (points.size() > 2 and _age - float(points[0][2]) > KEEP_SECONDS):
+				points.pop_front()
+			while points.size() > 2 and length_of(points) > MAX_LENGTH:
 				points.pop_front()
 		elif not points.is_empty():
 			points.pop_front()   # dries from the tail
 	_rebuild()
 	if _age > _seconds + DRY_SECONDS:
 		queue_free()
+
+static func length_of(points: Array) -> float:
+	var length := 0.0
+	for index in range(1, points.size()):
+		length += (points[index][0] as Vector3).distance_to(points[index - 1][0])
+	return length
 
 func _rebuild() -> void:
 	_mesh.clear_surfaces()

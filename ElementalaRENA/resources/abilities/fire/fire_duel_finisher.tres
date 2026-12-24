@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_finisher"
+display_name = "Eight Furnaces"
+description = "Eight fists, each hotter than the last. The eighth opens the door."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"mixamo/Fire_Barrage"
+cast_animation_speed = 1.7
+cast_start_seconds = 0.1
+cast_full_body = true
+catchable = false
+hit_color = Color(1, 0.45, 0.1, 1)
+color = Color(1, 0.45, 0.1, 1)
+kind = 3
+hit_times = PackedFloat32Array(0.15, 0.32, 0.5, 0.66, 0.91, 1.05, 1.21, 1.34)
+hit_damage = PackedFloat32Array(4, 4, 4, 4, 5, 5, 6, 27)
+duration = 1.75
+reach = 3.0
+radius = 1.3
+strain = 0.0
+lunge_distance = 3.6
+lunge_from = 0.05
+lunge_until = 0.15
+stop_distance = 1.45
+shape = 0
+knockback_force = 13.0
+knockup_force = 5.5
+hitstun_seconds = 0.6
+knockdown_seconds = 0.7
+hit_feel = 2.4
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.26
+strike_sound = &"fire_meteor_impact"
+swing_sound = &"fire_burst"
+effects = Array[Dictionary]([{"t": 0.15, "id": "fire/fist_burst", "f": 0.8, "u": 1.1800000000000002, "s": 1.0}, {"t": 0.32, "id": "fire/fist_burst", "f": 0.8, "u": 1.3, "s": 1.08}, {"t": 0.5, "id": "fire/fist_burst", "f": 0.8, "u": 1.42, "s": 1.16}, {"t": 0.66, "id": "fire/fist_burst", "f": 0.8, "u": 1.1800000000000002, "s": 1.24}, {"t": 0.91, "id": "fire/fist_burst", "f": 0.8, "u": 1.3, "s": 1.32}, {"t": 1.05, "id": "fire/fist_burst", "f": 0.8, "u": 1.42, "s": 1.4}, {"t": 1.21, "id": "fire/fist_burst", "f": 0.8, "u": 1.1800000000000002, "s": 1.48}, {"t": 1.34, "id": "fire/fist_burst_heavy", "f": 1.0, "u": 1.3, "s": 2.4}, {"t": 1.34, "id": "fire/orb_explosion", "f": 2.0, "u": 1.2, "s": 1.5}, {"t": 1.36, "id": "fire/spray", "f": 1.4, "u": 1.2, "s": 2.6}])

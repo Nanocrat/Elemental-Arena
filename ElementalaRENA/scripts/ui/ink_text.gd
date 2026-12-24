@@ -65,6 +65,7 @@ func _start() -> void:
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween().set_ignore_time_scale(true)
+	_fit_brush()   # `text` may have been set directly
 	written = 1.0
 	dried = 0.0
 	scale = Vector2.ONE
@@ -72,6 +73,11 @@ func _start() -> void:
 
 func _fit_brush() -> void:
 	var width := text_width()
-	pivot_offset = size * 0.5
-	_brush.set_shader_parameter("span", Vector2(size.x - width, size.x + width) * 0.5)
+	var start := (size.x - width) * 0.5
+	if horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
+		start = 0.0
+	elif horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		start = size.x - width
+	pivot_offset = Vector2(start + width * 0.5, size.y * 0.5)
+	_brush.set_shader_parameter("span", Vector2(start, start + width))
 	_brush.set_shader_parameter("height", maxf(size.y, 1.0))

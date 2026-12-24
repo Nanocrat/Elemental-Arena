@@ -1,67 +1,17 @@
-[gd_resource type="Resource" script_class="VfxRecipe" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="VfxRecipe" load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_fgfak"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_air_spark.tres" id="2_kf7xi"]
-[ext_resource type="Material" path="res://resources/vfx/materials/el_gust_fleck.tres" id="3_eotr3"]
-[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="4_e2jcb"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_layer.gd" id="1_mpgv7"]
+[ext_resource type="Material" path="res://resources/vfx/materials/el_gust_fleck.tres" id="2_fgfak"]
+[ext_resource type="Script" path="res://scripts/vfx/vfx_recipe.gd" id="3_kf7xi"]
 
-[sub_resource type="Gradient" id="Gradient_73bax"]
-offsets = PackedFloat32Array(0, 0.3, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_y27hu"]
-gradient = SubResource("Gradient_73bax")
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_lgnjw"]
-particle_flag_align_y = true
-emission_shape = 1
-emission_sphere_radius = 0.5
-direction = Vector3(0, 1, 0)
-spread = 180.0
-initial_velocity_min = 0.1
-initial_velocity_max = 0.5
-gravity = Vector3(0, 0, 0)
-scale_min = 0.35
-scale_max = 0.8
-color_ramp = SubResource("GradientTexture1D_y27hu")
-anim_offset_max = 1.0
-
-[sub_resource type="Resource" id="Resource_qjaw4"]
-script = ExtResource("1_fgfak")
-kind = 1
-role = 5
-mesh_name = &"Quad_Card"
-material = ExtResource("2_kf7xi")
-offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-start = 0.0
-life = 0.4
-spin_degrees_per_second = Vector3(0, 0, 0)
-loop = true
-drawn_fill = Vector2(1, 1)
-faces_camera = false
-random_roll = false
-particle_amount = 16
-particle_process = SubResource("ParticleProcessMaterial_lgnjw")
-particle_draw_mesh = &"Quad_Card"
-particle_lifetime = 0.4
-explosiveness = 0.0
-local_coords = false
-trail = false
-trail_lifetime = 0.2
-light_color = Color(1, 0.6, 0.25, 1)
-light_energy = 3.0
-light_range = 5.0
-decal_color = Color(1, 1, 1, 1)
-decal_radius = 1.0
-
-[sub_resource type="Gradient" id="Gradient_yh6hg"]
+[sub_resource type="Gradient" id="Gradient_eotr3"]
 offsets = PackedFloat32Array(0, 0.4, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_kayx1"]
-gradient = SubResource("Gradient_yh6hg")
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_e2jcb"]
+gradient = SubResource("Gradient_eotr3")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_pflfy"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_73bax"]
 particle_flag_rotate_y = true
 emission_shape = 1
 emission_sphere_radius = 0.3
@@ -75,16 +25,16 @@ angular_velocity_min = -60.0
 angular_velocity_max = 60.0
 gravity = Vector3(0, 0, 0)
 scale_min = 0.8
-scale_max = 1.4
-color_ramp = SubResource("GradientTexture1D_kayx1")
+scale_max = 1.2
+color_ramp = SubResource("GradientTexture1D_e2jcb")
 anim_offset_max = 1.0
 
-[sub_resource type="Resource" id="Resource_avhe7"]
-script = ExtResource("1_fgfak")
+[sub_resource type="Resource" id="Resource_y27hu"]
+script = ExtResource("1_mpgv7")
 kind = 1
 role = 5
 mesh_name = &"Quad_Card"
-material = ExtResource("3_eotr3")
+material = ExtResource("2_fgfak")
 offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 start = 0.0
 life = 0.45
@@ -93,8 +43,8 @@ loop = true
 drawn_fill = Vector2(1, 1)
 faces_camera = false
 random_roll = false
-particle_amount = 6
-particle_process = SubResource("ParticleProcessMaterial_pflfy")
+particle_amount = 4
+particle_process = SubResource("ParticleProcessMaterial_73bax")
 particle_draw_mesh = &"Quad_Card"
 particle_lifetime = 0.45
 explosiveness = 0.0
@@ -108,8 +58,8 @@ decal_color = Color(1, 1, 1, 1)
 decal_radius = 1.0
 
 [resource]
-script = ExtResource("4_e2jcb")
+script = ExtResource("3_kf7xi")
 id = &"air/trail"
-layers = Array[ExtResource("1_fgfak")]([SubResource("Resource_qjaw4"), SubResource("Resource_avhe7")])
+layers = Array[ExtResource("1_mpgv7")]([SubResource("Resource_y27hu")])
 life = 0.45
 loop = true

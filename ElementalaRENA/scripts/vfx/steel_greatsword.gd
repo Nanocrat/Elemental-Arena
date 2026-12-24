@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 		_trail.clear()
 		_grip_ik.influence = 0.0
 		return
-	set_glow(_sword, abilities != null and abilities.is_tempered())
+	set_glow(_sword, abilities != null and abilities.is_blade_hot())
 	# Drawn once the sword has followed this frame's pose (_follow_hands), else here a frame on.
 	if _trail_due > 0.0:
 		_update_trail(_trail_due)
@@ -194,9 +194,15 @@ func _is_steel() -> bool:
 func _on_ability_started(ability: AbilityDefinition) -> void:
 	# Every fighter carries this node; only Steel draws (other elements' autos used to leave them
 	# in the greatsword stance).
-	if ability == null or not _is_steel() or not ability.sword_move:
+	if ability == null or not _is_steel() or not (ability.sword_move or ability is TechniqueDefinition and (ability as TechniqueDefinition).wields):
 		return
-	_swinging = not ability is SteelDefinition
+	draw_sword(not ability is SteelDefinition)
+
+## Takes the sword in hand (a swing, or a guard behind the flat of it).
+func draw_sword(swinging: bool) -> void:
+	if not _is_steel():
+		return
+	_swinging = swinging
 	_held_left = HOLD_SECONDS
 	_state = State.DRAWN
 	if rig != null:
@@ -222,6 +228,15 @@ func _put_on_back() -> void:
 
 ## Drawn: placed from the hand bones on every pose update (a child of this node, not of a bone
 ## attachment, so nothing overwrites it afterwards).
+var _length: float = 1.0
+var _grow_to: float = 1.0
+var _grow_left: float = 0.0
+
+## The blade is `by` times as long for `seconds` (Long Blade).
+func grow(by: float, seconds: float) -> void:
+	_grow_to = by
+	_grow_left = seconds
+
 func _follow_hands() -> void:
 	if not is_drawn() or _skeleton == null or not is_instance_valid(_skeleton):
 		return
@@ -231,7 +246,9 @@ func _follow_hands() -> void:
 		target = target.interpolate_with(_back.global_transform * back_transform, toward_back)
 	elif _draw_left > 0.0:
 		target = _draw_from.interpolate_with(target, 1.0 - _draw_left / DRAW_GLIDE)
-	_sword.global_transform = target
+	_grow_left -= get_process_delta_time()
+	_length = move_toward(_length, _grow_to if _grow_left > 0.0 else 1.0, get_process_delta_time() * 14.0)
+	_sword.global_transform = target.scaled_local(Vector3(lerpf(1.0, _length, 0.35), _length, lerpf(1.0, _length, 0.35)))
 	if _trail_due > 0.0:
 		_update_trail(_trail_due)
 		_trail_due = 0.0
@@ -251,6 +268,7 @@ func _update_trail(delta: float) -> void:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		instance.material_override = load("res://resources/vfx/materials/steel_brush.tres") as Material
 		instance.layers = VfxPlayer.RENDER_LAYER
+		instance.set_instance_shader_parameter(&"dressing", 0.7)   # fuller than a limb's: it's where the blade cuts
 		add_child(instance)
 		instance.global_transform = Transform3D.IDENTITY
 	var blade := _sword.global_transform

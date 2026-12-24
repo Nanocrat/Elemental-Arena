@@ -65,7 +65,7 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiKit.theme()
+	root.theme = InkKit.theme()
 	add_child(root)
 	root.add_child(_build_readout())
 	_panel = _build_panel()
@@ -159,16 +159,16 @@ func _update_readout(now: int) -> void:
 	var combo_live := now - _last_hit_msec <= int(COMBO_GAP * 1000.0)
 	var flags: Array[String] = []
 	if god_mode:
-		flags.append("GOD")
+		flags.append("no damage")
 	if no_cooldowns:
-		flags.append("NO CD")
+		flags.append("no cooldowns")
 	if infinite_ultimate:
-		flags.append("INF ULT")
+		flags.append("endless ultimate")
 	if not is_equal_approx(Engine.time_scale, 1.0):
 		flags.append("%sx" % str(snappedf(Engine.time_scale, 0.01)))
-	_readout.text = "TRAINING   F1 dev panel%s\nLast hit   %.1f\nCombo   %d hits · %.1f%s\nDPS (%d s)   %.1f\nTotal   %.0f" % [
-		("   [" + " · ".join(flags) + "]") if not flags.is_empty() else "",
-		_last_hit, _combo_hits, _combo_damage, "" if combo_live else " (ended)", int(DPS_WINDOW), get_dps(), _total]
+	_readout.text = "Training, F1 for tools%s\nLast hit   %.1f\nCombo   %d hits, %.1f%s\nDamage per second   %.1f\nTotal   %.0f" % [
+		("\n" + ", ".join(flags).capitalize()) if not flags.is_empty() else "",
+		_last_hit, _combo_hits, _combo_damage, "" if combo_live else " (ended)", get_dps(), _total]
 
 # --- Actions --------------------------------------------------------------------------------
 
@@ -262,21 +262,21 @@ func _in_front(distance: float) -> Vector3:
 # --- Layout ---------------------------------------------------------------------------------
 
 func _build_readout() -> Control:
-	var box := UiKit.panel(300.0)
+	var box := InkKit.sheet()
 	box.anchor_left = 1.0
 	box.anchor_right = 1.0
 	box.offset_left = -320.0
 	box.offset_right = -10.0
 	box.offset_top = 100.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_readout = UiKit.label("", 15, UiKit.TEXT, 3)
+	_readout = InkKit.label("", 15)
 	box.add_child(_readout)
 	return box
 
 func _build_panel() -> Control:
-	var panel := UiKit.facet_panel(UiKit.ACCENT)
+	var panel := InkKit.sheet()
 	panel.offset_left = 12.0
-	panel.offset_top = 130.0
+	panel.offset_top = 142.0
 	panel.custom_minimum_size = Vector2(360.0, 0.0)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(340.0, 440.0)
@@ -286,9 +286,9 @@ func _build_panel() -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
 	scroll.add_child(column)
-	column.add_child(UiKit.header("Dev Panel  (F1)", UiKit.ACCENT, 20))
+	column.add_child(InkKit.label("Training tools", 26, true))
 
-	column.add_child(UiKit.caption("RIVAL"))
+	column.add_child(InkKit.label("Rival", 20, true))
 	_rival_element = OptionButton.new()
 	for element_name in MatchSettings.ELEMENT_NAMES:
 		_rival_element.add_item(element_name)
@@ -305,18 +305,18 @@ func _build_panel() -> Control:
 	column.add_child(_health_buttons(_rival_health))
 	column.add_child(_toggle("Refill rival HP after 3 s", refill_rival, func(on: bool) -> void: refill_rival = on))
 
-	column.add_child(UiKit.caption("YOU"))
+	column.add_child(InkKit.label("You", 20, true))
 	column.add_child(_health_buttons(_player_health))
 	column.add_child(_toggle("God mode (take no damage)", god_mode, func(on: bool) -> void: god_mode = on))
 	column.add_child(_toggle("No cooldowns, full gauges", no_cooldowns, func(on: bool) -> void: no_cooldowns = on))
 	column.add_child(_toggle("Infinite ultimate", infinite_ultimate, func(on: bool) -> void: infinite_ultimate = on))
 	column.add_child(_buttons([["Fill ultimate", func() -> void: _player_abilities.set_ultimate_charge(AbilityController.ULTIMATE_MAX)]]))
-	column.add_child(UiKit.label("Switch your element with keys 1-6.", 13, UiKit.TEXT_DIM, 2))
+	column.add_child(InkKit.label("Switch your element with the number keys.", 13))
 
-	column.add_child(UiKit.caption("SPAWN"))
+	column.add_child(InkKit.label("Bring in", 20, true))
 	column.add_child(_buttons([["AI fighter", spawn_ai], ["Dummy", spawn_dummy], ["Clear", clear_spawned]]))
 
-	column.add_child(UiKit.caption("WORLD"))
+	column.add_child(InkKit.label("Speed and resets", 20, true))
 	var speeds: Array = []
 	for speed in SPEEDS:
 		speeds.append(["%sx" % str(speed), set_speed.bind(speed)])
@@ -327,7 +327,7 @@ func _build_panel() -> Control:
 
 func _row(title: String, control: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	var label := UiKit.label(title, 15, UiKit.TEXT_DIM, 2)
+	var label := InkKit.label(title, 15)
 	label.custom_minimum_size.x = 100.0
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -337,7 +337,7 @@ func _row(title: String, control: Control) -> HBoxContainer:
 func _health_buttons(health: HealthComponent) -> HBoxContainer:
 	var row := _buttons([["Full", set_health_fraction.bind(health, 1.0)], ["50%", set_health_fraction.bind(health, 0.5)],
 		["25%", set_health_fraction.bind(health, 0.25)], ["1 HP", set_health_fraction.bind(health, 0.0)]])
-	var label := UiKit.label("HP", 15, UiKit.TEXT_DIM, 2)
+	var label := InkKit.label("HP", 15)
 	label.custom_minimum_size.x = 34.0
 	row.add_child(label)
 	row.move_child(label, 0)
@@ -355,10 +355,8 @@ func _buttons(entries: Array) -> HBoxContainer:
 		row.add_child(button)
 	return row
 
-func _toggle(title: String, value: bool, changed: Callable) -> CheckBox:
-	var box := CheckBox.new()
-	box.text = title
-	box.button_pressed = value
-	box.focus_mode = Control.FOCUS_NONE
-	box.toggled.connect(changed)
-	return box
+func _toggle(title: String, value: bool, changed: Callable) -> InkToggle:
+	var toggle := InkToggle.new(title, value, changed)
+	toggle.wide = 320.0
+	toggle.focus_mode = Control.FOCUS_NONE
+	return toggle

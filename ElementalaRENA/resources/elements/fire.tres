@@ -1,46 +1,65 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3 uid="uid://darddg11mo5jx"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=18 format=3 uid="uid://darddg11mo5jx"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" uid="uid://c4f5ph14oi8e3" path="res://resources/abilities/fire_dragons_breath.tres" id="3_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_heat_vent.tres" id="f_fire"]
-[ext_resource type="Resource" uid="uid://da0lrkryi3kv2" path="res://resources/abilities/fire_basic_attack_1.tres" id="4_ability"]
-[ext_resource type="Resource" uid="uid://viq4abxqwlyf" path="res://resources/abilities/fire_basic_attack_2.tres" id="5_ability"]
-[ext_resource type="Resource" uid="uid://b1y4xxl3orunh" path="res://resources/abilities/fire_basic_attack_3.tres" id="6_ability"]
-[ext_resource type="Resource" uid="uid://7n17tpyh2k5k" path="res://resources/abilities/fire_flame_dash.tres" id="7_ability"]
-[ext_resource type="Resource" uid="uid://d0a7f1757gh88" path="res://resources/abilities/fire_inferno_nova.tres" id="8_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_kindle.tres" id="10_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/fire_crucible.tres" id="ult_fire"]
 
-[ext_resource type="Resource" path="res://resources/abilities/fire_blazing_orb.tres" id="rmb_fire"]
+[ext_resource type="Resource" path="res://resources/duel/fire_moveset.tres" id="duel_moves"]
+
+
+
+
+
+
+
+
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_1.tres" id="fire_light_1"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_2.tres" id="fire_light_2"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_3.tres" id="fire_light_3"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_4.tres" id="fire_light_4"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_rush.tres" id="fire_light_rush"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_dodge.tres" id="fire_light_dodge"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_light_air.tres" id="fire_light_air"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_ember_rush.tres" id="fire_ember_rush"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_coal_step.tres" id="fire_coal_step"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_kiln.tres" id="fire_kiln"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_backdraft.tres" id="fire_backdraft"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_comet_kick.tres" id="fire_comet_kick"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_phoenix_descent.tres" id="fire_phoenix_descent"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_paper_sun.tres" id="fire_paper_sun"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_air_1.tres" id="fire_air_1"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_air_2.tres" id="fire_air_2"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_air_3.tres" id="fire_air_3"]
+[ext_resource type="Resource" path="res://resources/abilities/fire/fire_x_air.tres" id="fire_x_air"]
+
 [resource]
 script = ExtResource("1_element_script")
 air_jump_scale = 0.8
 element_id = &"fire"
 display_name = "Fire"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("f_fire"), ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_fire"), ExtResource("rmb_fire")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("fire_light_1"), ExtResource("fire_light_2"), ExtResource("fire_light_3"), ExtResource("fire_light_4"), ExtResource("fire_light_rush"), ExtResource("fire_light_dodge"), ExtResource("fire_light_air"), ExtResource("fire_ember_rush"), ExtResource("fire_coal_step"), ExtResource("fire_kiln"), ExtResource("fire_backdraft"), ExtResource("fire_comet_kick"), ExtResource("fire_phoenix_descent"), ExtResource("fire_paper_sun"), ExtResource("fire_air_1"), ExtResource("fire_air_2"), ExtResource("fire_air_3"), ExtResource("fire_x_air")])
 air_jumps = 1
 can_levitate = false
 can_ice_skate = false
 motto = "Burn. Break. Overwhelm."
-menu_description = "The juggernaut: the hardest hitter, slow to move. Build Heat, then burn everything in front of you."
+menu_description = "Rushdown. Get in, stay in: lunge, knee, heel, and take back every wound with the next blow."
 stat_offense = 9
-stat_defense = 6
-stat_range = 6
-stat_mobility = 4
-passive_name = "Heat"
-passive_description = "Every move heats you up and speeds your cooldowns; autos included. Hot (60%+), Flame Dash leaves a raging trail. Max it out and you overheat: stunned for 2 seconds and scorched for 25. Your fire hits also burn enemies for 1 second."
+stat_defense = 4
+stat_range = 4
+stat_mobility = 7
+passive_id = &"rekindle"
+passive_name = "Rekindle"
+passive_description = "Two thirds of the damage you take only smoulders on your health bar. Land hits within a few seconds to win it back as health; the more there is, the faster your cooldowns run. Backdraft burns whatever is left for up to 70% more power. Your fire also burns enemies for a second."
 gravity_scale = 1.0
 air_control = 1.0
 levitate_seconds = 2.5
-damage_taken = 1.0
+damage_taken = 1.25
 knockback_resistance = 0.0
 can_ice_rail = false
 ice_rail_seconds = 4.0
 burn_seconds = 1.0
-burn_tick_damage = 2.0
+burn_tick_damage = 1.0
 burn_tick_interval = 0.25
-uses_heat = true
+uses_heat = false
 heat_max = 100.0
 heat_decay_per_second = 14.0
 heat_decay_delay = 0.8
@@ -50,5 +69,7 @@ overheat_self_damage = 25.0
 overheat_stun_seconds = 2.0
 overheat_blast_radius = 4.0
 overheat_blast_damage = 14.0
-stat_control = 5
-alt_palettes = Array[Dictionary]([{"FF_Metal_Ember": Color(0.313, 0.405, 0.955, 1), "FF_Armor_Crimson": Color(0.19, 0.508, 0.665, 1), "FF_Cloth_Crimson": Color(0.221, 0.577, 0.774, 1), "FF_Cloth_DarkRed": Color(0.152, 0.409, 0.506, 1), "face_iris_ember": Color(0.248, 0.373, 0.964, 1), "face_brows_fire": Color(0.19, 0.486, 0.68, 1), "FF_Hair_Dark": Color(0.152, 0.423, 0.527, 1), "FF_Hair_Crimson": Color(0.221, 0.588, 0.809, 1), "FF_Hair_Ember": Color(0.272, 0.381, 0.978, 1), "FF_Gem_Ember": Color(0.221, 0.361, 1, 1)}, {"FF_Metal_Ember": Color(0.991, 1, 0.597, 1), "FF_Armor_Crimson": Color(0.2, 0.18, 0.2, 1), "FF_Cloth_Crimson": Color(0.16, 0.15, 0.17, 1), "FF_Cloth_DarkRed": Color(0.1, 0.09, 0.1, 1), "face_iris_ember": Color(1, 0.996, 0.554, 1), "face_brows_fire": Color(0.36, 0.24, 0.14, 1), "FF_Hair_Dark": Color(0.606, 0.462, 0.347, 1), "FF_Hair_Crimson": Color(0.931, 0.746, 0.525, 1), "FF_Hair_Ember": Color(0.995, 1, 0.567, 1), "FF_Gem_Ember": Color(1, 0.994, 0.533, 1)}, {"FF_Metal_Ember": Color(0.359, 0.907, 0.691, 1), "FF_Armor_Crimson": Color(0.225, 0.632, 0.259, 1), "FF_Cloth_Crimson": Color(0.262, 0.735, 0.313, 1), "FF_Cloth_DarkRed": Color(0.178, 0.481, 0.185, 1), "face_iris_ember": Color(0.303, 0.916, 0.655, 1), "face_brows_fire": Color(0.227, 0.646, 0.288, 1), "FF_Hair_Dark": Color(0.18, 0.501, 0.189, 1), "FF_Hair_Crimson": Color(0.266, 0.769, 0.33, 1), "FF_Hair_Ember": Color(0.325, 0.929, 0.684, 1), "FF_Gem_Ember": Color(0.284, 0.95, 0.663, 1)}])
+stat_control = 6
+alt_palettes = Array[Dictionary]([{"FF_Red": Color(0.133, 0.4, 0.659, 1), "FF_DarkRed": Color(0.102, 0.255, 0.439, 1), "FF_Orange": Color(0.333, 0.765, 0.941, 1), "FF_Gold": Color(0.722, 0.769, 0.839, 1), "FF_Sole": Color(0.122, 0.31, 0.525, 1), "FF_Hair": Color(0.114, 0.169, 0.251, 1), "FF_Leather": Color(0.2, 0.227, 0.298, 1), "face_eyes": Color(0.435, 0.839, 1, 1)}, {"FF_Red": Color(0.176, 0.157, 0.165, 1), "FF_DarkRed": Color(0.114, 0.102, 0.11, 1), "FF_Orange": Color(0.949, 0.761, 0.29, 1), "FF_Gold": Color(0.847, 0.651, 0.251, 1), "FF_Sole": Color(0.549, 0.416, 0.141, 1), "FF_Hair": Color(0.827, 0.667, 0.439, 1), "FF_Leather": Color(0.29, 0.227, 0.165, 1), "face_eyes": Color(1, 0.875, 0.416, 1)}, {"FF_Red": Color(0.184, 0.541, 0.247, 1), "FF_DarkRed": Color(0.122, 0.353, 0.173, 1), "FF_Orange": Color(0.761, 0.902, 0.306, 1), "FF_Gold": Color(0.702, 0.651, 0.361, 1), "FF_Sole": Color(0.141, 0.42, 0.2, 1), "FF_Hair": Color(0.141, 0.212, 0.122, 1), "FF_Leather": Color(0.231, 0.247, 0.173, 1), "face_eyes": Color(0.706, 1, 0.416, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 1.1

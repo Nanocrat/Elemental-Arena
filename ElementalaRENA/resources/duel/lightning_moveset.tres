@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DuelMoveset" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_moveset.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_heavy.tres" id="2_move"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_rise.tres" id="3_move"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_fall.tres" id="4_move"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_finisher.tres" id="5_move"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_return.tres" id="6_move"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_duel_answer.tres" id="lightning_duel_answer"]
+
+[resource]
+script = ExtResource("1_script")
+heavy = ExtResource("2_move")
+rise = ExtResource("3_move")
+fall = ExtResource("4_move")
+finisher = ExtResource("5_move")
+give_back = ExtResource("6_move")
+answer = ExtResource("lightning_duel_answer")

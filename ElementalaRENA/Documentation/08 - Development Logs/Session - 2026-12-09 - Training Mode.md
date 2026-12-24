@@ -16,7 +16,7 @@ Phase 1 of the owner's feedback plan: a developer debug mode to test fighters fr
 - HUD: skip degenerate hex slivers (health trail/fill, energy bars) and near-zero cooldown sweeps.
 
 ## Files Modified
-`scripts/game/match_settings.gd`, `scripts/ui/main_menu.gd`, `scripts/arena/arena_match.gd`, `scripts/ui/training_panel.gd` (new), `scripts/combat/health_component.gd`, `scripts/actors/player_animation_controller.gd`, `scripts/ui/match_hud.gd`, `scripts/tests/training_test.gd` + `scenes/tests/training_test.tscn` (new), `scripts/tests/menu_flow_test.gd`.
+`scripts/game/match_settings.gd`, `scripts/ui/main_menu.gd`, `scripts/arena/shared/arena_match.gd`, `scripts/ui/training_panel.gd` (new), `scripts/combat/health_component.gd`, `scripts/actors/player_animation_controller.gd`, `scripts/ui/match_hud.gd`, `scripts/tests/training_test.gd` + `scenes/tests/training_test.tscn` (new), `scripts/tests/menu_flow_test.gd`.
 
 ## Tests Performed
 New `training_test` (26 checks). Ran only the touched suites per the owner's batching preference: `training_test`, `menu_flow_test`, `match_flow_test` and `shadow_test` all pass. Screenshots `build/phase1/`.

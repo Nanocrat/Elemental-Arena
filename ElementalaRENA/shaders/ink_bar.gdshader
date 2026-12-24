@@ -11,9 +11,14 @@ uniform vec2 size_px = vec2(400.0, 30.0);
 uniform float bleed_px = 8.0;
 uniform float fill = 1.0;
 uniform float trail = 0.0;
+// Fire's smouldering wound: burns from the health up to here until it is won back or lost.
+uniform float ember = 0.0;
+uniform float ember_pulse = 1.0;
 uniform float flash = 0.0;
 uniform float track = 0.5;
 uniform bool mirrored = false;
+// 1: a loaded brush that stays wet to the end, so words on the stroke can be read.
+uniform float wet = 0.0;
 uniform vec4 pigment : source_color = vec4(0.91, 0.22, 0.11, 1.0);
 uniform vec4 wash : source_color = vec4(0.68, 0.72, 0.72, 1.0);
 uniform vec4 paper : source_color = vec4(0.99, 1.0, 0.99, 1.0);
@@ -37,7 +42,7 @@ float outline(vec2 p, float len) {
 	float press = exp(-pow((from_start - h * 0.45) / (h * 0.55), 2.0));
 	float half_width = h * (0.335 + 0.095 * press + 0.07 * (noise(vec2(p.x / 55.0, 7.0)) - 0.5));
 	half_width *= sqrt(clamp(from_start / (h * 0.30 * squeeze), 0.0, 1.0));
-	half_width *= mix(0.30, 1.0, pow(clamp(to_end / (h * 1.9 * squeeze), 0.0, 1.0), 0.6));
+	half_width *= mix(mix(0.30, 0.88, wet), 1.0, pow(clamp(to_end / (h * 1.9 * squeeze), 0.0, 1.0), 0.6));
 	float side = y < 0.0 ? 11.0 : 23.0;
 	// Bristles stay bristle-sized on a broad stroke, or its edge turns into spikes.
 	float bristle = min(h, 44.0);
@@ -54,6 +59,7 @@ float ink_left(vec2 p, float len) {
 	float dry = 0.17 + 0.10 * smoothstep(h * 2.0, h * 6.0, p.x);
 	dry += 0.36 * smoothstep(len - min(h * 3.4, len * 0.5), len, p.x);
 	dry += 0.10 * smoothstep(0.15, 0.40, abs(y) / h) * smoothstep(h, h * 3.0, p.x);
+	dry *= 1.0 - 0.80 * wet;
 	return smoothstep(dry - 0.07, dry + 0.07, streaks);
 }
 
@@ -83,6 +89,16 @@ void fragment() {
 	float health_end = smoothstep(health_px - min(size_px.y * 2.6, health_px * 0.4), health_px, p.x);
 	color = mix(color, vec4(paper.rgb, 1.0), cover(health + 1.3) * mix(0.9, 0.25, health_end));
 	color = mix(color, vec4(wash.rgb, 1.0), cover(lost) * ink_left(p, trail * size_px.x));
+	if (ember > fill + 0.002) {
+		float ember_px = ember * size_px.x;
+		float burning = cover(outline(p, ember_px)) * smoothstep(health_px - size_px.y * 0.7, health_px - size_px.y * 0.35, p.x);
+		// Live coal: bands of heat crawl toward the health, brightest at the far edge.
+		float heat = noise(vec2(p.x / 13.0 + TIME * 2.4 * ember_pulse, p.y / 7.0)) * 0.6 + noise(vec2(p.x / 5.0 + TIME * 3.4 * ember_pulse, p.y / 4.0 + 9.0)) * 0.4;
+		vec3 coal = mix(vec3(1.0, 0.42, 0.02), vec3(1.0, 0.9, 0.25), smoothstep(0.3, 0.7, heat + 0.18 * sin(TIME * 6.0) * ember_pulse));
+		coal = mix(coal, vec3(1.0, 1.0, 0.8), smoothstep(ember_px - 7.0, ember_px - 2.0, p.x));
+		coal = mix(coal, vec3(0.1, 0.05, 0.03), 1.0 - smoothstep(1.0, 3.0, abs(p.x - health_px - 1.0)));
+		color = mix(color, vec4(coal, 1.0), burning * max(ink_left(p, ember_px), 0.85));
+	}
 	// Ink pools where the brush landed and along the wet edge.
 	float pool = 0.22 * exp(-p.x / (size_px.y * 1.3)) + 0.16 * exp(-max(health, 0.0) / 1.6) + 0.22 * (noise(vec2(p.x / 38.0, p.y / 9.0)) - 0.5);
 	vec3 painted = mix(pigment.rgb * (1.0 - pool), paper.rgb, flash * 0.7);

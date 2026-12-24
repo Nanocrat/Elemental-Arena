@@ -16,7 +16,7 @@ First phase of the owner's big feedback list (workflow agreed in chat): the Shad
 - HUD: `AbilityController.can_recast(id)`; a recastable slot pulses in the element colour and reads RECAST instead of showing a cooldown (Shadow Double, Ball Lightning). The recovery slot reads ALT, is 72% size with a RECOVER caption, and sits apart at the far left of the bar. Help text says Alt.
 
 ## Files Modified
-`resources/elements/shadow.tres`, `resources/abilities/shadow_pool.tres`, `scripts/abilities/shadow_definition.gd`, `scripts/abilities/executors/shadow_pool_executor.gd`, `scripts/vfx/shadow_fx.gd`, `scripts/abilities/executors/ultimate_executor.gd`, `scripts/abilities/ability_controller.gd`, `scripts/ui/match_hud.gd`, `scripts/actors/character_movement.gd` (comment), `scripts/tests/shadow_test.gd`.
+`resources/elements/shadow.tres`, `resources/abilities/shadow_pool.tres`, `scripts/abilities/shadow_definition.gd`, `scripts/abilities/executors/shadow_pool_executor.gd`, `scripts/vfx/shadow_fx.gd`, `scripts/abilities/executors/shared/ultimate_executor.gd`, `scripts/abilities/ability_controller.gd`, `scripts/ui/match_hud.gd`, `scripts/actors/character_movement.gd` (comment), `scripts/tests/shadow_test.gd`.
 
 ## Tests Performed
 `shadow_test` extended (3 s Fade with one material and restore, free palms, recast flag, caster's dusk view, aura on/off). Full run of all suites + online test. Screenshots `build/phase0/` (temp scene deleted).

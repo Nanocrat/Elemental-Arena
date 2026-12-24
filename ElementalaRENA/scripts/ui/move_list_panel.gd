@@ -1,81 +1,98 @@
 class_name MoveListPanel
-extends PanelContainer
-## Pause menu MOVE LIST: the current fighter's passive and every move with its key (following the
-## player's bindings) and description, read straight from the loadout, so it never goes stale.
+extends Control
+## The current fighter's moves, on the pause screen: seal and name, then every move with its key
+## (following the player's bindings) and what it does, read straight from the loadout, so it
+## never goes stale.
 
-signal closed
+const SLOTS: Array = [["secondary", &"rmb"], ["special_ability", &"q"], ["ability_e", &"e"], ["ability_r", &"r"],
+	["ability_f", &"f"], ["ability_c", &"c"], ["ultimate", &"x"]]
 
 var _abilities: AbilityController
 var _list: VBoxContainer
-var _back: PlateButton
+var _scroll: ScrollContainer
+var _head: Control
+var _element: ElementDefinition
 
 func setup(abilities: AbilityController) -> void:
 	_abilities = abilities
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UiKit.facet_panel().get_theme_stylebox("panel"))
-	custom_minimum_size = Vector2(760, 0)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	add_child(column)
-	column.add_child(UiKit.header("Move list"))
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(740, 440)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head = Control.new()
+	_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head.size = Vector2(500.0, 60.0)
+	_head.draw.connect(_draw_head)
+	add_child(_head)
+	_scroll = ScrollContainer.new()
+	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scroll.offset_top = 72.0
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 10)
+	_list.add_theme_constant_override("separation", 11)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
-	_back = PlateButton.new("BACK", UiKit.CRIMSON, 16)
-	_back.custom_minimum_size = Vector2(160, 38)
-	_back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_back.pressed.connect(_close)
-	column.add_child(_back)
+	_scroll.add_child(_list)
 
-func open() -> void:
-	visible = true
-	_fill()
-	_back.grab_focus()
-
-func _fill() -> void:
+func fill() -> void:
 	for child in _list.get_children():
 		child.queue_free()
-	var element := _abilities.get_element() if _abilities != null else null
-	if element == null:
+	_scroll.scroll_vertical = 0
+	_element = _abilities.get_element() if _abilities != null else null
+	_head.queue_redraw()
+	if _element == null:
 		return
-	var accent := UiKit.element_color(element.element_id)
-	_row(element.display_name.to_upper() + " · " + element.passive_name.to_upper(), element.passive_description, accent)
-	var rows := [["basic_attack", "Combo", "Three-hit basic attack chain; the third hit is the finisher."]]
-	for entry in rows:
-		_row("%s  ·  %s" % [MatchHud.key_label(entry[0]), String(entry[1]).to_upper()], entry[2], UiKit.TEXT)
-	var slots := [["secondary", &"rmb"], ["special_ability", &"q"], ["ability_e", &"e"], ["ability_r", &"r"],
-		["ability_f", &"f"], ["ability_c", &"c"], ["ultimate", &"x"]]
-	for slot in slots:
+	_row("", _element.passive_name, _element.passive_description)
+	var attack := MatchHud.key_label("basic_attack")
+	var combo := _abilities.get_parent().get_node_or_null(^"BasicAttackComboController") as BasicAttackComboController
+	var lights := combo.combo_definition if combo != null else null
+	if lights != null:
+		_row(attack, "Combo", "%s: the last one is the finisher." % ", ".join(lights.attacks.map(func(light: AbilityDefinition) -> String: return light.display_name)))
+		for opener: Array in [["Sprint, %s", lights.rush_attack, "Covers ground: opens a fight from a run."], ["Dodge, %s", lights.dodge_attack, "Strikes straight out of a dodge."], ["%s in the air", lights.air_attack, "Keeps you fighting off the ground."]]:
+			if opener[1] != null:
+				_row(String(opener[0]) % attack, (opener[1] as AbilityDefinition).display_name, opener[2])
+		if not lights.air_string.is_empty():
+			_row("%s beside a launched enemy" % attack, "Air combo", "%s: the last one sends them back down." % ", ".join(lights.air_string.map(func(blow: AbilityDefinition) -> String: return blow.display_name)))
+	var answer := _abilities.get_ability(DuelMoveset.ANSWER)
+	if answer != null:
+		_row("%s after a last-moment dodge" % attack, answer.display_name, "They all but freeze; you don't. " + answer.description)
+	for move: Array in [[DuelMoveset.HEAVY, "Hold %s", "Can't be parried, only dodged or guarded at a price, and it wears down Balance. "], [DuelMoveset.RISE, "%s, then hold", "Launches. Jump right after it to dash up to them. "],
+			[DuelMoveset.FALL, "Hold %s in the air", ""], [DuelMoveset.FINISHER, "%s", "On an enemy whose Balance is broken. "]]:
+		var strike := _abilities.get_ability(move[0])
+		if strike != null:
+			_row(String(move[1]) % MatchHud.key_label("basic_attack"), strike.display_name, String(move[2]) + strike.description)
+	_row(MatchHud.key_label("catch"), "Guard", "Hold it: blows from the front do a fifth of their damage and can't move you, but each one eats your Balance. Run out and your guard breaks. Let go and it stays down for 2 seconds.")
+	_row("", "Parry", "Press guard just as a blow lands and it comes back on them, with a stagger; a shot flies straight back, and you can guard again at once. Red strokes can't be parried: guard them if you must, or dodge.")
+	_row("", "Balance", "The thin stroke under a health bar. Heavies, blocked blows and parries wear it down fastest; when it is gone the fighter reels, open to the Final Stroke.")
+	_row("", "Flow", "Up to three strokes, from parries, last-moment dodges, Final Strokes and mixing up your moves. One casts an ability that isn't ready yet (its slot turns red). Two break you out of a combo: press %s while being hit." % MatchHud.key_label("catch"))
+	for slot in SLOTS:
 		var ability := _abilities.get_ability(slot[1])
-		if ability == null:
-			continue
-		_row("%s  ·  %s" % [MatchHud.key_label(slot[0]), ability.display_name.to_upper()], ability.description, UiKit.TEXT)
-	_row("%s  ·  JUMP / DOUBLE JUMP" % MatchHud.key_label("jump"), "Press again in the air to double jump. Jump at a wall to kick off it.", UiKit.TEXT_DIM)
-	_row("%s  ·  DODGE" % MatchHud.key_label("dodge"), "Roll or step out of the way, even in the middle of an attack; while knocked down, a quick recovery roll.", UiKit.TEXT_DIM)
+		if ability != null:
+			_row(MatchHud.key_label(slot[0]), ability.display_name, ability.description)
+	var aerial := _abilities.get_ability(AbilityController.AIR_ULTIMATE_ID)
+	if aerial != null:
+		_row("%s in the air" % MatchHud.key_label("ultimate"), aerial.display_name, aerial.description)
+	_row("", "Linking", "An ability ties you up until it lands. Press the next one as it lands and it flows straight on, for a little Flow; press far too early and you stumble. Every stun in a row holds them for less.")
+	_row(MatchHud.key_label("jump").capitalize(), "Jump", "Again in the air for a double jump; at a wall, to kick off it. Straight out of a dodge it is a long jump.")
+	_row(MatchHud.key_label("dodge").capitalize(), "Dodge", "Every fighter has their own step: out of the way, even in the middle of an attack. Knocked down, it rolls you back up, once every 20 seconds. Stunned or launched, it does nothing: break free instead. Run at a low wall and you go over it.")
 
-func _row(title: String, body: String, color: Color) -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	var heading := UiKit.label(title, 16, color, 4)
-	heading.add_theme_font_override("font", UiKit.title_font())
-	box.add_child(heading)
-	var text := UiKit.label(body, 14, UiKit.TEXT_DIM, 0)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = 700
-	box.add_child(text)
-	_list.add_child(box)
+func rows() -> Array[Node]:
+	return _list.get_children()
 
-func _close() -> void:
-	visible = false
-	closed.emit()
+func _draw_head() -> void:
+	if _element == null:
+		return
+	InkKit.draw_seal(_head, Rect2(0.0, 4.0, 46.0, 46.0), _element.element_id, InkKit.pigment(_element.element_id))
+	_head.draw_string(InkKit.title_font(), Vector2(62.0, 42.0), _element.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, InkKit.INK)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
-		get_viewport().set_input_as_handled()
-		_close()
+func _row(key: String, title: String, body: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [[key, 15, 56.0, Color(InkKit.INK, 0.7)], [title, 17, 170.0, InkKit.INK]]:
+		var label := InkKit.paragraph(part[0], part[1], part[2], part[3])
+		label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(label)
+	var text := InkKit.paragraph(body, 15, 200.0, Color(InkKit.INK, 0.82))
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	_list.add_child(row)

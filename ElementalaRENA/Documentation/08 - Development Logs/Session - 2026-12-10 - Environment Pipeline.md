@@ -14,7 +14,7 @@ Owner brief: expand beyond 1v1 (FFA, 2v2, 3v3), which needs bigger maps. Researc
 - [[Environment Art Direction]]: the central look standard + Grand Dojo theme sheet.
 - [[Grand Dojo]]: brief with references, metrics, draft layout, open questions.
 - Skills `environment-art`, `level-design`, `blender-modeling`, `low-poly-texturing`, `godot-environment` in `.claude/skills/`.
-- Folders with READMEs: `tools/blender/grand_dojo/`, `tools/blender/source/grand_dojo/`, `assets/environments/grand_dojo/`, `assets/materials/textures/grand_dojo/`. Concept art copied to `Concept Art/Grand Dojo/`.
+- Folders with READMEs: `tools/blender/grand_dojo/`, `tools/blender/source/grand_dojo/`, `assets/environments/grand_dojo/`, `assets/materials/textures/grand_dojo/`. Concept art copied to `references/concept_art/Grand Dojo/`.
 - CLAUDE.md routing, [[Claude Skills]], [[Art Direction]], [[Blender Workflow]], [[Maps]], [[Decision Log]] (D26), [[Current State]].
 
 ## Files Modified
@@ -36,7 +36,7 @@ Owner answers to the [[Grand Dojo]] open questions → greybox (stage 3). FFA/te
 ## Part 2: Grand Dojo greybox (same day)
 Owner answers: courtyard playable; balcony gaps; breakable/interactive hazards; 1v1 on the central hall; Claude's call on the rest (greybox first, modes later).
 - `tools/blender/grand_dojo/greybox.py` → `dojo_greybox.glb` + Blender renders (`build/grand_dojo/greybox/`).
-- `scripts/arena/dojo_builder.gd` (`DojoBuilder`, `PlayArea` CENTRAL/FULL, markers), `scenes/arenas/dojo_environment.tscn`, `duel_dojo.tscn`; registered as map 4 in `MatchSettings` and `OnlineDuel`; card preview `assets/ui/maps/map_4.png`.
+- `scripts/arena/grand_dojo/dojo_builder.gd` (`DojoBuilder`, `PlayArea` CENTRAL/FULL, markers), `scenes/arenas/dojo_environment.tscn`, `duel_dojo.tscn`; registered as map 4 in `MatchSettings` and `OnlineDuel`; card preview `assets/ui/maps/map_4.png`.
 - `scripts/tests/dojo_test.gd` + scene (72 checks, stable over 3 runs). First run showed the path queries were made a frame before the baked mesh reached the navigation map; the test now waits for the map iteration to change.
 - In-game screenshots: `build/grand_dojo/ingame/`. Not hand-played. Hazard behaviour, FFA/team spawning, roof and lighting are not done.
 - Full run: all 20 suites + online test pass; exe rebuilt.

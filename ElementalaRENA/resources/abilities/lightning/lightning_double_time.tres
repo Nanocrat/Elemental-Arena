@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.72, 0.6, 1, 1)
+impact_color = Color(0.72, 0.6, 1, 1)
+tint = Color(0.72, 0.6, 1, 1)
+ability_id = &"c"
+display_name = "Double Time"
+description = "Two fingers to the temple. For four seconds you run, strike and hit faster than anyone should."
+cast_animation = &"bend/li_double"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.65
+cooldown_seconds = 16.0
+cast_sound = &"electric_loop"
+reach = 6.0
+damage = 7.0
+ai_min_range = 0.0
+ai_max_range = 14.0
+ai_use_chance = 0.2
+beats = Array[Dictionary]([
+{"t": 0.5, "do": "buff", "secs": 4.0, "speed": 1.28, "rate": 1.35, "dealt": 1.1, "aura": "lightning/overcharge_sparks", "size": 1.2},
+{"t": 0.5, "do": "hit", "dmg": 7, "r": 2.6, "kb": 6, "stun": 0.3, "sound": "zap"},
+{"t": 0.5, "do": "fx", "id": "lightning/ring", "s": 2.6, "f": 0, "u": 0.1, "dir": "n"},
+{"t": 0.5, "do": "fx", "id": "lightning/column", "s": 1.0, "f": 0, "u": 0, "h": 2.4},
+{"t": 0.5, "do": "sound", "id": "thunder", "db": -6}
+])

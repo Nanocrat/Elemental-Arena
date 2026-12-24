@@ -9,6 +9,7 @@ const NAMES: Array[String] = ["Fire", "Water", "Earth", "Air"]
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:

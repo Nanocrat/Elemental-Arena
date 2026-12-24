@@ -13,7 +13,7 @@ Rules of record: `Blender Workflow.md` §1a–3, §7, §9 (tooling, modifiers, e
   1. `blendrelay_blender_sessions`: get the `instance_id` (empty = the add-on isn't connected: ask the owner to click **Connect** in the N-panel BlendRelay tab).
   2. `get_scene_info` / `inspect_scene` before changing anything. If the owner's scene is open, **work in a new collection** (`<MAP>_<Stage>`) or a new file; never edit or delete their objects.
   3. `create_scene_checkpoint` before each stage; `restore_scene_version` to undo.
-  4. **Design references:** `blendrelay_register_source` with a project path (e.g. `Concept Art/Grand Dojo/*.webp`) and use it as visual context; say per image what it guides (shape / composition / palette). References guide, they aren't traced.
+  4. **Design references:** `blendrelay_register_source` with a project path (e.g. `references/concept_art/Grand Dojo/*.webp`) and use it as visual context; say per image what it guides (shape / composition / palette). References guide, they aren't traced.
   5. Build with `build_scene_batch` for plain blocks/materials/cameras and `execute_blender_python` for operator/bmesh work; `mesh_edit` for Edit-Mode selections; `validate_mesh_selection` before export.
   6. Look with `capture_viewport` (view `camera` or `around`) / `capture_focused_view`, and read the image.
   - **Never** use `search_assets` / `import_asset` (third-party downloads; Owner Preferences: we make our own assets).

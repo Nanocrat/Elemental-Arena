@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"duel_answer"
+display_name = "Let It Pass"
+description = "Turn the blow over with one hand and lift the floor with the other."
+cast_animation = &"bend/an_water"
+cast_animation_speed = 1.0
+cast_full_body = true
+cooldown_seconds = 0.0
+duration = 0.8
+catchable = false
+cast_sound = &"water_splash"
+hit_feel = 1.6
+pick_cone = 60.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.4
+beats = Array[Dictionary]([
+{"t": 0.12, "do": "hit", "dmg": 5, "r": 1.7, "link": 0.45, "wet": true, "sound": "water_splash", "from": "target"},
+{"t": 0.12, "do": "fx", "id": "water/ring", "s": 2.0, "f": 0, "u": 0.1, "dir": "n", "from": "target"},
+{"t": 0.27, "do": "hit", "dmg": 20, "r": 2.0, "ku": 9.5, "kb": 0.5, "stun": 0.55, "wet": true, "feel": 1.9, "sound": "flood_roar", "from": "target"},
+{"t": 0.26, "do": "fx", "id": "water/geyser_column", "s": 1.1, "f": 0, "u": 0, "from": "target"},
+{"t": 0.27, "do": "shake", "s": 0.5}
+])

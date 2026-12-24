@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_x_air.tres" id="steel_x_air"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.62, 0.78, 1, 1)
+impact_color = Color(0.62, 0.78, 1, 1)
+tint = Color(0.62, 0.78, 1, 1)
+ability_id = &"x"
+display_name = "A Thousand Swords"
+description = "Lift the blade and call the others. They come down like rain; the last one is the size of a tower."
+cast_animation = &"bend/st_thousand"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.55
+spot_range = 15.0
+reach = 15.0
+placement_range = 15.0
+placement_radius = 4.6
+damage = 66.0
+wields = true
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+aerial = ExtResource("steel_x_air")
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 14.0
+ai_use_chance = 0.6
+beats = Array[Dictionary]([
+{"t": 0.3, "do": "warn", "from": "spot", "r": 4.6, "secs": 1.8},
+{"t": 0, "do": "armor", "secs": 2.2},
+{"t": 0.3, "do": "fx", "id": "steel/column", "s": 1.2, "f": 0, "u": 0, "h": 4.0},
+{"t": 0.86, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 0.0, "x": 0.0, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 0},
+{"t": 0.925, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -2.32, "x": 2.12, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 50},
+{"t": 0.99, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 0.17, "x": -1.94, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 100},
+{"t": 1.055, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 2.25, "x": 2.93, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 150},
+{"t": 1.12, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -2.71, "x": -0.48, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 200},
+{"t": 1.185, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 1.01, "x": -0.64, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 250},
+{"t": 1.25, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -0.87, "x": 3.25, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 300},
+{"t": 1.315, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -1.05, "x": -2.03, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 350},
+{"t": 1.38, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 3.65, "x": 1.33, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 400},
+{"t": 1.445, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -2.77, "x": 1.14, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 450},
+{"t": 1.51, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 0.72, "x": -1.54, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 500},
+{"t": 1.575, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 1.07, "x": 3.41, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 550},
+{"t": 1.64, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -2.23, "x": -1.29, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 600},
+{"t": 1.705, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 0.72, "x": -0.16, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 650},
+{"t": 1.77, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -1.86, "x": 2.64, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 700},
+{"t": 1.835, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": -0.27, "x": -2.06, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 750},
+{"t": 1.9, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 1.15, "f": 2.88, "x": 2.43, "from_u": 12, "to_u": 1.35, "secs": 0.13, "hold": 1.0, "tilt": 180, "yaw": 800},
+{"t": 0.98, "do": "hit", "from": "spot", "dmg": 3.5, "rep": 8, "gap": 0.13, "r": 4.6, "slow": 0.5, "slow_secs": 0.5, "stun": 0.12, "kb": 0, "sound": "metal_impact"},
+{"t": 2.0, "do": "prop", "from": "spot", "mesh": "Greatsword", "size": 5.0, "from_u": 30, "to_u": 5.4, "secs": 0.14, "hold": 0.9, "tilt": 180},
+{"t": 2.14, "do": "hit", "from": "spot", "dmg": 38, "r": 4.8, "ku": 9, "kb": 5, "stun": 0.6, "kd": 0.9, "feel": 2.4, "sound": "boulder_impact"},
+{"t": 2.13, "do": "fx", "from": "spot", "id": "steel/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 2.13, "do": "fx", "from": "spot", "id": "steel/slam", "s": 2.2, "f": 0, "u": 0.1},
+{"t": 2.14, "do": "fx", "from": "spot", "id": "steel/ring", "s": 4.8, "f": 0, "u": 0.08, "dir": "n"},
+{"t": 2.14, "do": "last", "from": "spot"},
+{"t": 2.14, "do": "shake", "s": 1.1},
+{"t": 1.0, "do": "shake", "s": 0.3}
+])

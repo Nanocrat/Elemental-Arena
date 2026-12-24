@@ -53,7 +53,7 @@ func has_sound(sound: StringName) -> bool:
 	return _library.has(String(sound))
 
 ## Plays a one-shot. With a position it's 3D; without one it's flat (UI, announcer).
-func play(sound: StringName, position: Variant = null, volume_db: float = 0.0, pitch_variation: float = 0.08) -> void:
+func play(sound: StringName, position: Variant = null, volume_db: float = 0.0, pitch_variation: float = 0.08, pitch_scale: float = 1.0) -> void:
 	var stream := _pick(sound)
 	if stream == null:
 		return
@@ -63,7 +63,7 @@ func play(sound: StringName, position: Variant = null, volume_db: float = 0.0, p
 	if now - int(_last_played.get(key, -1000)) < 35:
 		return
 	_last_played[key] = now
-	var pitch := randf_range(1.0 - pitch_variation, 1.0 + pitch_variation)
+	var pitch := pitch_scale * randf_range(1.0 - pitch_variation, 1.0 + pitch_variation)
 	if position is Vector3 and get_viewport().get_camera_3d() != null:
 		var player := _pool_3d[_next_3d]
 		_next_3d = (_next_3d + 1) % _pool_3d.size()

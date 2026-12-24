@@ -4,3 +4,16 @@
 
 ## Layered sounds and music (D80, 2026-12-22)
 `python tools/audio/build_audio_preview.py [sfx] [music] [demos] [report]` writes to `build/audio_preview/` (never straight into the game). After the owner approves: WAVs to `assets/audio/sfx/`, music **OGG only** to `assets/audio/music/` (a WAV there would be picked first), then `--import`. `Sound.music_intensity(amount, fade)` fades `<track>_intensity` in over `<track>`; `ArenaMatch._run_countdown` sets it each round. Test: `audio_test`.
+
+## Timing sounds (D94, 2026-12-24)
+`TimingCues` (`scripts/combat/timing_cues.gd`) is a child of the local player's `Duelist` only. Sounds: `cue_*` in `assets/audio/sfx/`, made by `tools/audio/synth_cues.py`.
+
+| Sound | Meaning | When |
+|---|---|---|
+| `cue_parry` (ting) | parry this | up to 0.38 s before a parryable blow or shot lands (less when the blow itself is faster) |
+| `cue_dodge` (two low knocks) | can't be parried, dodge | same |
+| `cue_open` (two rising notes) | your turn: answer, chase or Final Stroke | as the opening appears |
+| `cue_link` (soft click) | the next ability may follow | when an ability has landed |
+| `cue_tick`, `cue_now` | Paper Sun's ring | 0.5 and 0.25 s before, then on the touch |
+
+It reads `AbilityController.coming_blows()` of the enemies. Switch: `MatchSettings.timing_sounds` (Settings → Sound). Test: `timing_cues_test`.

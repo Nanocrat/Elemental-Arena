@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_rise"
+display_name = "Uproot"
+description = "Haul the ground up from under them."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/rise_earth"
+cast_animation_speed = 0.85
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = true
+hit_color = Color(0.62, 0.45, 0.27, 1)
+color = Color(0.62, 0.45, 0.27, 1)
+kind = 1
+hit_times = PackedFloat32Array(0.36)
+hit_damage = PackedFloat32Array(13)
+duration = 0.95
+reach = 4.6
+radius = 1.3
+strain = 14.0
+lunge_distance = 0.8
+lunge_from = 0.05
+lunge_until = 0.31
+stop_distance = 1.5
+shape = 0
+knockback_force = 1.0
+knockup_force = 13.6
+hitstun_seconds = 0.6
+knockdown_seconds = 0.0
+hit_feel = 1.3
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.36
+strike_sound = &"wall_rise"
+swing_sound = &"stone_slide"
+effects = Array[Dictionary]([{"t": 0.14, "id": "earth/pop", "f": 0.6, "u": 0.1, "s": 1.0, "dir": "u"}, {"t": 0.33, "id": "spikes", "f": 2.0, "u": 0, "s": 1.1, "n": 6, "h": 2.4}, {"t": 0.36, "id": "earth/spray", "f": 2.0, "u": 0.4, "s": 1.8, "dir": "u"}, {"t": 0.36, "id": "shake", "f": 0, "u": 0, "s": 0.25}])

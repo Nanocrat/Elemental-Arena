@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
+[ext_resource type="Resource" uid="uid://bc1reqbme0j4q" path="res://resources/abilities/earth/earth_stone_wall.tres" id="3_ability"]
+[ext_resource type="Resource" uid="uid://dae2jaa7mfr8x" path="res://resources/abilities/earth/earth_rock_1.tres" id="4_ability"]
+[ext_resource type="Resource" uid="uid://d1fcdse0cvy6i" path="res://resources/abilities/earth/earth_rock_2.tres" id="5_ability"]
+[ext_resource type="Resource" uid="uid://chox2gouaboei" path="res://resources/abilities/earth/earth_rock_3.tres" id="6_ability"]
+[ext_resource type="Resource" uid="uid://bv38unlc728bj" path="res://resources/abilities/earth/earth_ground_shatter.tres" id="7_ability"]
+[ext_resource type="Resource" uid="uid://b7wvm1mbsotkh" path="res://resources/abilities/earth/earth_seismic_slam.tres" id="8_ability"]
+[ext_resource type="Resource" uid="uid://cigkw8764nvf6" path="res://resources/abilities/earth/earth_pillar_leap.tres" id="9_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_fault_line.tres" id="ult_earth"]
+
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_stone_rider.tres" id="rmb_earth"]
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_stone_command.tres" id="c_earth"]
+[ext_resource type="Resource" path="res://resources/duel/earth_moveset.tres" id="duel_moves"]
+[resource]
+script = ExtResource("1_element_script")
+element_id = &"earth"
+display_name = "Earth"
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("ult_earth"), ExtResource("rmb_earth"), ExtResource("c_earth")])
+air_jumps = 1
+can_levitate = false
+can_ice_skate = false
+motto = "Stand. Crush. Endure."
+menu_description = "Plant your feet, raise the ground and break any guard. Hard to move, harder to stop."
+stat_offense = 7
+stat_defense = 10
+stat_range = 3
+stat_mobility = 3
+passive_name = "Stone Skin · Fortitude"
+passive_description = "Take 5% less damage and get knocked back half as far. Taking hits fills Fortitude: at 50, your heavy moves (Boulder Hurl, Seismic Slam, Fault Line) spend it for super-armour, so nothing can stagger them. Knock enemies into walls to stun them."
+gravity_scale = 1.0
+air_control = 1.0
+levitate_seconds = 2.5
+damage_taken = 0.95
+knockback_resistance = 0.5
+can_ice_rail = false
+ice_rail_seconds = 4.0
+burn_seconds = 0.0
+burn_tick_damage = 2.0
+burn_tick_interval = 0.25
+uses_heat = false
+heat_max = 100.0
+heat_decay_per_second = 14.0
+heat_decay_delay = 0.8
+heat_cooldown_bonus = 1.5
+overheat_seconds = 3.0
+overheat_self_damage = 15.0
+overheat_blast_radius = 4.0
+overheat_blast_damage = 14.0
+gauge_name = "Fortitude"
+gauge_source = 2
+gauge_rate = 1.4
+stat_control = 7
+alt_palettes = Array[Dictionary]([{"EF_Cloth_Brown": Color(0.554, 0.26, 0.358, 1), "face_iris_earth": Color(1, 0.981, 0.513, 1), "EF_Gem_Earth": Color(1, 0.55, 0.15, 1), "EF_Cloth_Forest": Color(0.539, 0.678, 0.321, 1), "EF_Cloth_Olive": Color(0.512, 0.38, 0.314, 1)}, {"EF_Metal_Gold": Color(0.75, 0.42, 0.2, 1), "EF_Cloth_Brown": Color(0.158, 0.123, 0.126, 1), "face_iris_earth": Color(0.282, 0.294, 0.234, 1), "EF_Gem_Earth": Color(1, 0.45, 0.1, 1), "EF_Cloth_Forest": Color(0.167, 0.194, 0.151, 1), "EF_Cloth_Olive": Color(0.146, 0.136, 0.123, 1)}, {"EF_Cloth_Brown": Color(0.238, 0.396, 0.278, 1), "face_iris_earth": Color(0.467, 0.589, 0.735, 1), "EF_Gem_Earth": Color(0.3, 0.95, 0.85, 1), "EF_Cloth_Forest": Color(0.293, 0.298, 0.485, 1), "EF_Cloth_Olive": Color(0.26, 0.366, 0.357, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 1.3

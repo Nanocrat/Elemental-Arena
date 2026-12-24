@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_heavy"
+display_name = "Bell Ringer"
+description = "Round, over, and down."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"mixamo/GS_HighSpin"
+cast_animation_speed = 1.2
+cast_start_seconds = 0.45
+cast_full_body = true
+catchable = false
+hit_color = Color(0.72, 0.86, 1, 1)
+color = Color(0.72, 0.86, 1, 1)
+kind = 0
+hit_times = PackedFloat32Array(0.56)
+hit_damage = PackedFloat32Array(27)
+duration = 1.05
+sword_move = true
+reach = 3.9
+radius = 1.5
+strain = 42.0
+lunge_distance = 2.5
+lunge_from = 0.05
+lunge_until = 0.51
+stop_distance = 1.5
+shape = 0
+knockback_force = 9.0
+knockup_force = 3.0
+hitstun_seconds = 0.45
+knockdown_seconds = 0.0
+hit_feel = 1.6
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.6
+strike_sound = &"metal_impact"
+swing_sound = &"steel_swing"
+effects = Array[Dictionary]([{"t": 0.55, "id": "steel/slam", "f": 1.8, "u": 0.05, "s": 1.8, "dir": "n"}, {"t": 0.56, "id": "steel/clash", "f": 1.7, "u": 0.9, "s": 1.9}, {"t": 0.56, "id": "steel/spray", "f": 1.6, "u": 0.8, "s": 1.8}])

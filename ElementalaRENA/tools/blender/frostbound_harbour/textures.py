@@ -25,7 +25,7 @@ SHEETS = os.path.join(ROOT, "build", "frostbound_harbour", "textures")
 
 # (base, light rim, shadow rim, gap), sRGB. Bases are the brief's palette.
 ICE = ((0.298, 0.384, 0.427), (0.40, 0.49, 0.53), (0.23, 0.30, 0.35), (0.16, 0.22, 0.27))
-CLIFF = ((0.455, 0.530, 0.600), (0.62, 0.69, 0.74), (0.33, 0.41, 0.50), (0.25, 0.33, 0.43))
+CLIFF = ((0.500, 0.610, 0.690), (0.68, 0.77, 0.82), (0.36, 0.49, 0.60), (0.20, 0.36, 0.50))
 SNOW = ((0.706, 0.722, 0.776), (0.80, 0.81, 0.85), (0.60, 0.62, 0.70), (0.52, 0.55, 0.65))
 OAK = ((0.330, 0.225, 0.170), (0.50, 0.37, 0.29), (0.20, 0.13, 0.105), (0.085, 0.06, 0.06))
 STONE = ((0.375, 0.375, 0.425), (0.53, 0.53, 0.57), (0.25, 0.25, 0.31), (0.16, 0.16, 0.21))
@@ -76,18 +76,24 @@ def deep(n, rng):
 
 
 def cliff(n, rng):
-    """Glacier faces: tall flat facets crossed by slanting year bands."""
-    broad, edge = paint.voronoi(n, 5, 4, rng, aspect=0.6)
-    small, _ = paint.voronoi(n, 15, 9, rng, aspect=0.6)
+    """Glacier faces: broad quiet planes, upright melt flutes, slanting fractures and a few hairline frosted seams.
+    The level year bands are the shader's, so that they run on from one tower to the next."""
+    broad, _ = paint.voronoi(n, 3, 2, rng, aspect=0.5)
     ys, xs = np.mgrid[0:n, 0:n] / n
-    band = np.sin(math.tau * (ys * 4 + 0.16 * np.sin(math.tau * xs) + 0.05 * np.sin(math.tau * 3 * xs + 1)) + 0.7 * broad)
-    out = np.asarray(CLIFF[0])[None, None, :] * (1 + 0.085 * broad + 0.05 * small)[..., None]
-    out = paint._mix(out, CLIFF[2], np.clip(band - 0.78, 0, 1) * 2.0 * 0.45)
-    out = paint._mix(out, CLIFF[1], np.clip(-band - 0.85, 0, 1) * 3.0 * 0.3)
-    line = (edge < 1.8) & (broad > 0.1)
-    lip = (np.roll(edge, -3, 0) < 1.8) & ~line & (broad > 0.1)
-    out[lip] = paint._mix(out[lip], CLIFF[1], np.full(lip.sum(), 0.6))
-    out[line] = paint._mix(out[line], CLIFF[3], np.full(line.sum(), 0.6))
+    flute = np.sin(math.tau * (6 * xs + 0.10 * np.sin(math.tau * 2 * ys) + 0.05 * np.sin(math.tau * 5 * ys + 1))) + 0.6 * np.sin(math.tau * (17 * xs + 0.06 * np.sin(math.tau * 3 * ys + 2)))
+    out = np.asarray(CLIFF[0])[None, None, :] * (1 + 0.055 * broad)[..., None]
+    out = paint._mix(out, CLIFF[2], np.clip(flute - 0.75, 0, 1) * 0.30)
+    out = paint._mix(out, CLIFF[1], np.clip(-flute - 0.80, 0, 1) * 0.35)
+    split = cracks(n, rng, 3, 0.42, 5.0)
+    fine = cracks(n, rng, 6, 0.16, 2.2)
+    out = paint._mix(out, CLIFF[1], np.clip(np.roll(split, 5, 0) - split * 0.6, 0, 1) * 0.65)
+    out = paint._mix(out, CLIFF[3], split * 0.60)
+    out = paint._mix(out, CLIFF[1], fine * 0.45)
+    for _ in range(70):                                           # wind-scoured chips
+        cx, cy, length = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(8, 30)
+        lean = rng.uniform(-0.3, 0.3)
+        paint._stamp(out, lambda x, y, q=length, c=lean: (np.abs(y) < q) & (np.abs(x - c * y) < 1.6 * (1 - np.abs(y) / q)), cx, cy, 34,
+                     lambda x, y: np.broadcast_to(np.asarray(CLIFF[1]) * 0.97, x.shape + (3,)))
     return np.clip(out, 0, 1)
 
 

@@ -231,12 +231,12 @@ func _test_grass_fire(valley: ValleyBuilder, player: CharacterMovement, ai: Char
 	aim.has_target_position = true
 	# Spreading is a dice roll per cell and round; fix it so the test is repeatable.
 	GrassFire.get_for(get_tree()).spread_seed = 20261207
-	_check(abilities.begin_ability(&"q", aim), "Dragon's Breath fires on the meadow")
+	_check(abilities.begin_ability(&"q", aim), "Ember Rush charges over the meadow")
 	await get_tree().create_timer(1.6).timeout
 	var fire := get_tree().get_first_node_in_group(&"grass_fire") as GrassFire
 	var first := fire.burning_count() if fire != null else 0
-	print("  Grass fire: %d cells burning right after the flamethrower" % first)
-	_check(first >= 1, "the flamethrower sets the grass on fire")
+	print("  Grass fire: %d cells burning right after Ember Rush" % first)
+	_check(first >= 1, "a Fire ability sets the grass on fire")
 	var peak := first
 	for _i in range(16):
 		await get_tree().create_timer(0.25).timeout

@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"f"
+display_name = "Mirror of Ice"
+description = "Wipe a pane of ice across the air. It throws shots back and halves what gets through. Press again to punch it out as shards."
+cast_animation = &"bend/wa_mirror"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 1.25
+cooldown_seconds = 13.0
+urgent = true
+steady = 0.25
+cast_sound = &"water_splash"
+reach = 8.0
+damage = 20.0
+follow_animation = &"bend/wa_mirror_break"
+again = Array[Dictionary]([
+{"t": 0.08, "do": "clear"},
+{"t": 0.09, "do": "hit", "dmg": 8, "r": 1.5, "reach": 2.2, "kb": 6, "stun": 0.35, "freeze": 0.8, "sound": "rock_crack"},
+{"t": 0.1, "do": "shot", "dmg": 5, "count": 5, "spread": 44, "recipe": "water/ice_spear", "size": 0.55, "speed": 30, "life": 13, "r": 0.45, "kb": 2, "stun": 0.2, "lead": 1.0},
+{"t": 0.09, "do": "fx", "id": "ice/shatter", "s": 1.8, "f": 1.2, "u": 1.1},
+{"t": 0.09, "do": "shake", "s": 0.35}
+])
+again_duration = 0.45
+again_from = 0.25
+again_until = 1.24
+ai_min_range = 0.0
+ai_max_range = 8.0
+ai_use_chance = 0.12
+beats = Array[Dictionary]([
+{"t": 0.1, "do": "mirror", "secs": 1.2},
+{"t": 0.1, "do": "shell", "secs": 1.2, "cut": 0.5},
+{"t": 0.1, "do": "prop", "mesh": "IcePane", "size": 1.0, "f": 1.15, "from_u": -2.4, "to_u": 0, "secs": 0.11, "hold": 1.05, "clear": true},
+{"t": 0.12, "do": "fx", "id": "ice/spray", "s": 1.6, "f": 1.1, "u": 1.0},
+{"t": 0.1, "do": "sound", "id": "rock_crack", "db": -4}
+])

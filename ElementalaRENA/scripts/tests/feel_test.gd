@@ -40,6 +40,14 @@ func _run() -> void:
 	var light_impacts := int(VfxSpawner.play_counts.get(&"shared/hit_light", 0))
 	DamageService.apply_hit(rival, 4.0, player, Vector3.FORWARD, 0.0, 0.0, 0.0, Color.WHITE, 1.0)
 	_check(int(VfxSpawner.play_counts.get(&"shared/hit_light", 0)) > light_impacts, "even a 4-damage hit plays an impact")
+	# One hit, one picture (D98): the impact alone for a fighter's blow, a plain burst for a hazard's.
+	VfxSpawner.play_counts.clear()
+	DamageService.apply_hit(rival, 4.0, player, Vector3.FORWARD, 0.0, 0.0, 0.0, Color(1.0, 0.45, 0.1), 1.0)
+	_check(VfxSpawner.play_counts.size() == 2, "a blow draws its star and accent, nothing else (%s)" % [VfxSpawner.play_counts.keys()])
+	VfxSpawner.play_counts.clear()
+	DamageService.apply_hit(rival, 4.0, null, Vector3.FORWARD, 0.0, 0.0, 0.0, Color(1.0, 0.45, 0.1), 1.0)
+	_check(VfxSpawner.play_counts.has(&"fire/pop"), "a hazard's hit still bursts (%s)" % [VfxSpawner.play_counts.keys()])
+	await _test_stroke_length(player)
 	for index in range(ElementFx.MAX_MARKS + 6):
 		ElementFx.mark(&"fire", player.global_position + Vector3(index * 0.3, 0.0, 0.0))
 	_check(ElementFx.live_marks() <= ElementFx.MAX_MARKS, "marks are capped at %d" % ElementFx.MAX_MARKS)
@@ -75,6 +83,20 @@ func _run() -> void:
 	_check(is_equal_approx(Engine.time_scale, 1.0), "an ultimate never slows time")
 	arena.queue_free()
 	await get_tree().process_frame
+
+## A limb's brush stroke stays short even when its fighter dashes across the arena.
+func _test_stroke_length(player: Node3D) -> void:
+	var skeleton := player.get_node("VisualRig").find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var stroke := InkTrail.follow(skeleton, PackedStringArray(["hand_r"]), 0.4, Color.WHITE, 0.3, &"air")
+	var home := player.global_position
+	var longest := 0.0
+	for step in range(10):
+		player.global_position += Vector3(0.5, 0.0, 0.0)
+		await get_tree().process_frame
+		longest = maxf(longest, InkTrail.length_of(stroke._points[0]))
+	player.global_position = home
+	stroke.queue_free()
+	_check(longest > 0.5 and longest <= InkTrail.MAX_LENGTH, "a dash paints a short stroke (%.1f m of 5)" % longest)
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

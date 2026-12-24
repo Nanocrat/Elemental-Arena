@@ -13,12 +13,15 @@ signal got_up
 signal remote_hit(impulse: Vector3, stun: float, knockdown_seconds: float)
 ## Sent flying by a strong upward hit (juggle_count = how many hits kept them airborne).
 signal launched(juggle_count: int)
-signal air_recovered
 ## A launched fighter hit the ground hard and bounced.
 signal ground_bounced(fall_speed: float)
 ## Knocked into a wall hard enough to be stunned against it.
 signal wall_splatted(wall_normal: Vector3)
 ## Reversed direction at speed: a short skid before running the other way.
+## Jumped out of a dodge: the dodge's speed goes into one long leap.
+signal long_jumped
+## Pulled themselves over the top of a low wall.
+signal vaulted
 signal skidded(old_direction: Vector3)
 signal dodged(style: StringName)
 ## A dash (dodge, roll, dash ability) ran its course; the animation hands back to running.
@@ -36,6 +39,7 @@ const NET_LAUNCHED: int = 256
 const NET_WALL_SPLAT: int = 512
 const NET_RAILING: int = 1024
 const NET_TEMPERED: int = 2048
+const NET_STILLED: int = 1 << 20
 ## Online: true on a fighter another peer controls. Its state is streamed in, not simulated.
 var net_puppet: bool = false
 var net_flags: int = NET_GROUNDED
@@ -155,8 +159,6 @@ var buff_speed_multiplier: float = 1.0
 ## Floaty hang at the top of a launch so attackers can follow up.
 @export_range(0.1, 1.0, 0.05) var hang_gravity_scale: float = 0.35
 @export var hang_seconds: float = 0.35
-## Seconds after a launch before Jump/Dodge can flip back upright.
-@export var air_recover_delay: float = 0.45
 ## Landing faster than this from a launch bounces and knocks down; slower lands on your feet.
 @export var bounce_fall_speed: float = 11.0
 @export var knockdown_immunity_seconds: float = 2.0
@@ -262,7 +264,24 @@ func get_dodge_cooldown_total() -> float:
 func get_dodge_cooldown_remaining() -> float:
 	return _dash_cooldown_left if _dodge_charges <= 0 else 0.0
 
+## How each element steps out of the way (D90): speed, seconds, speed kept afterwards; `hop` leaves the ground, `armor`
+## shrugs off what lands meanwhile. No entry: the plain roll.
+const DODGES: Dictionary = {
+	&"fire": {"speed": 19.0, "secs": 0.25, "exit": 8.5},        # thrown along by a jet from the back foot
+	&"water": {"speed": 12.5, "secs": 0.44, "exit": 9.5},       # a long low slide that keeps its pace
+	&"earth": {"speed": 12.0, "secs": 0.33, "exit": 5.0, "armor": 0.3},   # a shoulder nothing stops
+	&"air": {"speed": 13.5, "secs": 0.4, "exit": 7.5, "hop": 5.0},   # a turn in the air
+	&"lightning": {"speed": 36.0, "secs": 0.13, "exit": 6.5},   # there, then here
+	&"shadow": {"speed": 20.0, "secs": 0.24, "exit": 7.0},      # poured along the floor
+	&"steel": {"speed": 15.0, "secs": 0.32, "exit": 6.5},       # a pivot round the blade
+}
+var _dodge_profile: Dictionary = {}
+
+func get_dodge_seconds() -> float:
+	return float(_dodge_profile.get("secs", roll_duration))
+
 func apply_element_traits(element: ElementDefinition) -> void:
+	_dodge_profile = DODGES.get(element.element_id, {}) if element != null else {}
 	max_air_jumps = element.air_jumps if element != null else 0
 	air_jump_scale = element.air_jump_scale if element != null else 1.0
 	jump_scale = element.jump_scale if element != null else 1.0
@@ -295,6 +314,7 @@ func apply_knockback(impulse: Vector3, stun: float = 0.0) -> void:
 	if net_puppet:
 		remote_hit.emit(impulse, stun, 0.0)
 		return
+	_stilled_left = 0.0   # a blow sets time going again
 	_carry_left = 0.0
 	end_movement_ability()
 	_end_rail()
@@ -350,22 +370,10 @@ func is_shoved() -> bool:
 func is_skidding() -> bool:
 	return _skid_left > 0.0
 
-## Flip upright out of a launch (Jump or Dodge, once the launch has settled a moment).
 ## Encased in ice (Frostbind): no jumping, dodging or recovering until it shatters or thaws.
 func is_frozen() -> bool:
 	var status := get_node_or_null("StatusEffects") as StatusEffects
 	return status != null and status.frozen_left > 0.0
-
-func try_air_recover() -> bool:
-	if is_frozen() or not _launched or is_on_floor() or _launch_time < air_recover_delay or _wall_splat_left > 0.0 or _input_locked:
-		return false
-	_launched = false
-	_juggle_count = 0
-	_hang_left = 0.0
-	_stagger_left = 0.0
-	velocity = Vector3(velocity.x * 0.35, maxf(velocity.y, 0.0) + 4.5, velocity.z * 0.35)
-	air_recovered.emit()
-	return true
 
 ## Knocks the fighter off their feet: they fall, stay down `seconds` after landing, then get up.
 func apply_knockdown(seconds: float) -> void:
@@ -456,6 +464,45 @@ func _update_knockdown(delta: float, grounded: bool) -> void:
 	if is_knocked_down():
 		_stagger_left = maxf(_stagger_left, 0.05)
 
+## Floats for `seconds`: gravity barely pulls (air follow-ups, D88).
+func hang(seconds: float) -> void:
+	if net_puppet:
+		return
+	_hang_left = maxf(_hang_left, seconds)
+	velocity.y = maxf(velocity.y, 0.5)
+
+## Stillness (D93): someone slipped this fighter's blow at the last instant, and for `seconds` they and the blow they are
+## throwing all but stand still. Any hit ends it.
+const STILLED_PACE: float = 0.08
+var _stilled_left: float = 0.0
+
+func still(seconds: float) -> void:
+	if not net_puppet and not is_launched() and not is_knocked_down():
+		_stilled_left = seconds
+		_jump_buffer_left = 0.0
+
+func is_stilled() -> bool:
+	return net_flags & NET_STILLED != 0 if net_puppet else _stilled_left > 0.0
+
+## How fast time runs for this fighter's body, clips and moves.
+func get_pace() -> float:
+	return STILLED_PACE if is_stilled() else 1.0
+
+## Shakes off whatever a combo was doing: stagger, launch, slow and leash.
+func shake_off() -> void:
+	_stilled_left = 0.0
+	_launched = false
+	_juggle_count = 0
+	_hang_left = 0.0
+	_stagger_left = 0.0
+	_shove_left = 0.0
+	_wall_splat_left = 0.0
+	_slow_left = 0.0
+	_slow_factor = 1.0
+	release_leash()
+	release_hold()
+	velocity = Vector3(0.0, maxf(velocity.y, 0.0) + (3.0 if not is_on_floor() else 0.0), 0.0)
+
 ## Directly sets velocity for self-propelled moves (leaps, slams).
 func launch(new_velocity: Vector3) -> void:
 	end_movement_ability()
@@ -465,6 +512,12 @@ func launch(new_velocity: Vector3) -> void:
 
 func refund_air_jump() -> void:
 	_air_jumps_left = max_air_jumps
+
+## Gives one dodge back at once (Air's Never Land).
+func refund_dodge() -> void:
+	_dodge_charges = mini(_dodge_charges + 1, dodge_charges_max)
+	if _dodge_charges >= dodge_charges_max:
+		_dash_cooldown_left = 0.0
 
 ## Slows movement (keeps the strongest slow until it runs out).
 func apply_slow(factor: float, seconds: float) -> void:
@@ -515,6 +568,14 @@ func get_dodge_charges() -> int:
 
 func is_slowed() -> bool:
 	return _slow_left > 0.0
+
+## Held in place but able to act (Grasping Dark).
+func is_rooted() -> bool:
+	return _slow_left > 0.0 and is_zero_approx(_slow_factor)
+
+## Seconds of stun left (0 on a puppet: only its owner knows).
+func get_stagger_left() -> float:
+	return _stagger_left
 
 func is_staggered() -> bool:
 	if net_puppet:
@@ -681,6 +742,8 @@ func get_net_flags() -> int:
 		flags |= NET_RAILING
 	if tempered:
 		flags |= NET_TEMPERED
+	if _stilled_left > 0.0:
+		flags |= NET_STILLED
 	return flags
 
 ## Sliding on ice momentum after letting go of sprint.
@@ -734,10 +797,10 @@ func is_sprint_active() -> bool:
 	return net_flags & NET_SPRINT != 0 if net_puppet else _sprint_active
 
 func jump() -> void:
-	if _input_locked or is_frozen():
+	if _input_locked or is_frozen() or is_stilled():
 		return
-	if _launched and try_air_recover():
-		return
+	if _stagger_left > jump_buffer_time:
+		return   # stunned: only Break Free gets out of it (D95)
 	_jump_held = true
 	_jump_fresh = true
 	_jump_buffer_left = jump_buffer_time
@@ -755,13 +818,12 @@ func dodge() -> void:
 	if is_knocked_down():
 		_try_wakeup_roll()
 		return
-	if is_frozen():
+	if is_frozen() or is_stilled():
 		return
 	if _railing:
 		return  # Dodge (Alt) dives instead while ice-railing.
-	if _launched:
-		try_air_recover()
-		return
+	if _stagger_left > 0.0:
+		return   # stunned, launched or reeling: only Break Free gets out of it (D95)
 	if _input_locked or _dodge_charges <= 0 or _wall_splat_left > 0.0:
 		return
 	var forward := aim_forward
@@ -788,7 +850,15 @@ func dodge() -> void:
 		# already running so it flows straight into movement.
 		_facing_time_left = 0.0
 		rotation.y = atan2(-direction.x, -direction.z)
-		request_dash(direction, roll_speed, roll_duration, base_speed)
+		if _dodge_profile.is_empty():
+			request_dash(direction, roll_speed, roll_duration, base_speed)
+		else:
+			style = &"step"
+			request_dash(direction, _dodge_profile.speed, _dodge_profile.secs, _dodge_profile.exit)
+			if _dodge_profile.has("hop"):
+				velocity.y = _dodge_profile.hop
+			if _dodge_profile.has("armor"):
+				set_meta(&"armor_until", GameClock.now_msec() + int(float(_dodge_profile.armor) * 1000.0))
 	else:
 		style = &"backstep"
 		face_direction(forward, dash_duration + 0.15)
@@ -876,6 +946,9 @@ func _ready() -> void:
 	Vfx.glide(self)   # what's attached to the body; the model glides by itself (PlayerAnimationController)
 
 func _physics_process(delta: float) -> void:
+	var pace := get_pace()
+	_stilled_left = maxf(_stilled_left - delta, 0.0)
+	delta *= pace
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
 		if _dash_cooldown_left <= 0.0:
@@ -905,7 +978,9 @@ func _physics_process(delta: float) -> void:
 	water_surface_y = -INF
 	var grounded := is_on_floor()
 	if grounded:
+		_hang_left = 0.0 if not _launched else _hang_left
 		_last_kick_normal = Vector3.ZERO
+		_vaulted = false
 		_coyote_time_left = coyote_time
 		_air_jumps_left = max_air_jumps
 		_levitating = false
@@ -957,15 +1032,23 @@ func _physics_process(delta: float) -> void:
 	if _jump_buffer_left > 0.0 and movement_mode == MovementMode.WALL_RUN:
 		_perform_wall_jump()
 		wall_jumped = true
-	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing and not is_knocked_down():
+	elif _jump_buffer_left > 0.0 and (grounded or _coyote_time_left > 0.0) and not _railing and not is_knocked_down() and _stagger_left <= 0.0:
+		var long := movement_mode == MovementMode.DASH and dash_style in [&"step", &"roll"] and not _requested_direction.is_zero_approx()
 		if movement_mode != MovementMode.NORMAL:
 			end_movement_ability()
-		velocity.y = jump_velocity * jump_scale
+		velocity.y = jump_velocity * jump_scale * (LONG_JUMP_RISE if long else 1.0)
+		if long:
+			velocity.x = _requested_direction.x * LONG_JUMP_SPEED
+			velocity.z = _requested_direction.z * LONG_JUMP_SPEED
+			_long_jumping = true
+			long_jumped.emit()
 		if not _jump_held:
 			velocity.y *= jump_release_multiplier
 		_coyote_time_left = 0.0
 		_jump_buffer_left = 0.0
 		jumped.emit()
+	elif not grounded and _try_vault():
+		pass
 	elif _jump_fresh and not grounded and movement_mode == MovementMode.NORMAL and _stagger_left <= 0.0 \
 			and not _launched and _try_wall_kick():
 		wall_jumped = true
@@ -1065,6 +1148,10 @@ func _physics_process(delta: float) -> void:
 			if _carry_left > 0.0 and _skid_left <= 0.0:
 				target_velocity += _carry_velocity
 				rate = acceleration
+			if _long_jumping:   # it keeps its speed while you hold on the same way
+				_long_jumping = not grounded or velocity.y > 0.5
+				if has_move_input and planar_speed_of(velocity) > target_speed and velocity.dot(_requested_direction) > 0.0:
+					rate = air_deceleration
 			# Ice benders keep their momentum: bleed speed slowly instead of stopping dead.
 			var planar_speed := Vector2(velocity.x, velocity.z).length()
 			if can_ice_skate and grounded and planar_speed > target_speed + 0.5:
@@ -1086,7 +1173,13 @@ func _physics_process(delta: float) -> void:
 	_last_vertical_speed = velocity.y
 	var planar_before := Vector2(velocity.x, velocity.z)
 	_step_up(delta)
-	move_and_slide()
+	if pace < 1.0:   # the body crawls, but keeps the speed it will have again
+		var kept := velocity
+		velocity *= pace
+		move_and_slide()
+		velocity = kept if not is_on_floor() else Vector3(kept.x, 0.0, kept.z)
+	else:
+		move_and_slide()
 	_check_wall_splat(planar_before)
 	_slide_off_heads()
 	if _railing:
@@ -1361,6 +1454,38 @@ func get_wall_run_normal() -> Vector3:
 ## left a wall run (else it was a wall kick), and the wall's normal at that moment.
 var last_wall_jump_from_run: bool = false
 var last_wall_jump_normal: Vector3 = Vector3.ZERO
+
+## A jump out of a dodge: low and long.
+const LONG_JUMP_SPEED: float = 12.5
+const LONG_JUMP_RISE: float = 0.82
+var _long_jumping: bool = false
+const VAULT_LIFT: float = 7.6
+var _vaulted: bool = false
+
+static func planar_speed_of(speed: Vector3) -> float:
+	return Vector2(speed.x, speed.z).length()
+
+## Moving in the air into a wall whose top is between the waist and just overhead: over it, once per jump.
+func _try_vault() -> bool:
+	if _vaulted or net_puppet or movement_mode != MovementMode.NORMAL or _launched or _stagger_left > 0.0 or velocity.y > 3.5 \
+			or _railing or cling_enabled or _requested_direction.length_squared() < 0.01:
+		return false
+	var hit := _raycast_wall(_requested_direction, wall_detection_distance * 0.8)
+	if hit.is_empty() or _requested_direction.dot(-(hit.normal as Vector3)) < 0.75:
+		return false
+	var space := get_world_3d().direct_space_state
+	var over := global_position + Vector3.UP * 2.05
+	var ahead := _requested_direction * (wall_detection_distance + 0.5)
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + ahead, collision_mask, [get_rid()])).is_empty():
+		return false
+	var edge := over + _requested_direction * (float(hit.distance) + 0.25)   # just past its face: thin walls count too
+	var top := space.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3.DOWN * 1.6, 1, [get_rid()]))
+	if top.is_empty() or (top.normal as Vector3).y < 0.75:
+		return false
+	_vaulted = true
+	velocity = Vector3(_requested_direction.x * 3.0, VAULT_LIFT, _requested_direction.z * 3.0)
+	vaulted.emit()
+	return true
 
 ## Jump pressed in the air next to any wall (facing it included): kick off it, up and away.
 func _try_wall_kick() -> bool:

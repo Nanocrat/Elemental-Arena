@@ -5,6 +5,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 
 #include "res://shaders/vfx/vfx_paint_common.gdshaderinc"
 instance uniform float instance_erosion = 0.0;
+// 1 = a moving limb's stroke (InkTrail): only dressing, so it stays sheer, opens in front of fighters
+// and thins out near the camera. 0 = a stroke that means something (paths, cables).
+instance uniform float dressing = 0.0;
 
 uniform sampler2D tiles : repeat_enable, filter_linear_mipmap;
 // How lit the body of the stroke is (ink 0.05 is black; water and steel sit higher).
@@ -31,7 +34,12 @@ void fragment() {
 	field = min(field, 0.5 + ink * 1.5 - 0.12);
 	float shine = smoothstep(0.24, 0.0, abs(UV.y - 0.3 - (bristle - 0.5) * 0.25)) * smoothstep(0.35, 0.9, UV.x);
 	float heat = heat_base + shine * 0.5 + 0.40 * smoothstep(0.30, 0.0, field - 0.5) * step(0.5, field);
-	vec4 c = vfx_paint(clamp(field, 0.0, 1.0), heat, 0.5, exp(-across * 2.5) * ink * 0.6, straight ? instance_erosion : 0.0, 1.0, 1.0);
+	float quiet = 1.0;
+	if (dressing > 0.0) {
+		float open = clear_view_open(VERTEX, VIEW_MATRIX, bristle);
+		quiet = mix(1.0, 0.7 * (1.0 - open) * smoothstep(1.0, 4.5, -VERTEX.z), dressing);
+	}
+	vec4 c = vfx_paint(clamp(field, 0.0, 1.0), heat, 0.5, exp(-across * 2.5) * ink * 0.6, straight ? instance_erosion : 0.0, 1.0, quiet);
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
 }

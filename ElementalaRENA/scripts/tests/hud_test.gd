@@ -120,7 +120,7 @@ func _test_duel_hud() -> void:
 	abilities.set_cooldown(&"q", 0.6)
 	await _frames(1)
 	_check(String(slot.state()["text"]).begins_with("0."), "with tenths in the last second (%s)" % slot.state()["text"])
-	_check(hud._dodge.state()["caption"] == MatchHud.key_label("dodge"), "the small slot is the dodge, named by its key")
+	_check(hud._dodge.state()["caption"] == MatchHud.key_label("dodge"), "the mark under the reticle is the dodge, named by its key")
 	player.apply_knockdown(1.0)
 	await _frames(2)
 	_check(hud._dodge.state()["caption"] == "Recover", "knocked down, it says Recover")
@@ -236,13 +236,13 @@ func _test_name_tags() -> void:
 	_check(not NameTags.shows(enemy), "nor once down")
 	await _close(parts)
 
-## The five moves you hold to charge: reported while held, gone once let go or cut off.
+## The moves you hold to charge: reported while held, gone once let go or cut off.
 func _test_charge_moves() -> void:
 	var parts := await _arena(MatchSettings.GameMode.DUEL)
 	var player := (parts[1] as ArenaMatch).player as CharacterMovement
 	var abilities := _abilities(player)
 	_check(abilities.get_charging_ability() == null, "nobody charges at rest")
-	for held in [[0, &"rmb", "Blazing Orb"], [1, &"rmb", "Ice Snipe"], [4, &"rmb", "Rail Shot"], [5, &"rmb", "Hungering Dark"]]:
+	for held in [[0, &"rmb", "Comet Kick"], [0, &"f", "Backdraft"], [1, &"rmb", "Glacier Lance"], [3, &"rmb", "Needle of Wind"], [4, &"rmb", "Thunder Needle"], [5, &"rmb", "The Long Arm"], [6, &"rmb", "Long Blade"]]:
 		abilities.loadout = MatchSettings.element_loadout(held[0])
 		abilities.reset_cooldowns()
 		_hold(player, held[1])

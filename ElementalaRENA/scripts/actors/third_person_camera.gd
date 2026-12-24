@@ -52,6 +52,9 @@ var _trauma: float = 0.0
 var _noise_time: float = 0.0
 var _current_shoulder: float = 0.0
 var _fov_kick: float = 0.0
+## Degrees the view is punched in by a landed blow, and the smoothed view under it.
+var _fov_punch: float = 0.0
+var _fov_calm: float = 0.0
 var _controller_look_speed: float = 3.0
 var _invert_y: bool = false
 var _arm_length: float = 3.6
@@ -103,6 +106,7 @@ func _ready() -> void:
 	if feel != null:
 		feel.connect("shake_requested", _on_shake_requested)
 		feel.connect("fov_kick_requested", _on_fov_kick_requested)
+		feel.connect("punch", _on_punch)
 	var settings := get_tree().root.get_node_or_null(^"MatchSettings")
 	if settings != null:
 		settings.connect("settings_changed", _apply_settings)
@@ -130,18 +134,22 @@ func _on_hit_taken(amount: float, source: Node) -> void:
 	nudge(away, clampf(amount * 0.09, 0.6, 3.0))
 	GameFeel.rumble(clampf(amount * 0.02, 0.15, 0.7), clampf(amount * 0.035, 0.2, 1.0), clampf(amount * 0.01, 0.1, 0.3))
 
-func _on_hit_dealt(fighter: Node3D, at: Vector3, amount: float) -> void:
+func _on_hit_dealt(fighter: Node3D, _at: Vector3, amount: float) -> void:
 	if fighter != _target or amount < 2.0:
 		return
-	nudge(at - fighter.global_position, clampf(amount * 0.035, 0.25, 1.1))
 	GameFeel.rumble(clampf(amount * 0.02, 0.15, 0.6), 0.0, 0.08)
+
+## The player's own blow landed (HitFeel).
+func _on_punch(way: Vector3, shove: float, zoom: float) -> void:
+	nudge(way, shove)
+	_fov_punch = maxf(_fov_punch, zoom * _shake_scale)
 
 ## A short push of the view, in world space: a blow shoves the camera the way it lands, then it springs back.
 func nudge(direction: Vector3, strength: float) -> void:
 	if _camera == null or direction.is_zero_approx():
 		return
 	var local := _camera.global_basis.inverse() * direction.normalized()
-	_nudge_speed = (_nudge_speed + Vector2(local.x, local.y + absf(local.z) * 0.35) * strength).limit_length(4.0)
+	_nudge_speed = (_nudge_speed + Vector2(local.x, local.y + absf(local.z) * 0.35) * strength).limit_length(6.0)
 
 func _follow(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target):
@@ -249,7 +257,8 @@ func _update_shake(delta: float) -> void:
 		return
 	_trauma = maxf(_trauma - shake_decay * delta, 0.0)
 	_noise_time += delta * 60.0
-	var strength := _trauma * _trauma * max_shake_offset * _shake_scale
+	# Gentle enough a curve that a light blow still shows (a square hid it).
+	var strength := pow(_trauma, 1.4) * max_shake_offset * _shake_scale
 	# Small fixed steps, so the spring feels the same at 30 and 240 frames a second.
 	var left := minf(delta, 0.1)
 	while left > 0.0:
@@ -274,13 +283,21 @@ func _update_fov(delta: float) -> void:
 	var fraction := clampf((planar - movement.base_speed) / maxf(movement.dash_speed - movement.base_speed, 0.1), 0.0, 1.0)
 	# Charged shots (Ice Snipe) narrow the view like a scope while held.
 	var zoom := float(movement.get_meta(&"aim_zoom", 0.0))
-	_camera.fov = lerpf(_camera.fov, _base_fov + speed_fov_boost * fraction * (0.0 if zoom > 0.0 else 1.0) + _fov_kick - zoom, 1.0 - exp(-(14.0 if zoom > 0.0 else 6.0) * delta))
+	if _fov_calm <= 0.0:
+		_fov_calm = _camera.fov
+	_fov_punch *= exp(-13.0 * delta)
+	_fov_calm = lerpf(_fov_calm, _base_fov + speed_fov_boost * fraction * (0.0 if zoom > 0.0 else 1.0) - zoom, 1.0 - exp(-(14.0 if zoom > 0.0 else 6.0) * delta))
+	_camera.fov = clampf(_fov_calm + _fov_kick - _fov_punch, 20.0, 130.0)
 
 func _on_fov_kick_requested(amount: float, duration: float) -> void:
-	_fov_kick = amount
-	var tween := create_tween().set_ignore_time_scale(true)
-	tween.tween_interval(duration * 0.6)
-	tween.tween_property(self, "_fov_kick", 0.0, duration * 0.4)
+	if _kick_tween != null:
+		_kick_tween.kill()
+	_kick_tween = create_tween().set_ignore_time_scale(true)
+	_kick_tween.tween_property(self, "_fov_kick", amount, 0.05).set_ease(Tween.EASE_OUT)
+	_kick_tween.tween_interval(maxf(duration * 0.5 - 0.05, 0.0))
+	_kick_tween.tween_property(self, "_fov_kick", 0.0, duration * 0.6).set_trans(Tween.TRANS_SINE)
+
+var _kick_tween: Tween
 
 func _on_shake_requested(strength: float, origin: Vector3) -> void:
 	var attenuation := 1.0

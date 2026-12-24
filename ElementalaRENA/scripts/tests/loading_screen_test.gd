@@ -4,7 +4,7 @@ extends Node
 ## the menu (no match card). The test node moves itself under the root so it survives the
 ## scene changes it drives.
 
-const ARENA: String = "res://scenes/arenas/duel_arena.tscn"
+const ARENA: String = "res://scenes/arenas/duel_colosseum_art.tscn"
 const MENU: String = "res://scenes/ui/main_menu.tscn"
 
 var _failures: int = 0
@@ -46,9 +46,9 @@ func _test_change(path: String, to_menu: bool, label: String) -> void:
 	_check(LoadingScreen.is_busy() and root.visible, "%s: the loading screen is up" % label)
 	_check(screen.layer > 100, "%s: it draws above the game and its HUD" % label)
 	var card := screen.get("_card") as Control
-	_check(card.visible != to_menu, "%s: the match card shows only for matches" % label)
-	var splash := screen.get("_splash") as SplashArt
-	_check(splash.index == MatchSettings.player_element, "%s: it shows the player's fighter" % label)
+	_check(card.visible == (not to_menu and not path.is_empty()), "%s: the match card shows only for a new match" % label)
+	if not to_menu:
+		_check((screen.get("_left") as Array) == [MatchSettings.ELEMENT_IDS[MatchSettings.player_element]], "%s: it shows the player's element" % label)
 	LoadingScreen.change_scene(MENU)   # a second request while busy is ignored
 	var seconds := 0.0
 	while LoadingScreen.is_busy() and seconds < 20.0:

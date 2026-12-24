@@ -1,6 +1,6 @@
 # Session - 2026-12-22 - Fire v2 and Cloth Physics
 
-**Owner feedback:** fighters look lifeless, some clothing clips, torsos look too cartoonish, no proper clothes; wants body layout like a mannequin turnaround picture. Design: `docs/superpowers/specs/2026-12-22-fire-v2-design.md`.
+**Owner feedback:** fighters look lifeless, some clothing clips, torsos look too cartoonish, no proper clothes; wants body layout like a mannequin turnaround picture. Design: `Documentation/10 - Plans and Specs/specs/2026-12-22-fire-v2-design.md`.
 
 **Done**
 - Fire v2 as a separate model (17.5k triangles, 21 cloth/hair chains). Current Fire untouched and still in game.

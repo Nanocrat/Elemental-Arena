@@ -13,6 +13,9 @@ const ROUND_LIMIT: float = 180.0
 var _rounds_per_pair: int = 2
 ## `--only=<element id>`: play just that element's pairings (quicker tuning runs).
 var _only: int = -1
+## `--shard=<i>/<n>`: play every n-th pairing from the i-th, so n runs side by side cover them all once.
+var _shard: int = 0
+var _shards: int = 1
 var _results: Array = []
 
 func _ready() -> void:
@@ -21,11 +24,18 @@ func _ready() -> void:
 			_rounds_per_pair = maxi(int(arg.trim_prefix("--rounds=")), 1)
 		if arg.begins_with("--only="):
 			_only = MatchSettings.ELEMENT_IDS.find(StringName(arg.trim_prefix("--only=")))
+		if arg.begins_with("--shard="):
+			_shard = int(arg.trim_prefix("--shard=").get_slice("/", 0))
+			_shards = maxi(int(arg.get_slice("/", 1)), 1)
 	MatchSettings.training_mode = false
+	var pairing := -1
 	var names := MatchSettings.ELEMENT_NAMES
 	for a in range(names.size()):
 		for b in range(a, names.size()):
 			if _only >= 0 and a != _only and b != _only:
+				continue
+			pairing += 1
+			if pairing % _shards != _shard:
 				continue
 			for round_index in range(_rounds_per_pair):
 				# Alternate sides so spawn position doesn't favour one element.
@@ -95,8 +105,7 @@ func _play(left: int, right: int) -> void:
 			winner = 0 if alive[0] else (1 if alive[1] else -1)
 			break
 	if OS.get_environment("SIM_BREAKDOWN") != "":
-		print("  breakdown L: ", breakdown[0], "
-  breakdown R: ", breakdown[1])
+		print("  breakdown L: ", breakdown[0], "  breakdown R: ", breakdown[1])
 	_results.append({"left": stats[0], "right": stats[1], "seconds": _elapsed, "winner": winner})
 	print("round %s vs %s: %.1f s, winner %s, dealt %.0f / %.0f, ults %d / %d" % [MatchSettings.ELEMENT_NAMES[left], MatchSettings.ELEMENT_NAMES[right], _elapsed,
 		"draw" if winner < 0 else MatchSettings.ELEMENT_NAMES[left if winner == 0 else right], stats[0]["dealt"], stats[1]["dealt"], stats[0]["ults"], stats[1]["ults"]])

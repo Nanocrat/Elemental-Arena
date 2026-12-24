@@ -1,28 +1,28 @@
-// Snow mountains behind the town, sinking into dusk haze (vertex colour r = distance, g = height).
+// Snow mountains round the harbour, each range paler and closer to the haze. Flat facets: lit peach, shaded blue.
+// Vertex colour r = distance, g = height, b = 1 snow / 0 bare rock, a = random.
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 
-uniform sampler2D valley_noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 rock_near : source_color = vec3(0.17, 0.20, 0.30);
-uniform vec3 rock_far : source_color = vec3(0.30, 0.32, 0.44);
-uniform vec3 snow_shade : source_color = vec3(0.32, 0.36, 0.50);
-uniform vec3 snow_lit : source_color = vec3(0.56, 0.49, 0.54);
-uniform vec3 haze : source_color = vec3(0.46, 0.45, 0.55);
+uniform vec3 rock_lit : source_color = vec3(0.36, 0.30, 0.36);
+uniform vec3 rock_shade : source_color = vec3(0.145, 0.175, 0.285);
+uniform vec3 snow_lit : source_color = vec3(0.80, 0.66, 0.64);
+uniform vec3 snow_shade : source_color = vec3(0.315, 0.375, 0.575);
+uniform vec3 haze : source_color = vec3(0.46, 0.45, 0.59);
 uniform vec3 sun_direction = vec3(0.546, 0.616, 0.567);
 
 varying vec3 world_normal;
-varying vec3 at;
 
 void vertex() {
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	float lit = smoothstep(0.35, 0.55, dot(normalize(world_normal), sun_direction));
-	float speck = texture(valley_noise, vec2(atan(at.x, at.z) * 2.2, at.y * 0.012)).g;
-	vec3 colour = mix(rock_near, rock_far, COLOR.r);
-	float snow = smoothstep(0.28, 0.42, COLOR.g + (speck - 0.5) * 0.5);
-	colour = mix(colour, mix(snow_shade, snow_lit, lit), snow);
-	ALBEDO = mix(colour, haze, max(1.0 - smoothstep(0.02, 0.6, COLOR.g), 0.0) * mix(0.55, 0.85, COLOR.r) + COLOR.r * 0.15);
+	float facing = dot(normalize(world_normal), sun_direction);
+	float lit = smoothstep(0.42, 0.62, facing) * 0.85 + smoothstep(0.05, 0.45, facing) * 0.15;
+	float soft = clamp(fwidth(COLOR.b), 0.004, 0.2);
+	vec3 colour = mix(mix(rock_shade, rock_lit, lit), mix(snow_shade, snow_lit, lit), smoothstep(0.5 - soft, 0.5 + soft, COLOR.b));
+	colour *= mix(0.975, 1.025, COLOR.a);
+	// Air between: more of it far off and low down.
+	float air = mix(0.20, 0.56, COLOR.r) + (1.0 - smoothstep(0.0, 0.65, COLOR.g)) * mix(0.55, 0.36, COLOR.r);
+	ALBEDO = mix(colour, haze, clamp(air, 0.0, 0.94));
 }

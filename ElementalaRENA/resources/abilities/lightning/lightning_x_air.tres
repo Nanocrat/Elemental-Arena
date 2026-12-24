@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.72, 0.6, 1, 1)
+impact_color = Color(0.72, 0.6, 1, 1)
+tint = Color(0.72, 0.6, 1, 1)
+ability_id = &"x_air"
+display_name = "Too Much to Hold"
+description = "From the air: fold up round the whole storm, and stop holding it."
+cast_animation = &"bend/ua_lightning"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.1
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.55
+damage = 64.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+cast_sound = &"nova"
+ai_min_range = 0.0
+ai_max_range = 0.0
+ai_use_chance = 0.0
+reach = 18.0
+beats = Array[Dictionary]([
+{"t": 0, "do": "armor", "secs": 1.4},
+{"t": 0, "do": "leap", "up": 6},
+{"t": 0.1, "do": "hover", "secs": 1.75},
+{"t": 0.05, "do": "fx", "id": "lightning/overcharge_sparks", "s": 1.6, "f": 0, "u": 1.0, "hold": 0.6},
+{"t": 0.1, "do": "fx", "id": "lightning/ball_orb", "s": 1.6, "f": 0, "u": 1.0, "hold": 0.55},
+{"t": 0.1, "do": "sound", "id": "thunder", "db": -4},
+{"t": 0.7, "do": "fx", "id": "lightning/ultimate_release", "s": 1.2, "f": 0, "u": 0.5},
+{"t": 0.7, "do": "last"},
+{"t": 0.7, "do": "sound", "id": "thunder", "db": 4},
+{"t": 0.7, "do": "shake", "s": 1.0},
+{"t": 0.71, "do": "hit", "dmg": 34, "r": 6.5, "kb": 2, "stun": 0.5, "feel": 2.0, "sound": "thunder"},
+{"t": 0.8, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 0, "up": 25, "kb": 0.6, "stun": 0.16, "sound": "zap", "impact": "lightning/bolt_hit"},
+{"t": 0.8550000000000001, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 120, "up": 10, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 0.91, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": -120, "up": -5, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 0.9650000000000001, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 60, "up": 25, "kb": 0.6, "stun": 0.16, "sound": "zap", "impact": "lightning/bolt_hit"},
+{"t": 1.02, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": -60, "up": 10, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 1.0750000000000002, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 160, "up": -5, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 1.1300000000000001, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": -160, "up": 25, "kb": 0.6, "stun": 0.16, "sound": "zap", "impact": "lightning/bolt_hit"},
+{"t": 1.185, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 90, "up": 10, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 1.24, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": -90, "up": -5, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 1.295, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 20, "up": 25, "kb": 0.6, "stun": 0.16, "sound": "zap", "impact": "lightning/bolt_hit"},
+{"t": 1.35, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": -20, "up": 10, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 1.405, "do": "shot", "dmg": 5, "recipe": "lightning/spark_bolt", "size": 1.3, "speed": 30, "life": 34, "r": 0.55, "u": 1.0, "lead": 0.6, "home": 300, "yaw": 140, "up": -5, "kb": 0.6, "stun": 0.16, "sound": "", "impact": "lightning/bolt_hit"},
+{"t": 0.85, "do": "fx", "id": "lightning/storm_strike", "s": 1.8, "f": 4.5, "x": 0.0, "u": 0, "floor": true},
+{"t": 1.05, "do": "fx", "id": "lightning/storm_strike", "s": 1.8, "f": 1.3905764746872635, "x": 4.2797543233281905, "u": 0, "floor": true},
+{"t": 1.25, "do": "fx", "id": "lightning/storm_strike", "s": 1.8, "f": -3.640576474687263, "x": 2.6450336353161297, "u": 0, "floor": true},
+{"t": 1.4500000000000002, "do": "fx", "id": "lightning/storm_strike", "s": 1.8, "f": -3.6405764746872635, "x": -2.645033635316129, "u": 0, "floor": true},
+{"t": 1.65, "do": "fx", "id": "lightning/storm_strike", "s": 1.8, "f": 1.3905764746872626, "x": -4.279754323328191, "u": 0, "floor": true}
+])

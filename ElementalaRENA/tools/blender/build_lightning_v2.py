@@ -285,7 +285,7 @@ write(O["LF_HairLocks"], hair_w())
 # what still shows inside the shoulder caps when an arm is down is shirt, not skin
 body.data.materials.append(bpy.data.materials["LF_Cloth_Navy"])
 for f in body.data.polygons:
-    if 0.09 < abs(f.center.x) < 0.235 and f.center.z < 1.52:
+    if (0.09 < abs(f.center.x) < 0.235 and f.center.z < 1.52) or (abs(f.center.x) > 0.05 and f.center.z < 1.53 and abs(f.center.x) < 0.235):      # and round the foot of the collar
         f.material_index = 1
 
 # Skin under the clothes is removed, so it can never show through them. Arms (from inside the cap) and neck stay.

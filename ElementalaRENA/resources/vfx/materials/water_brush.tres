@@ -7,15 +7,15 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_5mae1")
-shader_parameter/clear_view = null
-shader_parameter/clear_margin = null
-shader_parameter/clear_self_margin = null
+shader_parameter/clear_view = 1.0
+shader_parameter/clear_margin = 0.4
+shader_parameter/clear_self_margin = 0.2
 shader_parameter/ramp = ExtResource("2_gaf4q")
 shader_parameter/backing = Color(0.01, 0.05, 0.2, 0.7)
 shader_parameter/backing_width = null
 shader_parameter/halo = Color(0.15, 0.55, 1, 1)
-shader_parameter/halo_strength = 0.3
-shader_parameter/hot_boost = 1.25
+shader_parameter/halo_strength = 0.15
+shader_parameter/hot_boost = 1.1125
 shader_parameter/opacity = null
 shader_parameter/edge_soft = null
 shader_parameter/heat_shift = null

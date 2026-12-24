@@ -385,20 +385,20 @@ static func _teardrop(base: Vector2, width: float, height: float, lean: float) -
 ## Picks a glyph for an ability from what it does (its definition type).
 static var _icons: Dictionary = {}
 
-## The painted icon for an ability (assets/ui/icons/<resource name>.png), or null if it has none.
+## The painted icon for an ability (assets/ui/icons/<element>/<resource name>.png), or null if it has none.
 static func icon_for(ability: AbilityDefinition) -> Texture2D:
 	if ability == null or ability.resource_path.is_empty():
 		return null
 	var key := ability.resource_path.get_file().get_basename()
 	if not _icons.has(key):
-		var path := "res://assets/ui/icons/%s.png" % key
+		var path := "res://assets/ui/icons/%s/%s.png" % [key.get_slice("_", 0), key]
 		_icons[key] = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	return _icons[key]
 
 static func glyph_for(ability: AbilityDefinition) -> StringName:
 	if ability == null:
 		return &"none"
-	if ability is UltimateDefinition:
+	if ability is UltimateDefinition or ability.ability_id == AbilityController.ULTIMATE_ID:
 		return &"ultimate"
 	if ability is FlameStreamDefinition:
 		return &"stream"

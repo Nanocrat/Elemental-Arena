@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DuelMoveset" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_moveset.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_duel_heavy.tres" id="2_move"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_duel_rise.tres" id="3_move"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_duel_finisher.tres" id="4_move"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_duel_return.tres" id="5_move"]
+[ext_resource type="Resource" path="res://resources/abilities/steel/steel_duel_answer.tres" id="steel_duel_answer"]
+
+[resource]
+script = ExtResource("1_script")
+heavy = ExtResource("2_move")
+rise = ExtResource("3_move")
+finisher = ExtResource("4_move")
+give_back = ExtResource("5_move")
+answer = ExtResource("steel_duel_answer")

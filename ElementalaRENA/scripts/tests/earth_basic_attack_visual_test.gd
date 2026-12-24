@@ -2,9 +2,9 @@ extends Node3D
 
 const ARENA_SCENE: PackedScene = preload("res://scenes/arenas/test_arena.tscn")
 const EARTH_ATTACKS: Array[EarthAttackDefinition] = [
-	preload("res://resources/abilities/earth_basic_attack_1.tres"),
-	preload("res://resources/abilities/earth_basic_attack_2.tres"),
-	preload("res://resources/abilities/earth_basic_attack_3.tres")
+	preload("res://resources/abilities/earth/earth_basic_attack_1.tres"),
+	preload("res://resources/abilities/earth/earth_basic_attack_2.tres"),
+	preload("res://resources/abilities/earth/earth_basic_attack_3.tres")
 ]
 
 func _ready() -> void:

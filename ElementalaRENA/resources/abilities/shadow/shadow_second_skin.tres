@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"c"
+display_name = "Second Skin"
+description = "Step backward out of your own shape. It stands there a moment, then bursts; by then you are hard to see."
+cast_animation = &"bend/sh_skin"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.42
+cooldown_seconds = 15.0
+urgent = true
+cast_sound = &"shadow_whoosh"
+reach = 5.0
+damage = 17.0
+ai_min_range = 0.0
+ai_max_range = 6.0
+ai_use_chance = 0.16
+beats = Array[Dictionary]([
+{"t": 0.14, "do": "decoy", "secs": 1.2},
+{"t": 0.14, "do": "shot", "dmg": 1, "speed": 0.1, "life": 0.001, "lead": 0, "stay": 1.15, "r": 0.05, "burst": 3.0, "burst_dmg": 17, "burst_fx": "shadow/burst", "burst_sound": "shadow_impact", "kb": 6, "ku": 4, "stun": 0.45, "blind": 0.8},
+{"t": 0.16, "do": "fade", "secs": 2.2},
+{"t": 0.16, "do": "leap", "dir": "back", "ahead": 10, "up": 3.5},
+{"t": 0.16, "do": "fx", "id": "shadow/puff", "s": 1.8, "f": 0, "u": 0.9}
+])

@@ -31,12 +31,16 @@ func _test_ui_kit() -> void:
 	plate.accent = UiKit.menu_accent(1)
 	_check(plate.accent == UiKit.MENU_ACCENTS[1] and plate.text == "TEST", "a plate keeps its text and new accent")
 	plate.free()
-	_check(UiKit.plate_fill(UiKit.menu_accent(3)).get_luminance() < 0.4, "Air's pale accent gets a dark plate behind white text")
+	for id in MatchSettings.ELEMENT_IDS:
+		var pigment := InkKit.pigment(id)
+		var gap := absf(pigment.get_luminance() - InkKit.lettering_on(pigment).get_luminance())
+		_check(gap > 0.3, "words stand out on %s's stroke (%.2f)" % [id, gap])
 	var panel := UiKit.facet_panel()
 	_check(panel is PanelContainer, "facet_panel builds a panel")
 	panel.free()
 
 func _test_flow() -> void:
+	MatchSettings.last_setup = {}   # no "Play again" in the list
 	MatchSettings.player_element = 0
 	# No name yet: the first-launch prompt asks for one.
 	var saved_name := MatchSettings.player_name
@@ -56,22 +60,22 @@ func _test_flow() -> void:
 	var entries := (_all(menu, PlateButton)
 		.filter(func(b: Node) -> bool: return (b as Control).is_visible_in_tree())
 		.map(func(b: Node) -> String: return (b as Button).text))
-	_check(entries == ["PLAY", "PLAY ONLINE", "TRAINING", "SETTINGS", "CREDITS", "QUIT"], "main menu lists Play, Play Online, Training, Settings, Credits, Quit %s" % str(entries))
-	_check(_focused(menu) == "PLAY", "PLAY has focus on open")
-	_press_focused(menu)  # PLAY
+	_check(entries == ["Play", "Play online", "Training", "Settings", "Credits", "Quit"], "main menu lists Play, Play Online, Training, Settings, Credits, Quit %s" % str(entries))
+	_check(_focused(menu) == "Play", "Play has focus on open")
+	_press_focused(menu)  # Play
 	await _frames(2)
-	_check(menu.screen == MainMenu.Screen.SELECT, "PLAY opens element select")
+	_check(menu.screen == MainMenu.Screen.SELECT, "Play opens element select")
 	var select := _all(menu, ElementSelectScreen)[0] as ElementSelectScreen
 	_check(select.plate_count() == MatchSettings.ELEMENT_IDS.size(), "one element tile per fighter (%d)" % select.plate_count())
-	_check(_focused(menu) == "FIRE", "the selected element's tile has focus")
+	_check(_focused(menu) == "Fire", "the selected element's tile has focus")
 	_key(KEY_RIGHT)
 	await _frames(2)
-	_check(MatchSettings.player_element == 1 and select.accent == UiKit.menu_accent(1), "moving right selects Water and recolours the screen")
+	_check(MatchSettings.player_element == 1 and select.accent == InkKit.pigment(&"water"), "moving right selects Water and recolours the screen")
 	var names := select.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text)
 	_check(names.has("Water") and names.has("Flow. Turn. Drown."), "the detail panel shows Water")
 	select.tile(3).mouse_entered.emit()
 	await _frames(2)
-	_check(MatchSettings.player_element == 1 and _focused(menu) != "AIR", "hovering another tile doesn't change the pick or take focus")
+	_check(MatchSettings.player_element == 1 and _focused(menu) != "Air", "hovering another tile doesn't change the pick or take focus")
 	select.tile(4).pressed.emit()
 	await _frames(2)
 	_check(MatchSettings.player_element == 4, "clicking an element tile selects it")
@@ -80,19 +84,8 @@ func _test_flow() -> void:
 		select.tile(index).mouse_entered.emit()
 	await _frames(2)
 	_check(MatchSettings.player_element == 4, "sweeping the mouse across every tile keeps the clicked fighter")
-	var stage := menu.get("_stage") as ShowcaseStage
-	var valley := stage.get("_valley") as Node3D
-	_check(not (valley.get_node("Verdant") as VerdantValleyBuilder).flood.is_physics_processing() and not valley.get_node("Sun").is_processing(),
-		"no floods in the menu and the sun stands still")
-	var fighters: Array = menu.get("_fighters")
-	_check(int(menu.get("_shown")) == 4 and (fighters[4] as Node3D).visible and not (fighters[3] as Node3D).visible, "only the chosen fighter stands on the stage")
-	_check(stage.current_arena() == &"valley", "Lightning's stage is in the valley (the storm on the meadow)")
-	select.select(0, false)
-	await _frames(2)
-	_check(stage.current_arena() == &"caldera", "Fire's stage is the Cinder Caldera")
 	select.select(1, false)
 	await _frames(2)
-	_check(stage.current_arena() == &"harbor", "Water's stage is the Frostbound Harbour")
 	var splash := select.splash()
 	_check(splash.is_visible_in_tree() and splash.index == 1, "the splash shows the chosen fighter (Water)")
 	_check(splash.hero().texture != null and splash.hero().texture.resource_path.ends_with("splash/water.png"), "with Water's splash art")
@@ -108,23 +101,13 @@ func _test_flow() -> void:
 	select.select(2, false)
 	await _frames(2)
 	_check(splash.index == 2 and splash.hero().texture.resource_path.ends_with("splash/earth.png"), "picking Earth swaps the splash art")
-	# Alternate colours (owner 2026-12-19): one swatch per colour; splash, cards and 3D fighter follow.
+	# Alternate colours (owner 2026-12-19): one swatch per colour; the splash follows.
 	_check(select.swatches().size() == 4 and select.swatches()[0].is_chosen(), "four colour swatches, the first picked")
 	select.swatches()[2].pressed.emit()
 	await _frames(2)
 	_check(MatchSettings.player_palette == 2 and select.swatches()[2].is_chosen() and not select.swatches()[0].is_chosen(), "clicking a swatch picks that colour")
-	_check(splash.hero().texture.resource_path.ends_with("splash/earth_alt2.png") and select.tile(2).art().resource_path.ends_with("splash/earth_alt2.png"),
-		"the splash and the card show that colour")
-	var earth_rig := (fighters[2] as Node).get_node("VisualRig") as PlayerAnimationController
-	var earth := load("res://resources/elements/earth.tres") as ElementDefinition
-	var cloth: Color = earth.alt_palettes[1]["EF_Cloth_Forest"]
-	var worn := earth_rig.find_children("*", "MeshInstance3D", true, false).any(func(mesh: MeshInstance3D) -> bool:
-		for surface in range(mesh.get_surface_override_material_count()):
-			var toon := mesh.get_surface_override_material(surface) as ShaderMaterial
-			if toon != null and toon.get_shader_parameter("albedo") == cloth:
-				return true
-		return false)
-	_check(earth_rig.palette == 2 and worn, "the 3D fighter wears it (tunic recoloured)")
+	_check(splash.hero().texture.resource_path.ends_with("splash/earth_alt2.png"),
+		"the splash shows that colour")
 	select.select(1, false)
 	await _frames(2)
 	_check(MatchSettings.player_palette == 2 and splash.hero().texture.resource_path.ends_with("splash/water_alt2.png"), "the colour carries over to the next fighter")
@@ -140,17 +123,17 @@ func _test_flow() -> void:
 	select.confirmed.emit()
 	await _frames(2)
 	var setup := _all(menu, MatchSetupScreen)[0] as MatchSetupScreen
-	_check(menu.screen == MainMenu.Screen.SETUP and setup.visible, "SELECT opens match setup")
-	_check(_focused(menu) == "MODE", "the Mode picker has focus offline")
+	_check(menu.screen == MainMenu.Screen.SETUP and setup.visible, "Begin opens match setup")
+	_check(_focused(menu) == "Duel", "the current mode has focus offline")
 	_check(MatchSettings.game_mode == MatchSettings.GameMode.DUEL, "the mode starts as Duel")
-	_key(KEY_RIGHT)
-	_check(MatchSettings.game_mode == MatchSettings.GameMode.FFA, "right on Mode picks Free-for-all")
+	_key(KEY_DOWN)
+	_check(MatchSettings.game_mode == MatchSettings.GameMode.FFA, "down the list picks Free-for-all")
 	setup.select_map(2)
 	_check(MatchSettings.map_index == 2, "free-for-all can be played on any map")
-	_key(KEY_LEFT)
-	_check(MatchSettings.game_mode == MatchSettings.GameMode.DUEL, "left goes back to Duel")
-	_key(KEY_DOWN)
-	_check(_focused(menu) == "RIVAL", "down moves to the Rival picker")
+	_key(KEY_UP)
+	_check(MatchSettings.game_mode == MatchSettings.GameMode.DUEL, "up goes back to Duel")
+	_key(KEY_RIGHT)
+	_check(_focused(menu) == "Rival", "right moves over to the Rival picker")
 	var rival := MatchSettings.rival_element
 	_key(KEY_RIGHT)
 	_check(MatchSettings.rival_element == rival + 1, "right on Rival changes the rival")
@@ -165,35 +148,55 @@ func _test_flow() -> void:
 	# PLAY ONLINE: Host / Join first, then (host) setup → select → lobby.
 	menu.call("_show", MainMenu.Screen.MAIN)
 	await _frames(2)
-	var online_button := _all(menu, PlateButton).filter(func(b: Node) -> bool: return (b as Button).text == "PLAY ONLINE")[0] as PlateButton
+	var online_button := _all(menu, PlateButton).filter(func(b: Node) -> bool: return (b as Button).text == "Play online")[0] as PlateButton
 	online_button.pressed.emit()
 	await _frames(2)
 	var connect := _all(menu, OnlineConnectPanel)[0] as OnlineConnectPanel
-	_check(connect.visible and connect.step == OnlineConnectPanel.Step.CHOICE and _focused(menu) == "HOST A MATCH", "PLAY ONLINE asks Host or Join")
+	_check(connect.visible and connect.step == OnlineConnectPanel.Step.CHOICE and _focused(menu) == "Host a match", "Play online asks Host or Join")
 	connect.hosted.emit()
 	await _frames(2)
-	_check(menu.screen == MainMenu.Screen.SETUP and not (_all(setup, MatchSetupScreen.Picker)[0] as Control).visible and _focused(menu) == "LENGTH",
+	_check(menu.screen == MainMenu.Screen.SETUP and not (setup.get("_rival") as Control).visible and _focused(menu) == "Length",
 		"hosting opens match setup (online: no Rival or Difficulty)")
 	setup.fight.emit()
 	await _frames(2)
-	_check(menu.screen == MainMenu.Screen.SELECT, "the host's CONTINUE goes on to element select")
+	_check(menu.screen == MainMenu.Screen.SELECT, "the host's Next goes on to element select")
 	select.confirmed.emit()
 	await _frames(2)
 	var lobby := _all(menu, OnlineLobbyPanel)[0] as OnlineLobbyPanel
 	_check(lobby.visible, "picking a fighter opens the lobby room")
 	lobby.change_fighter.emit()
 	await _frames(2)
-	_check(menu.screen == MainMenu.Screen.SELECT and not lobby.visible, "CHANGE FIGHTER goes back to element select")
+	_check(menu.screen == MainMenu.Screen.SELECT and not lobby.is_open, "Change fighter goes back to element select")
 	connect.joined.emit()
 	await _frames(2)
 	_check(menu.screen == MainMenu.Screen.SELECT, "joining goes straight to element select")
 	menu.set("_online_mode", false)
 	menu.call("_show", MainMenu.Screen.CREDITS)
 	await _frames(2)
-	_check(_focused(menu) == "BACK", "credits opens with Back focused")
+	_check(_focused(menu) == "Back", "credits opens with Back focused")
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	_check(menu.screen == MainMenu.Screen.MAIN and _focused(menu) == "CREDITS", "Esc on credits returns to the main menu on Credits")
+	_check(menu.screen == MainMenu.Screen.MAIN and _focused(menu) == "Credits", "Esc on credits returns to the main menu on Credits")
+	menu.queue_free()
+	await _frames(2)
+	await _test_after_match()
+
+## "Change map" after a match opens the menu on match setup, once; "Play again" brings back the last setup.
+func _test_after_match() -> void:
+	MatchSettings.menu_opens_at = MainMenu.Screen.SETUP
+	var kept := MatchSettings.last_setup
+	MatchSettings.last_setup = {"player_element": 3, "map_index": 2, "game_mode": 1}
+	var menu := MAIN_MENU.instantiate() as MainMenu
+	add_child(menu)
+	await _frames(2)
+	_check(menu.screen == MainMenu.Screen.SETUP and MatchSettings.menu_opens_at == MainMenu.Screen.MAIN, "Change map lands on match setup, only that once")
+	menu.call("_show", MainMenu.Screen.MAIN)
+	await _frames(2)
+	_check(_all(menu, PlateButton).any(func(b: Node) -> bool: return (b as Button).text == "Play again" and (b as Control).is_visible_in_tree()), "Play again shows once there is a last match")
+	MatchSettings.restore_setup()
+	_check(MatchSettings.player_element == 3 and MatchSettings.map_index == 2 and MatchSettings.game_mode == MatchSettings.GameMode.FFA, "and brings back its setup")
+	MatchSettings.last_setup = kept
+	MatchSettings.game_mode = MatchSettings.GameMode.DUEL
 	menu.queue_free()
 	await _frames(2)
 

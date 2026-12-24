@@ -1,7 +1,7 @@
 class_name VfxRecipe
 extends Resource
 ## An effect as data: a stack of VfxLayers played together by VfxPlayer (see
-## docs/superpowers/specs/2026-12-22-vfx-revamp-design.md §4 for the layer recipe). Saved under
+## Documentation/10 - Plans and Specs/specs/2026-12-22-vfx-revamp-design.md §4 for the layer recipe). Saved under
 ## resources/vfx/<element>/<name>.tres; `id` is that path without the extension ("fire/fireball").
 
 @export var id: StringName = &""

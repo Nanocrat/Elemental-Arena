@@ -1,11 +1,11 @@
-"""Paints the ability icons (assets/ui/icons/<ability resource name>.png).
+"""Paints the ability icons (assets/ui/icons/<element>/<ability resource name>.png).
 
 Each icon is a bold symbol of what the ability does, drawn from simple vector motifs (flames,
 waves, rocks, wind, bolts...) and finished in the game's toon look: a bright gradient fill from
 near-white to the element's colour, a dark ink outline, a soft inner shade and an element glow.
 Backgrounds are transparent; the HUD draws the slot frame. All designs are original.
 
-Run:  python tools/generate_ability_icons.py [element ...]   (needs Pillow; no element = all)
+Run:  python tools/generate_ability_icons.py [element or icon ...]   (needs Pillow; no element = all)
 """
 
 import math
@@ -779,14 +779,473 @@ def steel_forge_wheel(i):
     i.a.polygon(star(0.0, 0.0, 0.28, 0.12, 4, 0.0), fill=255)
 
 
+# ------------------------------------------------------------------ signature moves (D89)
+
+
+def fire_paper_sun(i):
+    # A small sun struck into the air, its bounces behind it.
+    i.m.ellipse([P(-0.02, -0.92), P(0.86, -0.04)], fill=255)
+    i.c.ellipse([P(0.2, -0.7), P(0.64, -0.26)], fill=255)
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + 0.2
+        i.a.polygon(taper([(0.42 + math.cos(a) * 0.5, -0.48 + math.sin(a) * 0.5), (0.42 + math.cos(a) * 0.74, -0.48 + math.sin(a) * 0.74)], 0.15, 0.0), fill=255)
+    i.m.polygon(taper(bezier((-0.95, 0.75), (-0.8, 0.0), (-0.45, 0.0), (-0.32, 0.72)), 0.05, 0.13), fill=255)
+    i.m.polygon(taper(bezier((-0.32, 0.72), (-0.2, 0.0), (0.0, -0.1), (0.2, 0.1)), 0.13, 0.2), fill=255)
+
+
+def water_moon_pool(i):
+    # A crescent moon standing over its pool.
+    i.m.polygon(crescent(0.05, -0.32, 0.6, math.pi * 0.25, math.pi * 1.55, 0.34), fill=255)
+    for y, w in ((0.5, 0.92), (0.72, 0.66), (0.92, 0.36)):
+        i.a.polygon(taper([(math.cos(0.15 + (math.pi - 0.3) * k / 30) * w, y - 0.1 + math.sin(0.15 + (math.pi - 0.3) * k / 30) * 0.14) for k in range(31)], 0.1, 0.1), fill=255)
+
+
+def earth_stone_rider(i):
+    # A rider low on a slab, dust thrown up behind.
+    figure(i.m, 0.12, -0.2, 0.75)
+    i.m.polygon([P(-0.62, 0.44), P(0.72, 0.28), P(0.98, 0.46), P(0.7, 0.72), P(-0.5, 0.82), P(-0.74, 0.64)], fill=255)
+    for x, y, r in ((-0.86, 0.36, 0.13), (-0.94, 0.72, 0.1), (-0.7, 0.1, 0.09)):
+        i.a.ellipse([P(x - r, y - r), P(x + r, y + r)], fill=255)
+
+
+def air_walk_circle(i):
+    # Three-quarters of a circle round a still figure, ending in an arrow at its back.
+    figure(i.m, 0.0, 0.05, 0.62, 150)
+    i.m.polygon(taper([(math.cos(math.pi * (0.62 + 1.36 * k / 48)) * 0.86, 0.05 + math.sin(math.pi * (0.62 + 1.36 * k / 48)) * 0.86) for k in range(49)], 0.03, 0.2), fill=255)
+    i.a.polygon([P(0.6, -0.02), P(1.08, -0.06), P(0.86, 0.36)], fill=255)
+
+
+def lightning_closed_circuit(i):
+    # A loop of jagged wire closing on a spark.
+    points = []
+    for k in range(15):
+        a = 2 * math.pi * k / 16 - math.pi * 0.4
+        r = 0.9 if k % 2 else 0.68
+        points.append((math.cos(a) * r, math.sin(a) * r))
+    i.m.polygon(taper(points, 0.13, 0.13), fill=255)
+    i.a.polygon(star(0.0, 0.0, 0.44, 0.15, 4, 0.0), fill=255)
+    i.m.ellipse([P(points[0][0] - 0.16, points[0][1] - 0.16), P(points[0][0] + 0.16, points[0][1] + 0.16)], fill=255)
+
+
+def shadow_stitch(i):
+    # A needle through a shadow, its thread looping back out.
+    i.m.ellipse([P(-0.95, 0.42), P(0.75, 0.94)], fill=255)
+    i.a.polygon(taper([(0.86, -0.95), (-0.2, 0.72)], 0.2, 0.0), fill=255)
+    i.c.polygon(taper([(0.76, -0.79), (0.62, -0.57)], 0.05, 0.05), fill=255)
+    i.m.polygon(taper(bezier((0.68, -0.68), (-0.2, -1.1), (-1.1, -0.4), (-0.35, 0.05)) + bezier((-0.35, 0.05), (0.1, 0.3), (-0.5, 0.35), (-0.6, 0.6)), 0.09, 0.09), fill=255)
+
+
+def steel_called_home(i):
+    # Standing blades, and the way back they are about to take.
+    for x, s in ((-0.7, 0.62), (-0.1, 0.74), (0.55, 0.86)):
+        throwing_blade(i, x, 0.35, math.pi / 2, s)
+    i.a.polygon(taper(bezier((0.85, -0.35), (0.5, -1.0), (-0.3, -1.0), (-0.66, -0.52)), 0.05, 0.15), fill=255)
+    i.a.polygon([P(-0.92, -0.62), P(-0.42, -0.6), P(-0.8, -0.18)], fill=255)
+
+
+# ------------------------------------------------------------------ the second kit (D90)
+
+
+def uarc(cx, cy, r, a0, a1, n=48, ry=None):
+    """Like arc(), in unit coordinates, for taper()."""
+    ry = r if ry is None else ry
+    return [(cx + math.cos(a0 + (a1 - a0) * i / n) * r, cy + math.sin(a0 + (a1 - a0) * i / n) * ry) for i in range(n + 1)]
+
+
+def mirrored(points):
+    return [(2 * C - x, y) for (x, y) in points]
+
+
+def arrow(d, x0, y0, x1, y1, w=0.16, head=0.3):
+    a = math.atan2(y1 - y0, x1 - x0)
+    bx, by = x1 - math.cos(a) * head, y1 - math.sin(a) * head
+    d.polygon(taper([(x0, y0), (bx, by)], w * 0.5, w), fill=255)
+    d.polygon([P(x1, y1), P(bx - math.sin(a) * head * 0.7, by + math.cos(a) * head * 0.7), P(bx + math.sin(a) * head * 0.7, by - math.cos(a) * head * 0.7)], fill=255)
+
+
+def hand(d, x, y, s, angle=0.0, spread=1.0):
+    """An open hand from the wrist at (x, y), fingers along -y turned by `angle`."""
+    def put(points):
+        return [(x + (px * math.cos(angle) - py * math.sin(angle)) * s, y + (px * math.sin(angle) + py * math.cos(angle)) * s) for (px, py) in points]
+    d.polygon([P(*q) for q in put([(-0.2, 0.1), (-0.3, -0.42), (0.3, -0.42), (0.2, 0.1)])], fill=255)
+    for k, length in enumerate((0.5, 0.62, 0.58, 0.44)):
+        fx = -0.24 + 0.16 * k
+        d.polygon(taper(put([(fx, -0.36), (fx + (k - 1.5) * 0.09 * spread, -0.42 - length)]), 0.15 * s, 0.09 * s), fill=255)
+    d.polygon(taper(put([(0.22, -0.12), (0.52, -0.44)]), 0.17 * s, 0.1 * s), fill=255)
+
+
+def feather(d, cut, x, y, angle, s):
+    tip = (x + math.cos(angle) * s, y + math.sin(angle) * s)
+    side = (math.cos(angle + math.pi / 2) * s * 0.26, math.sin(angle + math.pi / 2) * s * 0.26)
+    mid = ((x + tip[0]) / 2, (y + tip[1]) / 2)
+    left = bezier((x, y), (mid[0] + side[0], mid[1] + side[1]), (mid[0] + side[0], mid[1] + side[1]), tip)
+    right = bezier(tip, (mid[0] - side[0], mid[1] - side[1]), (mid[0] - side[0], mid[1] - side[1]), (x, y))
+    d.polygon([P(*q) for q in left + right], fill=255)
+    cut.polygon(taper([(x, y), mid], 0.045, 0.02), fill=255)
+
+
+def crane(d, x, y, s):
+    for shape in ([(0, 0.12), (-0.95, -0.55), (-0.25, -0.15)], [(0, 0.12), (0.95, -0.55), (0.25, -0.15)], [(-0.16, 0.0), (0, 0.42), (0.16, 0.0)], [(-0.07, 0.0), (0.0, -0.75), (0.07, 0.0)], [(-0.04, -0.72), (0.0, -0.62), (0.24, -0.58)]):
+        d.polygon([P(x + a * s, y + b * s) for a, b in shape], fill=255)
+
+
+def fire_ember_rush(i):
+    for k, (y, r) in enumerate(((-0.55, 0.2), (0.0, 0.3), (0.55, 0.2))):
+        i.m.polygon(flame_at(0.35 - 0.12 * abs(k - 1), y, r, 1.05, math.pi), fill=255)
+        i.a.polygon(star(0.55 - 0.12 * abs(k - 1), y, r * 1.1, r * 0.45, 5, 0.3), fill=255)
+
+
+def fire_coal_step(i):
+    for x, y, s in ((-0.55, 0.5, 0.75), (0.35, -0.2, 1.0)):
+        i.m.ellipse([P(x - 0.2 * s, y - 0.42 * s), P(x + 0.2 * s, y + 0.12 * s)], fill=255)
+        i.m.ellipse([P(x - 0.14 * s, y + 0.18 * s), P(x + 0.14 * s, y + 0.46 * s)], fill=255)
+        i.a.polygon(flame(x, y - 0.42 * s, 0.17 * s, 0.5 * s, 0.1), fill=255)
+
+
+def fire_kiln(i):
+    ring(i.m, 0.0, 0.0, 0.92, 0.17)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        arrow(i.m, math.cos(a) * 0.78, math.sin(a) * 0.78, math.cos(a) * 0.36, math.sin(a) * 0.36, 0.14, 0.2)
+    i.a.polygon(flame(0.0, 0.12, 0.2, 0.42), fill=255)
+
+
+def fire_backdraft(i):
+    for y in (-0.6, 0.0, 0.6):
+        i.a.polygon(taper(bezier((-0.95, y * 1.3), (-0.6, y), (-0.45, y * 0.5), (-0.2, y * 0.2)), 0.05, 0.14), fill=255)
+    for angle, h in ((-0.55, 0.85), (0.0, 1.15), (0.55, 0.85)):
+        i.m.polygon(flame_at(-0.05, 0.0, 0.24, h, angle), fill=255)
+
+
+def fire_comet_kick(i):
+    i.m.polygon(flame_at(0.3, 0.3, 0.42, 1.45, math.pi * 1.25), fill=255)
+    i.a.polygon(star(0.36, 0.36, 0.34, 0.2, 7), fill=255)
+    for x, y in ((0.75, -0.35), (-0.35, 0.75)):
+        i.m.polygon(flame_at(x, y, 0.13, 0.5, math.pi * 1.25), fill=255)
+
+
+def fire_phoenix_descent(i):
+    for k in range(4):
+        wing = taper(bezier((0.05, -0.05 + 0.1 * k), (0.4, -0.5 + 0.2 * k), (0.75, -0.75 + 0.3 * k), (1.0 - 0.1 * k, -0.95 + 0.42 * k)), 0.24, 0.02)
+        i.m.polygon(wing, fill=255)
+        i.m.polygon(mirrored(wing), fill=255)
+    i.a.polygon(flame_at(0.0, 0.2, 0.18, 0.75, math.pi / 2), fill=255)
+    i.a.polygon(star(0.0, -0.2, 0.24, 0.12, 5, -math.pi / 2), fill=255)
+
+
+def water_undertow(i):
+    wave_crest(i.m, 0.05, -0.15, 0.85, i.c)
+    i.a.polygon(taper(bezier((0.85, 0.62), (0.3, 0.95), (-0.3, 0.95), (-0.62, 0.72)), 0.06, 0.15), fill=255)
+    i.a.polygon([P(-0.92, 0.6), P(-0.5, 0.45), P(-0.55, 0.92)], fill=255)
+
+
+def water_slipstream(i):
+    wave_crest(i.m, 0.1, 0.25, 0.9, i.c)
+    speed_lines(i.a, -0.95, -0.2, (-0.75, -0.5, -0.25))
+    arrow(i.a, 0.0, -0.45, 0.75, -0.8, 0.13, 0.26)
+
+
+def water_needle_rain(i):
+    for x, y, s in ((-0.7, -0.45, 0.8), (-0.35, 0.2, 1.0), (0.05, -0.35, 1.15), (0.42, 0.25, 1.0), (0.75, -0.4, 0.8)):
+        i.m.polygon([P(x - 0.11 * s, y - 0.45 * s), P(x + 0.11 * s, y - 0.45 * s), P(x, y + 0.55 * s)], fill=255)
+    i.a.polygon(taper(uarc(0.0, 0.88, 0.8, math.pi, math.pi * 2, ry=0.12), 0.07, 0.07), fill=255)
+
+
+def water_mirror_of_ice(i):
+    i.m.polygon([P(-0.55, -0.7), P(0.0, -0.98), P(0.55, -0.7), P(0.62, 0.5), P(0.0, 0.95), P(-0.62, 0.5)], fill=255)
+    i.c.polygon(taper([(-0.3, -0.4), (0.12, -0.72)], 0.06, 0.06), fill=255)
+    i.c.polygon(taper([(-0.32, 0.0), (0.36, -0.52)], 0.09, 0.09), fill=255)
+    i.a.polygon(taper([(-0.98, 0.75), (0.0, 0.2), (0.95, 0.75)], 0.07, 0.13), fill=255)
+    i.a.polygon([P(0.98, 0.92), P(0.62, 0.8), P(0.9, 0.5)], fill=255)
+
+
+def water_glacier_lance(i):
+    i.m.polygon([P(0.95, -0.95), P(0.45, -0.1), P(-0.78, 0.92), P(-0.92, 0.78), P(0.1, -0.45)], fill=255)
+    i.c.polygon(taper([(0.7, -0.7), (-0.5, 0.5)], 0.05, 0.02), fill=255)
+    for x, y in ((-0.5, -0.45), (0.45, 0.5)):
+        snowflake(i.a, x, y, 0.3, 0.07)
+
+
+def water_ninth_wave(i):
+    for k, (x, y, s) in enumerate(((-0.35, -0.42, 0.55), (-0.1, 0.0, 0.7), (0.1, 0.42, 0.85))):
+        wave_crest(i.m if k != 1 else i.a, x, y, s, i.c)
+
+
+def earth_monolith(i):
+    i.m.polygon([P(-0.36, 0.6), P(-0.3, -0.75), P(0.05, -0.98), P(0.34, -0.66), P(0.4, 0.6)], fill=255)
+    crack(i.c, [(0.05, -0.8), (-0.08, -0.35), (0.1, 0.0), (-0.05, 0.4)], 0.06)
+    for k, x in enumerate((-0.72, -0.42, 0.46, 0.76)):
+        i.a.polygon(rock(x, 0.74, 0.22, k + 3), fill=255)
+
+
+def earth_mole_road(i):
+    i.m.polygon(taper(bezier((-0.9, -0.1), (-0.6, 0.95), (0.3, 0.95), (0.42, 0.0)), 0.16, 0.3), fill=255)
+    i.m.polygon([P(0.42, -0.75), P(0.05, 0.05), P(0.8, 0.05)], fill=255)
+    for k, (x, y) in enumerate(((-0.05, -0.45), (0.85, -0.5), (0.1, -0.85), (0.75, -0.9))):
+        i.a.polygon(rock(x, y, 0.13, k + 9), fill=255)
+
+
+def earth_quake_drum(i):
+    for k, r in enumerate((0.95, 0.66, 0.36)):
+        i.m.polygon(taper(uarc(0.0, 0.35, r, 0, math.pi * 2, ry=r * 0.45), 0.1, 0.1), fill=255)
+    arrow(i.a, 0.0, -0.95, 0.0, 0.3, 0.26, 0.38)
+
+
+def earth_iron_bark(i):
+    i.m.polygon(shield_shape(0.0, 0.0, 0.92), fill=255)
+    for path in ([(-0.7, -0.25), (-0.1, -0.1), (0.2, -0.8)], [(-0.1, -0.1), (0.05, 0.85)], [(-0.02, 0.35), (0.6, 0.05)], [(-0.05, 0.3), (-0.55, 0.35)]):
+        crack(i.c, path, 0.07)
+    i.a.polygon(rock(0.0, -0.05, 0.2, 5), fill=255)
+
+
+def earth_grindstone(i):
+    ring(i.m, 0.1, -0.1, 0.72, 0.5)
+    for k in range(8):
+        a = k * math.pi / 4
+        i.c.polygon(taper([(0.1 + math.cos(a) * 0.36, -0.1 + math.sin(a) * 0.36), (0.1 + math.cos(a + 0.25) * 0.66, -0.1 + math.sin(a + 0.25) * 0.66)], 0.045, 0.045), fill=255)
+    speed_lines(i.a, -0.95, -0.35, (0.6, 0.8))
+    i.a.polygon(taper([(-0.3, 0.82), (0.95, 0.82)], 0.1, 0.1), fill=255)
+
+
+def earth_mountains_hands(i):
+    hand(i.m, -0.78, 0.55, 0.95, math.pi / 5)
+    hand(i.m, 0.78, 0.55, 0.95, -math.pi / 5)
+    i.a.polygon(star(0.0, -0.45, 0.36, 0.14, 8), fill=255)
+    i.a.polygon(taper([(-0.95, 0.85), (0.95, 0.85)], 0.14, 0.14), fill=255)
+
+
+def air_wind_plate(i):
+    ring(i.m, 0.15, 0.0, 0.72, 0.16)
+    swirl(i.a, 0.15, 0.0, 0.5, 3, 0.16, 0.8)
+    speed_lines(i.m, -0.98, -0.62, (-0.35, 0.0, 0.35))
+
+
+def air_thermal(i):
+    for x, s in ((-0.5, 0.75), (0.5, 0.75)):
+        i.m.polygon(taper(bezier((x, 0.95), (x - 0.35, 0.4), (x + 0.35, 0.0), (x, -0.45)), 0.2, 0.06), fill=255)
+    arrow(i.a, 0.0, 0.8, 0.0, -0.95, 0.2, 0.42)
+
+
+def air_bell_jar(i):
+    i.m.polygon(taper([(-0.72, 0.7), (-0.72, -0.1), (-0.5, -0.62), (0.0, -0.82), (0.5, -0.62), (0.72, -0.1), (0.72, 0.7)], 0.13, 0.13), fill=255)
+    i.m.polygon(taper([(-0.92, 0.8), (0.92, 0.8)], 0.18, 0.18), fill=255)
+    tornado(i.a, 0.0, 0.05, 0.5, 5)
+
+
+def air_tailwind(i):
+    arrow(i.a, -0.05, -0.45, -0.95, -0.45, 0.2, 0.4)
+    for y in (0.1, 0.42, 0.74):
+        i.m.polygon(taper(bezier((-0.7, y), (0.0, y - 0.15), (0.4, y + 0.15), (0.95, y - 0.05)), 0.06, 0.2), fill=255)
+    i.m.polygon(taper(uarc(0.45, -0.5, 0.3, math.pi * 0.6, math.pi * 2.3), 0.1, 0.05), fill=255)
+
+
+def air_needle_of_wind(i):
+    i.m.polygon(taper([(-0.95, 0.95), (0.95, -0.95)], 0.22, 0.0), fill=255)
+    for t, r in ((-0.35, 0.36), (0.05, 0.27), (0.4, 0.18)):
+        i.a.polygon(taper(uarc(t, -t, r, -0.4, math.pi * 1.35), 0.09, 0.03), fill=255)
+
+
+def air_thousand_cranes(i):
+    crane(i.m, 0.1, 0.2, 0.85)
+    crane(i.a, -0.6, -0.6, 0.36)
+    crane(i.a, 0.65, -0.68, 0.3)
+    crane(i.a, -0.65, 0.7, 0.28)
+
+
+def lightning_magnet_pair(i):
+    for x in (-0.75, 0.75):
+        i.m.polygon(taper([(x, -0.85), (x, 0.95)], 0.24, 0.16), fill=255)
+        i.m.ellipse([P(x - 0.2, -0.98), P(x + 0.2, -0.58)], fill=255)
+    i.a.polygon(taper([(-0.62, -0.5), (-0.25, -0.1), (-0.1, -0.5), (0.2, -0.05), (0.32, -0.45), (0.62, -0.15)], 0.13, 0.13), fill=255)
+    arrow(i.a, -0.5, 0.45, -0.05, 0.45, 0.1, 0.2)
+    arrow(i.a, 0.5, 0.45, 0.05, 0.45, 0.1, 0.2)
+
+
+def lightning_flicker(i):
+    for k, x in enumerate((-0.62, -0.2)):
+        i.a.polygon(taper([(x + 0.1, -0.7), (x - 0.14, 0.05), (x + 0.08, 0.02), (x - 0.12, 0.7)], 0.07 + 0.04 * k, 0.03), fill=255)
+    i.m.polygon(bolt_shape(0.42, 0.0, 0.9), fill=255)
+
+
+def lightning_stormcage(i):
+    for k in range(5):
+        x = -0.8 + 0.4 * k
+        i.m.polygon(taper([(x, -0.62 - 0.22 * math.sin(math.pi * k / 4)), (x, 0.8)], 0.14, 0.1), fill=255)
+    i.a.polygon(taper([(-0.9, -0.2), (-0.55, -0.42), (-0.25, -0.1), (0.1, -0.4), (0.45, -0.1), (0.9, -0.35)], 0.12, 0.12), fill=255)
+    i.a.polygon(taper([(-0.9, 0.42), (-0.5, 0.2), (-0.15, 0.5), (0.25, 0.2), (0.55, 0.5), (0.9, 0.25)], 0.12, 0.12), fill=255)
+
+
+def lightning_double_time(i):
+    ring(i.m, 0.0, 0.0, 0.92, 0.16)
+    i.m.polygon(taper([(0.0, 0.0), (0.0, -0.62)], 0.14, 0.07), fill=255)
+    i.m.polygon(taper([(0.0, 0.0), (0.42, 0.26)], 0.14, 0.07), fill=255)
+    for x in (-0.62, -0.36):
+        i.a.polygon([P(x, 0.12), P(x + 0.26, 0.34), P(x, 0.56), P(x + 0.06, 0.34)], fill=255)
+
+
+def lightning_thunder_needle(i):
+    i.m.polygon(taper([(-0.9, 0.9), (0.95, -0.95)], 0.3, 0.0), fill=255)
+    for t in (-0.4, 0.05):
+        i.a.polygon(taper([(t - 0.42, -t - 0.3), (t - 0.12, -t - 0.22), (t + 0.02, -t), (t + 0.22, -t + 0.14), (t + 0.3, -t + 0.44)], 0.09, 0.05), fill=255)
+
+
+def lightning_heavens_zipper(i):
+    i.m.polygon(taper([(0.0, -0.98), (0.0, 0.1)], 0.08, 0.08), fill=255)
+    for k in range(5):
+        y = -0.88 + 0.2 * k
+        i.a.polygon([P(-0.42, y - 0.06), P(-0.04, y), P(-0.42, y + 0.08)], fill=255)
+        i.a.polygon([P(0.42, y + 0.04), P(0.04, y + 0.1), P(0.42, y + 0.18)], fill=255)
+    i.m.polygon(bolt_shape(0.0, 0.5, 0.52), fill=255)
+
+
+def shadow_crow_feathers(i):
+    for k in range(5):
+        a = -math.pi / 2 + (k - 2) * 0.42
+        feather(i.m if k % 2 == 0 else i.a, i.c, math.cos(a) * 0.12, 0.85 + math.sin(a) * 0.12, a, 1.55 - 0.12 * abs(k - 2))
+
+
+def shadow_back_of_the_moon(i):
+    i.m.polygon(crescent(-0.05, 0.0, 0.9, math.pi * 0.55, math.pi * 1.6, 0.5), fill=255)
+    for k in range(3):
+        i.a.polygon(taper(bezier((0.0 + 0.25 * k, -0.62), (-0.1 + 0.25 * k, -0.2), (0.0 + 0.25 * k, 0.25), (0.25 + 0.25 * k, 0.62)), 0.05, 0.13), fill=255)
+
+
+def shadow_grave_hands(i):
+    hand(i.m, 0.0, 0.62, 1.05, 0.0, 1.6)
+    hand(i.m, -0.68, 0.72, 0.6, -0.25, 1.6)
+    hand(i.m, 0.68, 0.72, 0.6, 0.25, 1.6)
+    i.a.ellipse([P(-0.95, 0.66), P(0.95, 0.96)], fill=255)
+
+
+def shadow_second_skin(i):
+    figure(i.m, 0.32, 0.0, 0.85)
+    figure(i.a, -0.42, 0.0, 0.72)
+    i.c.polygon(taper([(-0.62, -0.25), (-0.3, 0.05), (-0.55, 0.4)], 0.06, 0.06), fill=255)
+
+
+def shadow_long_arm(i):
+    i.m.polygon(taper(bezier((-0.95, 0.85), (-0.7, 0.2), (-0.35, 0.65), (0.1, 0.12)), 0.32, 0.2), fill=255)
+    hand(i.m, 0.05, 0.18, 0.92, math.pi / 4, 1.5)
+    for y in (-0.8, -0.55):
+        i.a.polygon(taper([(-0.8 - (y + 0.8), y), (-0.15 - (y + 0.8), y)], 0.03, 0.09), fill=255)
+
+
+def shadow_last_light(i):
+    i.m.polygon(star(0.0, 0.0, 0.98, 0.7, 14), fill=255)
+    i.c.ellipse([P(-0.62, -0.62), P(0.62, 0.62)], fill=255)
+    for a in (-0.7, 0.35, 1.4):
+        i.a.polygon(taper([(-math.cos(a) * 0.55, -math.sin(a) * 0.55), (math.cos(a) * 0.55, math.sin(a) * 0.55)], 0.13, 0.0), fill=255)
+
+
+def steel_wheel_cut(i):
+    for k in range(3):
+        a = k * math.tau / 3
+        i.a.polygon(crescent(0.0, 0.0, 0.95, a, a + 1.5, 0.26), fill=255)
+    greatsword(i, 0.0, 0.0, -math.pi / 4, 0.75)
+
+
+def steel_vault(i):
+    throwing_blade(i, 0.0, 0.4, math.pi / 2, 0.95)
+    i.a.polygon(taper(bezier((-0.92, 0.75), (-0.75, -1.05), (0.75, -1.05), (0.84, 0.3)), 0.06, 0.16), fill=255)
+    i.a.polygon([P(0.6, 0.25), P(1.0, 0.2), P(0.84, 0.7)], fill=255)
+
+
+def steel_iron_harvest(i):
+    greatsword(i, 0.0, 0.0, -math.pi / 2, 0.95)
+    for y in (-0.45, 0.35):
+        arrow(i.a, -0.98, y, -0.34, y * 0.7, 0.13, 0.26)
+        arrow(i.a, 0.98, y, 0.34, y * 0.7, 0.13, 0.26)
+
+
+def steel_splinter(i):
+    for k in range(7):
+        a = k * math.tau / 7 - math.pi / 2
+        x, y = math.cos(a) * 0.62, math.sin(a) * 0.62
+        side = (math.cos(a + math.pi / 2) * 0.12, math.sin(a + math.pi / 2) * 0.12)
+        tip = (math.cos(a) * 0.98, math.sin(a) * 0.98)
+        base = (math.cos(a) * 0.4, math.sin(a) * 0.4)
+        i.m.polygon([P(*tip), P(x + side[0], y + side[1]), P(*base), P(x - side[0], y - side[1])], fill=255)
+    i.a.polygon(star(0.0, 0.0, 0.24, 0.1, 4), fill=255)
+
+
+def steel_long_blade(i):
+    i.a.polygon(crescent(-0.6, 0.7, 1.5, -math.pi * 0.5, -0.05, 0.34), fill=255)
+    greatsword(i, 0.0, 0.0, -math.pi / 4, 1.12)
+
+
+def steel_thousand_swords(i):
+    for x, y, s in ((-0.75, -0.35, 0.5), (0.75, -0.35, 0.5), (-0.42, -0.6, 0.42), (0.42, -0.6, 0.42)):
+        throwing_blade(i, x, y, math.pi / 2, s)
+    greatsword(i, 0.0, 0.05, math.pi / 2, 1.0)
+    i.a.polygon(taper([(-0.9, 0.9), (0.9, 0.9)], 0.1, 0.1), fill=255)
+
+
+# --- Air ultimates (D93)
+
+
+def fire_x_air(i):
+    for dx, w in ((-0.34, 0.2), (0.0, 0.34), (0.34, 0.2)):
+        i.m.polygon(taper([(0.75 + dx * 0.6, -0.95 + abs(dx)), (0.1 + dx * 0.5, 0.0 + dx * 0.4)], 0.02, w), fill=255)
+    disc(i.m, -0.12, 0.3, 0.44)
+    disc(i.a, -0.12, 0.3, 0.22)
+    i.a.polygon(taper([(-0.9, 0.92), (0.7, 0.92)], 0.1, 0.1), fill=255)
+
+
+def water_x_air(i):
+    for k in range(3):
+        ring(i.m, 0.0, -0.62 + k * 0.1, 0.8 - k * 0.24, 0.08)
+    i.m.polygon(taper([(0.0, -0.5), (0.0, 0.75)], 0.46, 0.7), fill=255)
+    for x in (-0.65, 0.65):
+        i.a.polygon(taper([(0.0, 0.85), (x, 0.65), (x * 1.35, 0.3)], 0.16, 0.03), fill=255)
+
+
+def earth_x_air(i):
+    i.m.polygon([P(*p) for p in ((-0.85, -0.7), (-0.3, -0.92), (0.35, -0.85), (0.85, -0.6), (0.45, 0.0), (0.05, 0.62), (-0.4, 0.05))], fill=255)
+    i.a.polygon([P(*p) for p in ((-0.3, -0.92), (0.35, -0.85), (0.1, -0.35))], fill=255)
+    for x in (-0.7, 0.0, 0.7):
+        i.m.polygon(taper([(x, 0.95), (x * 0.7, 0.72)], 0.14, 0.04), fill=255)
+
+
+def air_x_air(i):
+    tornado(i.m, 0.0, 0.0, 0.95)
+    i.a.polygon(taper([(-0.95, 0.9), (0.95, 0.9)], 0.1, 0.1), fill=255)
+
+
+def lightning_x_air(i):
+    for k in range(8):
+        a = k * math.tau / 8
+        c, d = math.cos(a), math.sin(a)
+        i.m.polygon(taper([(c * 0.3, d * 0.3), (c * 0.58 - d * 0.12, d * 0.58 + c * 0.12), (c * 0.62 + d * 0.06, d * 0.62 - c * 0.06), (c * 0.98, d * 0.98)], 0.15, 0.03), fill=255)
+    disc(i.m, 0.0, 0.0, 0.36)
+    disc(i.a, 0.0, 0.0, 0.2)
+
+
+def shadow_x_air(i):
+    i.m.polygon(taper([(-0.8, -0.85), (0.8, -0.85)], 0.2, 0.2), fill=255)
+    for x, y in ((-0.6, 0.2), (-0.2, -0.15), (0.2, -0.15), (0.6, 0.2)):
+        i.m.polygon(taper([(x, -0.8), (x * 0.9, y)], 0.06, 0.06), fill=255)
+    disc(i.a, 0.0, 0.02, 0.18)
+    i.m.polygon(taper([(-0.55, 0.22), (0.0, 0.34), (0.55, 0.22)], 0.12, 0.12), fill=255)
+    i.m.polygon(taper([(0.0, 0.25), (0.0, 0.62)], 0.26, 0.2), fill=255)
+    for x in (-0.22, 0.22):
+        i.m.polygon(taper([(0.0, 0.58), (x, 0.96)], 0.12, 0.07), fill=255)
+
+
+def steel_x_air(i):
+    greatsword(i, 0.0, 0.0, math.pi / 2, 1.1)
+    for x in (-1, 1):
+        i.m.polygon(taper([(x * 0.34, -0.85), (x * 0.5, -0.1), (x * 0.95, 0.55)], 0.05, 0.16), fill=255)
+    i.a.polygon(taper([(-0.9, 0.92), (0.9, 0.92)], 0.1, 0.1), fill=255)
+
+
 ICONS = {
-    "fire": [fire_dragons_breath, fire_flame_dash, fire_inferno_nova, fire_blaze_jump, fire_meteor, fire_sunfall, fire_blazing_orb, fire_heat_vent],
-    "water": [water_riptide_lash, water_tidal_surf, water_geyser, water_frostbind, water_tidal_mend, water_tidal_wave, water_tide_guard],
-    "earth": [earth_stone_wall, earth_ground_shatter, earth_seismic_slam, earth_pillar_leap, earth_landslide, earth_fault_line, earth_boulder_shield, earth_stone_command],
-    "air": [air_gale_burst, air_gust_dash, air_cyclone, air_updraft, air_wind_barrier, air_eye_of_the_storm, air_vacuum],
-    "lightning": [lightning_ball, lightning_blink, lightning_thunderclap, lightning_counter, lightning_overcharge, lightning_thunderstorm, lightning_rail_shot],
-    "steel": [steel_shrapnel_fan, steel_wrecking_swing, steel_razor_orbit, steel_anvil_drop, steel_tether, steel_sword_throw, steel_forge_wheel],
-    "shadow": [shadow_dusk_blades, shadow_meld, shadow_grasping_dark, shadow_dread_mark, shadow_double, shadow_hungering_dark, shadow_nightfall],
+    "fire": [fire_ember_rush, fire_coal_step, fire_kiln, fire_backdraft, fire_paper_sun, fire_comet_kick, fire_phoenix_descent, fire_x_air],
+    "water": [water_undertow, water_slipstream, water_needle_rain, water_mirror_of_ice, water_moon_pool, water_glacier_lance, water_ninth_wave, water_x_air],
+    "earth": [earth_monolith, earth_mole_road, earth_quake_drum, earth_iron_bark, earth_grindstone, earth_stone_rider, earth_mountains_hands, earth_x_air],
+    "air": [air_wind_plate, air_thermal, air_bell_jar, air_tailwind, air_walk_circle, air_needle_of_wind, air_thousand_cranes, air_x_air],
+    "lightning": [lightning_magnet_pair, lightning_flicker, lightning_stormcage, lightning_closed_circuit, lightning_double_time, lightning_thunder_needle, lightning_heavens_zipper, lightning_x_air],
+    "shadow": [shadow_crow_feathers, shadow_back_of_the_moon, shadow_grave_hands, shadow_stitch, shadow_second_skin, shadow_long_arm, shadow_last_light, shadow_x_air],
+    "steel": [steel_wheel_cut, steel_vault, steel_iron_harvest, steel_splinter, steel_called_home, steel_long_blade, steel_thousand_swords, steel_x_air],
 }
 
 if __name__ == "__main__":
@@ -794,10 +1253,10 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     only = sys.argv[1:]
     for element, painters in ICONS.items():
-        if only and element not in only:
-            continue
         for painter in painters:
+            if only and element not in only and painter.__name__ not in only:
+                continue
             icon = Icon()
             painter(icon)
-            render(icon, element, os.path.join(OUT, painter.__name__ + ".png"))
+            render(icon, element, os.path.join(OUT, element, painter.__name__ + ".png"))
             print("painted", painter.__name__)

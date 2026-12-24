@@ -33,6 +33,8 @@ const MAX_PUSH: float = 48.0
 const MAX_LOCK_SECONDS: float = 3.0
 const MAX_FEEL: float = 3.0
 const MAX_EXTRA_STATIC: int = 4
+## The most Balance one message may take (twice the hardest heavy).
+const MAX_STRAIN: float = 90.0
 ## Hits still count this long after their attacker fell: trades, and zones or ultimates it left
 ## behind (the longest lasts 6 s), just as the host's own do.
 const FALLEN_HIT_GRACE_MSEC: int = 6500
@@ -90,6 +92,7 @@ func _ready() -> void:
 		if combo != null:
 			combo.wind_up_cut.connect(func(ability_id: StringName) -> void: _move_event.rpc(&"cut", ability_id))
 		fighter.skidded.connect(func(direction: Vector3) -> void: _move_event.rpc(&"skid", &"", direction))
+		_watch_duel.call_deferred()
 	else:
 		fighter.net_puppet = true
 		fighter.set_physics_process(false)
@@ -119,7 +122,8 @@ func _physics_process(delta: float) -> void:
 			var heat := 0.0
 			if abilities != null and abilities.uses_heat():
 				heat = -1.0 if abilities.is_overheated() else abilities.get_heat_fraction()
-			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, _pack_flags(), heat)
+			var duel := Duelist.of(fighter)
+			_state.rpc(fighter.global_position, fighter.rotation.y, fighter.velocity, _pack_flags(), heat, duel.pack() if duel != null else 0)
 		return
 	if not _has_state:
 		return
@@ -163,11 +167,14 @@ func get_airtime() -> float:
 	return float(fighter.net_flags >> AIRTIME_SHIFT & AIRTIME_MASK) * AIRTIME_STEP + minf(_state_age, MAX_EXTRAPOLATION)
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int, heat: float = 0.0) -> void:
+func _state(position: Vector3, yaw: float, velocity: Vector3, flags: int, heat: float = 0.0, duel_state: int = 0) -> void:
 	if not position.is_finite() or not velocity.is_finite() or not is_finite(yaw + heat):
 		return
 	if abilities != null and abilities.uses_heat():
 		abilities.set_remote_heat(heat)
+	var duel := Duelist.of(fighter)
+	if duel != null:
+		duel.unpack(duel_state)
 	_target_position = position
 	_target_yaw = yaw
 	_target_velocity = velocity
@@ -207,7 +214,7 @@ func _check_cast(ability_id: StringName) -> void:
 	var cooldown := abilities.get_cooldown_remaining(ability_id)
 	if cooldown > COOLDOWN_SLACK_SECONDS:
 		network.call("note_suspicious", get_multiplayer_authority(), "cast on cooldown", "%s, %.1f s left" % [ability_id, cooldown])
-	if ability_id == AbilityController.ULTIMATE_ID and abilities.ultimate_charge < AbilityController.ULTIMATE_MAX - CHARGE_SLACK:
+	if AbilityController.is_ultimate(ability_id) and abilities.ultimate_charge < AbilityController.ULTIMATE_MAX - CHARGE_SLACK:
 		network.call("note_suspicious", get_multiplayer_authority(), "ultimate without charge", "%.0f%%" % abilities.ultimate_charge)
 
 @rpc("authority", "call_remote", "reliable")
@@ -225,7 +232,7 @@ func _release(ability_id: StringName, origin: Vector3, direction: Vector3, targe
 func _move_event(kind: StringName, style: StringName, direction: Vector3 = Vector3.ZERO) -> void:
 	match kind:
 		&"dodge":
-			var duration := fighter.roll_duration if style == &"roll" else fighter.dash_duration
+			var duration := fighter.roll_duration if style == &"roll" else (fighter.get_dodge_seconds() if style == &"step" else fighter.dash_duration)
 			fighter.play_puppet_dash(style, duration)
 		&"cut":
 			if abilities != null and abilities.is_winding_up(style):
@@ -275,8 +282,8 @@ func _health(value: float, source_peer: int) -> void:
 
 ## Client: this fighter landed a hit; ask the host to apply it.
 func report_hit(victim: Node3D, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
-		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int = 0) -> void:
-	_report_hit.rpc_id(1, victim.get_path(), amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, extra_static)
+		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int = 0, light: bool = false) -> void:
+	_report_hit.rpc_id(1, victim.get_path(), amount, push, knockback, knockup, stun, color, feel, knockdown, freeze, extra_static, DamageService.strain_sent, light)
 	_count_for_typhoon(victim)
 
 ## Client: Typhoon's slam grows with its caster's hits on whoever it holds. It counts them by the
@@ -291,20 +298,20 @@ func _count_for_typhoon(victim: Node3D) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback: float, knockup: float, stun: float,
-		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int) -> void:
+		color: Color, feel: float, knockdown: float, freeze: float, extra_static: int, strain: float, light: bool = false) -> void:
 	if not multiplayer.is_server() or not _may_hit():
 		return
 	var victim := get_node_or_null(victim_path) as Node3D
 	if victim == null or victim == fighter:
 		return
 	# Sanity checks: real numbers, nothing absurd, and the victim was within reach of the attacker.
-	if not push.is_finite() or not is_finite(amount + knockback + knockup + stun + feel + knockdown + freeze):
+	if not push.is_finite() or not is_finite(amount + knockback + knockup + stun + feel + knockdown + freeze + strain):
 		return
 	if victim.global_position.distance_to(fighter.global_position) > 60.0:
 		return
 	amount = clampf(amount, 0.0, 150.0)
 	knockback = clampf(knockback, 0.0, MAX_PUSH)
-	knockup = clampf(knockup, 0.0, MAX_PUSH)
+	knockup = clampf(knockup, -MAX_PUSH, MAX_PUSH)
 	stun = clampf(stun, 0.0, MAX_LOCK_SECONDS)
 	knockdown = clampf(knockdown, 0.0, MAX_LOCK_SECONDS)
 	freeze = clampf(freeze, 0.0, MAX_LOCK_SECONDS)
@@ -312,6 +319,8 @@ func _report_hit(victim_path: NodePath, amount: float, push: Vector3, knockback:
 	hits_reported += 1
 	_check_hit_rate()
 	var network := get_tree().root.get_node(^"Network")
+	DamageService.strain_received = clampf(strain, -MAX_STRAIN, MAX_STRAIN)
+	DamageService.light_received = light
 	network.set("applying_remote_hit", true)
 	var landed := DamageService.resolve_hit(victim, amount, fighter, push, knockback, knockup, stun, color, feel, knockdown, freeze)
 	network.set("applying_remote_hit", false)
@@ -362,6 +371,49 @@ func _counter(attacker_path: NodePath) -> void:
 		var counter: Object = fighter.get_meta(&"counter")
 		if is_instance_valid(counter):
 			counter.call("perform", attacker)
+
+# --- Duel moments (Duelist, D88) ----------------------------------------------------------
+
+func _watch_duel() -> void:
+	var duel := Duelist.of(fighter)
+	if duel != null:
+		duel.moment.connect(func(kind: StringName) -> void: _duel_moment.rpc(kind))
+
+## Owner -> others: something to show on this puppet.
+@rpc("authority", "call_remote", "reliable")
+func _duel_moment(kind: StringName) -> void:
+	if kind == &"free" and Duelist.of(fighter) != null:
+		Duelist.of(fighter).forget_combo()   # the host works out the damage
+	DuelFx.play(kind, fighter)
+
+## Something on this machine changed a fighter someone else controls: a caught blow or shot, Balance
+## lost, a Final Stroke begun. Its owner keeps the truth.
+func send_duel(kind: StringName, attacker: Node3D, amount: float) -> void:
+	_duel.rpc_id(get_multiplayer_authority(), kind, attacker.get_path() if attacker != null else NodePath(""), amount)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _duel(kind: StringName, attacker_path: NodePath, amount: float) -> void:
+	var duel := Duelist.of(fighter)
+	if not is_multiplayer_authority() or duel == null or not is_finite(amount):
+		return
+	match kind:
+		&"strain":
+			duel.strain(clampf(amount, 0.0, MAX_STRAIN))
+		&"float":
+			Duelist.body_floats(duel.fighter, clampf(amount, 0.0, Duelist.CHASE_LIFT_MAX))
+		&"stilled":
+			duel.be_stilled(clampf(amount, 0.0, Duelist.STILLED_SECONDS))
+		&"finisher":
+			if duel.is_broken():
+				duel.take_finisher(clampf(amount, 0.0, MAX_LOCK_SECONDS))
+		&"plate":
+			var plates := ElementPassive.of(fighter) as PlatesPassive
+			if plates != null:
+				plates._lose_one()
+		&"blocked":
+			duel.on_blocked(get_node_or_null(attacker_path) as Node3D)
+		&"caught", &"energy":
+			duel.on_caught(get_node_or_null(attacker_path) as Node3D, clampf(amount, 0.0, 150.0), kind == &"energy")
 
 ## Host: tell everyone a status (burn, freeze) landed on this fighter.
 func broadcast_status(kind: StringName, seconds: float) -> void:

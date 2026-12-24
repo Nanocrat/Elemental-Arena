@@ -7,6 +7,7 @@ const DUEL_ARENA: PackedScene = preload("res://scenes/arenas/duel_arena.tscn")
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -79,12 +80,12 @@ func _test_sinkhole_and_placement() -> void:
 ## Damage that ticks (Sinkhole's churn, Cyclone, the Typhoon's hold) tells the caster whether it
 ## touches: an impact and the hit marker (GameFeel.hit_dealt) on a hit, neither on a miss.
 func _test_tick_feedback() -> void:
-	var cyclone := (load("res://resources/abilities/air_cyclone.tres") as CycloneDefinition).duplicate() as CycloneDefinition
+	var cyclone := (load("res://resources/abilities/air/air_cyclone.tres") as CycloneDefinition).duplicate() as CycloneDefinition
 	cyclone.travel_speed = 0.0
 	cyclone.tick_interval = 0.1
 	var typhoon := cyclone.duplicate() as CycloneDefinition
 	typhoon.hold_aloft = true
-	var sinkhole := load("res://resources/abilities/earth_ground_shatter.tres") as SinkholeDefinition
+	var sinkhole := load("res://resources/abilities/earth/earth_ground_shatter.tres") as SinkholeDefinition
 	for definition: AbilityDefinition in [sinkhole, cyclone, typhoon]:
 		var parts := await _arena(2 if definition is SinkholeDefinition else 3)
 		var player := parts[1] as CharacterMovement
@@ -216,24 +217,6 @@ func _test_right_click() -> void:
 	_check(abilities.get_ability(&"e").display_name == "Tidal Surf" and abilities.get_ability(&"f").display_name == "Frostbind", "Water E is Tidal Surf, F is Frostbind")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
-	# Earth: Boulder Shield is thrown on release and shoves.
-	parts = await _arena(2)
-	player = parts[1]
-	rival = parts[2]
-	player.get_node("PlayerInput").set_process(false)
-	abilities = player.get_node("AbilityController") as AbilityController
-	rival_health = HealthComponent.find_on(rival)
-	abilities.begin_ability(&"rmb", _aim_at(player, rival))
-	await get_tree().create_timer(0.5).timeout
-	abilities.release_ability(&"rmb", _aim_at(player, rival))
-	var shoved := false
-	for frame in range(60):
-		await get_tree().physics_frame
-		shoved = shoved or rival.is_shoved()
-	_check(rival_health.current_health < rival_health.maximum_health - 15.0, "the thrown boulder hits hard")
-	_check(shoved, "and shoves them back")
-	(parts[0] as Node).queue_free()
-	await get_tree().process_frame
 	# Air: Vacuum drags them in and the pop launches them.
 	parts = await _arena(3)
 	player = parts[1]
@@ -327,22 +310,6 @@ func _test_batch_two() -> void:
 	_check(abilities.uses_gauge() and abilities.get_gauge_name() == "Fortitude", "Earth's signature gauge is Fortitude")
 	(parts[0] as Node).queue_free()
 	await get_tree().process_frame
-	# Water: Tidal Mend stops the moment you're hit.
-	parts = await _arena(1)
-	player = parts[1]
-	rival = parts[2]
-	player.get_node("PlayerInput").set_process(false)
-	abilities = player.get_node("AbilityController") as AbilityController
-	var my_health := HealthComponent.find_on(player)
-	my_health.apply_damage(80.0)
-	_check(abilities.begin_ability(&"c", AimContext.new(player.global_position, Vector3.FORWARD)), "Tidal Mend starts")
-	await get_tree().create_timer(0.6).timeout
-	DamageService.apply_damage(player, 1.0, rival)
-	var after_hit := my_health.current_health
-	await get_tree().create_timer(1.0).timeout
-	_check(is_equal_approx(my_health.current_health, after_hit), "and stops when you take damage")
-	(parts[0] as Node).queue_free()
-	await get_tree().process_frame
 
 ## D45: autos nudge onto an enemy near the aim and projectile autos curve after them, but a
 ## dodge shakes both off.
@@ -352,10 +319,10 @@ func _test_auto_homing() -> void:
 	var rival := parts[2] as CharacterMovement
 	player.get_node("PlayerInput").set_process(false)
 	var health := HealthComponent.find_on(rival)
-	var auto := load("res://resources/abilities/fire_basic_attack_1.tres") as AbilityDefinition
+	var auto := load("res://resources/abilities/fire/fire_basic_attack_1.tres") as AbilityDefinition
 	_check(auto.homing_turn_degrees > 0.0, "Fire's autos home (%.0f°/s)" % auto.homing_turn_degrees)
 	for path in ["air_basic_attack_1", "lightning_basic_attack_1", "fire_basic_attack_1"]:
-		_check((load("res://resources/abilities/%s.tres" % path) as AbilityDefinition).projectile_scale >= 1.05, "%s is drawn bigger" % path)
+		_check((load("res://resources/abilities/%s/%s.tres" % [path.get_slice("_", 0), path]) as AbilityDefinition).projectile_scale >= 1.05, "%s is drawn bigger" % path)
 	var origin := player.global_position + Vector3.UP * 1.2
 	var to_rival := (rival.global_position + Vector3.UP - origin).normalized()
 	# D46: ranged assist is light (Halo/Destiny-style magnetism): narrow cone, partial bend, fades with range.
@@ -436,12 +403,12 @@ func _test_pacing_rules() -> void:
 	fighter.free()
 	_check(is_equal_approx(AbilityController.ULTIMATE_PER_SECOND, 0.5) and is_equal_approx(AbilityController.ULTIMATE_PER_DAMAGE_DEALT, 0.2), "ultimate charge is slowed to about one per round")
 	# Crucible's payoff is the crossing burn + eruption; High Tide's is the freeze + Water's Shatter.
-	var crucible := load("res://resources/abilities/fire_crucible.tres") as UltimateDefinition
+	var crucible := load("res://resources/abilities/fire/fire_crucible.tres") as UltimateDefinition
 	_check(crucible.ult_damage + crucible.ult_minor_damage >= 60.0 and crucible.ult_damage + crucible.ult_minor_damage <= 98.0, "Crucible's burn + eruption land in the band (%.0f)" % (crucible.ult_damage + crucible.ult_minor_damage))
-	var tide := load("res://resources/abilities/water_high_tide.tres") as UltimateDefinition
+	var tide := load("res://resources/abilities/water/water_high_tide.tres") as UltimateDefinition
 	_check(tide.ult_damage + DamageService.SHATTER_BONUS_DAMAGE >= 55.0, "High Tide's freeze + Shatter is a real payoff (%.0f)" % (tide.ult_damage + DamageService.SHATTER_BONUS_DAMAGE))
 	for path in ["earth_fault_line", "shadow_masquerade", "lightning_rod"]:
-		var ult := load("res://resources/abilities/%s.tres" % path) as UltimateDefinition
+		var ult := load("res://resources/abilities/%s/%s.tres" % [path.get_slice("_", 0), path]) as UltimateDefinition
 		_check(ult.ult_damage >= 70.0 and ult.ult_damage <= 98.0, "%s hits in the 25-35%% band (%.0f)" % [ult.display_name, ult.ult_damage])
 
 ## A basic attack's damage, whichever kind of attack it is.

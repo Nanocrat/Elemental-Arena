@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_finisher"
+display_name = "One Cut"
+description = "The sword goes home. Everything stops. It has already happened."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fin_steel"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.72, 0.86, 1, 1)
+color = Color(0.72, 0.86, 1, 1)
+kind = 3
+hit_times = PackedFloat32Array(0.79)
+hit_damage = PackedFloat32Array(60)
+duration = 1.6
+sword_move = true
+reach = 4.2
+radius = 1.3
+strain = 0.0
+lunge_distance = 4.2
+lunge_from = 0.71
+lunge_until = 0.79
+stop_distance = 1.3
+shape = 0
+knockback_force = 13.0
+knockup_force = 5.5
+hitstun_seconds = 0.6
+knockdown_seconds = 0.7
+hit_feel = 2.4
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.8
+strike_sound = &"blade_ring"
+swing_sound = &"steel_chain"
+effects = Array[Dictionary]([{"t": 0.3, "id": "steel/warn", "f": 0, "u": 0.04, "s": 1.4, "dir": "n", "hold": 0.4}, {"t": 0.79, "id": "steel/crush", "f": 1.6, "u": 0.4, "s": 1.7}, {"t": 0.79, "id": "steel/clash", "f": 1.7, "u": 1.2, "s": 2.6}, {"t": 0.8, "id": "steel/spray", "f": 1.6, "u": 1.2, "s": 2.6}])

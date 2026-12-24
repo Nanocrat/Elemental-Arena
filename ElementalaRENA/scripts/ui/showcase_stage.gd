@@ -10,8 +10,8 @@ extends Node3D
 
 const ARENA_SCENES: Dictionary = {
 	&"caldera": "res://scenes/arenas/caldera_environment.tscn",
-	&"harbor": "res://scenes/arenas/harbor_environment.tscn",
-	&"stone": "res://scenes/arenas/arena_environment.tscn",
+	&"harbor": "res://scenes/arenas/frostbound_art_environment.tscn",
+	&"stone": "res://scenes/arenas/colosseum_art_environment.tscn",
 }
 ## Per element (MatchSettings.ELEMENT_IDS order): [arena (&"valley" or an ARENA_SCENES key),
 ## fighter spot (x, z), direction from the fighter to the camera (x, z), mood].
@@ -81,6 +81,9 @@ func _use_arena(arena: StringName) -> void:
 	var entering := _arena_node(arena)
 	if entering != null and not entering.is_inside_tree():
 		get_parent().add_child(entering)
+		for child in entering.get_children():
+			if child.has_method(&"stand_still"):                 # no hazards behind the menu
+				child.call(&"stand_still")
 	_current_arena = arena
 
 func _arena_node(arena: StringName) -> Node3D:
@@ -93,7 +96,8 @@ func _arena_node(arena: StringName) -> Node3D:
 ## Ground height under (x, z) in whichever arena is live (falls back to y = 0).
 func _ground(at: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 40.0, at + Vector3.DOWN * 20.0, 1))
+	var top := 10.0 if _current_arena == &"stone" else 40.0      # start under the colosseum's vault
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * top, at + Vector3.DOWN * 20.0, 1))
 	return hit.position if not hit.is_empty() else at
 
 func _exit_tree() -> void:

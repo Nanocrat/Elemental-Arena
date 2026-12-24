@@ -35,7 +35,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 # ============================================================ painted textures (tileable, sRGB)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import painted_textures as paint  # noqa: E402  (shared painter; style from ElementalArena_Texture_StarterPack)
+import painted_textures as paint  # noqa: E402  (shared painter; style from references/texture_starter_pack)
 from painted_textures import LANCET, LANCET_TOP, arch, lancet_outline  # noqa: E402
 
 PALETTE = [(0.92, 0.86, 0.68), (0.78, 0.6, 0.22), (0.62, 0.12, 0.05), (0.12, 0.08, 0.08),

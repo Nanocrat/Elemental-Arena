@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/arenas/dojo_v3_environment.tscn" id="1_environment"]
+[ext_resource type="PackedScene" path="res://scenes/actors/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/actors/enemies/ai_fighter.tscn" id="3_ai_fighter"]
+[ext_resource type="Script" path="res://scripts/arena/shared/arena_match.gd" id="4_match"]
+
+[node name="DuelDojo" type="Node3D"]
+
+[node name="DojoEnvironment" parent="." instance=ExtResource("1_environment")]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 17)
+
+[node name="AIFighter" parent="." instance=ExtResource("3_ai_fighter")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 2, -17)
+
+[node name="ArenaMatch" type="Node" parent="."]
+script = ExtResource("4_match")
+player_path = NodePath("../Player")
+opponent_path = NodePath("../AIFighter")

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"duel_answer"
+display_name = "Revolving Door"
+description = "Walk round the blow, and take them up with the turn. Jump to go with them."
+cast_animation = &"bend/an_air"
+cast_animation_speed = 1.0
+cast_full_body = true
+cooldown_seconds = 0.0
+duration = 0.85
+catchable = false
+cast_sound = &"whoosh"
+hit_feel = 1.6
+pick_cone = 60.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.4
+beats = Array[Dictionary]([
+{"t": 0.12, "do": "blink", "to": "behind", "dist": 1.5},
+{"t": 0.12, "do": "fx", "id": "air/cyclone", "s": 1.0, "f": 0, "u": 0, "hold": 0.3, "from": "target"},
+{"t": 0.29, "do": "hit", "dmg": 17, "r": 2.0, "ku": 11.5, "kb": 0.5, "stun": 0.6, "feel": 1.8, "sound": "wind_gust", "from": "target"},
+{"t": 0.28, "do": "fx", "id": "air/column", "s": 1.2, "f": 0, "u": 0, "h": 3.4, "from": "target"},
+{"t": 0.29, "do": "shake", "s": 0.4}
+])

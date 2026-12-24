@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_x_air.tres" id="water_x_air"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.2, 0.72, 1, 1)
+impact_color = Color(0.2, 0.72, 1, 1)
+tint = Color(0.2, 0.72, 1, 1)
+ability_id = &"x"
+display_name = "The Ninth Wave"
+description = "Kneel, rise, and the sea rises with you. Three walls of water roll across the arena, each colder; the last one freezes."
+cast_animation = &"bend/wa_ninth"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.3
+reach = 28.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.6
+damage = 68.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+aerial = ExtResource("water_x_air")
+cast_sound = &"nova"
+ai_min_range = 2.0
+ai_max_range = 20.0
+ai_use_chance = 0.6
+beats = Array[Dictionary]([
+{"t": 0.1, "do": "fx", "id": "water/geyser_bubbles", "s": 2.0, "f": 0, "u": 0, "hold": 0.8},
+{"t": 0.5, "do": "fx", "id": "water/geyser_column", "s": 1.0, "f": -1.5, "u": 0},
+{"t": 0.3, "do": "sound", "id": "flood_roar", "db": 2},
+{"t": 0, "do": "armor", "secs": 1.3},
+{"t": 1.1, "do": "shot", "dmg": 22, "prop": "Wave", "size": 2.7, "speed": 15, "life": 30, "r": 2.8, "u": 0.05, "level": true, "pierce": true, "kb": 13, "ku": 5, "stun": 0.45, "wet": true, "impact": "water/tidal_crash", "sound": "flood_roar"},
+{"t": 1.62, "do": "shot", "dmg": 18, "prop": "Wave", "size": 2.9, "speed": 16, "life": 30, "r": 2.9, "u": 0.05, "level": true, "pierce": true, "kb": 13, "ku": 5, "stun": 0.45, "wet": true, "impact": "water/tidal_crash", "sound": "flood_roar"},
+{"t": 2.14, "do": "shot", "dmg": 28, "prop": "Wave", "size": 3.2, "speed": 17, "life": 30, "r": 3.1, "u": 0.05, "level": true, "pierce": true, "kb": 5, "ku": 2, "stun": 0.5, "freeze": 1.5, "feel": 2.2, "impact": "water/ice_finale", "sound": "flood_roar"},
+{"t": 1.1, "do": "fx", "id": "water/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 1.12, "do": "shake", "s": 0.7},
+{"t": 2.14, "do": "shake", "s": 0.6},
+{"t": 1.12, "do": "last"}
+])

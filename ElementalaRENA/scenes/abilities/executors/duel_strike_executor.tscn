@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/executors/shared/duel_strike_executor.gd" id="1_script"]
+
+[node name="DuelStrikeExecutor" type="Node"]
+script = ExtResource("1_script")

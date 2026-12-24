@@ -9,6 +9,7 @@ const SHADOW: int = 5
 var _failures: int = 0
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -18,7 +19,6 @@ func _run() -> void:
 	await _test_palm_reach_and_feel()
 	await _test_pool_and_grasp()
 	await _test_wall_meld()
-	await _test_dread_mark()
 	await _test_double()
 	await _test_hungering_dark()
 	await _test_maw_double_expires()
@@ -304,27 +304,6 @@ func _test_wall_meld() -> void:
 	_check(ShadowFx.anchors_of(player, get_tree()).is_empty(), "no shadow pool is left on a wall")
 	await _close(parts)
 
-func _test_dread_mark() -> void:
-	var parts := await _arena()
-	var player := parts[1] as CharacterMovement
-	var rival := parts[2] as CharacterMovement
-	var abilities := player.get_node("AbilityController") as AbilityController
-	var health := HealthComponent.find_on(rival)
-	var element := abilities.get_element()
-	var status := StatusEffects.for_target(rival)
-	status.add_dread(3, element)
-	_check(not abilities.begin_ability(&"f", _aim_at_point(player, player.global_position + Vector3(0, 1, 20))), "Dread Mark needs an enemy in front")
-	_check(abilities.get_cooldown_remaining(&"f") == 0.0, "a whiffed mark costs no cooldown")
-	_check(abilities.begin_ability(&"f", _aim_at(player, rival)), "Dread Mark brands the enemy")
-	var before := health.current_health
-	await get_tree().create_timer(2.0).timeout
-	_check(is_equal_approx(health.current_health, before), "the mark waits")
-	await get_tree().create_timer(1.3).timeout
-	var dealt := before - health.current_health
-	_check(dealt >= 20.0, "it bursts for base + 6 per stack (%.0f)" % dealt)
-	_check(status.dread_stacks <= 1, "spending the Dread (%d left)" % status.dread_stacks)
-	await _close(parts)
-
 func _test_double() -> void:
 	var parts := await _arena()
 	var player := parts[1] as CharacterMovement
@@ -567,8 +546,8 @@ func _check(condition: bool, label: String) -> void:
 
 ## D45: Shadow's autos reach further, hit with more shake/flash, and step in toward the target.
 func _test_palm_reach_and_feel() -> void:
-	var palm := load("res://resources/abilities/shadow_basic_attack_1.tres") as MeleeAttackDefinition
-	var kick := load("res://resources/abilities/shadow_basic_attack_3.tres") as MeleeAttackDefinition
+	var palm := load("res://resources/abilities/shadow/shadow_basic_attack_1.tres") as MeleeAttackDefinition
+	var kick := load("res://resources/abilities/shadow/shadow_basic_attack_3.tres") as MeleeAttackDefinition
 	var kit := load("res://resources/elements/shadow.tres") as ElementDefinition
 	_check(palm.attack_range >= 3.2 and palm.hit_radius >= 0.8 and palm.cone_half_angle_degrees >= 50.0, "Shadow's palms reach further and wider (%.1f m, %.0f°)" % [palm.attack_range, palm.cone_half_angle_degrees])
 	_check(palm.hit_feel >= 1.8 and kick.melee_damage * kick.hit_feel >= 24.0, "palms hit harder (feel x%.1f) and the kick lands with the heavy hit" % palm.hit_feel)
@@ -589,8 +568,8 @@ func _test_palm_reach_and_feel() -> void:
 	_check(health.current_health < health.maximum_health, "and connects")
 	_check(not (player.get_node("VisualRig") as PlayerAnimationController).is_sword_stance(), "his autos don't put him in Steel's greatsword stance")
 	# D46: his string has light hitstun (just past the gap to his next blow) and the kick shoves a little.
-	var elbow := load("res://resources/abilities/shadow_basic_attack_2.tres") as MeleeAttackDefinition
-	var combo := load("res://resources/abilities/shadow_basic_combo.tres") as BasicAttackComboDefinition
+	var elbow := load("res://resources/abilities/shadow/shadow_basic_attack_2.tres") as MeleeAttackDefinition
+	var combo := load("res://resources/abilities/shadow/shadow_basic_combo.tres") as BasicAttackComboDefinition
 	var gap := combo.duration_for(0) - palm.impact_delay() + elbow.impact_delay()
 	_check(palm.auto_hitstun_seconds >= gap and palm.auto_hitstun_seconds <= gap + 0.15, "a palm stuns just past the gap to the next blow (%.2f s vs %.2f s)" % [palm.auto_hitstun_seconds, gap])
 	await get_tree().create_timer(1.0).timeout
@@ -669,7 +648,7 @@ func _test_masquerade_wall() -> void:
 	wall.global_position = start + Vector3(1.2, 1.0, 0.0)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	var ult := load("res://resources/abilities/shadow_masquerade.tres") as UltimateDefinition
+	var ult := load("res://resources/abilities/shadow/shadow_masquerade.tres") as UltimateDefinition
 	for case: Array in [[2, "the slot behind a wall"], [1, "the open slot"]]:
 		player.global_position = start
 		await get_tree().physics_frame

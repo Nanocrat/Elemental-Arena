@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_finisher"
+display_name = "Winter's Needle"
+description = "Wrap them in water, breathe in, and it is ice. Two fingers do the rest."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fin_water"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.2, 0.6, 1, 1)
+color = Color(0.2, 0.6, 1, 1)
+kind = 3
+hit_times = PackedFloat32Array(0.26, 0.55, 1.08)
+hit_damage = PackedFloat32Array(8, 8, 42)
+duration = 1.65
+reach = 4.0
+radius = 1.3
+strain = 0.0
+lunge_distance = 3.6
+lunge_from = 0.05
+lunge_until = 0.26
+stop_distance = 1.45
+shape = 0
+knockback_force = 13.0
+knockup_force = 5.5
+hitstun_seconds = 0.6
+knockdown_seconds = 0.7
+hit_feel = 2.4
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.36
+strike_sound = &"ice_shatter"
+swing_sound = &"water_wave"
+effects = Array[Dictionary]([{"t": 0.12, "id": "water/ring", "f": 1.6, "u": 0.9, "s": 1.3, "dir": "n"}, {"t": 0.26, "id": "water/spray", "f": 1.4, "u": 1.0, "s": 1.4}, {"t": 0.42, "id": "water/ring", "f": 1.6, "u": 1.3, "s": 1.5, "dir": "n"}, {"t": 0.55, "id": "water/splash_hit", "f": 1.6, "u": 1.1, "s": 1.5}, {"t": 0.8, "id": "ice/patch", "f": 1.6, "u": 0.05, "s": 1.6, "dir": "n"}, {"t": 0.86, "id": "water/ice_burst", "f": 1.6, "u": 0.9, "s": 1.3}, {"t": 1.08, "id": "ice/shatter", "f": 1.7, "u": 1.1, "s": 2.2}, {"t": 1.08, "id": "ice/spray", "f": 1.8, "u": 1.1, "s": 2.4}, {"t": 1.08, "id": "water/ice_finale", "f": 1.8, "u": 0.6, "s": 1.2}])

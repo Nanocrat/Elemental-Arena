@@ -1,6 +1,6 @@
 # Frostbound Harbour (rework)
 
-_Status 2026-12-22: layout and greybox **approved**; look preview built and tested, **waiting for the owner's look**. Not in the map list; the current Harbour is still map 3. Process as [[Verdant Valley]]; look → [[Environment Art Direction]]._
+_Status 2026-12-23: **in the game as map 3** (all stages done, owner approved; exe built for version 3). Not hand-played, sounds not heard. Process as [[Verdant Valley]]; look → [[Environment Art Direction]]._
 
 ## Why
 Third of the five map reworks (owner: triple A, stage hazards, unique interactions, proper animation and collision). What is wrong today (`harbor_builder.gd`):
@@ -89,20 +89,38 @@ Shadow and Steel have no special one; everyone can swing anchors and push rivals
 
 ## Greybox (stage 2)
 - `tools/blender/frostbound_harbour/greybox.py` → `assets/environments/frostbound_harbour/harbour_greybox.glb`: one half built twice, turned 180°; it refuses to pass with cracks, missing markers or unmatched ones. `FrostboundHarbourBuilder` loads it (`frostbound_environment.tscn`, `duel_frostbound.tscn`).
-- The thin sheets are solid, flush with the floor, each over a basin 1.2 m deep. They sit outside the path map (`FrostboundHarbourBuilder._set_up_thin_ice`), so opening one later needs no new bake; `thin_ice["A_1"]` and so on give the sheets.
-- Anchors hang still. Markers `ANCHOR_##` and `FLOE_*` are ready for the hazards stage.
+- The thin sheets are flush with the floor, each over a basin 1.2 m deep. They sit outside the path map (`FrostboundHarbourBuilder._set_up_thin_ice`), so opening one later needs no new bake; `thin_ice["A_1"]` and so on give the sheets.
 - `frostbound_test`, four parts that run alone with `-- --part=ground|ice|paths|ai`: footing, spacing, opposites, boundary; crossing each sheet and walking out of each basin; every way up walked up and down on both sides; paths that stay off the thin ice; AI chases on the floor, onto a deck, off a deck, onto the quay and onto a sheet. `--rival=0..6` picks the AI's element.
 - Greybox GPU time from the south spawn: 2.3 ms (2558x1438, RTX 2060, other programs running).
 - Open: the AI runs straight at a launched or knocked-down fighter without using the path map (`AIFighterBrain._punish`), so under the quay it can press against the wall until they are up. That is in the shared AI, not this map.
 
 ## Art (stage 3)
-- `tools/blender/frostbound_harbour/textures.py` paints ice, deep, cliff, snow, planks, timber, stone and iron (`assets/materials/textures/frostbound_harbour/`; the ice's alpha marks its cracks, `deep` holds bubbles, deep cracks and cloudiness as masks). `art.py` builds `harbour_art.glb` from the layout and greybox modules, so art and collision line up: about 61,000 triangles.
-- `FrostboundArt` gives each `Frost_*` material its shader (`shaders/frostbound/`) from one table, and adds snow, spindrift, chimney smoke, lamps and the turning lighthouse beam. `FrostboundHarbourBuilder.show_art`: `frostbound_art_environment.tscn`, `duel_frostbound_art.tscn`. `frostbound_test -- --art` checks this version. The GLB is imported without LODs, as in [[Cinder Caldera]].
-- **Ready for the hazards:** `art.piece(...)` returns `ART_ThinIce_<A|B>_<1|2>` (origin: middle of its top), `ART_Anchor_<1|2>` with its chain (origin: where it hangs from), `ART_Boom_<1|2>` (origin: at the mast) and `ART_Beam` (the lamp). `strain` (0-1) on the thin ice's shader spreads cracks from the middle. The open water in the basins is not drawn yet, only their dark beds.
-- **Extra collision:** the ship's ribs, two barrels at the end of each deck, the stern's rudder, and the quays' crates and bollards (`ART_DecoSolid*`). The same on both halves except the rudder.
-- **Readability:** walls and hulls turn pale with rime for the first two metres above whatever floor is in front of them, so Shadow stands out. Drawn floor `#506470` in the sun and `#445A7D` in shade: Water 3.0 and 3.4, Air 5.5 and 6.2, Lightning 2.5 and 2.8. On thin ice in the sun Lightning is weak (1.4), Water 1.7.
-- **Differs from the plan above:** the sun stands at 38° instead of low (lower, the cliffs put most of the floor in shade); the warehouses and the ship's rails carry the rust red; frozen breakers stand on the sea wall; the open sea shows only from high up, icebergs barely over the wall.
-- GPU at 2558x1438, map alone without fighters: 7.3-7.6 ms from the spawns, 9.4-9.9 ms from above; the valley in the same run 11.7-12.6 and 13.8-13.9 ms.
+- Scripts in `tools/blender/frostbound_harbour/`: `textures.py` and `floor_map.py` paint; `art.py` builds `harbour_art.glb` from the layout and greybox modules, so art and collision line up (about 132,000 triangles), with `nature.py` (glacier wall, snowfields, firs, mountains) and `dressing.py` (sails, garlands, flags, nets, tall ships); `hazards.py` and `life.py` build the moving pieces.
+- `FrostboundArt` gives each `Frost_*` material its shader (`shaders/frostbound/`) from one table and adds snow, smoke, lamps and the lighthouse beam. **Import every harbour GLB without LODs**: they drop the vertex paint.
+- **Glacier wall:** towers in two to four storeys, set back or leaning out, with snow ledges, icicles, caves and dark blue ice in the cracks. The lowest 5 m stay flat for wall runs.
+- **Floor:** veils, bubbles and clear patches slide at different depths; `frostbound_floor_map.png` adds long fractures, wind-combed snow and lamplight; lamps and windows stand mirrored in it (no real reflections).
+- **Extra collision:** the ship's ribs, two barrels at the end of each deck, the stern's rudder, the quays' crates and bollards (`ART_DecoSolid*`). The same on both halves except the rudder.
+- **Readability:** walls and hulls turn pale with rime for the first two metres, so Shadow stands out. Effect colours against sunlit thin ice (one sampled patch, WCAG ratio): Water 2.9, Lightning 2.3, Air 5.2 (Water and Lightning were 1.7 and 1.4). In shade 5.7 / 4.7 / 10.4. Sunlit thick ice: 3.2 / 2.6 / 5.8. Lightning on sunlit ice is still the weakest.
+- **Measured GPU** (`tools/frostbound_capture/frostbound_cost.tscn`, 2558x1438, RTX 2060, both maps twice in turn, other programs running): harbour 9.9-15.1 ms, valley 15.9-17.9 ms; cheaper than the valley in every paired view. Read the comparison, not the absolute numbers; not repeated on a quiet machine. Hazards are not in that run: single captures under the same load read 10-15 ms.
+
+## Hazards (stage 4)
+| Script | Does |
+|---|---|
+| `FrostboundWhale` | The clock and the breach: one RPC (`_warn`) cracks both sheets, holds the beam, glides the shadow, breaches after 3 s, starts the squall 8 s later |
+| `FrostboundSheet` | A thin sheet: cracks, bursts, open water (`WaterZone`, floes, a surface only Water stands on), the cold, freezing |
+| `FrostboundSquall` | Warning and gusts; each peer pushes the fighters it drives (`carry`); a ray 5 m upwind decides shelter |
+| `FrostboundAnchor` | A structure any hit sets off; swings, knocks down, holds Lightning's charge |
+| `FrostboundElements` | Maps casts to the above (`ArenaElements`); a thrown Steel sword also sets an anchor off |
+
+`FrostboundHarbourBuilder._build_hazards` makes them with fixed names, `stand_still()` quiets them (training and select stage). As measured in the tests: the breach takes 14 and throws, three gusts move a fighter standing still 9-18 m, no hazard takes more than half of what is left.
+
+## Life, light, sound (stage 5)
+- `FrostboundLife`: four seals with breathing holes by the cliffs, eight guillemots, a fox on the quay, fish under clear ice that scatter at the whale's warning. `FrostboundSun`: amber evening to blue dusk with aurora over 170 s, dimmed by the squall. All cosmetic and unsynced.
+- Sounds: `tools/audio/frostbound_sfx.py` writes 34 files, `frostbound_*.wav`. Measured for level and loop seams; nobody has listened to them yet.
+
+## Tests and tools
+- `frostbound_test` (layout, paths, AI chases; hazards held still), `frostbound_hazards_test` (`--part=whale|water|squall|anchor|elements|clock|ai|life`), both with and without `-- --art`; `frostbound_online_test` through `tools/run_online_test.sh`.
+- `tools/frostbound_capture/`: fixed cameras, hazards on cue (`--hazards`), GPU time per view.
 
 ## Must keep working
 Map index 3 and `OnlineDuel.SPAWNS[3]` (0, ±17); Water's select stage (`showcase_stage.gd`, (0, 11), clear by 4.4 m) and `menu_flow_test`; the environment scene's path and glow settings (`vfx_kit_test`); `modes_test`; `harbor_test`, rewritten for the new map. `ArenaMatch` reads the new spawn markers through `GreyboxArenaBuilder`.
@@ -110,9 +128,7 @@ Map index 3 and `OnlineDuel.SPAWNS[3]` (0, ±17); Water's select stage (`showcas
 ## Stages
 1. Layout sketch ✔ approved
 2. Greybox, tested in Godot ✔ approved
-3. Look preview ✔ built 2026-12-22, pictures `build/frostbound_harbour/look/` → **owner approval**
-4. Hazards and element interactions → owner approval
-5. Life, light, sound → owner preview
+3. Look ✔ built, 4. hazards and element interactions ✔ built, 5. life, light, sound ✔ built (2026-12-22); pictures `build/frostbound_harbour/final/` → **owner approval**
 6. Replace map 3, full test run, exe
 
 Related: [[Maps]], [[Arena Architecture]].

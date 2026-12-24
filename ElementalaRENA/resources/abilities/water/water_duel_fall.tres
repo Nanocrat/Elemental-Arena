@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_fall"
+display_name = "Plunge"
+description = "Bring the whole pool down with you."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fall_water"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.2, 0.6, 1, 1)
+color = Color(0.2, 0.6, 1, 1)
+kind = 2
+hit_times = PackedFloat32Array(0.09)
+hit_damage = PackedFloat32Array(15)
+duration = 0.6
+reach = 3.0
+radius = 2.9
+strain = 24.0
+lunge_distance = 0.0
+lunge_from = 0.05
+lunge_until = 0.12
+stop_distance = 1.5
+shape = 1
+knockback_force = 6.0
+knockup_force = 5.0
+hitstun_seconds = 0.5
+knockdown_seconds = 0.0
+hit_feel = 1.6
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.42
+strike_sound = &"water_impact"
+swing_sound = &"whoosh"
+effects = Array[Dictionary]([{"t": 0.07, "id": "water/ring", "f": 0, "u": 0.06, "s": 3.0, "dir": "n"}, {"t": 0.08, "id": "water/splash_hit", "f": 0.4, "u": 0.4, "s": 2.4}, {"t": 0.09, "id": "water/spray", "f": 0.4, "u": 0.3, "s": 2.0, "dir": "u"}, {"t": 0.09, "id": "shake", "f": 0, "u": 0, "s": 0.3}])

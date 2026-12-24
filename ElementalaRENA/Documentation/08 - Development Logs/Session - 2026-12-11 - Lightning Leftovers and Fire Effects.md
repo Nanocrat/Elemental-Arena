@@ -11,7 +11,7 @@ Owner: replace the remaining particle effects on the Lightning fighter with draw
 - Decision D39.
 
 ## Tests Performed
-`lightning_test` (every Lightning effect plays), `elemental_abilities_test` (every Fire effect but the sun plays), `ultimate_test` (Sunfall's sun and explosion), `roster_test`; in-engine captures `previews/fire_effects_ingame.png`; full suites + online test: see [[Testing Strategy]].
+`lightning_test` (every Lightning effect plays), `elemental_abilities_test` (every Fire effect but the sun plays), `ultimate_test` (Sunfall's sun and explosion), `roster_test`; in-engine captures `references/previews/fire_effects_ingame.png`; full suites + online test: see [[Testing Strategy]].
 
 ## Later the same day
 Owner had flame patch, fireball, sun and the vortex base redrawn (no outlines, real-fire look, ember streaks); swapped in after approval. Ran `elemental_abilities_test` and `ultimate_test` only (owner: no full rerun for art swaps); exe rebuilt.

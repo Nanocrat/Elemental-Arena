@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.5, 0.22, 0.85, 1)
+impact_color = Color(0.5, 0.22, 0.85, 1)
+tint = Color(0.5, 0.22, 0.85, 1)
+ability_id = &"q"
+display_name = "Crow Feathers"
+description = "Throw five feathers from under the cloak. Press again and you are standing behind whoever they hit."
+cast_animation = &"bend/sh_feathers"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.52
+cooldown_seconds = 7.0
+cast_sound = &"shadow_whoosh"
+reach = 17.0
+follow_animation = &"bend/sh_behind"
+again = Array[Dictionary]([
+{"t": 0.01, "do": "blink", "to": "behind", "dist": 1.5},
+{"t": 0.1, "do": "hit", "dmg": 13, "r": 1.4, "reach": 1.8, "kb": 3, "stun": 0.45, "feel": 1.6, "sound": "shadow_impact"},
+{"t": 0.1, "do": "fx", "id": "shadow/pop", "s": 1.6, "f": 1.2, "u": 1.1}
+])
+again_duration = 0.4
+again_from = 0.3
+again_until = 2.6
+again_needs_mark = true
+damage = 12.0
+trail_bones = PackedStringArray("hand_r")
+ai_min_range = 3.0
+ai_max_range = 15.0
+ai_use_chance = 0.3
+beats = Array[Dictionary]([
+{"t": 0.25, "do": "shot", "dmg": 4, "count": 5, "spread": 30, "prop": "Feather", "size": 1.25, "speed": 40, "life": 17, "r": 0.38, "kb": 1, "stun": 0.15, "home": 30, "hit_sound": "shadow_impact", "impact": "shadow/blade_hit", "sound": "shadow_whoosh"},
+{"t": 0.24, "do": "fx", "id": "shadow/spray", "s": 1.6, "f": 1.0, "u": 1.2}
+])

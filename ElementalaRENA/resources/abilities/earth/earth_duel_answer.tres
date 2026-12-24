@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.78, 0.6, 0.36, 1)
+impact_color = Color(0.78, 0.6, 0.36, 1)
+tint = Color(0.78, 0.6, 0.36, 1)
+ability_id = &"duel_answer"
+display_name = "Wake the Ground"
+description = "One heel, and the ground takes hold of them. Two fists, and it stands up."
+cast_animation = &"bend/an_earth"
+cast_animation_speed = 1.0
+cast_full_body = true
+cooldown_seconds = 0.0
+duration = 0.9
+catchable = false
+cast_sound = &"whoosh"
+hit_feel = 1.6
+pick_cone = 60.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r", "hand_l")
+trail_width = 0.4
+beats = Array[Dictionary]([
+{"t": 0.1, "do": "hit", "dmg": 6, "r": 1.9, "link": 0.5, "root": 0.4, "sound": "rock_crack", "from": "target"},
+{"t": 0.1, "do": "fx", "id": "earth/quake", "s": 1.2, "f": 0, "u": 0.05, "dir": "n", "from": "target"},
+{"t": 0.1, "do": "shake", "s": 0.4},
+{"t": 0.24, "do": "prop", "mesh": "Monolith", "size": 0.8, "from_u": -3.2, "to_u": -0.4, "secs": 0.09, "hold": 0.5, "from": "target"},
+{"t": 0.3, "do": "hit", "dmg": 22, "r": 2.1, "ku": 8, "kb": 2, "stun": 0.6, "feel": 2.1, "sound": "boulder_impact", "from": "target"},
+{"t": 0.3, "do": "fx", "id": "spikes", "s": 1.8, "n": 8, "h": 1.6, "f": 0, "u": 0, "from": "target"},
+{"t": 0.3, "do": "shake", "s": 0.7}
+])

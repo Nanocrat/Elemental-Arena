@@ -19,7 +19,8 @@ argument-hint: "[feature or change]"
 3. **Inspect the code you will touch and its callers**: Grep first, then Read the relevant ranges. Reuse existing patterns (definitions + executors, `ToonStyle`, `ArenaBuilder`, `UiKit`).
 4. **Plan briefly**: files to change, risks (online sync, AI, animation states, HUD/menu text), suites affected.
 5. **Make the smallest appropriate change.** Preserve existing behaviour; static typing; `##` docs; no speculative abstractions; new art goes through `ToonStyle`; show previews of new art before integrating it.
-6. **Test** (suite list: `04 - Technical Reference/Testing Strategy.md`). Add or extend a test for new behaviour. Visual changes → screenshots (`Workflows/Preview Screenshots.md`).
+6. **Test** (suite list: `04 - Technical Reference/Testing Strategy.md`). Add or extend a test for new behaviour. Visual changes → screenshots (`Workflows/Preview Screenshots.md`). Effects: capture before and after with `--mode=clash` (`Workflows/Painted VFX.md`), and keep the loudness order there.
+   - At most two Godot runs at a time, low graphics for captures: the owner uses the computer meanwhile.
    - While building, and after each phase: only the affected suites, with filtered output.
    - Once, after the last phase of normal/large work: all suites + the online test. Until then, say the full run is pending.
    - After a fix: re-run what failed and what the fix touches, not everything.

@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
+[ext_resource type="Resource" uid="uid://xbwwv1ow7tfu" path="res://resources/abilities/air/air_gale_burst.tres" id="3_ability"]
+[ext_resource type="Resource" uid="uid://dxyoj5pyw03gu" path="res://resources/abilities/air/air_basic_attack_1.tres" id="4_ability"]
+[ext_resource type="Resource" uid="uid://pnyq8ew1yrwt" path="res://resources/abilities/air/air_basic_attack_2.tres" id="5_ability"]
+[ext_resource type="Resource" uid="uid://dnv52t1dp7rsa" path="res://resources/abilities/air/air_basic_attack_3.tres" id="6_ability"]
+[ext_resource type="Resource" uid="uid://cfkcpcvvy8301" path="res://resources/abilities/air/air_gust_dash.tres" id="7_ability"]
+[ext_resource type="Resource" uid="uid://ba7msjdi7bar7" path="res://resources/abilities/air/air_cyclone.tres" id="8_ability"]
+[ext_resource type="Resource" uid="uid://bfyh3f8dv80yo" path="res://resources/abilities/air/air_updraft.tres" id="9_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/air/air_walk_circle.tres" id="10_ability"]
+[ext_resource type="Resource" path="res://resources/abilities/air/air_eye_of_the_storm.tres" id="ult_air"]
+
+[ext_resource type="Resource" path="res://resources/abilities/air/air_vacuum.tres" id="rmb_air"]
+[ext_resource type="Resource" path="res://resources/duel/air_moveset.tres" id="duel_moves"]
+[resource]
+script = ExtResource("1_element_script")
+element_id = &"air"
+display_name = "Air"
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("7_ability"), ExtResource("8_ability"), ExtResource("9_ability"), ExtResource("10_ability"), ExtResource("ult_air"), ExtResource("rmb_air")])
+air_jumps = 1
+can_levitate = true
+can_ice_skate = false
+motto = "Drift. Dodge. Strike."
+menu_description = "Push, pull and lift. Put the fight where you want it and keep them in the air."
+stat_offense = 4
+stat_defense = 4
+stat_range = 4
+stat_mobility = 10
+passive_name = "Featherweight · Juggle"
+passive_description = "Floaty: low gravity, strong air control, a double jump and a short float. Your hits on an airborne enemy hit 25% harder for every second they have been up (up to +50%) and keep them in the air: launch, follow, juggle."
+gravity_scale = 0.55
+air_control = 1.8
+levitate_seconds = 2.0
+damage_taken = 0.95
+knockback_resistance = 0.0
+can_ice_rail = false
+ice_rail_seconds = 4.0
+burn_seconds = 0.0
+burn_tick_damage = 2.0
+burn_tick_interval = 0.25
+uses_heat = false
+heat_max = 100.0
+heat_decay_per_second = 14.0
+heat_decay_delay = 0.8
+heat_cooldown_bonus = 1.5
+overheat_seconds = 3.0
+overheat_self_damage = 15.0
+overheat_blast_radius = 4.0
+overheat_blast_damage = 14.0
+juggle_bonus = 0.25
+juggle_lift = 4.0
+stat_control = 8
+alt_palettes = Array[Dictionary]([{"AF_Leather_Tan": Color(0.304, 0.385, 0.485, 1), "AF_Cloth_Sky": Color(0.843, 0.641, 0.461, 1), "AF_Gem": Color(1, 0.846, 0.767, 1), "face_iris_air": Color(0.809, 0.654, 0.584, 1), "AF_Hair_Tip": Color(0.945, 0.824, 0.735, 1), "AF_Cloth_Ivory": Color(0.96, 0.88, 0.74, 1), "AF_Cloth_Slate": Color(0.332, 0.3, 0.248, 1)}, {"AF_Leather_Tan": Color(0.485, 0.34, 0.393, 1), "AF_Cloth_Sky": Color(0.538, 0.843, 0.707, 1), "AF_Gem": Color(0.814, 1, 0.892, 1), "face_iris_air": Color(0.629, 0.809, 0.7, 1), "AF_Hair_Tip": Color(0.777, 0.945, 0.863, 1), "AF_Cloth_Slate": Color(0.265, 0.332, 0.312, 1)}, {"AF_Leather_Tan": Color(0.343, 0.388, 0.272, 1), "AF_Cloth_Sky": Color(0.504, 0.43, 0.675, 1), "AF_Gem": Color(0.677, 0.651, 0.8, 1), "face_iris_air": Color(0.524, 0.503, 0.648, 1), "AF_Hair_Tip": Color(0.656, 0.622, 0.756, 1), "AF_Cloth_Ivory": Color(0.62, 0.62, 0.7, 1), "AF_Cloth_Slate": Color(0.236, 0.212, 0.265, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 0.9

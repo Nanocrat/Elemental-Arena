@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"r"
+display_name = "Bell Jar"
+description = "Set a jar of spinning air over a spot. It draws them in, holds them off the floor, and cracks."
+cast_animation = &"bend/ai_jar"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.9
+cooldown_seconds = 13.0
+cast_sound = &"wind_gust"
+spot_range = 13.0
+reach = 13.0
+placement_range = 13.0
+placement_radius = 3.7
+catchable = false
+damage = 26.0
+ai_min_range = 2.0
+ai_max_range = 13.0
+ai_use_chance = 0.22
+beats = Array[Dictionary]([
+{"t": 0.5, "do": "zone", "from": "spot", "r": 3.7, "secs": 1.3, "every": 0.2, "dmg": 1.3, "pull": 4.0, "lift": 2.6, "recipe": "air/cyclone", "size": 2.2, "end_dmg": 17, "end_ku": 9, "end_kb": 4, "end_stun": 0.45, "end_fx": "air/pop", "end_size": 3.0, "end_sound": "air_impact"},
+{"t": 0.5, "do": "fx", "from": "spot", "id": "air/ring", "s": 3.7, "f": 0, "u": 0.1, "dir": "n"},
+{"t": 0.5, "do": "sound", "id": "cyclone_loop", "db": -6}
+])

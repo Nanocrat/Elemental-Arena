@@ -1,34 +1,53 @@
-[gd_resource type="Resource" script_class="ElementDefinition" load_steps=14 format=3 uid="uid://2ixkupbcsrb6"]
+[gd_resource type="Resource" script_class="ElementDefinition" load_steps=18 format=3 uid="uid://2ixkupbcsrb6"]
 
 [ext_resource type="Script" uid="uid://bikud5tixdkba" path="res://scripts/elements/element_definition.gd" id="1_element_script"]
 [ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
-[ext_resource type="Resource" uid="uid://chodvot8gbkcj" path="res://resources/abilities/water_riptide_lash.tres" id="3_ability"]
-[ext_resource type="Resource" uid="uid://6h836740utgq" path="res://resources/abilities/water_basic_attack_1.tres" id="4_ability"]
-[ext_resource type="Resource" uid="uid://d1cxxrc5sg3ch" path="res://resources/abilities/water_basic_attack_2.tres" id="5_ability"]
-[ext_resource type="Resource" uid="uid://bgvlhas6vt2uo" path="res://resources/abilities/water_basic_attack_3.tres" id="6_ability"]
-[ext_resource type="Resource" uid="uid://sdiktlkjl68q" path="res://resources/abilities/water_geyser.tres" id="8_ability"]
-[ext_resource type="Resource" uid="uid://b7381uo6cf0km" path="res://resources/abilities/water_tidal_mend.tres" id="10_ability"]
-[ext_resource type="Resource" path="res://resources/abilities/water_high_tide.tres" id="ult_water"]
 
-[ext_resource type="Resource" path="res://resources/abilities/water_tidal_surf.tres" id="e_water"]
-[ext_resource type="Resource" path="res://resources/abilities/water_frostbind.tres" id="f_water"]
-[ext_resource type="Resource" path="res://resources/abilities/water_ice_snipe.tres" id="rmb_water"]
+[ext_resource type="Resource" path="res://resources/duel/water_moveset.tres" id="duel_moves"]
+
+
+
+
+
+
+
+
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_1.tres" id="water_light_1"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_2.tres" id="water_light_2"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_3.tres" id="water_light_3"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_4.tres" id="water_light_4"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_rush.tres" id="water_light_rush"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_dodge.tres" id="water_light_dodge"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_light_air.tres" id="water_light_air"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_undertow.tres" id="water_undertow"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_slipstream.tres" id="water_slipstream"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_needle_rain.tres" id="water_needle_rain"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_mirror_of_ice.tres" id="water_mirror_of_ice"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_glacier_lance.tres" id="water_glacier_lance"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_ninth_wave.tres" id="water_ninth_wave"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_moon_pool.tres" id="water_moon_pool"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_air_1.tres" id="water_air_1"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_air_2.tres" id="water_air_2"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_air_3.tres" id="water_air_3"]
+[ext_resource type="Resource" path="res://resources/abilities/water/water_x_air.tres" id="water_x_air"]
+
 [resource]
 script = ExtResource("1_element_script")
 element_id = &"water"
 display_name = "Water"
-abilities = Array[ExtResource("2_ability_script")]([ExtResource("3_ability"), ExtResource("4_ability"), ExtResource("5_ability"), ExtResource("6_ability"), ExtResource("e_water"), ExtResource("f_water"), ExtResource("8_ability"), ExtResource("10_ability"), ExtResource("ult_water"), ExtResource("rmb_water")])
+abilities = Array[ExtResource("2_ability_script")]([ExtResource("water_light_1"), ExtResource("water_light_2"), ExtResource("water_light_3"), ExtResource("water_light_4"), ExtResource("water_light_rush"), ExtResource("water_light_dodge"), ExtResource("water_light_air"), ExtResource("water_undertow"), ExtResource("water_slipstream"), ExtResource("water_needle_rain"), ExtResource("water_mirror_of_ice"), ExtResource("water_glacier_lance"), ExtResource("water_ninth_wave"), ExtResource("water_moon_pool"), ExtResource("water_air_1"), ExtResource("water_air_2"), ExtResource("water_air_3"), ExtResource("water_x_air")])
 air_jumps = 1
 can_levitate = false
 can_ice_skate = true
 motto = "Flow. Turn. Drown."
-menu_description = "Soak them, freeze them, shatter them. Control, momentum and patience on ice."
-stat_offense = 5
-stat_defense = 6
-stat_range = 4
-stat_mobility = 7
-passive_name = "Wet · Freeze · Shatter"
-passive_description = "Every hit leaves the enemy Wet for 4 s. Your ice (Frostbind, Ice Snipe) freezes a Wet enemy; a dry one is only chilled. Your next hit on a frozen enemy Shatters the ice for 20 bonus damage and a launch, and refills your Ice. Hold Sprint to ice skate; while skating, hold Jump to climb and Dodge to dive."
+menu_description = "Mid range. Whips and waves that push out and pull back, and ice that shatters whoever you soaked."
+stat_offense = 6
+stat_defense = 5
+stat_range = 6
+stat_mobility = 6
+passive_id = &"tides"
+passive_name = "Ebb and Flow"
+passive_description = "Every ability turns the tide. At high tide your hits land harder; at low tide they heal you. Either way the tide swells the longer you let it stand. Your hits leave enemies Wet, and only a Wet enemy freezes. Hold Sprint to ice skate; hold Jump to climb."
 gravity_scale = 1.0
 air_control = 1.0
 levitate_seconds = 2.5
@@ -52,5 +71,7 @@ wet_seconds = 4.0
 freeze_needs_wet = true
 shatter_bonus = 20.0
 shatter_launch = 8.0
-stat_control = 8
+stat_control = 7
 alt_palettes = Array[Dictionary]([{"WF_Cloth_Pale": Color(0.707, 0.859, 0.822, 1), "WF_Cloth_Royal": Color(0.24, 0.576, 0.612, 1), "WF_Leather_Navy": Color(0.126, 0.199, 0.223, 1), "WF_Cloth_Cyan": Color(0.252, 0.729, 0.569, 1), "WF_Gem_Water": Color(0.373, 0.9, 0.691, 1), "face_iris_water": Color(0.304, 0.838, 0.674, 1), "face_brows_water": Color(0.239, 0.337, 0.381, 1), "face_lips_water": Color(0.779, 0.551, 0.705, 1), "WF_Hair_Navy": Color(0.194, 0.358, 0.404, 1), "WF_Hair_Royal": Color(0.264, 0.599, 0.631, 1), "WF_Hair_Tip": Color(0.31, 0.729, 0.665, 1), "WF_Cloth_DeepBlue": Color(0.199, 0.426, 0.456, 1)}, {"WF_Cloth_Pale": Color(1, 0.853, 0.913, 1), "WF_Cloth_Royal": Color(0.748, 0.369, 0.396, 1), "WF_Leather_Navy": Color(0.273, 0.182, 0.174, 1), "WF_Cloth_Cyan": Color(0.89, 0.405, 0.649, 1), "WF_Gem_Water": Color(1, 0.512, 0.786, 1), "face_iris_water": Color(1, 0.469, 0.721, 1), "face_brows_water": Color(0.466, 0.342, 0.321, 1), "face_lips_water": Color(0.72, 0.952, 0.756, 1), "WF_Hair_Navy": Color(0.494, 0.292, 0.28, 1), "WF_Hair_Royal": Color(0.772, 0.397, 0.427, 1), "WF_Hair_Tip": Color(0.89, 0.465, 0.6, 1), "WF_Cloth_DeepBlue": Color(0.557, 0.296, 0.309, 1)}, {"WF_Cloth_Pale": Color(0.941, 0.99, 1, 1), "WF_Cloth_Royal": Color(0.85, 0.9, 0.95, 1), "WF_Leather_Navy": Color(0.276, 0.291, 0.322, 1), "WF_Cloth_Cyan": Color(0.782, 0.982, 1, 1), "WF_Gem_Water": Color(0.805, 0.996, 1, 1), "face_iris_water": Color(0.788, 0.977, 1, 1), "face_brows_water": Color(0.482, 0.501, 0.551, 1), "face_lips_water": Color(1, 0.902, 0.928, 1), "WF_Hair_Navy": Color(0.483, 0.519, 0.584, 1), "WF_Hair_Royal": Color(0.735, 0.823, 0.912, 1), "WF_Hair_Tip": Color(0.809, 0.949, 1, 1), "WF_Cloth_DeepBlue": Color(0.6, 0.7, 0.8, 1)}])
+duel_moves = ExtResource("duel_moves")
+poise = 1.0

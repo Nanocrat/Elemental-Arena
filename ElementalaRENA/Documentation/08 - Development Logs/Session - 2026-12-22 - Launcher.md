@@ -1,7 +1,7 @@
 # Session - 2026-12-22 - Launcher
 
 ## Objective
-Friends download updates directly instead of getting a zip (owner request). Design: `docs/superpowers/plans/2026-12-22-launcher.md`, D66.
+Friends download updates directly instead of getting a zip (owner request). Design: `Documentation/10 - Plans and Specs/plans/2026-12-22-launcher.md`, D66.
 
 ## Changes Made
 - `tools/launcher/`: C# launcher (`Updater.cs` rules, `Launcher.cs` window), background from our fighter art, packer, tests.

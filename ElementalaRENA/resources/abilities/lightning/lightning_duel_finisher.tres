@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_finisher"
+display_name = "Cold Fire"
+description = "Part the charge, draw it through the belly, and point."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fin_lightning"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.55, 0.5, 1, 1)
+color = Color(0.55, 0.5, 1, 1)
+kind = 3
+hit_times = PackedFloat32Array(0.54, 1.09)
+hit_damage = PackedFloat32Array(8, 52)
+duration = 1.65
+reach = 3.0
+radius = 1.3
+strain = 0.0
+lunge_distance = 3.6
+lunge_from = 0.05
+lunge_until = 0.3
+stop_distance = 1.8
+shape = 0
+knockback_force = 13.0
+knockup_force = 5.5
+hitstun_seconds = 0.6
+knockdown_seconds = 0.7
+hit_feel = 2.4
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.3
+strike_sound = &"thunder"
+swing_sound = &"zap"
+effects = Array[Dictionary]([{"t": 0.05, "id": "lightning/windup", "f": 0.3, "u": 1.2, "s": 1.8, "socket": "hand_l", "hold": 0.95}, {"t": 0.05, "id": "lightning/windup", "f": 0.3, "u": 1.2, "s": 1.8, "socket": "hand_r", "hold": 0.95}, {"t": 0.3, "id": "lightning/zap_arc", "f": 0.4, "u": 1.3, "s": 1.6}, {"t": 0.5, "id": "lightning/zap_arc", "f": 0.6, "u": 1.1, "s": 2.0}, {"t": 0.54, "id": "lightning/pop", "f": 1.6, "u": 1.1, "s": 1.2}, {"t": 0.85, "id": "lightning/overcharge_sparks", "f": 0, "u": 1.0, "s": 1.6, "socket": "chest", "hold": 0.25}, {"t": 1.08, "id": "lightning/rail_muzzle", "f": 0.9, "u": 1.35, "s": 1.8}, {"t": 1.09, "id": "lightning/bolt_hit", "f": 1.8, "u": 1.2, "s": 2.6}, {"t": 1.09, "id": "lightning/spray", "f": 1.6, "u": 1.2, "s": 2.8}, {"t": 1.1, "id": "lightning/storm_strike", "f": 1.9, "u": 0.0, "s": 1.4, "dir": "n"}])

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/ability_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/return_shot_executor.tscn" id="2_exec"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/projectiles/water_projectile.tscn" id="3_shot"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_return"
+display_name = "Undertow"
+description = "The caught shot goes back, harder than it came."
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+projectile_scene = ExtResource("3_shot")
+cast_animation = &"bend/return_throw"
+cast_animation_speed = 1.2
+cast_full_body = true
+impact_seconds = 0.19
+cast_sound = &"water_wave"
+projectile_damage = 14.0
+projectile_speed = 38.0
+projectile_lifetime = 1.6
+projectile_scale = 1.2
+spawn_socket = &"hand_r"
+knockback_force = 8.0
+knockup_force = 2.0
+hitstun_seconds = 0.4
+hit_feel = 1.6
+hit_color = Color(0.2, 0.6, 1, 1)
+impact_color = Color(0.2, 0.6, 1, 1)

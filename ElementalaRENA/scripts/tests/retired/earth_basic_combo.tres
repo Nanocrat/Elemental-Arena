@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BasicAttackComboDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://bgwli50xsf8v0" path="res://scripts/abilities/basic_attack_combo_definition.gd" id="1_combo"]
+[ext_resource type="Script" uid="uid://wk63jocv7aec" path="res://scripts/abilities/ability_definition.gd" id="2_ability_script"]
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_rock_1.tres" id="3_attack_1"]
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_rock_2.tres" id="4_attack_2"]
+[ext_resource type="Resource" path="res://resources/abilities/earth/earth_rock_3.tres" id="5_attack_3"]
+
+[resource]
+script = ExtResource("1_combo")
+attacks = Array[ExtResource("2_ability_script")]([ExtResource("3_attack_1"), ExtResource("4_attack_2"), ExtResource("5_attack_3")])
+attack_durations = Array[float]([0.59, 0.66, 1.3])
+combo_reset_seconds = 1.0
+input_buffer_seconds = 0.18
+element_id = &"earth"

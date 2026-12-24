@@ -24,7 +24,7 @@ There is no painting tool in the loop. Textures come from `tools/blender/painted
 - Principled BSDF with an Image Texture → Base Color only (roughness constant). No procedural nodes in the exported material; bake them to an image first.
 - **Material names are the contract** with the game: Godot swaps imported materials by name for `ToonStyle.world(..., texture)` at load. Name by surface role, prefixed by map: `Dojo_LacquerWood`, `Dojo_FloorPlanks`, `Dojo_Timber`, `Dojo_Paper`, `Dojo_RoofTile`, `Dojo_Stone`, `Dojo_BannerCloth`, `Dojo_Glow` (emissive). Reuse materials across pieces; no one-off materials.
 - Emissive surfaces (lantern paper, coals, glyphs) get their own `*_Glow` material so Godot can drive emission and glow.
-- Banner emblems use our element glyphs (see `Concept Art/*_Element_Icon_*.png` for shapes), painted by script into the banner texture.
+- Banner emblems use our element glyphs (see `references/concept_art/*_Element_Icon_*.png` for shapes), painted by script into the banner texture.
 
 ## Check
 Render the asset with materials in Blender (EEVEE, neutral light) and, after integration, a Godot screenshot under `ToonStyle`. The Godot screenshot is the one that counts. Compare both with the theme sheet's palette.

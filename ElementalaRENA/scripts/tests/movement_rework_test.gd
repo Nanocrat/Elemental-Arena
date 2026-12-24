@@ -10,6 +10,7 @@ var _failures: int = 0
 var _world: Node3D
 
 func _ready() -> void:
+	RetiredKits.use()
 	_run.call_deferred()
 
 func _run() -> void:
@@ -18,6 +19,7 @@ func _run() -> void:
 	await _test_wall_splat()
 	await _test_wall_move_animations()
 	await _test_skid_and_dodges()
+	await _test_long_jump_and_vault()
 	await _test_flight_ceiling()
 	await _test_gale_spike()
 	await _test_frost_shatter()
@@ -112,11 +114,12 @@ func _test_launch_and_recover() -> void:
 	body.apply_knockback(Vector3(0.0, 11.0, 0.0), 0.3)
 	await get_tree().physics_frame
 	_check(body.velocity.y < first_peak_speed - 1.0, "juggling hits lift less each time (%.1f)" % body.velocity.y)
-	# Air recovery: not straight away, but after the delay.
-	_check(not body.try_air_recover(), "can't recover instantly")
-	await _wait(body.air_recover_delay + 0.05)
+	# No free way out of a launch (D95).
+	await _wait(0.5)
 	if not body.is_on_floor():
-		_check(body.try_air_recover() and not body.is_launched(), "Jump/Dodge flips you upright after a moment")
+		body.dodge()
+		body.jump()
+		_check(body.is_launched(), "Dodge and Jump don't end a launch")
 	await _cleanup()
 
 func _test_bounce_and_immunity() -> void:
@@ -212,6 +215,50 @@ func _test_wall_move_animations() -> void:
 	_check(rig._wall_jump_node.animation == &"mixamo/WallKick", "the wall kick plays WallKick (got %s)" % rig._wall_jump_node.animation)
 	await _cleanup()
 
+func _hop(player: CharacterMovement, out_of_step: bool) -> float:
+	player.global_position = Vector3(0.0, 0.05, 0.0)
+	player.velocity = Vector3.ZERO
+	player.set_move_direction(Vector3.RIGHT)
+	await _wait(player.get_dodge_cooldown_total() + 0.3)
+	if out_of_step:
+		player.dodge()
+		await _wait(0.08)
+	var from := player.global_position.x
+	player.jump()
+	await _wait(0.15)
+	while not player.is_on_floor():
+		await get_tree().physics_frame
+	return player.global_position.x - from
+
+## D90: a jump out of a dodge goes low and long; a wall a little too high to jump is vaulted.
+func _test_long_jump_and_vault() -> void:
+	_make_world()
+	var player := _fighter(4, Vector3(0.0, 0.05, 0.0))
+	await _wait(0.4)
+	var heard: Array[String] = []
+	player.long_jumped.connect(func() -> void: heard.append("long"))
+	player.vaulted.connect(func() -> void: heard.append("vault"))
+	var plain := await _hop(player, false)
+	_check(heard.is_empty(), "a plain jump is just a jump")
+	var long := await _hop(player, true)
+	_check(heard == ["long"] and long > plain * 1.2, "a jump out of a dodge carries further (%.1f m against %.1f)" % [long, plain])
+	heard.clear()
+	for case: Array in [[4.2, true, 1.0], [4.2, true, 0.4], [8.0, false, 1.0]]:
+		var height: float = case[0]
+		_wall(Vector3(3.0, height * 0.5, 30.0), Vector3(case[2], height, 8.0))
+		player.global_position = Vector3(1.2, 0.05, 30.0)
+		player.velocity = Vector3.ZERO
+		player.set_move_direction(Vector3.RIGHT)
+		await _wait(0.2)
+		player.jump()
+		await _wait(1.6)
+		_check((player.global_position.x > 3.0) == case[1] and heard.has("vault") == case[1], "%s a %.1f m wall" % ["vaults" if case[1] else "doesn't vault", height])
+		heard.clear()
+		player.set_move_direction(Vector3.ZERO)
+		_world.get_child(_world.get_child_count() - 1).queue_free()
+		await _wait(0.3)
+	await _cleanup()
+
 func _test_flight_ceiling() -> void:
 	_make_world()
 	var body := _fighter(3, Vector3(0.0, 0.05, 0.0))
@@ -271,7 +318,7 @@ func _test_skid_and_dodges() -> void:
 		player.set_move_direction(held)
 		player.dodge()
 		await _frames(3)
-		_check(styles.back() == &"roll", "dodging while holding %s rolls" % held)
+		_check(styles.back() == &"step", "dodging while holding %s steps" % held)
 		_check((-player.global_transform.basis.z).dot(held) > 0.8, "and faces the roll (%s)" % held)
 		player.set_move_direction(Vector3.ZERO)
 		await _wait(player.dash_cooldown + 0.1)
@@ -282,9 +329,8 @@ func _test_skid_and_dodges() -> void:
 	player.set_move_direction(Vector3.RIGHT)
 	player.dodge()
 	await _frames(4)
-	_check(playback.get_current_node() == &"Roll", "rolling plays the roll")
-	await _wait(player.roll_duration + 0.12)
-	_check(playback.get_current_node() != &"Roll", "the roll animation ends when the roll does")
+	_check(bool(tree.get("parameters/FullAction/active")), "a dodge plays the element's own step")
+	await _wait(player.get_dodge_seconds() + 0.45)
 	_check(not bool(tree.get("parameters/FullAction/active")), "no clip left frozen over the run")
 	player.set_move_direction(Vector3.ZERO)
 	await _wait(player.dash_cooldown + 0.1)

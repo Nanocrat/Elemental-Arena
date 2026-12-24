@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode specular_disabled;
 #include "../valley/valley_light.gdshaderinc"
+#include "gale.gdshaderinc"
 
 uniform sampler2D surface_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_texture : source_color, filter_linear_mipmap, repeat_enable;
@@ -19,6 +20,8 @@ uniform float quay_line = 34.4;
 uniform float quay_height = 2.5;
 // Paint sticks to the piece instead of the world: for the anchors and booms.
 uniform bool carried = false;
+// A line of lanterns: vertex colour b is how far it swings, not snow.
+uniform bool swings = false;
 
 varying vec3 world_normal;
 varying vec3 paint;
@@ -29,6 +32,10 @@ void vertex() {
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	paint = carried ? VERTEX : world_position;
 	block = COLOR;
+	if (swings) {
+		VERTEX += swung(world_position, COLOR.b);
+		block.b = 0.0;
+	}
 }
 
 void fragment() {
@@ -46,9 +53,13 @@ void fragment() {
 	float wear = texture(valley_noise, vec2(paint.x + paint.z, paint.y * 1.6) * 0.21).g;
 	float grain = dot(colour, vec3(0.33));
 	colour = mix(colour, red * (0.50 + min(grain, 0.12) * 4.0), (1.0 - block.a) * smoothstep(0.30, 0.42, wear + speck * 0.18));
-	// Frozen spray at the waterline, then snow on whatever faces up.
-	float low = 1.0 - smoothstep(0.0, rime_height, world_position.y - quay_height * step(quay_line, abs(world_position.z)) + (speck - 0.5) * 1.6);
-	colour = mix(colour, rime * mix(0.85, 1.1, speck), low * rime_amount);
+	// Frozen spray: a hard crust at the waterline, then streaks that climb and thin out. What lies under it still shows.
+	float above = world_position.y - quay_height * step(quay_line, abs(world_position.z));
+	float climb = texture(valley_noise, vec2((paint.x + paint.z) * 0.23, paint.y * 0.035)).b;
+	float crust = 1.0 - smoothstep(0.15, 0.55, above + (speck - 0.5) * 0.7);
+	float spray = 1.0 - smoothstep(0.1, rime_height, above + (climb - 0.5) * 2.6 + (speck - 0.5) * 0.7);
+	vec3 frosted = rime * mix(0.62, 1.12, smoothstep(0.02, 0.32, grain)) * mix(0.9, 1.08, speck);
+	colour = mix(colour, frosted, max(crust * 0.92, spray * 0.74) * rime_amount);
 	// Swept into broad drifts, with only their edges broken up: a floor must stay calm.
 	float swept = texture(valley_noise, paint.xz * 0.075 + 0.6).g;
 	float snow = smoothstep(0.46, 0.54, block.b + (swept - 0.48) * 1.5 + (speck - 0.5) * 0.22) * smoothstep(0.45, 0.65, world_normal.y);

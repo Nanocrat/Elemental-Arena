@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.78, 0.6, 0.36, 1)
+impact_color = Color(0.78, 0.6, 0.36, 1)
+tint = Color(0.78, 0.6, 0.36, 1)
+ability_id = &"q"
+display_name = "Monolith"
+description = "Haul a pillar of stone out of the ground under them. While it stands, press again to kick it at someone."
+cast_animation = &"bend/ea_monolith"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.8
+cooldown_seconds = 8.0
+gauge_armor = true
+cast_sound = &"earth_rumble"
+spot_range = 11.0
+reach = 11.0
+placement_range = 11.0
+placement_radius = 1.8
+follow_animation = &"bend/ea_monolith_kick"
+again = Array[Dictionary]([
+{"t": 0.2, "do": "clear"},
+{"t": 0.2, "do": "fx", "from": "spot", "id": "earth/pop", "s": 1.6, "f": 0, "u": 1.0},
+{"t": 0.21, "do": "shot", "from": "spot", "dmg": 14, "u": 1.1, "prop": "Rock", "size": 0.95, "spin": Vector3(-9.0, 2.0, 0.0), "speed": 30, "life": 24, "r": 0.8, "kb": 11, "ku": 3, "stun": 0.4, "burst": 2.2, "burst_dmg": 7, "burst_fx": "earth/rock_hit", "burst_sound": "boulder_impact", "sound": "rock_crack"},
+{"t": 0.21, "do": "shake", "s": 0.4}
+])
+again_duration = 0.6
+again_from = 0.6
+again_until = 2.7
+damage = 16.0
+ai_min_range = 1.0
+ai_max_range = 10.0
+ai_use_chance = 0.26
+beats = Array[Dictionary]([
+{"t": 0.05, "do": "warn", "from": "spot", "r": 1.7, "secs": 0.42},
+{"t": 0.42, "do": "prop", "from": "spot", "mesh": "Monolith", "size": 1.0, "from_u": -2.7, "to_u": 0, "secs": 0.12, "hold": 2.3, "clear": true},
+{"t": 0.48, "do": "hit", "from": "spot", "dmg": 16, "r": 1.8, "ku": 10, "kb": 2, "stun": 0.5, "feel": 1.6, "sound": "boulder_impact"},
+{"t": 0.46, "do": "fx", "from": "spot", "id": "earth/pop", "s": 1.8, "f": 0, "u": 0.2},
+{"t": 0.46, "do": "fx", "from": "spot", "id": "spikes", "s": 1.4, "n": 7, "h": 0.9, "f": 0, "u": 0},
+{"t": 0.47, "do": "shake", "s": 0.5}
+])

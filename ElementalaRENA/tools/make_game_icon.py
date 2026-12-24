@@ -6,7 +6,7 @@ and the exe icon set by tools/set_exe_icon.py). Run from the project folder:
 """
 from PIL import Image, ImageDraw
 
-SOURCE = "Concept Art/Character Select Panels.webp"
+SOURCE = "references/concept_art/Character Select Panels.webp"
 # Fire's face in the artwork (inside the Fire panel's slant).
 FACE = (612, 195, 792, 375)
 SIZE = 512

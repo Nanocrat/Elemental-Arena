@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DuelStrikeDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/duel_strike_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/duel_strike_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+ability_id = &"duel_finisher"
+display_name = "Lights Out"
+description = "Three cuts from three sides. Then the hand closes."
+behavior_type = 1
+cooldown_seconds = 0.0
+executor_scene = ExtResource("2_exec")
+cast_animation = &"bend/fin_shadow"
+cast_animation_speed = 1.0
+cast_start_seconds = 0.0
+cast_full_body = true
+catchable = false
+hit_color = Color(0.55, 0.22, 0.9, 1)
+color = Color(0.55, 0.22, 0.9, 1)
+kind = 3
+hit_times = PackedFloat32Array(0.18, 0.4, 0.62, 1.14)
+hit_damage = PackedFloat32Array(7, 7, 8, 38)
+duration = 1.75
+reach = 3.0
+radius = 1.3
+strain = 0.0
+lunge_distance = 3.6
+lunge_from = 0.05
+lunge_until = 0.18
+stop_distance = 1.6
+shape = 0
+knockback_force = 13.0
+knockup_force = 5.5
+hitstun_seconds = 0.6
+knockdown_seconds = 0.7
+hit_feel = 2.4
+trail_bones = PackedStringArray("hand_l", "hand_r")
+trail_width = 0.38
+strike_sound = &"shadow_burst"
+swing_sound = &"shadow_slash"
+effects = Array[Dictionary]([{"t": 0.17, "id": "shadow/blade_hit", "f": 1.4, "u": 1.3, "s": 1.5}, {"t": 0.39, "id": "shadow/blade_hit", "f": 1.4, "u": 1.1, "s": 1.7}, {"t": 0.61, "id": "shadow/blade_hit", "f": 1.4, "u": 0.9, "s": 1.9}, {"t": 0.85, "id": "shadow/pool", "f": 1.9, "u": 0.03, "s": 1.9, "dir": "n", "hold": 0.6}, {"t": 0.95, "id": "shadow/grasp", "f": 1.9, "u": 0.03, "s": 1.4, "dir": "n"}, {"t": 1.13, "id": "shadow/maw", "f": 1.9, "u": 0.1, "s": 1.5, "dir": "n"}, {"t": 1.14, "id": "shadow/burst", "f": 1.9, "u": 1.0, "s": 2.2}, {"t": 1.14, "id": "shadow/splash", "f": 1.9, "u": 1.1, "s": 2.4}])

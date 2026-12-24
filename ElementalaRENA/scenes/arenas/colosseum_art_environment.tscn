@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/colosseum_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/hollow_colosseum/colosseum_builder.gd" id="1_builder"]
 [ext_resource type="Shader" path="res://shaders/valley/sky.gdshader" id="2_sky"]
 [ext_resource type="Texture2D" path="res://assets/materials/textures/verdant_valley/verdant_noise.png" id="3_noise"]
 
@@ -15,8 +15,8 @@ sky_material = SubResource("Sky_material")
 background_mode = 2
 sky = SubResource("Sky_colosseum")
 ambient_light_source = 2
-ambient_light_color = Color(0.64, 0.68, 0.76, 1)
-ambient_light_energy = 0.55
+ambient_light_color = Color(0.60, 0.67, 0.80, 1)
+ambient_light_energy = 0.48
 reflected_light_source = 1
 tonemap_mode = 3
 tonemap_white = 6.0
@@ -27,16 +27,19 @@ glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.0
 glow_hdr_threshold = 1.05
-volumetric_fog_enabled = true
-volumetric_fog_density = 0.006
-volumetric_fog_albedo = Color(1, 0.97, 0.9, 1)
-volumetric_fog_anisotropy = 0.35
-volumetric_fog_length = 70.0
-volumetric_fog_ambient_inject = 0.0
-volumetric_fog_sky_affect = 0.0
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.26, 0.25, 0.38, 1)
+fog_light_energy = 1.0
+fog_sun_scatter = 0.0
+fog_density = 0.26
+fog_sky_affect = 0.0
+fog_depth_curve = 1.0
+fog_depth_begin = 22.0
+fog_depth_end = 80.0
 adjustment_enabled = true
-adjustment_contrast = 1.04
-adjustment_saturation = 1.08
+adjustment_contrast = 1.07
+adjustment_saturation = 1.12
 
 [node name="ColosseumEnvironment" type="Node3D"]
 
@@ -46,7 +49,7 @@ environment = SubResource("Environment_colosseum")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 40, 0)
 light_color = Color(1, 0.91, 0.75, 1)
-light_energy = 1.35
+light_energy = 1.0
 light_volumetric_fog_energy = 5.5
 shadow_enabled = true
 shadow_blur = 1.4
@@ -56,6 +59,7 @@ directional_shadow_max_distance = 90.0
 transform = Transform3D(0.819, -0.439, 0.369, 0, 0.643, 0.766, -0.574, -0.627, 0.527, 0, 40, 0)
 light_color = Color(0.74, 0.79, 0.86, 1)
 light_energy = 0.42
+light_cull_mask = 1046527
 light_volumetric_fog_energy = 0.0
 sky_mode = 1
 

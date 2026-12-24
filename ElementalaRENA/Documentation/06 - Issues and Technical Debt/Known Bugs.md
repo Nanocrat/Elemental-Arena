@@ -13,7 +13,9 @@
 Add entries with evidence; remove only when a fix is verified.
 
 ## 2026-12-22, from the bot fights and online work
+- Fixed 2026-12-23 (D91): heavies and lights could swing past an enemy standing right in front, when the crosshair's spot lay to the side ([[Combat Architecture]], aim up close). Found by `lesson_test`, which plays with real keys.
+- Fixed 2026-12-23 (D90): random crash (signal 11) when a fight closed during a move with a ground warning; a lambda in `TechniqueExecutor._warn` outlived its executor. 5 crashes in 55 short runs before, 0 in 112 after. Not reproduced in isolation, so the evidence is statistical.
 - Fixed: Masquerade stepped Shadow through a wall and out of the map (`move_and_collide` now; `shadow_test`).
-- Open, AI: Fire overheats itself (its autos aren't checked against heat); ultimates are rarely cast or land; Hard dodges projectiles but not melee, which skews who wins.
+- Fixed 2026-12-22, AI: Fire overheated itself, frozen targets were never punished, channels were held to the end. Still open: Fire's autos land only 14-21 %, and Water's bot wins about 1 fight in 6.
 - Open: bot fights average 36-39 s against the 60-90 s target.
 - Open, online: a guard raised at the very last moment can still miss a host hit under lag; a remote flame stream is drawn level.

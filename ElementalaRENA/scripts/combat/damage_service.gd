@@ -26,6 +26,9 @@ static func apply_damage(target: Node, amount: float, source: Node = null) -> bo
 		_charge_ultimate(source, amount * AbilityController.ULTIMATE_PER_DAMAGE_DEALT)
 		_charge_gauge(source, amount, true)
 		_charge_gauge(health.get_parent(), amount, false)
+		var giver := ElementPassive.of(source)
+		if giver != null:
+			giver.dealt(amount)
 		_charge_ultimate(health.get_parent(), amount * AbilityController.ULTIMATE_PER_DAMAGE_TAKEN)
 	return true
 
@@ -63,21 +66,25 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 		definition: AbilityDefinition, color: Color = Color.WHITE, feel_scale: float = 1.0, direct_freeze: float = 0.0) -> bool:
 	if definition == null:
 		return resolve_hit(target, amount, source, push_direction, 0.0, 0.0, 0.0, color, feel_scale, 0.0, direct_freeze)
-	# Basic attacks only deal damage (and their element's on-hit statuses): no stun, launch, knockdown or shove.
+	# Basic attacks deal damage, their element's on-hit statuses and a short stun (D95): no launch, knockdown or shove.
 	var landed: bool
 	_hit_flipbook = definition.hit_flipbook
 	_hit_flipbook_scale = definition.hit_flipbook_scale
 	pending_extra_static = definition.extra_static_stacks
+	pending_move = definition
 	if definition.basic_attack:
-		# Only autos that opt in (auto_knockback / auto_hitstun_seconds, D46) push or stun.
-		landed = resolve_hit(target, amount, source, push_direction, definition.auto_knockback, 0.0, definition.auto_hitstun_seconds, color,
+		var lift := _air_combo_lift(target, source, definition)
+		# How much is up to the move (auto_knockback / auto_hitstun_seconds).
+		landed = resolve_hit(target, amount, source, push_direction, maxf(definition.auto_knockback, 1.0 if lift != 0.0 else 0.0), lift, maxf(definition.auto_hitstun_seconds, 0.42 if lift != 0.0 else 0.0), color,
 			definition.hit_feel * feel_scale, 0.0, 0.0)
 	else:
-		landed = resolve_hit(target, amount, source, push_direction, definition.knockback_force, definition.knockup_force,
+		landed = resolve_hit(target, amount, source, push_direction, definition.knockback_force,
+			definition.knockup_force * (LAUNCH_GAIN if definition.knockup_force >= LAUNCH_KNOCKUP else 1.0),
 			definition.hitstun_seconds, color, definition.hit_feel * feel_scale, definition.knockdown_seconds, direct_freeze)
 	_hit_flipbook = &""
 	_hit_flipbook_scale = 1.0
 	pending_extra_static = 0
+	pending_move = null
 	if landed and definition.sword_move and not is_structure(target):
 		var smith := find_movement(source)
 		var forge := smith.get_node_or_null("AbilityController") as AbilityController if smith != null else null
@@ -95,6 +102,46 @@ static func apply_ability_hit(target: Node, amount: float, source: Node, push_di
 				abilities.add_heat(definition.heat_on_hit)
 	return landed
 
+## A blow of a longer string (D88): it holds the target in place for the next one.
+static func apply_link_hit(target: Node, amount: float, source: Node, push_direction: Vector3, definition: AbilityDefinition, stun: float) -> bool:
+	pending_move = definition
+	var landed := resolve_hit(target, amount, source, push_direction, 1.2, 0.0, stun, definition.hit_color, definition.hit_feel * 0.7, 0.0, 0.0)
+	pending_move = null
+	return landed
+
+## Air combos (D88): a basic attack thrown in the air at someone who is up there too keeps them up.
+const AIR_COMBO_LIFT: float = 6.0
+
+## The last blow of an air string (TechniqueDefinition.spikes) drives them into the ground instead.
+const AIR_SPIKE: float = -24.0
+
+static func _air_combo_lift(target: Node, source: Node, move: AbilityDefinition) -> float:
+	var body := find_movement(target)
+	var hitter := find_movement(source)
+	if body == null or hitter == null or hitter.is_grounded() or not body.is_launched():
+		return 0.0
+	return AIR_SPIKE if move is TechniqueDefinition and (move as TechniqueDefinition).spikes else AIR_COMBO_LIFT
+
+## The move whose hit is being resolved (null for ticks, blasts and other hits without one).
+static var pending_move: AbilityDefinition
+## Balance the current hit takes, when its move says so (heavies); otherwise worked out from the damage.
+static var pending_strain: float = 0.0
+## Online: what goes to the host with the hit, and what came with the one it is replaying. Below 0: the
+## hit can't be caught.
+static var strain_sent: float = 0.0
+static var strain_received: float = 0.0
+## Online: the hit the host is replaying came from a basic attack (Duelist.wear_out).
+static var light_received: bool = false
+## The last hit resolved was caught or slipped, not missed: the swing is done with that target.
+static var intercepted: bool = false
+
+static func _strain_of(amount: float) -> float:
+	if pending_strain > 0.0:
+		return pending_strain
+	if pending_move == null:
+		return 0.0
+	return clampf(amount * 1.1, 5.0, 13.0) if pending_move.basic_attack else minf(amount * 0.8, 20.0)
+
 ## The hit flipbook of the ability whose hit is being resolved right now (set around the
 ## synchronous resolve_hit call in apply_ability_hit; empty for every other hit).
 static var _hit_flipbook: StringName = &""
@@ -111,6 +158,11 @@ const JUGGLE_CAP_SECONDS: float = 2.0
 ## Damage an armoured (Fortitude) fighter still takes.
 const ARMOR_DAMAGE_TAKEN: float = 0.8
 
+## A hit that throws at least this high can be chased (Duelist.try_chase).
+const LAUNCH_KNOCKUP: float = 7.0
+## Every launch goes this much higher than its move says (D93): room for a fight up there.
+const LAUNCH_GAIN: float = 1.25
+
 const ROUTE_APPLY: int = 0
 const ROUTE_SENT: int = 1
 const ROUTE_DROP: int = 2
@@ -120,6 +172,7 @@ const ROUTE_DROP: int = 2
 static func resolve_hit(target: Node, amount: float, source: Node, push_direction: Vector3,
 		knockback: float, knockup: float, stun: float, color: Color, feel: float,
 		knockdown: float, freeze: float) -> bool:
+	intercepted = false
 	if target == null:
 		return false
 	var downed := find_movement(target)
@@ -144,6 +197,24 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 			if structure_route != ROUTE_APPLY:
 				return structure_route == ROUTE_SENT
 		return apply_damage(target, amount, source)
+	# A catch turns the blow aside, a last-moment dodge slips it (Duelist, D88).
+	var catchable := strain_received >= 0.0 if replaying else pending_move != null and pending_move.catchable and not pending_move is UltimateDefinition
+	var duel := Duelist.of(target)
+	var hitter := find_movement(source)
+	var decides := hitter != null and (replaying or not hitter.net_puppet)
+	if duel != null and decides and hitter != duel.fighter and can_damage(source, struck) and duel.intercepts(hitter, amount, catchable):
+		intercepted = true
+		return false
+	var hitter_duel := Duelist.of(source) if decides and not replaying else null
+	if hitter_duel != null and pending_move != null and hitter != find_movement(target):
+		amount *= hitter_duel.take_still_gain()
+	if not replaying and pending_move != null and can_damage(source, struck) and hitter != find_movement(target):
+		var own := ElementPassive.of(source)
+		if own != null:
+			amount *= own.dealing(find_movement(target), pending_move)
+	var strain := absf(strain_received) if replaying else _strain_of(amount)
+	strain_sent = strain if catchable else -maxf(strain, 0.001)
+	var light := light_received if replaying else pending_move != null and pending_move.basic_attack
 	# Counter Surge: a fighter attacking someone mid-counter gets countered instead.
 	var countering := find_movement(target)
 	var attacker := find_movement(source)
@@ -152,7 +223,8 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		if is_instance_valid(counter):
 			counter.call("trigger", attacker)
 			return false
-	# A raised guard (Tide Guard, Boulder Shield) softens hits from the front.
+	# A raised guard softens hits from the front: anyone's own (Duelist, D91), or a held shield.
+	var on_guard := false
 	var guarded_fighter := find_movement(target)
 	if guarded_fighter != null and guarded_fighter.has_meta(&"guard"):
 		var source_3d := find_movement(source) as Node3D
@@ -164,7 +236,19 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 			to_source.y = 0.0
 			if to_source.length_squared() > 0.01 and to_source.normalized().dot(guard["forward"]) >= float(guard["cos"]):
 				# A client leaves this to the host's replay of its hit, so it counts once.
-				if not HealthComponent.is_damage_blocked():
+				if guard.has("duel"):
+					if duel != null and not HealthComponent.is_damage_blocked() and can_damage(source, struck):
+						var heated := find_movement(source)
+						var held := duel.take_on_guard(heated, strain, catchable, _goes_through_guards(heated))
+						amount *= held.x
+						strain = held.y
+						knockback *= 0.35
+						knockup = 0.0
+						stun = 0.0
+						knockdown = 0.0
+						freeze = 0.0
+						on_guard = true
+				elif not HealthComponent.is_damage_blocked():
 					var keep := 1.0 - float(guard["reduction"])
 					amount *= keep
 					knockback *= keep
@@ -195,10 +279,31 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 			stun = 0.0
 			knockdown = 0.0
 		Vfx.burst(armored.global_position + Vector3.UP * 1.2, Color(0.85, 0.7, 0.45), 12, 6.0, 0.06, 0.25, -10.0, Vector3.UP, 120.0, true)
+	# Earth's stone coat (or whatever else the victim's passive puts in the way), where the damage is applied.
+	var coat := ElementPassive.of(target)
+	if coat != null and not on_guard and hitter != null and not HealthComponent.is_damage_blocked() and can_damage(source, struck):
+		var kept := coat.taking(amount, (stun > 0.0 and not light) or knockdown + freeze > 0.0 or knockback + knockup > 6.0, hitter)
+		if kept < 1.0:
+			amount *= kept
+			knockback = 0.0
+			knockup = 0.0
+			stun = 0.0
+			knockdown = 0.0
+			freeze = 0.0
+	# A long combo wears thin (Duelist.wear_out, D90), counted once, where the damage is applied.
+	if duel != null and hitter != null and not HealthComponent.is_damage_blocked() and can_damage(source, struck):
+		var left := duel.wear_out(amount, maxf(stun, knockdown) + freeze, light)
+		if light and stun > 0.0 and left.y <= 0.0 and knockup == 0.0:
+			knockback = 0.0   # a worn-out light is only damage: it doesn't stop them in their tracks either
+		amount *= left.x
+		stun *= left.y
+		freeze *= left.y
+		knockdown *= left.y
+		knockup *= maxf(left.y, 0.35) if left.y < 1.0 else 1.0
 	# Hitting a frozen fighter shatters the ice: bonus damage and a knockdown, once per freeze.
 	# (A hit the host is replaying already includes the bonus; it just breaks the ice there.)
 	var frozen_health := HealthComponent.find_on(target)
-	if frozen_health != null and freeze <= 0.0 and can_damage(source, frozen_health):
+	if frozen_health != null and not on_guard and freeze <= 0.0 and can_damage(source, frozen_health):
 		var status := frozen_health.get_parent().get_node_or_null("StatusEffects") as StatusEffects
 		if status != null and status.frozen_left > 0.0:
 			if replaying:
@@ -224,6 +329,8 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 			var sent_body := find_movement(target)
 			if sent_body != null:
 				sent_body.register_down_hit()
+			if hitter_duel != null:
+				hitter_duel.note_hit(pending_move, target, knockup >= LAUNCH_KNOCKUP)
 			# The attacker's own machine shows its hit right away (the host applies the damage).
 			play_hit_visuals(_victim_of(target), source, amount, feel, push_direction, true)
 			return true
@@ -238,6 +345,10 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	var body := find_movement(target)
 	if body != null:
 		body.register_down_hit()
+	if hitter_duel != null:
+		hitter_duel.note_hit(pending_move, target, knockup >= LAUNCH_KNOCKUP)
+	if duel != null:
+		duel.strain(strain)
 	var target_3d := target as Node3D
 	var target_element := _element_of(target)
 	var keep := 1.0 - (target_element.knockback_resistance if target_element != null else 0.0)
@@ -248,7 +359,7 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 	_apply_wet(target, source)
 	apply_static(target, source, 0)
 	_apply_dread(target, source)
-	if body != null and (knockback > 0.0 or knockup > 0.0):
+	if body != null and (knockback > 0.0 or knockup != 0.0):
 		push_direction.y = 0.0
 		var impulse := push_direction.normalized() * knockback if not push_direction.is_zero_approx() else Vector3.ZERO
 		impulse.y = knockup
@@ -265,6 +376,8 @@ static func resolve_hit(target: Node, amount: float, source: Node, push_directio
 		if feel_node != null:
 			feel_node.call("on_hit", target_3d.global_position, amount, color, feel,
 					hit_kit.hit_shake_scale if hit_kit != null else 1.0)
+			if feel > 0.0 and hit_kit == null:   # a hazard: fighters' blows draw their own (HitFx)
+				Vfx.burst(target_3d.global_position + Vector3.UP, color, 10, 5.0, 0.07, 0.3, -4.0)
 			if feel > 0.0:
 				feel_node.call("report_hit_dealt", source, target_3d.global_position, amount)
 		play_hit_visuals(target_3d, source, amount, feel, push_direction, true)
@@ -284,6 +397,8 @@ static func play_hit_visuals(target_3d: Node3D, source: Node, amount: float, fee
 	# An ability with its own hit flipbook (Lightning's autos) shows it on every landed hit.
 	if _hit_flipbook != &"" and feel > 0.0:
 		FlipbookFx.play(_hit_flipbook, target_3d.global_position + Vector3.UP * 1.0, clampf(1.0 + amount * 0.06, 1.0, 2.0) * _hit_flipbook_scale)
+	if feel > 0.0:
+		HitFeel.land(target_3d, source, amount, push_direction, pending_move)
 	# Every landed hit plays its impact: the shared tier by strength plus the element's accent.
 	if hit_kit != null and amount > 0.0 and feel > 0.0:
 		HitFx.play(hit_kit.element_id, target_3d.global_position, amount, push_direction)
@@ -296,7 +411,7 @@ static func play_hit_visuals(target_3d: Node3D, source: Node, amount: float, fee
 			if not ground.is_empty():
 				ElementFx.mark(hit_kit.element_id, ground.position as Vector3, clampf(0.9 + amount * 0.025, 1.0, 2.0))
 		# Each element's own impact under the shared hit sound, so hits are recognisable by ear.
-		Sound.play(ELEMENT_IMPACT_SOUNDS.get(hit_kit.element_id, &""), target_3d.global_position + Vector3.UP, -7.0)
+		Sound.play(ELEMENT_IMPACT_SOUNDS.get(hit_kit.element_id, &""), target_3d.global_position + Vector3.UP, -4.0)
 
 ## The fighter (health owner) a hit on `target` lands on, or `target` itself.
 static func _victim_of(target: Node) -> Node3D:
@@ -373,9 +488,17 @@ static func _apply_dread(target: Node, source: Node) -> void:
 	var element := _element_of(find_movement(source)) if source != null else null
 	if element == null or element.dread_per_hit <= 0:
 		return
+	# From the front his blows are only blows (UnseenPassive, D91).
+	if element.passive_id == &"unseen" and not UnseenPassive.is_behind(find_movement(source), find_movement(target)):
+		return
 	var health := HealthComponent.find_on(target)
 	if health != null and health.is_alive():
 		StatusEffects.for_target(health.get_parent()).add_dread(element.dread_per_hit, element)
+
+## Steel's blade while White-Hot.
+static func _goes_through_guards(attacker: CharacterMovement) -> bool:
+	var blade := ElementPassive.of(attacker) as WhiteHotPassive
+	return blade != null and blade.is_hot()
 
 static func _element_of(node: Node) -> ElementDefinition:
 	if node == null:

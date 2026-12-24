@@ -4,13 +4,13 @@
 - Element colours defined twice with different values: `MatchSettings.ELEMENT_COLORS` and `UiKit.ELEMENT_COLORS`.
 - `ValleyBuilder` duplicates heightfield/navigation code now in `ArenaBuilder`.
 - Stone Arena is legacy, but the online test depends on its index (D7 in [[Decision Log]]).
-- Chain Lightning (`resources/abilities/lightning_chain.tres` + executor) is in no loadout (kept for possible multi-player modes).
+- Chain Lightning (`resources/abilities/lightning/lightning_chain.tres` + executor) is in no loadout (kept for possible multi-player modes).
 - `assets/animations/Wall_Parkour/` and `wall_parkour_*_preview` scenes are only used by previews (superseded by `wall_run/`).
 - `scenes/arenas/test_arena.tscn` (old training room) is only used by `*_visual_test` scenes; menu TRAINING uses Stone Arena instead.
 - `character_movement.gd` and `player_animation_controller.gd` are ~1k lines each.
 - HUD behaviour is covered by `hud_test` (D77), menu flow by `menu_flow_test`; how they look is checked by screenshots.
 - Small HUD leftovers from the D77 review: "A player left" stays on the results screen; health strokes and round marks don't know their real size (`InkBar._fit_brush` only runs on `resized`; fixing it changes their look a little); 16 full-width letters are cut in an edge warning; three markers on one side can overlap; "Ultimate ready" runs out while paused; `MatchHud.draw_round_rect` and `TILE_BG` are unused.
-- Two UI looks side by side until the menus are redone (D77): the ink HUD (`InkKit`) and the older menus (`UiKit`). `YujiBoku-Regular.ttf` (8.5 MB) is loaded for seven characters; cut it down to those if the download size matters.
+- Left over from the older menus (D85): `showcase_stage.gd`, `splash_ink.gdshader`, and the theme, panels and Cinzel title in `UiKit` (only tests still touch them). Delete once the owner is happy with the ink menus. `YujiBoku-Regular.ttf` (8.5 MB) is loaded for seven characters; cut it down to those if the download size matters.
 - Export templates not installed (D8).
 - Visible geometry still built from Godot primitives, against [[Blender Workflow]] (D12): (old, unused valley: shrines, waterfall), Cinder Caldera, Frostbound Harbour (`caldera_builder.gd`, `harbor_builder.gd`, `arena_builder.gd`), Stone Arena.
 - Blender models (heroes, `autumn_set.glb`) use vertex colours without UVs or painted textures (D12); `castle_kit.glb` is textured.
@@ -58,3 +58,16 @@
 - **Unused greatsword clips** (D63): `GS_SlashQuick` / `GS_Attack` / `GS_SlashWide` / `GS_SlashStep` / `GS_HighSpin` stay baked in `combat_moves.glb` (and in `retarget_mixamo.py` CLIPS) since the autos moved to `GS_Combo1-3`; drop them once the owner is happy with the new combo.
 - **Greatsword grip IK** (D63): `GreatswordGripIK` runs every frame while the sword is drawn; it reads the clip's slide along the grip, so a future clip with the left hand far off the hilt would snap to the grip end (clamped).
 - **Shadow Double and cut palms** (D69): the double copies a palm the moment it starts, so a palm cut by a dodge still lands from the double. Delaying it would change when its hits land; owner's call.
+
+## Combat overhaul (D88, D89, 2026-12-23)
+- **Replaced moves still on disk**: `fire_kindle`, `water_tidal_mend`, `earth_boulder_shield`, `air_wind_barrier`, `lightning_counter`, `shadow_dread_mark`, `steel_tether` with their executors, icons and clips. Out of every kit; delete once the owner is happy with the new ones.
+- **Moon Pool, Paper Sun and the others are simulated on each machine**: a needle or slab can miss on the victim's screen while the caster's machine counts the hit (damage is right, the leash may not start).
+
+## New kits (D90, 2026-12-23)
+- **Every replaced ability, ultimate and light string is still on disk** with its executor, icon and clips, in no kit. `RetiredKits` (tests) puts them back for the older suites, so those suites partly guard moves nobody can use. Delete both together once the owner is happy. Steel's Sword Throw was an owner request (D65).
+- **Balance comes from bots only**, about 16-24 fights per element per run, so win rates are rough.
+
+## Guard, passives, lessons (D91, D92, 2026-12-23)
+- Code for Fire's Heat, Lightning's Static, Air's juggle bonus and Steel's Temper stays, used only by suites on retired kits.
+- `Duelist.HOLD_SECONDS` / `is_holding` (a caught shot kept in the hand) is only a fallback now.
+- Master Oru has no voice, only text.

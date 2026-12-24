@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.8, 0.95, 1, 1)
+impact_color = Color(0.8, 0.95, 1, 1)
+tint = Color(0.8, 0.95, 1, 1)
+ability_id = &"q"
+display_name = "Wind Plate"
+description = "Spin a plate of cutting wind out and let it hang there. It comes back on its own, or when you press again; both ways cut."
+cast_animation = &"bend/ai_disc"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 0.6
+cooldown_seconds = 7.0
+cast_sound = &"whoosh"
+reach = 14.0
+follow_animation = &"bend/ai_disc_home"
+again = Array[Dictionary]([
+{"t": 0.12, "do": "recall"},
+{"t": 0.12, "do": "fx", "id": "air/flick", "s": 1.6, "f": 0.5, "u": 1.4}
+])
+again_duration = 0.3
+again_from = 0.45
+again_until = 3.6
+again_needs_shot = true
+damage = 21.0
+trail_bones = PackedStringArray("hand_r")
+ai_min_range = 3.0
+ai_max_range = 14.0
+ai_use_chance = 0.28
+beats = Array[Dictionary]([
+{"t": 0.26, "do": "shot", "dmg": 10, "prop": "WindDisc", "size": 0.95, "spin": Vector3(0.0, 18.0, 0.0), "speed": 25, "life": 13, "stay": 1.3, "back": true, "pierce": true, "r": 1.05, "kb": 3, "stun": 0.25, "back_dmg": 11, "back_kb": 7, "back_ku": 4, "back_stun": 0.35, "sound": "wind_gust", "hit_sound": "air_impact", "impact": "air/bullet_hit"},
+{"t": 0.26, "do": "fx", "id": "air/spray", "s": 1.5, "f": 1.0, "u": 1.2}
+])

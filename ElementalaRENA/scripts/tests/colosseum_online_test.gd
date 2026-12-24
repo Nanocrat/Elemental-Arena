@@ -1,15 +1,14 @@
 extends Node
 ## Two-process check that the Hollow Colosseum agrees online: host and client see the same floor changes,
-## falling braziers, coals and raised blocks, and the host's hits reach the client. Until the map is in the
-## list it takes the place of map 1, which has the same spawns. Run with
+## falling braziers, coals and raised blocks, and the host's hits reach the client. Run with
 ## `bash tools/run_online_test.sh "$GV" colosseum_online_test`.
 
 const PORT: int = 7794
-const ENVIRONMENT: String = "res://scenes/arenas/colosseum_art_environment.tscn"
 const S := ColosseumBrazier.Stage
 
 var _role: String = "host"
 var _failures: int = 0
+var _finished: bool = false
 var _hall: ColosseumBuilder
 
 func _ready() -> void:
@@ -40,14 +39,13 @@ func _run() -> void:
 	_check(await _until(func() -> bool: return _duel() != null and _duel().remote_fighter != null), "the duel loads")
 	if _duel() != null:
 		await _play(_duel())
+	_check(_finished, "the whole script ran")
 	print("[%s] colosseum online test %s." % [_role, "passed" if _failures == 0 else "FAILED (%d)" % _failures])
 	Network.leave()
 	get_tree().quit(0 if _failures == 0 else 1)
 
 ## Both sides walk the same script; only the side named in a step starts it.
 func _play(duel: OnlineDuel) -> void:
-	duel.get_node("ArenaEnvironment").free()
-	duel.add_child((load(ENVIRONMENT) as PackedScene).instantiate())
 	_hall = duel.find_child("Colosseum", true, false) as ColosseumBuilder
 	var host := _role == "host"
 	var me := duel.local_fighter
@@ -93,6 +91,7 @@ func _play(duel: OnlineDuel) -> void:
 	await _seconds(0.7)
 	_check(absf(victim.global_position.y - 3.5) < 0.25, "the client's fighter stands on the raised wall here (y %.2f)" % victim.global_position.y)
 	await _seconds(1.5)
+	_finished = true
 
 func _duel() -> OnlineDuel:
 	return get_tree().current_scene as OnlineDuel

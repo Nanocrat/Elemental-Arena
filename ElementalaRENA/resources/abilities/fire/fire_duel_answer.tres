@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(1, 0.45, 0.1, 1)
+impact_color = Color(1, 0.45, 0.1, 1)
+tint = Color(1, 0.45, 0.1, 1)
+ability_id = &"duel_answer"
+display_name = "Through the Fire"
+description = "Under the blow and out behind them. What you left inside goes off when you stop."
+cast_animation = &"bend/an_fire"
+cast_animation_speed = 1.0
+cast_full_body = true
+cooldown_seconds = 0.0
+duration = 0.92
+catchable = false
+cast_sound = &"fire_burst"
+hit_feel = 1.6
+pick_cone = 60.0
+reach = 16.0
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.4
+beats = Array[Dictionary]([
+{"t": 0.17, "do": "hit", "dmg": 8, "r": 1.7, "link": 0.6, "sound": "fire_impact", "from": "target"},
+{"t": 0.16, "do": "fx", "id": "fire/fist_burst_heavy", "s": 1.6, "f": 0, "u": 1.1, "from": "target"},
+{"t": 0.19, "do": "blink", "to": "behind", "dist": 1.9},
+{"t": 0.2, "do": "fx", "id": "fire/dash_end", "s": 1.4, "f": 0, "u": 0.6},
+{"t": 0.42, "do": "fx", "id": "fire/orb_charge_full", "s": 0.9, "f": 0, "u": 1.1, "hold": 0.1, "from": "target"},
+{"t": 0.52, "do": "hit", "dmg": 18, "r": 2.2, "ku": 8.5, "kb": 3, "stun": 0.55, "feel": 2.0, "sound": "fire_impact", "from": "target"},
+{"t": 0.51, "do": "fx", "id": "fire/orb_explosion", "s": 2.4, "f": 0, "u": 1.0, "from": "target"},
+{"t": 0.52, "do": "shake", "s": 0.6}
+])

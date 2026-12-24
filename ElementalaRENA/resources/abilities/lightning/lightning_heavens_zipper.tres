@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+[ext_resource type="Resource" path="res://resources/abilities/lightning/lightning_x_air.tres" id="lightning_x_air"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.72, 0.6, 1, 1)
+impact_color = Color(0.72, 0.6, 1, 1)
+tint = Color(0.72, 0.6, 1, 1)
+ability_id = &"x"
+display_name = "Heaven's Zipper"
+description = "Draw a line down the sky. Lightning walks away from you along it, stops, and comes back bigger."
+cast_animation = &"bend/li_zipper"
+cast_animation_speed = 1.0
+cast_full_body = true
+duration = 2.1
+reach = 20.0
+damage = 60.0
+cooldown_seconds = 0.0
+catchable = false
+unbreakable = true
+aerial = ExtResource("lightning_x_air")
+cast_sound = &"nova"
+ai_min_range = 2.0
+ai_max_range = 18.0
+ai_use_chance = 0.6
+beats = Array[Dictionary]([
+{"t": 0.05, "do": "fx", "id": "lightning/storm_cloud", "s": 1.2, "f": 5, "u": 6.5, "hold": 1.6},
+{"t": 0.2, "do": "sound", "id": "thunder", "db": -2},
+{"t": 0, "do": "armor", "secs": 1.2},
+{"t": 0.74, "do": "fx", "id": "lightning/ultimate_release", "s": 1.0, "f": 0, "u": 0},
+{"t": 0.76, "do": "last"},
+{"t": 0.76, "do": "hit", "dmg": 9, "rep": 9, "gap": 0.065, "f": 2.2, "f_step": 2.1, "r": 1.7, "kb": 1, "stun": 0.3, "sound": "zap"},
+{"t": 0.75, "do": "fx", "id": "lightning/storm_strike", "s": 1.6, "f": 2.2, "f_step": 2.1, "u": 0, "rep": 9, "gap": 0.065},
+{"t": 1.42, "do": "hit", "dmg": 15, "rep": 9, "gap": 0.075, "f": 19.0, "f_step": -2.1, "r": 2.5, "ku": 5, "kb": 1, "stun": 0.4, "feel": 1.6, "sound": "thunder"},
+{"t": 1.41, "do": "fx", "id": "lightning/storm_strike", "s": 2.5, "f": 19.0, "f_step": -2.1, "u": 0, "rep": 9, "gap": 0.075},
+{"t": 0.78, "do": "shake", "s": 0.5},
+{"t": 1.5, "do": "shake", "s": 0.7},
+{"t": 1.9, "do": "shake", "s": 0.7}
+])

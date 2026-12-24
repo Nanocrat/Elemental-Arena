@@ -3,7 +3,7 @@ extends Node3D
 ## moving floor (every layout, lifting fighters, stones that break and regrow while it moves), walkable
 ## paths in every layout and the AI closing in.
 ## `-- --art` runs the same checks on the finished look. The parts don't depend on each other:
-## `-- --part=ground`, `-- --part=floor` or `-- --part=paths` runs one alone.
+## `-- --part=ground|floor|paths|braziers|elements|life` runs one alone (life needs `--art`).
 
 const L = ColosseumFloor.Layout
 
@@ -46,6 +46,8 @@ func _run() -> void:
 		await _brazier_checks()
 	if part in ["", "elements"]:
 		await _element_checks()
+	if part in ["", "life"] and art:
+		await _life_checks()
 	if _failures == 0:
 		print("Hollow Colosseum tests passed.")
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -260,6 +262,49 @@ func _art_checks() -> void:
 	await _wait(ColosseumFloor.WARNING_SECONDS + ColosseumFloor.MOVE_SECONDS)
 	moving.set_layout(ColosseumFloor.Layout.HALL)
 
+## Birds, bats, lizards and the sun: scenery, but it must stay out of the walls and stop when asked to.
+func _life_checks() -> void:
+	var life := _hall.life
+	_check(life != null and life.swallows.size() == ColosseumLife.SWALLOWS and life.lizards.size() == ColosseumLife.LIZARDS, "swallows and lizards are there")
+	var strays := 0
+	for bird in life.swallows:
+		for i in range(720):
+			var at := bird._course(i * 0.05)
+			var out := Vector2(at.x, at.z).length()
+			if at.y < 9.0 or (at.y < 27.0 and out > 13.0) or (at.y > 24.0 and at.y < 38.0 and out > 11.2):
+				strays += 1
+	_check(strays == 0, "swallows keep inside the chains and go out through the opening (%d strays)" % strays)
+	var space := get_world_3d().direct_space_state
+	var off := 0
+	for lizard in life.lizards:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(lizard.global_position + Vector3.UP * 0.4, lizard.global_position + Vector3.DOWN * 0.4, 1))
+		if hit.is_empty() or absf((hit.position as Vector3).y - lizard.global_position.y) > 0.06:
+			off += 1
+	_check(off == 0, "every lizard lies on a parapet (%d off)" % off)
+	var shy := life.lizards[0]
+	var sunny := shy.global_position
+	await _drop(Vector3(sunny.x, 2.6, sunny.z) + Vector3(sunny.x, 0.0, sunny.z).normalized() * 1.5)
+	await _wait(1.5)
+	_check(shy.mode == ColosseumLizard.Mode.HIDDEN and not shy.visible, "a lizard hides from a fighter")
+	await _drop(Vector3(0.0, 0.1, 9.0))
+	shy._hide_for = 0.0
+	await _wait(3.0)
+	_check(shy.mode == ColosseumLizard.Mode.BASKING and shy.global_position.distance_to(sunny) < 0.1, "and comes back to its spot")
+	_check(life.bats_since > ColosseumLife.BAT_FLIGHT, "the bats are asleep until the floor moves")
+	_hall.moving_floor.begin(L.STEPS)
+	await _wait(0.5)
+	_check(life.bats_since < 1.0, "the gong puts the bats up")
+	await _settle()
+	var sun := _hall.get_node("../Sun") as DirectionalLight3D
+	var before := sun.global_basis.z
+	await _wait(2.0)
+	_check(sun.global_basis.z.distance_to(before) > 0.0001, "the sunbeam walks over the floor")
+	_hall.stand_still()
+	before = sun.global_basis.z
+	await _wait(1.0)
+	_check(sun.global_basis.z.is_equal_approx(before) and _hall.art.visible, "and stands still for training and the select stage")
+	_check(not _hall.moving_floor.is_physics_processing(), "with the floor still too")
+
 # --- Hazards -----------------------------------------------------------------------------
 
 const FIRE := 0
@@ -328,12 +373,13 @@ func _brazier_checks() -> void:
 	_check(brazier.stage == S.SWINGING, "which falls like the first")
 	await _until_stage(brazier, S.GONE, 9.0)
 	# The real thing: every element has a move that brings a bowl down from the floor.
-	for shot: Array in [[FIRE, &"fire_basic_1"], [WATER, &"f"], [EARTH, &"earth_basic_1"], [AIR, &"air_basic_1"], [LIGHTNING, &"rmb"], [SHADOW, &"q"], [STEEL, &"rmb"]]:
+	for shot: Array in [[FIRE, &"rmb"], [WATER, &"rmb"], [EARTH, &"q"], [AIR, &"q"], [LIGHTNING, &"rmb"], [SHADOW, &"q"], [STEEL, &"rmb"]]:
 		var target := _hall.braziers[2 if shot[0] % 2 == 0 else 3]
 		_element(_player, shot[0])
 		target._lower()
 		target._clock = ColosseumBrazier.LOWER_SECONDS
 		await _until_stage(target, S.HANGING, 2.0)
+		_place(Vector3(-target.global_position.x, 0.1, -6.0))   # out of the way: moves go for an enemy in front first
 		await _drop(Vector3(target.global_position.x - signf(target.global_position.x) * 6.0, 0.05, 0.0))
 		var origin := _player.global_position + Vector3.UP * 1.3
 		var aim := AimContext.new(origin, (target.global_position - origin).normalized())
@@ -342,7 +388,9 @@ func _brazier_checks() -> void:
 		var abilities := _player.get_node("AbilityController") as AbilityController
 		(abilities.get("_cooldown_left") as Dictionary).clear()      # one test fighter plays every element
 		abilities.begin_ability(shot[1], aim)
-		get_tree().create_timer(0.8).timeout.connect(func() -> void: abilities.release_ability(shot[1], aim))
+		get_tree().create_timer(0.8).timeout.connect(func() -> void:
+			abilities.release_ability(shot[1], aim)
+			abilities.begin_ability(shot[1], aim))   # Earth kicks the pillar it raised
 		_check(await _until_stage(target, S.SWINGING, 2.5), "%s brings one down from the floor with %s" % [MatchSettings.ELEMENT_IDS[shot[0]], shot[1]])
 	# A sword thrown at an opponent near a brazier leaves it hanging.
 	var spared := _hall.braziers[3]
@@ -350,9 +398,9 @@ func _brazier_checks() -> void:
 	spared._clock = ColosseumBrazier.LOWER_SECONDS
 	await _until_stage(spared, S.HANGING, 2.0)
 	var beneath := Vector3(spared.global_position.x, 1.0, spared.global_position.z)
-	_cast(_player, "steel_sword_throw", (beneath - _player.global_position).normalized(), beneath)
+	_cast(_player, "steel_splinter", (beneath - _player.global_position).normalized(), beneath)
 	await _wait(1.0)
-	_check(spared.stage == S.HANGING, "a sword thrown at someone under it leaves it hanging")
+	_check(spared.stage == S.HANGING, "shards thrown at someone under it leaves it hanging")
 	# Nothing falls while the arena stands still (training, the select stage).
 	_hall.stand_still()
 	_hall.braziers[1].loosen(_player)
@@ -368,7 +416,7 @@ func _cast(fighter: CharacterMovement, move: String, aim_way: Vector3, target: V
 	if target != Vector3.INF:
 		aim.has_target_position = true
 		aim.target_position = target
-	_hall.elements.react(fighter, load("res://resources/abilities/%s.tres" % move) as AbilityDefinition, aim)
+	_hall.elements.react(fighter, load("res://resources/abilities/%s/%s.tres" % [move.get_slice("_", 0), move]) as AbilityDefinition, aim)
 
 func _element_checks() -> void:
 	const S := ColosseumBrazier.Stage
@@ -383,10 +431,10 @@ func _element_checks() -> void:
 	await _until_stage(south, S.DOWN, 3.0)
 	_check(south.stage == S.DOWN and not south.is_burning(), "Water: it falls with the coals out")
 	_element(_player, FIRE)
-	_cast(_player, "fire_heat_vent", Vector3.RIGHT)
+	_cast(_player, "fire_backdraft", Vector3.RIGHT)
 	_check(south.is_burning(), "Fire beside the wreck lights it")
 	_element(_player, WATER)
-	_cast(_player, "water_geyser", Vector3.RIGHT)
+	_cast(_player, "water_needle_rain", Vector3.RIGHT)
 	_check(not south.is_burning() and south.stage == S.DOWN, "Water beside it puts it out")
 	# Fire: burns longer.
 	var north := _hall.braziers[1]
@@ -399,7 +447,7 @@ func _element_checks() -> void:
 	_element(_player, AIR)
 	await _drop(Vector3(east.global_position.x - signf(east.global_position.x) * 6.0, 0.05, 0.0))
 	var way := Vector3(signf(east.global_position.x), 0.0, 0.0)
-	_cast(_player, "air_gale_burst", way)
+	_cast(_player, "air_wind_plate", way)
 	await _until_stage(east, S.DOWN, 3.0)
 	var flown := (east.landing - east.global_position).dot(way)
 	_check(east.stage == S.DOWN and absf(flown - ColosseumBrazier.GUST_THROW) < 0.1, "Air: a gust throws it on %.1f m" % flown)
@@ -419,13 +467,13 @@ func _element_checks() -> void:
 	_place(Vector3(0.0, 0.1, -9.0))
 	var platform := _hall.moving_floor.blocks.filter(func(b: ColosseumFloor.Block) -> bool: return b.kind == "Platform")[0] as ColosseumFloor.Block
 	await _drop(Vector3(platform.body.global_position.x, 0.1, platform.body.global_position.z))
-	_cast(_player, "earth_seismic_slam", Vector3.RIGHT)
+	_cast(_player, "earth_quake_drum", Vector3.RIGHT)
 	await _wait(1.2)
 	_check(platform.down < 0.01 and absf(_player.global_position.y - 2.5) < 0.15, "Earth: a quake lifts the block underfoot (y %.2f)" % _player.global_position.y)
 	await _wait(ColosseumFloor.HOLD_SECONDS + 0.8)
 	_check(platform.down > 0.99 and absf(_player.global_position.y) < 0.15, "which sinks again after a while (y %.2f)" % _player.global_position.y)
 	# A floor change takes a held block along without a jump.
-	_cast(_player, "earth_seismic_slam", Vector3.RIGHT)
+	_cast(_player, "earth_quake_drum", Vector3.RIGHT)
 	await _wait(1.0)
 	await _change(L.STEPS)
 	_check(platform.down < 0.01 and platform.held == 0.0, "a floor change takes over a held block")

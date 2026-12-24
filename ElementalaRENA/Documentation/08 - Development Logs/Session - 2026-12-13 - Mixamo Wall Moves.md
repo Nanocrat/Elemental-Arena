@@ -6,11 +6,11 @@ Owner: add wall-jump animations from Mixamo and find a better wall run (the old 
 ## Investigation
 - Wall jumps (leaving a wall run, and the wall kick off any wall) all played UAL2 `NinjaJump_Start`; the wall run used the uisco loops (`wall_run.glb`).
 - Mixamo search ("wall", "parkour", "wall run"): no long side wall-run loop. Candidates: Wall Run (To Jump Pose), Diagonal Wall Run, Jump From Wall, Run To Flip. Downloaded (FBX, without skin, 30 fps) to `Downloads/mixamo_wall/` (not in the repo, like the other Mixamo sources).
-- Preview `previews/wall_moves_candidates.png` (candidates retargeted onto the mannequin); owner approved the picks ([[Decision Log]] D52).
+- Preview `references/previews/wall_moves_candidates.png` (candidates retargeted onto the mannequin); owner approved the picks ([[Decision Log]] D52).
 - Note: a first preview of the old wall run looked frozen; that was a Blender 4.4+ action-slot issue in the preview script (fixed by assigning `action_slot`), not the clip.
 
 ## Changes Made
-- `tools/blender/retarget_mixamo.py`: wall clips WallRun_L/R (Diagonal Wall Run, frames 7-23, one stride), WallJump_L/R (Wall Run, frames 19-29), WallKick (Jump From Wall, frames 7-39); new per-clip options `mirror` (opposite-side bones, rotations reflected across the side plane) and `turn` (face the clip the other way). Rebuilt `assets/animations/mixamo/combat_moves.glb`; sides checked numerically (feet toward the wall) and by renders (`previews/wall_moves_baked.png`).
+- `tools/blender/retarget_mixamo.py`: wall clips WallRun_L/R (Diagonal Wall Run, frames 7-23, one stride), WallJump_L/R (Wall Run, frames 19-29), WallKick (Jump From Wall, frames 7-39); new per-clip options `mirror` (opposite-side bones, rotations reflected across the side plane) and `turn` (face the clip the other way). Rebuilt `assets/animations/mixamo/combat_moves.glb`; sides checked numerically (feet toward the wall) and by renders (`references/previews/wall_moves_baked.png`).
 - `CharacterMovement`: `last_wall_jump_from_run`, `last_wall_jump_normal` set by `_perform_wall_jump`.
 - `PlayerAnimationController`: Mixamo wall-run loop per wall side (falls back to "wallrun", then Jog_Fwd); Wall_Jump node clip picked per jump (WallJump_L/R or WallKick, else NinjaJump_Start); back-to-back wall jumps restart the clip; `WallRun_*` clips loop.
 

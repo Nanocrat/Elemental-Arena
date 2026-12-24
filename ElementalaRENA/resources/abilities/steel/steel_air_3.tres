@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/technique_definition.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/abilities/executors/technique_executor.tscn" id="2_exec"]
+
+[resource]
+script = ExtResource("1_script")
+executor_scene = ExtResource("2_exec")
+hit_color = Color(0.62, 0.78, 1, 1)
+impact_color = Color(0.62, 0.78, 1, 1)
+tint = Color(0.62, 0.78, 1, 1)
+ability_id = &"steel_air_3"
+display_name = "All of It"
+description = ""
+cast_animation = &"bend/st_a3"
+cast_animation_speed = 1.0
+cast_full_body = true
+basic_attack = true
+cooldown_seconds = 0.0
+duration = 0.62
+cast_sound = &"steel_swing"
+cast_sound_volume_db = -7.0
+hit_feel = 1.8
+pick_cone = 80.0
+reach = 5.5
+trail_bones = PackedStringArray("hand_r")
+trail_width = 0.5
+sword_move = true
+spikes = true
+beats = Array[Dictionary]([
+{"t": 0.28, "do": "hit", "dmg": 12, "r": 1.75, "reach": 2.2, "sound": "metal_impact", "bite": 0.1},
+{"t": 0.27, "do": "fx", "id": "steel/flick", "s": 1.9, "f": 1.0, "u": 1.2},
+{"t": 0.28, "do": "fx", "id": "steel/pop", "s": 1.6, "f": 1.1, "u": 0.8},
+{"t": 0.28, "do": "shake", "s": 0.35},
+{"t": 0.28, "do": "fx", "id": "steel/spray", "s": 1.4, "f": 1.0, "u": 0.6},
+{"t": 0.26, "do": "fx", "id": "steel/crescent", "s": 1.2, "f": 0.8, "u": 1.1}
+])

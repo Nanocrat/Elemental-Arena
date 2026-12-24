@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/arena/frostbound_harbour_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://scripts/arena/frostbound_harbour/frostbound_harbour_builder.gd" id="1_builder"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.2, 0.29, 0.44, 1)

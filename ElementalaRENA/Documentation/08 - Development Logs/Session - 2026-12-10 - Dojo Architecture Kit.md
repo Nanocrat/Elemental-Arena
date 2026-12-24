@@ -44,7 +44,7 @@ Owner reviews the previews → stage 6 textures (`low-poly-texturing`) → props
 
 ## Follow-up: hazard behaviour on the greybox (D28)
 - Owner: build the brazier / rack / gong behaviour now ("if you can do it yes").
-- New `scripts/arena/dojo_brazier.gd` (fire zone, LavaZone pattern, AI `crosses`), `dojo_breakable.gd` (HealthComponent + host-authoritative break RPC), `dojo_gong.gd` (strike → shockwave, 10 s rest); `DojoBuilder._add_interactives()` places them from the GLB markers; `DamageService` treats group `structures` as props (no ultimate/gauge charge, no statuses/knockback/counters; still routed to the host online).
+- New `scripts/arena/grand_dojo/dojo_brazier.gd` (fire zone, LavaZone pattern, AI `crosses`), `dojo_breakable.gd` (HealthComponent + host-authoritative break RPC), `dojo_gong.gd` (strike → shockwave, 10 s rest); `DojoBuilder._add_interactives()` places them from the GLB markers; `DamageService` treats group `structures` as props (no ultimate/gauge charge, no statuses/knockback/counters; still routed to the host online).
 - First run found the AI calling `crosses()` on every `terrain_hazards` node; added it to the brazier.
 - `dojo_test` extended (burn + push, rack break without ultimate charge, gong shockwave spares the striker, cooldown).
 - Verified: all 20 suites + online test pass; exe rebuilt (build/ElementalArena). Not verified: online rack/gong (no online test covers them), hand-play feel.

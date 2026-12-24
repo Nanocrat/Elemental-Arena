@@ -2,17 +2,35 @@
 
 Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shadow, steel. Data: `resources/elements/<id>.tres` (`ElementDefinition`: traits, passive, `damage_taken`, burn, static).
 
-| Element | Abilities in loadout (order as in `<id>_loadout.tres`) | Ultimate |
-|---|---|---|
-| Fire | Dragon's Breath (Q), Flame Dash (E), Inferno Vortex (R), **Heat Vent (F)**, **Kindle (C)** (2 s warm-up, then 6 s no heat + 25% damage; replaced Meteor, D59), Blazing Orb (RMB) | **Crucible** (was Sunfall; +35% attack speed inside, D59) |
-| Water | Riptide Lash (Q), **Tidal Surf (E)**, Geyser (R), **Frostbind (F)**, Tidal Mend (C), Ice Snipe (RMB, hold to draw + zoom; full draw 35 dmg) | **High Tide** (was Tidal Wave) |
-| Earth | Stone Wall (Q), **Pillar Leap (E)**, Seismic Slam (R), **Sinkhole (F)**, **Stone Command (C)**, Boulder Shield (RMB) | Fault Line |
-| Air | Gale Burst (Q), Gust Dash (E), Cyclone (R), Updraft (F), Wind Barrier (C), Vacuum (RMB) | **Typhoon** (was Eye of the Storm) |
-| Lightning | Ball Lightning, Blink (2 charges), Thunderclap, Counter Surge, Overcharge, Rail Shot | **Lightning Rod** (was Thunderstorm) |
-| Shadow | Dusk Blades (Q), Shadow Meld (E), Grasping Dark (R), Dread Mark (F), Shadow Double (C), Hungering Dark (RMB) | **Masquerade** (was Nightfall) |
-| Steel | Shrapnel Fan (Q), Wrecking Swing (E), Razor Orbit (R), Anvil Drop (F), Tether (C), Sword Throw (RMB: throw the greatsword, press again to fly to it; D65); airborne left click = held **Sky Cleave** | The Forge Wheel (placeholder; Hammer Throw next) |
+**Kits since D90 (2026-12-23).** Everything below this table that describes another ability, an ultimate, the three-hit autos or "autos are ranged" is history, unless it is about a passive.
 
-**Ultimates (D44, every one has a tell and an answer; details in [[Session - 2026-12-11 - Ultimate Rework]]):** `UltimateExecutor` effect classes.
+| Element | How it fights | Q | E | R | F | C | RMB | Ultimate (X) |
+|---|---|---|---|---|---|---|---|---|
+| Fire | Melee, rushes in | Ember Rush | Coal Step (2) | Kiln | Backdraft (hold) | Paper Sun | Comet Kick (hold) | Phoenix Descent |
+| Water | Mid range, whips and control | Undertow | Slipstream | Needle Rain | Mirror of Ice | Moon Pool | Glacier Lance (hold) | The Ninth Wave |
+| Earth | Melee, slow, owns the floor | Monolith | Mole Road | Quake Drum | Iron Bark | Grindstone | Stone Rider | Mountain's Hands |
+| Air | Ranged, stays away and aloft | Wind Plate | Thermal (2) | Bell Jar | Tailwind | Walk the Circle | Needle of Wind (hold) | A Thousand Cranes |
+| Lightning | Melee, quick points and traps | Magnet Pair | Flicker (2) | Stormcage | Closed Circuit | Double Time | Thunder Needle (hold) | Heaven's Zipper |
+| Shadow | Melee, from behind | Crow Feathers | Back of the Moon | Grave Hands | Shadow Stitch | Second Skin | The Long Arm (hold) | Last Light |
+| Steel | Long melee, heavy | Wheel Cut | Vault | Iron Harvest | Splinter | Called Home | Long Blade (hold) | A Thousand Swords |
+
+What each move does is its `description` in `resources/abilities/`; the timeline of what happens when is the same file's `beats` ([[Ability Architecture]]). In the air, Steel's left click is still Sky Cleave.
+**Passives since D91** (each has a gauge above the slots; older passive descriptions below are history):
+
+| Element | Passive | In short |
+|---|---|---|
+| Fire | Rekindle | 65 % of a wound smoulders for 4 s; landing hits wins it back (0.42 per damage) and cooldowns run up to 1.4×; Backdraft burns the rest for power |
+| Water | Ebb and Flow | Abilities turn the tide: high hits harder, low heals |
+| Earth | Stone Plates | Up to three plates grow on the ground; each takes a real blow (9+ damage or heavy) and bursts |
+| Air | Never Land | An air hit gives jump and dodge back and a Breath (up to 4, +8 % each) |
+| Lightning | Never Twice | A hit from 3 m or more away from the last spot calls a 9-damage bolt and a third of a charge; Thunder Needle fires it |
+| Shadow | Unseen | +35 % and Dread on whoever isn't facing him; Umbra gathers while unseen |
+| Steel | White-Hot | Blows, blocks and parries heat the blade: 6 s of longer, +22 %, through guards |
+
+**Lights (D90):** four hits per element, plus openers out of a run, out of a dodge and in the air.
+**Damage taken:** Fire 1.25, Earth 1.0, Water 0.95, Shadow and Steel 0.9, Air and Lightning 0.8 (Earth, Lightning and Steel changed with D93, bot fights). The five menu stats add up to 30 for everyone (`kit_test`).
+
+**Old ultimates (D44, in no kit since D90; every one has a tell and an answer; details in [[Session - 2026-12-11 - Ultimate Rework]]):** `UltimateExecutor` effect classes.
 - Crucible (`CrucibleEffect`): 0.8 s glowing circle r 9, then a flame ring; standing in the flames 25 + thrown out (1 s per target); Fire inside x1.6 cooldowns; shrinks to 2.5 m over 6 s and erupts for 45.
 - High Tide (`HighTideEffect`): flood r 13, 0.5 m deep; enemies wade (`water_surface_y`), Wet, model sunk 0.32 m (`CharacterMovement.set_visual_offset`); Water surfs x1.35, lifted; last 1.5 s frost; then grounded enemies in it are frozen 1.8 s + 45.
 - Fault Line: spires are `StaticBody3D`s standing 6 s (wall-splat surfaces).
@@ -20,7 +38,7 @@ Registry: `MatchSettings.ELEMENT_IDS` = fire, water, earth, air, lightning, shad
 - Lightning Rod (`LightningRodBolt`/`LightningRodMark`): held up to 1.5 s to aim and charge (aim line shown to all; 50-100% damage, D59), then a 38 m/s bolt (8) marks; 3 s charge then 85; hitting Lightning returns it at half (once); a roof overhead takes the strike.
 - Masquerade (`MasqueradeEffect`): 3 `MasqueradeShade`s (40 HP each and an overhead bar, D59) (no shadow, own animation via `PlayerAnimationController.make_animated_copy`) fight on their own at 20% of Shadow's auto damage, no stun, adding Dread (D45); real Shadow takes a slot from the aim; swings/projectiles/areas pop shades, a hit on Shadow ends it; after 5 s the shades crash in and the Eclipse fires (80 with 4+ Dread, else 25). AI picks one (`AIFighterBrain._see_through_masquerade`).
 
-**Autos (D45):** `AutoAim.assist` (called by `BasicAttackComboController`) nudges every auto onto an enemy within 25° of the aim unless they're dodging (DASH or untargetable); projectile autos (Air/Fire/Lightning) get only a light assist (D46): 8° cone, full to 12 m fading by 20 m, launch bent halfway, 35°/s curve until the target dodges. Shadow autos stun 0.45 s (kick: 5 knockback, 0.3 s) and Shadow takes x1.4 damage (D46). Fire/Lightning/Air auto `projectile_scale` ~1.4x (D45).
+**Autos (D45; the strings themselves were replaced in D90, the assist stays):** `AutoAim.assist` (called by `BasicAttackComboController`) nudges every auto onto an enemy within 25° of the aim unless they're dodging (DASH or untargetable); projectile autos (Air/Fire/Lightning) get only a light assist (D46): 8° cone, full to 12 m fading by 20 m, launch bent halfway, 35°/s curve until the target dodges. Shadow autos stun 0.45 s (kick: 5 knockback, 0.3 s) and Shadow takes x1.4 damage (D46). Fire/Lightning/Air auto `projectile_scale` ~1.4x (D45).
 
 Slot keys (Q/E/R/F/C/RMB) come from the loadout resources — check there before relying on a mapping.
 Every fighter has one double jump (`air_jumps` 1, D29); jumps rise ~3.0 m (`jump_velocity` 12, air jump 10.5).
@@ -78,7 +96,7 @@ Every fighter now follows [[Roster Design Philosophy]]: free autos, E = movement
 
 ## Movement refinement and Stone Command (2026-12-10, D29)
 - **Air Updraft** now blasts fighters beside it away (radius 3.5, knockback 15, knock-up 5) as it lifts Air.
-- **Stone Command** (Earth C, `StoneCommandDefinition` + `StoneCommandExecutor`, `resources/abilities/earth_stone_command.tres`): grips his own risen Stone Wall nearest the aim (24 m, aim cone first). Release C within 0.22 s = **push**: the wall slides away at 17 m/s along the ground (up to 20 m, then stands). Hold = **pull**: it slides back at 12 m/s and stops 2.6 m in front of him. A moving wall that meets a fighter or prop crashes into it (22 dmg, knockback 14, knock-up 4, 0.8 s knockdown) and shatters; meeting another wall or pillar shatters both; solid level geometry shatters it. Walls and Pillar Leap pillars (both `MovableStone`; `StonePillar` since D33). The AI uses it (D32). Verified by `roster_test`.
+- **Stone Command** (Earth C, `StoneCommandDefinition` + `StoneCommandExecutor`, `resources/abilities/earth/earth_stone_command.tres`): grips his own risen Stone Wall nearest the aim (24 m, aim cone first). Release C within 0.22 s = **push**: the wall slides away at 17 m/s along the ground (up to 20 m, then stands). Hold = **pull**: it slides back at 12 m/s and stops 2.6 m in front of him. A moving wall that meets a fighter or prop crashes into it (22 dmg, knockback 14, knock-up 4, 0.8 s knockdown) and shatters; meeting another wall or pillar shatters both; solid level geometry shatters it. Walls and Pillar Leap pillars (both `MovableStone`; `StonePillar` since D33). The AI uses it (D32). Verified by `roster_test`.
 - **Hits** burst into the attacker's cel flipbook (`Vfx.element_burst`, `assets/vfx/<element>/`: flame, splash crown, rock burst, gust swirl, spark forks, ink tendrils; D32/D34) with an element impact sound, on top of GameFeel's hit-stop and shake.
 - **AI timing moves** (D32, `AIFighterBrain._special_moves`, `_try_guard`): Lightning Counter Surge against an incoming swing, Blink to close a gap over 14 m or escape when hurt, Earth Stone Command when its wall lies between it and the target, any held guard (Boulder Shield) against incoming shots. Targeting sticks to the current target and favours weakened enemies; badly hurt bots in team modes fall back to a teammate.
 - **AI (D33)**: bots double-jump (`_double_jump`), lead moving targets (`AIAimProvider.lead_factor`), close in when a short-range ability is ready (`_preferred_range`), back away from the last seen spot when blinded; Air keeps to kick range. Air autos 5 / 5.5 / 7.5 (bullet radius 0.24).
@@ -87,3 +105,15 @@ Every fighter now follows [[Roster Design Philosophy]]: free autos, E = movement
 ## Steel (D56, 2026-12-15; swing rework D57, 2026-12-17; E/R/F rework D58, 2026-12-19)
 Key 7. Full kit, numbers and counterplay: [[Steel Design]]. Passive Temper (3 greatsword hits, then the next ability deals +40 %). Data: `resources/elements/steel.tres`, `resources/abilities/steel_*.tres` (`SteelDefinition`); executors and helpers listed in [[Steel Design]] → Implementation map.
 - Verified by: `steel_test`.
+
+## Signature moves (D89, 2026-12-23)
+Values are in `resources/abilities/<file>.tres`. Lines above that mention Kindle, Tidal Mend, Boulder Shield, Wind Barrier, Counter Surge, Dread Mark or Tether describe moves no longer in a kit.
+| Move | First press | What you do next |
+|---|---|---|
+| **Paper Sun** (`fire_paper_sun`, cd 12) | Tosses up a ball of fire | Any of his attacks sends it at the enemy; it bounces back. 9, 13, then a 17 hit with a 10 burst |
+| **Moon Pool** (`water_moon_pool`, cd 14) | 3.4 m pool, 7 s: heals up to 32 while she stands in it, enemies in it are Wet and slow | Again: freezes it, 16 damage and 1 s frozen on Wet enemies |
+| **Stone Rider** (`earth_stone_rider`, cd 9) | Rides a slab 2 s, 10 damage ram | Again: kicks off upward, the slab flies on for 16 |
+| **Walk the Circle** (`air_walk_circle`, cd 11) | Untouchable half circle round an enemy within 9 m, palm in the back for 15 | Movement keys pick the side |
+| **Closed Circuit** (`lightning_closed_circuit`, cd 12) | Every step lays live wire, 5 s | Again: rides it back to the start; 14 on the wire, 26 for an enemy inside the loop |
+| **Shadow Stitch** (`shadow_stitch`, cd 11) | Needle pins their shadow: leashed 3.6 m for 3.5 s; blows on the shadow hurt them for half | Again: drags them back, 8 + 6 per Dread stack |
+| **Called Home** (`steel_called_home`, cd 11) | Five blades fall in a line, 7 each, and stand 6 s | Again: every planted blade flies back through whoever is between, 5 each |

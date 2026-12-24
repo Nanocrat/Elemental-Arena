@@ -6,7 +6,7 @@ signal settings_changed
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 ## Every playable element, in menu order. Each id has resources/elements/<id>.tres,
-## resources/actors/<id>_loadout.tres and resources/abilities/<id>_basic_combo.tres.
+## resources/actors/<id>_loadout.tres and resources/abilities/<id>/<id>_basic_combo.tres.
 const ELEMENT_IDS: Array[StringName] = [&"fire", &"water", &"earth", &"air", &"lightning", &"shadow", &"steel"]
 const ELEMENT_NAMES: Array[String] = ["Fire", "Water", "Earth", "Air", "Lightning", "Shadow", "Steel"]
 const ELEMENT_COLORS: Array[Color] = [Color(1.0, 0.42, 0.12), Color(0.2, 0.7, 1.0), Color(0.62, 0.48, 0.28), Color(0.82, 0.95, 1.0), Color(0.68, 0.6, 1.0), Color(0.55, 0.25, 0.85), Color(0.6, 0.7, 0.84)]
@@ -15,11 +15,11 @@ static func element_loadout(index: int) -> AbilityLoadout:
 	return load("res://resources/actors/%s_loadout.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as AbilityLoadout
 
 static func element_combo(index: int) -> BasicAttackComboDefinition:
-	return load("res://resources/abilities/%s_basic_combo.tres" % ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]) as BasicAttackComboDefinition
+	return load("res://resources/abilities/{0}/{0}_basic_combo.tres".format([ELEMENT_IDS[clampi(index, 0, ELEMENT_IDS.size() - 1)]])) as BasicAttackComboDefinition
 const RANDOM_ELEMENT: int = -1
 const MAP_NAMES: Array[String] = ["Verdant Valley", "Stone Arena", "Cinder Caldera", "Frostbound Harbour", "Grand Dojo"]
-const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_verdant_art.tscn", "res://scenes/arenas/duel_arena.tscn", "res://scenes/arenas/duel_caldera.tscn",
-	"res://scenes/arenas/duel_harbor.tscn", "res://scenes/arenas/duel_dojo_v2.tscn"]
+const MAP_SCENES: Array[String] = ["res://scenes/arenas/duel_verdant_art.tscn", "res://scenes/arenas/duel_colosseum_art.tscn", "res://scenes/arenas/duel_caldera.tscn",
+	"res://scenes/arenas/duel_frostbound_art.tscn", "res://scenes/arenas/duel_dojo_v3.tscn"]
 
 # --- Match setup (title screen) ---
 var player_element: int = 0
@@ -37,6 +37,12 @@ var map_index: int = 0
 ## Developer training mode (main menu TRAINING): always Stone Arena, no rounds, F1 dev panel.
 var training_mode: bool = false
 const TRAINING_MAP: int = 1
+## The lesson being taken (index into ThePath.CHAPTERS), -1 for free training; lessons are held in the Grand Dojo with the
+## master (an Earth fighter) as the rival.
+var lesson: int = -1
+const MASTER_ELEMENT: int = 2
+## Lessons finished (index -> true), saved.
+var lessons_done: Dictionary = {}
 
 ## Offline game modes. DUEL is 1v1; FFA and the team modes put AI bots in the extra seats (every
 ## map works: the Grand Dojo opens its full map and has authored spawns, the others get computed
@@ -78,6 +84,8 @@ func is_king_of_the_hill() -> bool:
 
 ## Element-key switching mid-fight: off in a draft (the round's element is the point).
 func element_switching_allowed() -> bool:
+	if is_lesson():
+		return false
 	return free_element_switching and not is_draft()
 
 ## The player's element this round: the draft deck's in Element Draft, else the chosen one.
@@ -106,9 +114,15 @@ func fighter_count() -> int:
 			return 6
 	return 2
 
+func training_map() -> int:
+	return DOJO_MAP if lesson >= 0 else TRAINING_MAP
+
+func is_lesson() -> bool:
+	return training_mode and lesson >= 0
+
 func get_map_scene() -> String:
 	if training_mode:
-		return MAP_SCENES[TRAINING_MAP]
+		return MAP_SCENES[training_map()]
 	return MAP_SCENES[clampi(map_index, 0, MAP_SCENES.size() - 1)]
 
 # --- Running match state ---
@@ -155,6 +169,8 @@ var sfx_volume: float = 0.85
 # Accessibility: the defaults leave the game looking and feeling as designed.
 ## Softens screen flashes, the ultimates' screen edges and the white flash on a hit fighter.
 var reduce_flashes: bool = false
+## Sounds that say when to parry, dodge or strike (TimingCues).
+var timing_sounds: bool = true
 ## Strength of camera shake and pushes (0 = a still camera, 1 = as designed).
 var screen_shake: float = 1.0
 ## Allies and enemies carry a disc or a cross, in colours that also differ in brightness (SquadPlates).
@@ -163,6 +179,39 @@ var team_marks: bool = false
 var trials_done: Dictionary = {}
 ## Lifetime record, saved: matches won/played and the best Gauntlet run.
 var record: Dictionary = {"wins": 0, "played": 0, "best_gauntlet": 0}
+
+## The last offline match set up from the menu, for "Play again" (empty until there is one).
+var last_setup: Dictionary = {}
+const SETUP_FIELDS: Array[String] = ["player_element", "player_palette", "rival_element", "rounds_to_win", "ai_difficulty",
+	"free_element_switching", "map_index", "game_mode"]
+
+## MainMenu.Screen the menu opens on next ("Change fighter" and "Change map" after a match); it
+## goes back to the main screen once read.
+var menu_opens_at: int = 0
+
+## Remembers the current setup, writing only that to the settings file.
+func remember_setup(path: String = SETTINGS_PATH) -> void:
+	last_setup = {}
+	for field in SETUP_FIELDS:
+		last_setup[field] = get(field)
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value("progress", "last_setup", last_setup)
+	config.save(path)
+
+func restore_setup() -> void:
+	for field in SETUP_FIELDS:
+		if last_setup.has(field):
+			set(field, last_setup[field])
+	player_element = clampi(player_element, 0, ELEMENT_IDS.size() - 1)
+	rival_element = clampi(rival_element, RANDOM_ELEMENT, ELEMENT_IDS.size() - 1)
+	map_index = clampi(map_index, 0, MAP_NAMES.size() - 1)
+	game_mode = clampi(game_mode, 0, MODE_NAMES.size() - 1)
+
+func mark_lesson_done(index: int) -> void:
+	if not lessons_done.has(str(index)):
+		lessons_done[str(index)] = true
+		save_settings()
 
 func mark_trials_done(element_id: StringName) -> void:
 	if not trials_done.has(String(element_id)):
@@ -179,7 +228,8 @@ func record_match(player_won: bool) -> void:
 		record["wins"] = int(record.get("wins", 0)) + 1
 	if is_gauntlet():
 		record["best_gauntlet"] = maxi(int(record.get("best_gauntlet", 0)), player_score)
-	save_settings()
+	if DisplayServer.get_name() != "headless":   # tests don't count towards the player's record
+		save_settings()
 
 func _ready() -> void:
 	load_settings()
@@ -369,6 +419,7 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 	master_volume = float(config.get_value("audio", "master", master_volume))
 	music_volume = float(config.get_value("audio", "music", music_volume))
 	sfx_volume = float(config.get_value("audio", "sfx", sfx_volume))
+	timing_sounds = bool(config.get_value("audio", "timing_sounds", timing_sounds))
 	reduce_flashes = bool(config.get_value("accessibility", "reduce_flashes", reduce_flashes))
 	screen_shake = clampf(float(config.get_value("accessibility", "screen_shake", screen_shake)), 0.0, 1.0)
 	team_marks = bool(config.get_value("accessibility", "team_marks", team_marks))
@@ -378,7 +429,9 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 	fullscreen = bool(config.get_value("graphics", "fullscreen", fullscreen))
 	vsync = bool(config.get_value("graphics", "vsync", vsync))
 	trials_done = config.get_value("progress", "trials_done", {})
+	lessons_done = config.get_value("progress", "lessons_done", {})
 	record = config.get_value("progress", "record", record)
+	last_setup = config.get_value("progress", "last_setup", {})
 	bindings = config.get_value("input", "bindings", {})
 	pad_bindings = config.get_value("input", "pad_bindings", {})
 	for action in bindings.keys() + pad_bindings.keys():
@@ -396,6 +449,7 @@ func save_settings(path: String = SETTINGS_PATH) -> void:
 	config.set_value("audio", "master", master_volume)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("audio", "sfx", sfx_volume)
+	config.set_value("audio", "timing_sounds", timing_sounds)
 	config.set_value("accessibility", "reduce_flashes", reduce_flashes)
 	config.set_value("accessibility", "screen_shake", screen_shake)
 	config.set_value("accessibility", "team_marks", team_marks)
@@ -405,7 +459,9 @@ func save_settings(path: String = SETTINGS_PATH) -> void:
 	config.set_value("graphics", "fullscreen", fullscreen)
 	config.set_value("graphics", "vsync", vsync)
 	config.set_value("progress", "trials_done", trials_done)
+	config.set_value("progress", "lessons_done", lessons_done)
 	config.set_value("progress", "record", record)
+	config.set_value("progress", "last_setup", last_setup)
 	config.set_value("input", "bindings", bindings)
 	config.set_value("input", "pad_bindings", pad_bindings)
 	config.save(path)

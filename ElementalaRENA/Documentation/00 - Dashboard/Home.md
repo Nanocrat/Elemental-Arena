@@ -21,4 +21,4 @@ Original Avatar-styled 1v1 elemental arena fighter, **Godot 4.4 (Forward+)**, GD
 Workflows: [[Painted VFX]] · [[Blender Workflow]] (all visible 3D art) · [[Rebuild the Exe]] · [[Publish an Update]] · [[Preview Screenshots]] · [[Add an Ability]] · [[Add an Element]] · [[Add an Arena]] · [[Hero Models]] · [[Bending Animations]] · [[Ability Icons]] · [[VFX Flipbooks]] · [[2D Effects Tools]]
 
 ## Records
-[[Decision Log]] · [[Known Bugs]] · [[Technical Debt]] · [[Asset Inventory]] · [[Resource Inventory]] · logs in `08 - Development Logs/` · templates in `09 - Templates/`
+[[Decision Log]] · [[Known Bugs]] · [[Technical Debt]] · [[Asset Inventory]] · [[Resource Inventory]] · logs in `08 - Development Logs/` · templates in `09 - Templates/` · plans and designs in `10 - Plans and Specs/`

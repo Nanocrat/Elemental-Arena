@@ -14,7 +14,7 @@
 - New `loading_screen_test` (real scene changes) and `tools/loading_capture` (screenshots).
 
 ## Files Modified
-`scripts/ui/element_select_screen.gd`, `scripts/ui/main_menu.gd`, `scripts/arena/arena_match.gd`, `scripts/net/network_manager.gd`, `scripts/tests/menu_flow_test.gd`, `project.godot`; new: `scripts/ui/splash_art.gd`, `shaders/splash_ink.gdshader`, `assets/ui/splash/*.png`, `scripts/ui/loading_screen.gd`, `scripts/tests/loading_screen_test.gd`, `scenes/tests/loading_screen_test.tscn`, `tools/loading_capture/`; removed: panel select files above. Vault: HUD and Menus, Match Flow, Current State, Decision Log, Testing Strategy.
+`scripts/ui/element_select_screen.gd`, `scripts/ui/main_menu.gd`, `scripts/arena/shared/arena_match.gd`, `scripts/net/network_manager.gd`, `scripts/tests/menu_flow_test.gd`, `project.godot`; new: `scripts/ui/splash_art.gd`, `shaders/splash_ink.gdshader`, `assets/ui/splash/*.png`, `scripts/ui/loading_screen.gd`, `scripts/tests/loading_screen_test.gd`, `scenes/tests/loading_screen_test.tscn`, `tools/loading_capture/`; removed: panel select files above. Vault: HUD and Menus, Match Flow, Current State, Decision Log, Testing Strategy.
 
 ## Tests Performed
 `menu_flow_test`, `match_flow_test`, `loading_screen_test`, then all 24 suites + online test (see [[Testing Strategy]] latest run). Screenshots `build/select/`, `build/loading/`.

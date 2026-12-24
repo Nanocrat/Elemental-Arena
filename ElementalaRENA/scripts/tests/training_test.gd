@@ -99,7 +99,7 @@ func _run() -> void:
 
 	# A knockout scores nothing and both get back up.
 	var score_before := MatchSettings.player_score
-	DamageService.apply_damage(rival, rival_health.maximum_health + 10.0, player)
+	DamageService.apply_damage(rival, rival_health.maximum_health * 3.0, player)
 	await get_tree().create_timer(1.8).timeout
 	_check(MatchSettings.player_score == score_before, "a training knockout scores nothing")
 	_check(is_equal_approx(rival_health.current_health, rival_health.maximum_health) and match_node.state == ArenaMatch.State.FIGHTING, "and the rival gets back up at full health")
@@ -162,6 +162,9 @@ func _test_trials(match_node: ArenaMatch, player: CharacterMovement, rival: Char
 			abilities.ability_started.emit(abilities.get_ability(id))
 	(player.find_child("BasicAttackComboController", true, false) as BasicAttackComboController).attack_started.emit(3, null)
 	trials._advance(&"damage", int(TrialsPanel.DAMAGE_GOAL))
+	for id: StringName in [&"heavy", &"catch", &"chase", &"finish"]:
+		_check(trials.progress(id) == [0, 1], "the %s trial waits to be done" % id)
+		trials._advance(id)
 	_check(trials.is_complete() and MatchSettings.has_done_trials(&"fire"), "finishing every trial marks the element done")
 	abilities.loadout_changed.emit(abilities.get_element())
 	_check(trials.progress(&"dodge") == [0, 3], "switching element starts the list again")

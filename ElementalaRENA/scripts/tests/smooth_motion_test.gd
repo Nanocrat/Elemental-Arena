@@ -38,7 +38,7 @@ func _run() -> void:
 	_player.set_move_direction(Vector3.FORWARD)
 	await _seconds(1.2)
 	var camera := _player.get_node("CameraRig") as Node3D
-	var shot := (load("res://resources/abilities/fire_basic_attack_1.tres") as AbilityDefinition).projectile_scene.instantiate() as ElementalProjectile
+	var shot := (load("res://resources/abilities/fire/fire_basic_attack_1.tres") as AbilityDefinition).projectile_scene.instantiate() as ElementalProjectile
 	shot.configure(_player, 0.0, 5.0, Vector3.FORWARD * 20.0, Vector3.ZERO, Color.WHITE)
 	add_child(shot)
 	shot.global_position = Vector3(30.0, 5.0, 0.0)

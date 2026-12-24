@@ -11,11 +11,23 @@ Owner: cleaner, laid out like a real grand dojo, more detailed assets, Verdant V
 - **Cost:** GPU 9-11 ms at 2558 x 1438, against 10-13 for the old dojo and 11-12.5 for Verdant Valley, measured back to back.
 - **Tests:** `dojo_test` (about 85 s).
 
+## Rework v3 preview: life, light and sound (2026-12-22, NOT live; map 4 is still v2)
+Same layout, greybox, collision, spawns and hazards as v2; only looks and sound differ. Pictures: `build/grand_dojo_rework/v3_final/` (`final_preview.jpg` = before/after pairs).
+- **Rebuild:** `tools/blender/grand_dojo_v3/`: `textures3.py [names]`, `build3.py -- <root> [hall] [court] [props]`, `garden3.py -- <root>`. They read v2's modules and patch them in memory, so v2's own output never changes. Solid decoration (`ART_DecoSolid_*`) must stay identical to v2's; the v3 test compares them. Sounds: `tools/audio/dojo_v3_sfx.py` → `dojo_*`.
+- **Game:** `duel_dojo_v3.tscn` → `DojoV3Builder` (extends `DojoV2Builder`) → `DojoV3Art` (look), `DojoV3Life` (birds, koi, bamboo spout, incense, sounds), `DojoV3Sun` (morning to late in 5 minutes, always on the high-window side). `stand_still(hour)` holds the sun. Shaders `shaders/dojo/dojo_v3_*`.
+- **Hall:** gold screens with pine, moon and cranes at the kamiza (our own painting), polished worn floor, sun pools that cross it, carved guardians with bronze lacing, straw dummies, ink screens in the training halls.
+- **Garden:** koi pond, raked rings, lilies, trained pines, bamboo behind the wings, tipping bamboo spout, wind bells, fallen leaves; a crowned autumn forest and seven misty ranges.
+- **Textures:** v3 has its own copies of the v2 textures it uses, imported compressed with mipmaps. All v2 dojo (and valley) textures are imported without mipmaps, which is why v2's roof shimmers.
+- **Hanging things** swing from hooks stored in UV2 (metres below the hook, phase). One tempo per hook: a tempo that varies with height shears cloth apart over time.
+- **Reflection probes** must not capture anything that reads the screen or depth texture (light shafts, pond): one invalid pixel turns every polished surface black, on some launches only. v3 puts those on layer `DojoV3Art.SCREEN_READERS`, which its probes skip. v2 (`DojoArt`) has the same setup unprotected.
+- **Test:** `dojo_v3_test` (`--part=central|full|life`): everything `dojo_test` checks, plus life, sun, perches and solid decoration.
+- **Swap (after the owner approves):** `match_settings.gd` `MAP_SCENES` and `online_duel.gd` `ENVIRONMENTS` → v3 scenes; `dojo_v2` → `dojo_v3` in `vfx_kit_test.gd`'s glow list; register `dojo_v3_test`; new map card; then all suites, the online test and an exe rebuild. Keep v2's files: v3 uses its greybox, scripts and Blender modules.
+
 ## Purpose
 The first map built for the planned **free-for-all, 2v2 and 3v3** modes (up to 6 fighters), while still working for 1v1. Our 1v1 maps are about 60 m across (Caldera floor radius 30 m; Harbour box ±46 m), so the extra size here has to come from structure (balconies, corridors, side halls), not from a bigger empty floor.
 
 ## References
-**Owner concept art** (`Concept Art/Grand Dojo/`):
+**Owner concept art** (`references/concept_art/Grand Dojo/`):
 - `grand_dojo_interior.webp`: hall with a central plank floor and inlaid diamond ring, two balcony tiers on both sides, red pillars, an exposed truss ceiling with a skylight, an altar stair at the north end flanked by two guardian statues, hanging lanterns, elemental banners, stone braziers. It also has views of the balcony and the side hallway.
 - `grand_dojo_exterior.webp`: a multi-roofed main hall on a stone podium, front stair, a courtyard with a matching floor ring, stone lanterns, side wings with railings, mountain cliffs, waterfalls and maples. Kit sheet: wall/window modules, torii-style gate, platform, stairs, ramps, drum, brazier, training dummy, crate, barrel.
 
@@ -102,7 +114,7 @@ The first map built for the planned **free-for-all, 2v2 and 3v3** modes (up to 6
 - 2026-12-10 readability pass (owner: "hard to see things", D31): ambient 0.85 → 1.25 (warmer grey), exposure 1.05 → 1.22, SSAO 1.4 → 0.9, fog and volumetric fog density halved (to 0.0018), floor fills 0.9 → 1.7 (range 30); plus project-wide MSAA 4x. Before/after: `build/refine/dojo_before.png`, `dojo_after.png`. FFA/team spawning now live (D30, [[Match Flow]]).
 
 ## Art pass 2 (2026-12-10, owner: richer floor and decoration, bigger courtyard with an exit; awaiting preview approval)
-- New reference `Concept Art/Grand Dojo/grand_dojo_views_2.webp` (floor emblem, open trusses + skylight, pillar lanterns, pedestal braziers; courtyard pond, maples, training posts, wings, waterfall backdrop).
+- New reference `references/concept_art/Grand Dojo/grand_dojo_views_2.webp` (floor emblem, open trusses + skylight, pillar lanterns, pedestal braziers; courtyard pond, maples, training posts, wings, waterfall backdrop).
 - **Layout v2** (`greybox.py`, rendered to scratch only, not exported to the game yet): courtyard 60×36 m (was 48×27), rear gate exit (8 m) → stone path (z 68-80) → overlook terrace (28×14 m), pond rim / training posts / tree trunks as cover, invisible `GB_Boundary` walls along the new edges, new probes `VIEW_Gate_Path`, `VIEW_Overlook`. Game still loads layout v1 until approval.
 - **Textures** (`textures.py`): floorboards with butt joints, golden inlay wood, water, maple, pine, bark, grass, rock, mountain, waterfall, two ink scrolls, the grand banner emblem.
 - **Props** (`build_dojo_props.py`): pillar lantern, pedestal brazier, railing lantern, hanging scrolls ×2, shrine cabinet, candles, bronze censer, training post, weapon wall display, bench, grand banner, maples ×3, pines ×2, rocks ×4, bushes ×2, grass tufts, lily pads, jagged mountains.
